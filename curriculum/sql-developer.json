@@ -2711,7 +2711,7 @@
         },
         {
           "title": "Capture measured rows around a partial covering index",
-          "text": "Run measured_index.sql with PostgreSQL 16. The fixture uses a temporary table and a fixed\nSELECT. The helper returns JSON metrics for that query alone. It asserts actual output rows\nand that planner estimates exist; it deliberately does not assert one physical scan choice.\nThe index stores keys (site, sequence), includes reading as non-key data, and contains only\nactive rows. The data fixture supplies 20 qualifying rows for site 4 both before and after\ncreating the index. Run the included EXPLAIN command separately if you want the whole plan.",
+          "text": "Run measured_index.sql with PostgreSQL 16. The fixture uses a temporary table and a fixed\nSELECT. The helper returns JSON metrics for that query alone. It asserts actual output rows\nand that planner estimates exist; it deliberately does not assert one physical scan choice.\nThe index stores keys (site, sequence), includes reading as non-key data, and contains only\nactive rows. The data fixture supplies 20 qualifying rows for site 4 both before and after\ncreating the index. For the whole plan, insert a manual EXPLAIN in a scratch copy immediately before the final ROLLBACK. Use the same SELECT from the helper. The tables and the index are available inside that transaction.",
           "code": "BEGIN;\nCREATE TEMP TABLE observations(sequence int PRIMARY KEY, site int NOT NULL,\n                               active boolean NOT NULL, reading int NOT NULL);\nINSERT INTO observations\nSELECT s,s % 20,s % 3 <> 0,s % 11 FROM generate_series(1,600) g(s);\nANALYZE observations;\n\nCREATE FUNCTION pg_temp.observation_plan()\nRETURNS jsonb LANGUAGE plpgsql AS $$\nDECLARE p json;\nBEGIN\n  EXECUTE 'EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON, TIMING OFF)\n           SELECT sequence, reading FROM observations WHERE site=4 AND active ORDER BY sequence'\n  INTO p;\n  RETURN p::jsonb -> 0 -> 'Plan';\nEND;\n$$;\n\nWITH report AS MATERIALIZED (SELECT pg_temp.observation_plan() AS plan)\nSELECT 'before',plan->>'Actual Rows',((plan->>'Plan Rows')::int > 0)::text FROM report;\nCREATE INDEX obs_active_by_site ON observations(site, sequence) INCLUDE(reading) WHERE active;\nANALYZE observations;\nWITH report AS MATERIALIZED (SELECT pg_temp.observation_plan() AS plan)\nSELECT 'after',plan->>'Actual Rows',((plan->>'Plan Rows')::int > 0)::text FROM report;\nSELECT 'available', COUNT(*)\nFROM pg_indexes WHERE schemaname=(\n  SELECT nspname FROM pg_namespace WHERE oid=pg_my_temp_schema()\n) AND tablename='observations' AND indexname='obs_active_by_site'\n  AND indexdef LIKE '%INCLUDE (reading)%WHERE active';\nROLLBACK;",
           "example": {
             "runtime": "postgres",
@@ -2725,7 +2725,7 @@
         },
         {
           "title": "Measure actual matching rows separately from the join choice",
-          "text": "Run join_contract_plan.sql on PostgreSQL 16. The fixture creates 90 checks, 45 flagged open, and\nthree known sites. The query groups by region, so both regions emit one row regardless of the\nengine's join operator choice. The scalar actual group count comes directly from a measured plan\nroot, and the separate report checks exact group counts. In a manual EXPLAIN (ANALYZE, BUFFERS)\ninspect the child join node and loops. Vary selectivity or table size, then rerun ANALYZE before\ncomparing node estimates.",
+          "text": "Run join_contract_plan.sql on PostgreSQL 16. The fixture creates 90 checks, 45 flagged open, and\nthree known sites. The query groups by region, so both regions emit one row regardless of the\nengine's join operator choice. The scalar actual group count comes directly from a measured plan\nroot, and the separate report checks exact group counts. In a scratch copy, insert EXPLAIN (ANALYZE, BUFFERS) before the final reporting SELECT and before ROLLBACK. Inspect the child join node and loops. Vary selectivity or table size, then rerun ANALYZE before\ncomparing node estimates.",
           "code": "BEGIN;\nCREATE TEMP TABLE sites(code int PRIMARY KEY, region text NOT NULL);\nCREATE TEMP TABLE checks(site int REFERENCES sites(code), is_open boolean NOT NULL);\nINSERT INTO sites VALUES (1,'east'),(2,'east'),(3,'west');\nINSERT INTO checks SELECT (s % 3)+1,s % 2=0 FROM generate_series(1,90) g(s);\nANALYZE sites;\nANALYZE checks;\nCREATE FUNCTION pg_temp.check_group_count() RETURNS integer LANGUAGE plpgsql AS $$\nDECLARE p json;\nBEGIN\n  EXECUTE 'EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON, TIMING OFF)\n           SELECT s.region,count(*) FROM sites s JOIN checks c ON c.site=s.code\n           WHERE c.is_open GROUP BY s.region ORDER BY s.region'\n  INTO p;\n  RETURN (p->0->'Plan'->>'Actual Rows')::int;\nEND;\n$$;\nSELECT 'measured groups',pg_temp.check_group_count();\nSELECT s.region,COUNT(*) FROM sites s JOIN checks c ON c.site=s.code\nWHERE c.is_open GROUP BY s.region ORDER BY s.region;\nROLLBACK;",
           "example": {
             "runtime": "postgres",
@@ -2734,7 +2734,7 @@
           }
         }
       ],
-      "exercise": "Run both fixtures. In a scratch session grow observations to 60,000 rows, run ANALYZE, and compare EXPLAIN (ANALYZE, BUFFERS) for the current predicate and one with the active restriction removed. Record estimates, actual rows, loops and buffers for both. Explain which rows the partial index can and cannot represent.",
+      "exercise": "Run both reference fixtures. In a scratch copy of measured_index.sql, change generate_series(1,600) to generate_series(1,60000). After the index and ANALYZE, insert two EXPLAIN (ANALYZE, BUFFERS) SELECT statements before ROLLBACK. Copy the query text from the helper and remove AND active only from the second. Run this copy in a disposable PostgreSQL database and compare estimated rows, actual rows, loops and buffers. Explain which rows the partial index represents.",
       "references": [
         {
           "title": "PostgreSQL 16 using EXPLAIN",
@@ -2851,6 +2851,207 @@
           "title": "Read a poor estimate",
           "prompt": "A nested-loop child estimates two rows per invocation and reports 50 actual with 100 loops. What is the first diagnosis?",
           "solution": "Check selectivity and correlations, including statistics and actual filters. The 50 per loop mean roughly five thousand returned rows over the loops; planner work may be much higher than the two-row estimate suggests."
+        }
+      ],
+      "revisionNotes": "First published chapter. Examples use C17 and deterministic input."
+    },
+    {
+      "id": "sql-partition-pruning-and-replay-boundaries",
+      "revision": 1,
+      "title": "Distinguish partition pruning from replica replay",
+      "summary": "Verify date-range routing in PostgreSQL and trace when a committed row becomes visible on a physical standby.",
+      "minutes": 40,
+      "skill": "SQL partitioning and replication",
+      "level": "advanced",
+      "objectives": [
+        "Route boundary dates into the correct PostgreSQL range partition.",
+        "Inspect whether a bounded query prunes an unrelated partition.",
+        "Explain lag and read-after-write guarantees using an observed WAL replay point."
+      ],
+      "prerequisites": [
+        "sql-measured-plans-and-selective-indexes",
+        "sql-mvcc-snapshot-workflow"
+      ],
+      "timing": {
+        "study": 17,
+        "practice": 23
+      },
+      "flow": {
+        "title": "Work through the example",
+        "steps": [
+          {
+            "label": "Check fences",
+            "detail": "Predict which child stores the first day of the following month."
+          },
+          {
+            "label": "Inspect pruning",
+            "detail": "Compare the relation names selected in a narrow query with the logical table."
+          },
+          {
+            "label": "Read a standby",
+            "detail": "Avoid assuming a commit is already visible through every read endpoint."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "One logical relation can route into several physical partitions",
+          "text": "A date-range report may store data partitioned by month without changing the report's\nlogical table name. PostgreSQL's declarative RANGE partitions specify an inclusive lower\nbound and an exclusive upper bound. This makes adjacent months unambiguous. When inserting\na row, the server routes to a matching partition or default partition if configured.\nWithout a matching route and without a default partition, the insertion fails. Queries\nagainst the parent can report rows from matching children, and predicate analysis can\ndiscard unrelated children for a bounded date filter.\n\nPartitioning helps particular access and maintenance patterns. It does not automatically\naccelerate a report that scans every month, remove uniqueness requirements, or produce\na copy elsewhere. PostgreSQL 16 requires a primary key or unique constraint on a\npartitioned parent to include all partition key columns, since local indexes enforce\nuniqueness within their own partitions. Choose the partition key and logical identity\ntogether with retention and query requirements."
+        },
+        {
+          "title": "Verify the fence and the unrouteable-row outcome",
+          "text": "Run partition_fences.sql using psql -X -qAt -v ON_ERROR_STOP=1 -f partition_fences.sql.\nApril and May are adjacent ranges. April 30 belongs to April. May 1 belongs to May.\nJune 1 has no matching child and the script checks for its specific error category.\nJoining the row's tableoid to pg_class prints the actual child relation instead of\nassuming where the insert landed. All test relations are temporary and rolled back.",
+          "code": "BEGIN;\nCREATE TEMP TABLE readings(\n  captured_on date NOT NULL, sequence int NOT NULL, observed int,\n  PRIMARY KEY(captured_on,sequence)\n) PARTITION BY RANGE(captured_on);\nCREATE TEMP TABLE readings_april PARTITION OF readings\n  FOR VALUES FROM ('2026-04-01') TO ('2026-05-01');\nCREATE TEMP TABLE readings_may PARTITION OF readings\n  FOR VALUES FROM ('2026-05-01') TO ('2026-06-01');\n\nINSERT INTO readings VALUES ('2026-04-30',1,11),('2026-05-01',1,20),('2026-05-04',2,23);\nDO $$\nBEGIN\n  BEGIN\n    INSERT INTO readings VALUES ('2026-06-01',1,27);\n    RAISE EXCEPTION 'expected missing route';\n  EXCEPTION WHEN check_violation THEN\n    NULL;\n  END;\nEND;\n$$;\nSELECT to_char(r.captured_on,'YYYY-MM-DD'),r.sequence,c.relname\nFROM readings r JOIN pg_class c ON c.oid=r.tableoid ORDER BY captured_on,sequence;\nSELECT 'rows',COUNT(*) FROM readings;\nROLLBACK;",
+          "example": {
+            "runtime": "postgres",
+            "filename": "partition_fences.sql",
+            "expected": "2026-04-30|1|readings_april\n2026-05-01|1|readings_may\n2026-05-04|2|readings_may\nrows|3"
+          }
+        },
+        {
+          "title": "Inspect plan relations selected by two date predicates",
+          "text": "Run prune_observations.sql with native PostgreSQL 16. The fixture records measured result\ncounts separately from plan relations. A deliberately narrow May predicate yields a plan\nover one child. A combined April and May predicate reaches both children. Read the JSON\nplan recursively through Plans arrays. This checks relation membership, without requiring\na specific access method in the chosen child or a measured speedup.",
+          "code": "BEGIN;\nSET LOCAL enable_partition_pruning = on;\nCREATE TEMP TABLE logs(captured_on date NOT NULL) PARTITION BY RANGE(captured_on);\nCREATE TEMP TABLE logs_april PARTITION OF logs FOR VALUES FROM ('2026-04-01') TO ('2026-05-01');\nCREATE TEMP TABLE logs_may PARTITION OF logs FOR VALUES FROM ('2026-05-01') TO ('2026-06-01');\nINSERT INTO logs VALUES ('2026-04-24'),('2026-05-02'),('2026-05-05');\n\nCREATE FUNCTION pg_temp.log_plan(narrow boolean) RETURNS jsonb LANGUAGE plpgsql AS $$\nDECLARE document json;\nBEGIN\n  IF narrow THEN\n    EXECUTE 'EXPLAIN (FORMAT JSON) SELECT * FROM logs\n             WHERE captured_on >= DATE ''2026-05-01'' AND captured_on < DATE ''2026-06-01'''\n    INTO document;\n  ELSE\n    EXECUTE 'EXPLAIN (FORMAT JSON) SELECT * FROM logs\n             WHERE captured_on >= DATE ''2026-04-01'' AND captured_on < DATE ''2026-06-01'''\n    INTO document;\n  END IF;\n  RETURN document::jsonb -> 0 -> 'Plan';\nEND;\n$$;\n\nWITH RECURSIVE nodes(label,step) AS (\n  SELECT 'narrow'::text,pg_temp.log_plan(true)\n  UNION ALL\n  SELECT 'both'::text,pg_temp.log_plan(false)\n  UNION ALL\n  SELECT n.label,child.step FROM nodes n\n  CROSS JOIN LATERAL jsonb_array_elements(COALESCE(n.step->'Plans','[]'::jsonb)) child(step)\n)\nSELECT label,string_agg(step->>'Relation Name',',' ORDER BY step->>'Relation Name')\nFROM nodes WHERE step ? 'Relation Name'\nGROUP BY label ORDER BY label;\nSELECT 'narrow rows',COUNT(*) FROM logs WHERE captured_on >= DATE '2026-05-01';\nROLLBACK;",
+          "example": {
+            "runtime": "postgres",
+            "filename": "prune_observations.sql",
+            "expected": "both|logs_april,logs_may\nnarrow|logs_may\nnarrow rows|2"
+          }
+        },
+        {
+          "title": "A standby is a separate replay and visibility concern",
+          "text": "Physical streaming replication copies write-ahead log records from a PostgreSQL primary to a\nstandby. The standby replays those changes to maintain a physical copy. Replication and table\npartitioning solve different problems. Partitions divide one relation into child relations;\nreplication moves a change log between database instances. With asynchronous replication, a committed write can become visible on the primary while a read replica still lags. A connection routed to the standby\nimmediately after a write has no automatic read-your-writes guarantee under that policy.\n\nIn a disposable PostgreSQL 16 primary/standby pair on local Unix sockets, the lab recorded a\nprimary replay point with pg_current_wal_lsn() after committing a synthetic row. It queried\npg_last_wal_replay_lsn() on the read-only standby with a deadline until replay reached that\nsaved position. A fresh standby query then returned the row. An attempted change on the\nstandby failed with SQLSTATE 25006. An existing long-running transaction may hold an older\nquery snapshot even after replay advances; use a suitable new snapshot for the follow-up\nread. The fixtures above verify partition behavior separately. They do not provision replicas\nwithin the lesson runner."
+        },
+        {
+          "title": "State the promise of the read endpoint",
+          "text": "For read-after-write access, a service can send the follow-up read to the primary, or it can\nexplicitly wait for a designated replica to replay an appropriate commit position and then\nquery it using a current snapshot. A timeout needs an explicit outcome such as retry, fallback,\nor returning a freshness status. Under configured synchronous replication policies, verify\nwhich acknowledgements are required: reception, durable WAL flush, or replay visibility have\ndifferent meanings. A replica is not an independent backup strategy if a mistaken write is\ncopied immediately to it. Plan backup and recovery separately and test the recovery actually\nobserved. Server versions, archive settings, role permissions, and monitoring are operational\nconstraints, so choose a supported topology and test it under realistic failures."
+        }
+      ],
+      "exercise": "Run both partition scripts. Add a June child, rerun the former missing-route insertion as a valid result, and show its tableoid evidence. State which child remains in the May-only plan. Then write an explicit freshness rule for a client reading from a standby immediately after a primary commit.",
+      "references": [
+        {
+          "title": "PostgreSQL 16 table partitioning and pruning",
+          "url": "https://www.postgresql.org/docs/16/ddl-partitioning.html",
+          "organization": "PostgreSQL Global Development Group",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "PostgreSQL 16 planner output",
+          "url": "https://www.postgresql.org/docs/16/using-explain.html",
+          "organization": "PostgreSQL Global Development Group",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "PostgreSQL 16 log-shipping and streaming standby servers",
+          "url": "https://www.postgresql.org/docs/16/warm-standby.html",
+          "organization": "PostgreSQL Global Development Group",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "PostgreSQL 16 administrative recovery functions",
+          "url": "https://www.postgresql.org/docs/16/functions-admin.html#FUNCTIONS-RECOVERY-CONTROL",
+          "organization": "PostgreSQL Global Development Group",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "part-fence",
+          "difficulty": "beginner",
+          "prompt": "Which partition accepts May 1 when April ends and May begins at that exact boundary?",
+          "options": [
+            "Both partitions.",
+            "The May partition.",
+            "The April partition."
+          ],
+          "answer": 1,
+          "explanation": "Range lower bounds are inclusive and upper bounds are exclusive."
+        },
+        {
+          "id": "part-unrouted",
+          "difficulty": "beginner",
+          "prompt": "What happens without a matching or default partition?",
+          "options": [
+            "Every existing child gets a copy.",
+            "The INSERT fails.",
+            "The parent silently stores the unplaced row."
+          ],
+          "answer": 1,
+          "explanation": "The parent routes to matching children and reports an error if it cannot route."
+        },
+        {
+          "id": "part-prune",
+          "difficulty": "advanced",
+          "prompt": "What does the narrow-query EXPLAIN inspection show?",
+          "options": [
+            "A guaranteed faster elapsed time on all deployments.",
+            "Only the May child is scanned in this fixture.",
+            "Every child scans the queried month."
+          ],
+          "answer": 1,
+          "explanation": "The inspectable relation set verifies pruning for the fixture, independently of overall time."
+        },
+        {
+          "id": "part-key",
+          "difficulty": "advanced",
+          "prompt": "Why must the PostgreSQL 16 parent primary key include the partition key here?",
+          "options": [
+            "Each partition's local index has to enforce uniqueness across the relevant row identity bounds.",
+            "Primary-key columns are omitted from all child indexes.",
+            "The parent stores one duplicate copy of each row."
+          ],
+          "answer": 0,
+          "explanation": "An identical non-partition key can live in separate ranges unless partition key values are part of the enforced identity."
+        },
+        {
+          "id": "part-replay",
+          "difficulty": "interview",
+          "prompt": "What evidence can a client use before demanding a fresh read on a particular physical standby?",
+          "options": [
+            "Its replay point has reached a primary position recorded after the desired commit, followed by an appropriate read snapshot.",
+            "The standby accepted a TCP connection.",
+            "A matching partition already exists on the primary."
+          ],
+          "answer": 0,
+          "explanation": "Receiving or connecting is separate from replaying the desired change."
+        },
+        {
+          "id": "part-read-path",
+          "difficulty": "interview",
+          "prompt": "What does asynchronous replication mean for a just-written row read through a standby?",
+          "options": [
+            "The standby can still return an older view while replay lags.",
+            "The row is always immediately available on all replicas.",
+            "The row is stored twice in every physical partition."
+          ],
+          "answer": 0,
+          "explanation": "A primary commit does not establish visibility on every asynchronous standby."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Locate the boundary row",
+          "prompt": "Which child receives 2026-04-01 and which receives 2026-05-01 in the fixture?",
+          "solution": "April 1 is the inclusive lower bound of April, and May 1 is the inclusive lower bound of May. April's upper bound excludes May 1."
+        },
+        {
+          "level": "intermediate",
+          "title": "Repair the missing date route",
+          "prompt": "Add support for June 1 without changing the April and May child bounds.",
+          "solution": "Add a June child with lower bound 2026-06-01 and exclusive upper bound 2026-07-01. Then verify routing through tableoid."
+        },
+        {
+          "level": "advanced",
+          "title": "Compare pruning to no pruning",
+          "prompt": "Temporarily disable partition pruning in a scratch session and compare the May result and plan relation set.",
+          "solution": "Results should remain two May rows. With pruning disabled the planner can include a scan of April and discard its rows using the predicate. Compare relation names and measured work rather than treating every execution strategy as faster or slower independently of data."
+        },
+        {
+          "level": "interview",
+          "title": "Design a read-after-write contract",
+          "prompt": "An application writes to the primary and directs follow-up reads to replicas. Give two valid visibility choices.",
+          "solution": "Read the change immediately from the primary, or record an appropriate commit position and wait with a deadline for the chosen standby to replay it before taking a fresh snapshot. Define timeout behavior explicitly."
         }
       ],
       "revisionNotes": "First published chapter. Examples use C17 and deterministic input."

@@ -8,8 +8,8 @@ The baseline [programming expansion audit](PROGRAMMING_EXPANSION_AUDIT.md) recor
 | 2. Expand and validate C | Passed and deployed | 43 chapters and 107 tracked concepts linked to instruction. Native examples, build bundles, responsive lesson controls and account tests passed locally and in CI. Production served all lesson routes. [CI run](https://github.com/Bharath-1157/ITVerse/actions/runs/51992797935) |
 | 3. Expand C++, Python and Java | Passed and deployed | 28 new chapters. All 119 group CLI fixtures, CMake/CTest, account tests and Linux CI passed. Production checks reached 225 lessons and walkthroughs. [CI run](https://github.com/Bharath-1157/ITVerse/actions/runs/51994390862) |
 | 4. Expand JavaScript, TypeScript, HTML and CSS | Passed and deployed | 27 new chapters, four worked challenges per lesson, 54 JavaScript and TypeScript CLI fixtures, Chromium interactions and layout checks. Production served 252 lessons and walkthroughs. [CI run](https://github.com/Bharath-1157/ITVerse/actions/runs/51995867000) |
-| 5. Expand SQL, Bash, Go and Rust | Local gate passed | 27 new chapters, four worked challenges per lesson, 106 native group fixtures and four new guided projects. Linux CI provides the release gate. |
-| 6. Cross-course audit | Pending | Compare the revised course coverage, practical work, navigation, assessments and responsive behavior with the baseline. |
+| 5. Expand SQL, Bash, Go and Rust | Passed and deployed | 27 new chapters, four worked challenges per lesson, 106 native group fixtures and four new guided projects. Linux CI passed, and production served 279 lesson and walkthrough routes. [CI run](https://github.com/Bharath-1157/ITVerse/actions/runs/51996996215) |
+| 6. Cross-course audit | Applied | Compared the whole programming catalog with the baseline, sampled study and practice across the 12 paths, fixed reproducibility and responsive issues, and documented the remaining gaps. |
 
 ## C checkpoint
 
@@ -59,3 +59,22 @@ The editor runs selected JavaScript examples in an isolated browser worker. The 
 The local gate verified 28 SQL, 24 Bash, 28 Go and 26 Rust CLI fixtures. It used SQLite and native PostgreSQL 16, two Bash versions on macOS, and native Go and Rust toolchains. The PostgreSQL row-lock exercise used two simultaneous sessions and observed NOWAIT rejection, a savepoint rollback, a failed second reservation and a deadlock victim. The Bash variants passed both 3.2.57 and 5.2.37. The Go checks included a tested multi-package binary, a race run, real loopback HTTP cancellation and real CPU and heap profiles. The Rust workspace checks used actual Cargo features, integration tests and a doctest. The Rust FFI exercise compiled and linked the C client on arm64 macOS. The four new guided projects added 23 green CLI fixture cases across the group.
 
 Go, Rust, Bash, SQLite and PostgreSQL examples expose runtime-specific local commands and expected output. PostgreSQL commands take a disposable database connection supplied by the learner.
+
+## Final cross-course audit
+
+| Evidence | Baseline | After the audit |
+| --- | ---: | ---: |
+| Programming lessons and walkthroughs | 141 | 247 |
+| Programming concepts linked to instruction | 429 of 1,090 | 855 of 1,109 |
+| Programming modules with lessons | 105 | 105 |
+| Scored programming questions | 705 | 1,344 |
+| Worked challenge cards across the 12 paths | See baseline audit | 988 |
+| Guided programming projects | 36 | 47 |
+
+The review checked exact prerequisite order, timing arithmetic, walkthroughs, isolated project examples, three quiz levels, account progress and sign-up. Reviewers traced representative beginner and advanced exercises in every programming path. Fixes included package companion downloads and runtime instructions, an interactive TypeScript consumer edit, Bash retry cases and timing, SQL EXPLAIN transaction scope, a distinct responsive-image source at each breakpoint, Rust borrow and future instructions, and an explicit Go output-equivalence command. The final HTML and CSS concept assignments point to the chapters that directly demonstrate those concepts. An additional PostgreSQL lab traces partition routing and pruning, with separate replay observations from a disposable primary and standby.
+
+The final curriculum has 402 authored CLI fixtures across programming and networking alongside the browser assertions. Guided projects expose their reproducible test inputs, stdout, stderr, and exit status. Browser projects list their verified interactions. Learners have a static HTML/CSS preview, a sandboxed worker for selected JavaScript examples, and reproducible local commands for native tools.
+
+The responsive audit rendered 104 course and lesson pages per engine at 320, 390, 768 and 1,280 CSS pixels in Chromium 159, Firefox 162 and WebKit 27.2. All 312 renders, keyboard diagram and practice controls, theme persistence, the browser runner and project panels passed. Local navigation response-start p95 was 2–4 ms in those runs. That measurement describes one local fixture service. Production latency under sustained traffic remains an open validation gate.
+
+The remaining 254 programming concepts and per-course project targets are visible in the completion matrix. More operating systems, hardware labs and advanced practice are tracked by course. [Completion matrix](CURRICULUM_COMPLETION_MATRIX.md) · [Remaining scope](NEXT_TASKS.md)

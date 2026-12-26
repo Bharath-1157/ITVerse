@@ -1128,6 +1128,22 @@ function practiceIndex({ trackFilter, levelFilter, tracks }) {
   </div>`;
 }
 
+function projectTestCases(verification) {
+  if (!verification) return '';
+  if (verification.runtime === 'browser') {
+    return `<details class="module-scope project-test-cases"><summary>Browser checks (${verification.checks.length})</summary>
+      <ol class="scope-list">${verification.checks.map(check => `<li>${escapeHtml(check.name)}</li>`).join('')}</ol></details>`;
+  }
+  return `<details class="module-scope project-test-cases"><summary>Test cases (${verification.cases.length})</summary>
+    <ol class="project-case-list">${verification.cases.map(fixture => `<li><h4>${escapeHtml(fixture.name)}</h4>
+      <dl><div><dt>Exit status</dt><dd><code>${fixture.status}</code></dd></div>
+        ${fixture.args?.length ? `<div><dt>Arguments</dt><dd>${codeBlock(JSON.stringify(fixture.args))}</dd></div>` : ''}
+        ${fixture.stdin !== undefined ? `<div><dt>Standard input</dt><dd>${fixture.stdin ? codeBlock(fixture.stdin) : 'Empty'}</dd></div>` : ''}
+        <div><dt>Standard output</dt><dd>${fixture.stdout ? codeBlock(fixture.stdout) : 'Empty'}</dd></div>
+        <div><dt>Standard error</dt><dd>${fixture.stderr ? codeBlock(fixture.stderr) : 'Empty'}</dd></div>
+      </dl></li>`).join('')}</ol></details>`;
+}
+
 function projectPage({ project, track }) {
   return `<div class="container page-shell">
     <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/practice">Projects</a><span> / </span><a href="${trackUrl(track)}">${escapeHtml(track.title)}</a></nav>
@@ -1147,6 +1163,7 @@ function projectPage({ project, track }) {
         </section>
         <section class="lesson-section" id="run"><h2>Run and check</h2>${codeBlock(project.run)}<h3>Expected result</h3>${codeBlock(project.expected)}
           <ul class="scope-list">${project.checks.map(check => `<li>${escapeHtml(check)}</li>`).join('')}</ul>
+          ${projectTestCases(project.verification)}
         </section>
         <section class="lesson-section" id="extend"><h2>Extend the project</h2><ul class="scope-list">
           ${project.extensions.map(extension => `<li>${escapeHtml(extension)}</li>`).join('')}

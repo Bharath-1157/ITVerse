@@ -4410,5 +4410,154 @@
     "notes": [
       "Cargo.lock captures dependency resolution. Keep toolchain and target identifiers alongside reproducible build instructions."
     ]
+  },
+  {
+    "id": "sql-partition-pruning-and-replay-boundaries-walkthrough",
+    "lessonId": "sql-partition-pruning-and-replay-boundaries",
+    "title": "Follow row routing and standby visibility",
+    "summary": "Distinguish where a row lives from when another instance can read it.",
+    "frames": [
+      {
+        "title": "Route the boundary date",
+        "caption": "The inclusive May lower bound takes a row that sits at April's exclusive upper fence.",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "2026-05-01",
+            "detail": "incoming date",
+            "x": 30,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "2",
+            "label": "range fence",
+            "detail": "May lower bound",
+            "x": 295,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "3",
+            "label": "logs_may",
+            "detail": "physical child",
+            "x": 560,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Prune an unrelated child",
+        "caption": "A May-only predicate can remove April from the plan while leaving SQL's logical parent relation intact.",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "query logs",
+            "detail": "logical parent",
+            "x": 30,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "2",
+            "label": "May predicate",
+            "detail": "prove applicable bound",
+            "x": 295,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "3",
+            "label": "one child",
+            "detail": "May plan only",
+            "x": 560,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Wait for replay visibility",
+        "caption": "A committed row can be absent on the standby until its WAL replay point catches up.",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "commit on primary",
+            "detail": "record WAL position",
+            "x": 30,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "2",
+            "label": "standby replay",
+            "detail": "wait with deadline",
+            "x": 295,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "3",
+            "label": "read new snapshot",
+            "detail": "committed row visible",
+            "x": 560,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The replication observation was a separate two-instance PostgreSQL 16 lab. The exercise runner provisions only the partition fixtures."
+    ]
   }
 ]

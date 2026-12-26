@@ -1,6 +1,6 @@
 # Programming completion matrix
 
-ITVerse publishes 246 programming lessons with 1,338 scored questions. All 105 programming modules now contain at least one lesson. Every published lesson has separate study and practice estimates, a walkthrough, and a runnable fixture. The current programming inventory names 1,107 concepts and links 832 to chapters. The course publication gate also includes chapter depth, visuals, practical assessment, and a twenty-project progression.
+ITVerse publishes 247 programming lessons with 1,344 scored questions. All 105 programming modules now contain at least one lesson. Every published lesson has separate study and practice estimates, a walkthrough, and a runnable fixture. The current programming inventory names 1,109 concepts and links 855 to chapters. The course publication gate also includes chapter depth, visuals, practical assessment, and a twenty-project progression.
 
 | Course | Published lessons | Modules with lessons / total | Scored questions | Concepts linked / tracked | Walkthroughs | Beginner projects | Intermediate projects | Advanced projects | Interview projects | Publication gate |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
@@ -10,9 +10,9 @@ ITVerse publishes 246 programming lessons with 1,338 scored questions. All 105 p
 | Java | 19 | 9 / 9 | 105 | 60 / 94 | 19 | 1 | 1 | 1 | 1 | CHAPTER GATE PASSED |
 | JavaScript | 19 | 8 / 8 | 105 | 49 / 82 | 19 | 1 | 1 | 1 | 1 | CHAPTER GATE PASSED |
 | TypeScript | 17 | 8 / 8 | 93 | 72 / 77 | 17 | 1 | 2 | 1 | 0 | CHAPTER GATE PASSED |
-| HTML | 17 | 8 / 8 | 93 | 39 / 77 | 17 | 1 | 1 | 1 | 0 | CHAPTER GATE PASSED |
-| CSS | 16 | 8 / 8 | 87 | 66 / 91 | 16 | 1 | 0 | 2 | 0 | CHAPTER GATE PASSED |
-| SQL | 18 | 9 / 9 | 102 | 86 / 109 | 18 | 1 | 1 | 2 | 0 | CHAPTER GATE PASSED |
+| HTML | 17 | 8 / 8 | 93 | 55 / 77 | 17 | 1 | 1 | 1 | 0 | CHAPTER GATE PASSED |
+| CSS | 16 | 8 / 8 | 87 | 71 / 91 | 16 | 1 | 0 | 2 | 0 | CHAPTER GATE PASSED |
+| SQL | 19 | 9 / 9 | 108 | 88 / 111 | 19 | 1 | 1 | 2 | 0 | CHAPTER GATE PASSED |
 | Bash | 15 | 8 / 8 | 84 | 68 / 83 | 15 | 1 | 1 | 1 | 1 | CHAPTER GATE PASSED |
 | Go | 18 | 9 / 9 | 102 | 67 / 91 | 18 | 1 | 1 | 1 | 1 | CHAPTER GATE PASSED |
 | Rust | 18 | 9 / 9 | 102 | 68 / 92 | 18 | 1 | 1 | 1 | 1 | CHAPTER GATE PASSED |
@@ -26,9 +26,9 @@ ITVerse publishes 246 programming lessons with 1,338 scored questions. All 105 p
 | Intermediate lessons | IN PROGRESS | The new chapters cover JavaScript streams and modules, SQL schema and migrations, Bash automation, TypeScript runtime boundaries, and HTML/CSS accessibility and layout, alongside systems languages. |
 | Advanced lessons | IN PROGRESS | New chapters cover C ownership transfer, C++ design and invariants, Python packaging, Java snapshots, Go performance and interoperability, Rust ABI and macros, and several portfolio modules. The remaining professional sequences are tracked by course in the next tasks. |
 | Practical examples | IN PROGRESS | Each lesson has a native CLI or Chromium fixture. The runners exercise compiled and interpreted examples, SQLite and PostgreSQL, and browser behavior. Extend fixture depth across advanced examples and failure paths. |
-| Visual diagrams | IN PROGRESS | All 246 programming lessons have a step-by-step walkthrough. The checklists track remaining concept and project coverage. |
+| Visual diagrams | IN PROGRESS | All 247 programming lessons have a step-by-step walkthrough. The checklists track remaining concept and project coverage. |
 | Exercises | IN PROGRESS | Each lesson has core practice with an observable result and a separate time estimate. Extend practical assessment and grading. |
-| Projects | IN PROGRESS | 41 downloadable projects span the 12 courses. Every new project includes automated checks. The target is five at each level, including interview practice. |
+| Projects | IN PROGRESS | 47 downloadable projects span the 12 courses. Every new project includes automated checks. The target is five at each level, including interview practice. |
 | Assessments | IN PROGRESS | All lessons have three difficulty choices. This release adds a reusable multi-select scorer and more authored questions. Coding submissions, design reasoning, and larger course banks remain open. |
 | Interview questions | IN PROGRESS | Every published lesson has an interview MCQ. Substantial coding and debugging challenge banks remain open. |
 | References | IN PROGRESS | The source inventory indexes lesson, project and guide references at section level. Metadata for older entries still needs review. |

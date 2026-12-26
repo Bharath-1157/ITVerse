@@ -14,6 +14,8 @@ ITVerse is an open source learning platform for IT careers. It connects lessons,
 
 Browse lessons as a visitor. Create an account to choose a career goal, take assessments, save private notes and bookmarks, and track progress. Your dashboard recommends the next lesson or a topic to review, and shows readiness based on recent practice.
 
+[Browse the live ITVerse curriculum](https://itverse-production.up.railway.app/learn) · [Create a learner account](https://itverse-production.up.railway.app/register) · [Programming expansion and validation](docs/PROGRAMMING_EXPANSION_STATUS.md)
+
 ## Run locally
 
 Requires Node.js 24 or later. There are no third-party runtime packages.

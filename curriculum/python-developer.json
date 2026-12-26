@@ -162,6 +162,10 @@
           }
         },
         {
+          "title": "Trace the first matching threshold",
+          "text": "Start with 69, 70, 89 and 90. For 69 both conditions are false, so the final return chooses practice. Values 70 and 89 skip the first condition and match passing. The value 90 stops at the first return. If you move score >= 70 above score >= 90, 90 is incorrectly labeled passing because the earlier return prevents the later test. For the while loop, the decreasing remaining value is a termination argument. When remaining is 0 the loop test fails before the next print."
+        },
+        {
           "title": "Keep a count and a running total",
           "text": "Save as review_blocks.py. Before execution, make a row for each input with minutes, count and total.\nA block below the threshold goes straight to the next iteration. After processing a prefix,\ncount is the number of qualifying blocks in that prefix and total is their sum. These statements\nstay true at the start and end of each iteration, including when the input is empty.\n\nThe bounded countdown shows when to use while instead. The condition depends on a value you update.\nA missing decrement makes the loop repeat indefinitely when remaining starts above zero.",
           "code": "def review_summary(blocks):\n    count = total = 0\n    for minutes in blocks:\n        if minutes < 20:\n            continue\n        count += 1\n        total += minutes\n    return count, total\n\nfor blocks in [[18, 20, 5, 25], [20], []]:\n    count, total = review_summary(blocks)\n    print(f\"{blocks}: {count} qualifying, {total} minutes\")\n\nremaining = 3\nwhile remaining > 0:\n    print(f\"remaining: {remaining}\")\n    remaining -= 1",
@@ -170,9 +174,13 @@
             "filename": "review_blocks.py",
             "expected": "[18, 20, 5, 25]: 2 qualifying, 45 minutes\n[20]: 1 qualifying, 20 minutes\n[]: 0 qualifying, 0 minutes\nremaining: 3\nremaining: 2\nremaining: 1"
           }
+        },
+        {
+          "title": "Track state and check the invariant",
+          "text": "For [18, 20, 5, 25], write count and total after every iteration. The pairs are (0, 0), (1, 20), (1, 20), and (2, 45). After any prefix, count is the number of accepted blocks and total is the sum of that same subset. A rejected block changes neither. The threshold is inclusive because the loop skips only values below it. Use this invariant to locate the first incorrect pair if the run disagrees."
         }
       ],
-      "exercise": "Predict the two outputs before running. Swap the first two score checks and name exactly which boundary result changes. Restore their order. Raise the review threshold to 25 and add an input [25, 24, 30]. Explain why the output is 2 qualifying and 55 minutes.",
+      "exercise": "Use the study time to trace the four threshold decisions and the count/total table. During practice, run both files. Swap the score checks and identify the changed 90 result, then restore their order. Raise the review threshold to 25 and run [25, 24, 30]. Expect two qualifying blocks totaling 55 minutes. Use the worked cards for another round of practice.",
       "references": [
         {
           "title": "Python tutorial · More control flow tools",
@@ -998,6 +1006,10 @@
           }
         },
         {
+          "title": "Follow repeated tags through three representations",
+          "text": "After the first python entry, the list still has all five entries, the counts dictionary has python bound to 1, and the eventual set drops multiplicity. After the next linux and python entries, counts contains python=2 and linux=1. The final dictionary also contains tcp=1. An output sorted by key is a new view. It does not change the original list. Use a dictionary when the report needs a value per key, a set when it needs uniqueness or membership, and a list when the original sequence is data."
+        },
+        {
           "title": "Detect two names pointing to the same list",
           "text": "Save as shared_list.py and predict the list behind each name. alias = original creates another name\nfor the existing list. original.copy() creates a separate outer list. The appendix adds an element to\nthe shared list, so alias sees that element too. Use is to ask about object identity and == to compare\nvalues. A shallow copy of a nested list would still share the inner list objects.",
           "code": "original = [\"values\"]\nalias = original\nsnapshot = original.copy()\nprint(\"same object:\", alias is original, snapshot is original)\noriginal.append(\"loops\")\nprint(\"current:\", original)\nprint(\"alias:\", alias)\nprint(\"snapshot:\", snapshot)",
@@ -1006,9 +1018,13 @@
             "filename": "shared_list.py",
             "expected": "same object: True False\ncurrent: ['values', 'loops']\nalias: ['values', 'loops']\nsnapshot: ['values']"
           }
+        },
+        {
+          "title": "Trace a nested copy before mutating it",
+          "text": "Consider nested = [[\"python\"], [\"linux\"]] and outer = nested.copy(). The two outer lists are distinct but index 0 in each points to the same inner list. An append through outer[0] changes what nested[0] displays as well. Replacing outer[0] with a new list changes only the new outer list. For this two-level structure, [row.copy() for row in nested] also creates separate rows. Decide how deeply your own data must be independent before choosing a copy strategy."
         }
       ],
-      "exercise": "Add another \"tcp\" and a new \"git\" tag. Predict the updated dictionary counts and four unique entries, then run it. Use the original list to reproduce the entry sequence. Change alias to original.copy() and verify what changes. For a nested version, append to an inner list and explain what a shallow copy leaves shared.",
+      "exercise": "Use the study time to trace the tag report and distinguish the outer copy from its inner lists. In practice, add tcp and git, then verify the counts and four unique entries. Change alias to original.copy() and rerun. Finally run the two-row example and compare an inner append with replacement of the outer slot. Use the worked cards for extra scenarios.",
       "references": [
         {
           "title": "Python tutorial · Data structures",
@@ -3035,8 +3051,21 @@
         },
         {
           "title": "Choose an interpreter and record a build contract",
-          "text": "Start with python3 -m venv .venv on Unix or py -m venv .venv on Windows, and use that environment's Python to exercise pip. A virtual environment isolates installed packages by default but does not record which versions you installed. Keep release metadata, supported Python, direct application dependencies, and a resolved development or deployment environment in their appropriate files. The build dependency requirement chooses a backend, while [project.dependencies], when present, declares installed runtime dependencies.",
-          "code": "[build-system]\nrequires = [\"setuptools>=68\"]\nbuild-backend = \"setuptools.build_meta\"\n\n[project]\nname = \"itverse-sample-report\"\nversion = \"0.1.0\"\ndescription = \"Summarize a built-in measurement fixture\"\nrequires-python = \">=3.11\"\n\n[project.scripts]\nsample-report = \"sample_report.cli:main\"\n\n[tool.setuptools.packages.find]\nwhere = [\"src\"]"
+          "text": "Start with python3 -m venv .venv on Unix or py -m venv .venv on Windows, and use that environment's Python to exercise pip. A virtual environment isolates installed packages by default but does not record which versions you installed. Keep release metadata, supported Python, direct application dependencies, and a resolved development or deployment environment in their appropriate files. The build dependency requirement chooses a backend, while The dependencies array under [project], when present, declares installed runtime dependencies. Save this configuration as pyproject.toml at the source root.",
+          "code": "[build-system]\nrequires = [\"setuptools>=68\"]\nbuild-backend = \"setuptools.build_meta\"\n\n[project]\nname = \"itverse-sample-report\"\nversion = \"0.1.0\"\ndescription = \"Summarize a built-in measurement fixture\"\nrequires-python = \">=3.11\"\n\n[project.scripts]\nsample-report = \"sample_report.cli:main\"\n\n[tool.setuptools.packages.find]\nwhere = [\"src\"]",
+          "filename": "pyproject.toml"
+        },
+        {
+          "title": "Download core.py",
+          "text": "Save as src/sample_report/core.py. Create an empty __init__.py in the same package directory. The total helper can be called without starting the command.",
+          "filename": "core.py",
+          "code": "def total(values):\n    return sum(values)"
+        },
+        {
+          "title": "Download cli.py",
+          "text": "Save as src/sample_report/cli.py. The installed entry point calls main. It imports the helper without printing until main is called.",
+          "filename": "cli.py",
+          "code": "from .core import total\n\n\ndef main():\n    print(f\"total={total([4, 7])}\")\n    return 0"
         },
         {
           "title": "Build both artifacts and prove installation",

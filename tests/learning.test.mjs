@@ -142,6 +142,16 @@ test('learner can study, save progress, take a quiz and manage their account', a
   assert.equal(commandSearch.status, 200);
   assert.match(commandSearch.body, /show ip ospf neighbor/);
   assert.match(commandSearch.body, /\/protocols\/ospfv2#configuration/);
+  const workerProject = await learner.get('/practice/go-developer-ordered-worker-report');
+  assert.equal(workerProject.status, 200);
+  assert.match(workerProject.body, /Test cases \(6\)/);
+  assert.match(workerProject.body, /malformed reading after valid reading/);
+  assert.match(workerProject.body, /invalid reading 2/);
+  assert.match(workerProject.body, /Exit status/);
+  const filterProject = await learner.get('/practice/javascript-developer-stage4-incident-filter');
+  assert.match(filterProject.body, /Browser checks \(9\)/);
+  const packaging = await learner.get('/lessons/python-package-build-release');
+  assert.match(packaging.body, /data-filename="pyproject\.toml"/);
   const project = await learner.get('/practice/c-developer/download');
   assert.equal(project.headers.get('content-disposition'), 'attachment; filename="measure.c"');
   assert.match(project.body, /parse_measurement/);
