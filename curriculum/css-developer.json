@@ -88,6 +88,233 @@
       "timing": {
         "study": 8,
         "practice": 11
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Allocate the box width",
+          "prompt": "Predict how adding horizontal padding under content-box affects the measured outer width.",
+          "solution": "The declared width is the content region. Add both paddings and both borders to get the outer border box."
+        },
+        {
+          "level": "intermediate",
+          "title": "Diagnose an identical declaration",
+          "prompt": "Two cards have the same width declaration but unequal outer width. Which two computed properties identify the difference?",
+          "solution": "Inspect box-sizing and the applied padding and border widths. Confirm with getBoundingClientRect or the layout inspector."
+        },
+        {
+          "level": "advanced",
+          "title": "Design a narrow case",
+          "prompt": "Change a sample card to a narrower containing block. At which stage should the used width stop following its preferred value?",
+          "solution": "Look for a maximum proportional to the available space or the containing block constraint. Compare the measured box before and after changing its parent, then check overflow."
+        },
+        {
+          "level": "interview",
+          "title": "Explain a cascade bug",
+          "prompt": "How do you separate selection from sizing when a card suddenly overflows?",
+          "solution": "First inspect the winning value and its origin. Then measure the resulting content and border boxes and check the parent input width. These are distinct decisions."
+        }
+      ],
+      "level": "beginner",
+      "prerequisites": [],
+      "objectives": [
+        "Use a selector to identify the chosen declaration.",
+        "Calculate the content and border-box widths.",
+        "Measure narrow results and identify the cause of overflow."
+      ],
+      "revisionNotes": "Added learning goals, prerequisites and worked challenges.",
+      "flow": {
+        "title": "Observe one decision at a time",
+        "steps": [
+          {
+            "label": "Predict",
+            "detail": "Use a selector to identify the chosen declaration."
+          },
+          {
+            "label": "Inspect",
+            "detail": "Calculate the content and border-box widths."
+          },
+          {
+            "label": "Verify",
+            "detail": "Measure narrow results and identify the cause of overflow."
+          }
+        ]
+      }
+    },
+    {
+      "id": "css-selector-cascade-contracts",
+      "revision": 1,
+      "title": "Control selectors, state and specificity",
+      "summary": "Resolve the cascade from origin and layer before selector weight, and style real form state with inspectable checks.",
+      "level": "intermediate",
+      "skill": "CSS rendering and behavior",
+      "prerequisites": [
+        "css-cascade-box"
+      ],
+      "objectives": [
+        "Determine the layer and specificity that decide a conflict.",
+        "Compare :where(), :is() and :has() using a live form.",
+        "Preserve native control semantics while styling valid and invalid states."
+      ],
+      "minutes": 29,
+      "timing": {
+        "study": 13,
+        "practice": 16
+      },
+      "revisionNotes": "Original chapter with verified browser behavior.",
+      "body": [
+        {
+          "title": "Find the priority decision before adding another selector",
+          "text": "The browser first determines whether a rule matches at this state and media condition. It orders candidate\ndeclarations by the cascade, including origin, importance and layers. It uses selector specificity when\nthose earlier decisions leave candidates in the same priority group. Source order breaks ties after the\nrelevant priority decisions. A larger selector cannot move a normal declaration into a higher-priority\nnamed layer. A normal declaration outside all named author layers has priority over their normal declarations.\nImportant declarations have their own origin and layer ordering, so avoid adding !important as a fix\nwithout identifying the winning declaration first.\n\nSelectors Level 4 gives you distinct controls over matching and weight. :where(.notice, #current) matches\neither option and contributes no specificity. :is(.notice, #current) matches the same alternatives, but\nits specificity is the highest of the listed selectors. That can be an ID even in a case where the class\nis the alternative that matched. :has(input:invalid) matches an outer element according to a descendant\nstate. It takes one of the relative selectors’ highest specificities. This lets a form style its label group\nin response to the browser’s own input validity state."
+        },
+        {
+          "title": "Verify layered styles and a validity change",
+          "text": "Save this file and open it in a browser. An ID rule in base sets the heading color to maroon. A :where rule\nin the later controls layer sets it to blue at lower specificity but higher layer priority. The border\nstarts maroon because the required email input is invalid. Fill a valid address and check the border becomes\ngreen. The untouched hint remains available as a description in either state. Use DevTools to compare the\ncomputed color and the winning layer rather than guessing from the number of selectors.",
+          "filename": "state_selectors.html",
+          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Check a contact address</title>\n<style>\n  @layer base, controls;\n  @layer base {\n    #contact-title { color: #802040; }\n    .field { border: 3px solid #226844; padding: .75rem; }\n  }\n  @layer controls {\n    :where(.notice) { color: #164080; }\n    .field:has(input:invalid) { border-color: #802040; }\n    :is(input, button):focus-visible {\n      outline: 3px solid #164080;\n      outline-offset: 3px;\n    }\n  }\n</style>\n<main>\n  <h1 id=\"contact-title\" class=\"notice\">Check a contact address</h1>\n  <form class=\"field\" aria-label=\"Contact address\">\n    <label for=\"address\">Email address</label>\n    <input id=\"address\" type=\"email\" required aria-describedby=\"hint\">\n    <p id=\"hint\">Enter an address that can receive a reply.</p>\n  </form>\n</main>\n</html>"
+        },
+        {
+          "title": "Use pseudo-elements without replacing control text",
+          "text": "A pseudo-class selects a state on an element. A pseudo-element such as ::before creates a generated box\nassociated with an element. Use it for decorative details, while required labels, hints and state text\nshould exist in the document and remain available with CSS off. A color border can reinforce feedback.\nThe input semantics and text let a learner understand the expected value without depending on color alone.\nState styling should not override an accessible focus ring. Verify the Tab order, visible focus and rule\nunder both empty and valid input as separate observations."
+        },
+        {
+          "title": "Debug a specificity dispute in order",
+          "text": "Temporarily move the blue heading rule into base after the ID rule. The ID now wins because you removed the\nlayer advantage. Restore the setup, then add an unlayered normal blue or orange rule to see what it changes.\nKeep the smallest selector that matches the public component contract. In one-off fixes, inspect selector\nlists for accidental ID weight and locate whether stylesheet order or layer order is the decisive part.\nCSS nesting can inherit the maximum specificity of selectors in a parent list, so review nesting with\nthe same discipline you apply to :is()."
+        }
+      ],
+      "exercise": "Predict the heading color and both border states. Run the browser fixture and change only the color rule’s layer. Compare its Computed panel before and after. Use Tab to confirm visible focus before filling a valid address.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Predict the heading rule",
+          "prompt": "Which heading color wins on page load?",
+          "solution": "The normal controls layer wins with rgb(22, 64, 128). Its lower specificity only matters when declarations share the same layer priority."
+        },
+        {
+          "level": "intermediate",
+          "title": "Diagnose a same-layer regression",
+          "prompt": "Move the heading rule into base without changing selectors. What changes?",
+          "solution": "The #contact-title declaration wins inside base because an ID has more specificity than :where(.notice). Restore the layer to fix the test."
+        },
+        {
+          "level": "advanced",
+          "title": "Test a wider selector list",
+          "prompt": "Add a second field with separate required input and verify one invalid input only colors its own group.",
+          "solution": "Duplicate the group with unique IDs and scope .field:has(input:invalid) to the group. Fill one input and assert its border changes while its sibling remains maroon."
+        },
+        {
+          "level": "interview",
+          "title": "Review public component selectors",
+          "prompt": "What kind of selector would make future themes easier to override?",
+          "solution": "Organize rule intent using named layers and use a small class or :where wrapper for base styling. Keep accessibility states explicit and test with input and keyboard events."
+        }
+      ],
+      "questions": [
+        {
+          "id": "css-selector-cascade-contracts-q1",
+          "difficulty": "beginner",
+          "prompt": "Which check decides the sample heading conflict first?",
+          "options": [
+            "Layer priority",
+            "Selector specificity",
+            "Text length",
+            "Viewport width"
+          ],
+          "answer": 0,
+          "explanation": "The declarations are normal author rules in different layers."
+        },
+        {
+          "id": "css-selector-cascade-contracts-q2",
+          "difficulty": "beginner",
+          "prompt": "What does :where(.notice) contribute to specificity?",
+          "options": [
+            "The weight of one class",
+            "One ID",
+            "Zero",
+            "The weight of one element"
+          ],
+          "answer": 2,
+          "explanation": ":where() deliberately has zero specificity."
+        },
+        {
+          "id": "css-selector-cascade-contracts-q3",
+          "difficulty": "advanced",
+          "prompt": "What determines :is(.notice, #current) specificity?",
+          "options": [
+            "The first argument only",
+            "The most specific selector in its argument list",
+            "The actual matched selector only",
+            "Source order alone"
+          ],
+          "answer": 1,
+          "explanation": ":is() uses its strongest selector argument."
+        },
+        {
+          "id": "css-selector-cascade-contracts-q4",
+          "difficulty": "advanced",
+          "prompt": "Which change makes the sample input valid?",
+          "options": [
+            "Change its color",
+            "Move its label",
+            "Fill it with reader@example.test",
+            "Change the parent display to flex"
+          ],
+          "answer": 2,
+          "explanation": "A correctly formed address satisfies the required email control."
+        },
+        {
+          "id": "css-selector-cascade-contracts-q5",
+          "difficulty": "interview",
+          "prompt": "What should you inspect before adding !important?",
+          "options": [
+            "The actual winning origin, layer and selector",
+            "The browser history length",
+            "The number of text characters",
+            "The aspect ratio of the page"
+          ],
+          "answer": 0,
+          "explanation": "Find the priority decision that made the declaration win."
+        },
+        {
+          "id": "css-selector-cascade-contracts-q6",
+          "difficulty": "interview",
+          "prompt": "Where should a required form hint live?",
+          "options": [
+            "Only in ::before",
+            "In an actual element connected to the input",
+            "In the background-image URL",
+            "In an animation keyframe name"
+          ],
+          "answer": 1,
+          "explanation": "Real text remains available without depending on generated visual content."
+        }
+      ],
+      "references": [
+        {
+          "title": "W3C Selectors Level 4 · Functional pseudo-classes and specificity",
+          "url": "https://www.w3.org/TR/selectors-4/"
+        },
+        {
+          "title": "W3C CSS Cascading and Inheritance Level 5 · Cascade sorting order",
+          "url": "https://www.w3.org/TR/css-cascade-5/"
+        }
+      ],
+      "flow": {
+        "title": "Check the layout and the observable result",
+        "steps": [
+          {
+            "label": "Predict",
+            "detail": "Determine the layer and specificity that decide a conflict."
+          },
+          {
+            "label": "Observe",
+            "detail": "Compare :where(), :is() and :has() using a live form."
+          },
+          {
+            "label": "Transfer",
+            "detail": "Preserve native control semantics while styling valid and invalid states."
+          }
+        ]
       }
     },
     {
@@ -172,7 +399,629 @@
       "timing": {
         "study": 8,
         "practice": 11
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Pick a layout system",
+          "prompt": "Which layout is a natural starting point for aligning a single action row?",
+          "solution": "Use flex when distributing items in one primary dimension. Grid is useful when row and column alignment is a shared requirement."
+        },
+        {
+          "level": "intermediate",
+          "title": "Find the wrap threshold",
+          "prompt": "Why can a wider media-query match still fail to give a panel two wide tracks?",
+          "solution": "The grid uses its containing box’s width and deducts gaps. Parent padding or other constraints can leave less than the track minimums require. Observe that box rather than assuming viewport width."
+        },
+        {
+          "level": "advanced",
+          "title": "Check focus after changing tracks",
+          "prompt": "Switch from two columns to one and tab through both links. Which ordering should your test preserve?",
+          "solution": "The source order and focus order should remain coherent with the displayed reading order. Track placement alone does not change the normal tab sequence."
+        },
+        {
+          "level": "interview",
+          "title": "Inspect the source of layout overflow",
+          "prompt": "Which additional evidence is needed beyond a screenshot of overflowing content?",
+          "solution": "Observe parent width, resolved tracks, item minimum size, and the child’s own scrollWidth. Change one sizing condition at a time so the measured result identifies the cause."
+        }
+      ],
+      "level": "beginner",
+      "prerequisites": [
+        "css-cascade-box"
+      ],
+      "objectives": [
+        "Choose flex or grid based on alignment constraints.",
+        "Measure the track threshold using the container and gap sizes.",
+        "Check focus order when the visible layout changes."
+      ],
+      "revisionNotes": "Added learning goals, prerequisites and worked challenges.",
+      "flow": {
+        "title": "Observe one decision at a time",
+        "steps": [
+          {
+            "label": "Predict",
+            "detail": "Choose flex or grid based on alignment constraints."
+          },
+          {
+            "label": "Inspect",
+            "detail": "Measure the track threshold using the container and gap sizes."
+          },
+          {
+            "label": "Verify",
+            "detail": "Check focus order when the visible layout changes."
+          }
+        ]
       }
+    },
+    {
+      "id": "css-flex-grid-sizing-trace",
+      "revision": 1,
+      "title": "Calculate box sizes in Flexbox and Grid",
+      "summary": "Measure width allocation from the box model, flex basis, gaps and grid fractions with two standalone browser fixtures.",
+      "minutes": 23,
+      "skill": "CSS layout sizing",
+      "level": "intermediate",
+      "prerequisites": [
+        "css-flex-grid"
+      ],
+      "objectives": [
+        "Compute border-box and content-box dimensions.",
+        "Trace free space for a simple flex row and grid.",
+        "Use computed styles and geometry to diagnose an overflowing item."
+      ],
+      "body": [
+        {
+          "title": "A box contains several regions",
+          "text": "The content box holds an element’s content. Padding sits inside the border, while margin lies outside the border. With the default content-box sizing, a specified width describes the content area and padding and borders add to the outer size. With border-box the specified width includes padding and border, subject to minimum size constraints. The example explicitly sets box-sizing so its calculation is clear."
+        },
+        {
+          "title": "Measure an equal flex split",
+          "text": "Save this complete file as flex-sizing.html and open it. The row has a 320px content width. One 20px gap leaves 300px for two flex items with equal flex-grow factors and a zero basis. Each item receives 150px of outer border-box width. With 10px padding and a 5px border on both sides, its content area is 120px. In DevTools inspect the rendered boxes and verify those numbers.",
+          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Flex sizing</title><style>\n* { box-sizing: border-box; }\nbody { margin: 0; }\n.row { display: flex; width: 320px; gap: 20px; }\n.row > article { flex: 1 1 0; min-width: 0; padding: 10px; border: 5px solid; overflow-wrap: anywhere; }\n</style></head><body><main class=\"row\">\n<article><h1>Service</h1><p>edge-01234567890123456789</p></article>\n<article><h2>Checks</h2><p>ready</p></article>\n</main></body></html>",
+          "filename": "flex-sizing.html"
+        },
+        {
+          "title": "Read each relevant declaration",
+          "text": "display:flex makes the row a flex container. gap:20px reserves space between its children. flex:1 1 0 supplies a grow factor, shrink factor and zero length basis. min-width:0 permits this simple item to shrink below the automatic minimum size. overflow-wrap:anywhere allows a long token to break when it would otherwise overflow. These assumptions matter: padding, intrinsic contributions, min/max limits and flex factors can change results."
+        },
+        {
+          "title": "Track a different fractional split in Grid",
+          "text": "Save this second standalone file as grid-sizing.html. With a 320px grid and a 20px gap, 300px remains. The two flexible tracks receive one and two fractions, so the simple resolved sizes are 100px and 200px. minmax(0, 1fr) and minmax(0, 2fr) allow the tracks to shrink below their automatic content minimums in this example. Inspect computed grid-template-columns and each paragraph’s width.",
+          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Grid sizing</title>\n<style>* { box-sizing: border-box; } body { margin: 0; }\n.grid { width: 320px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 20px; }\n.grid > p { margin: 0; min-width: 0; overflow-wrap: anywhere; }</style></head>\n<body><main class=\"grid\"><p>one</p><p>edge-01234567890123456789</p></main></body></html>",
+          "filename": "grid-sizing.html"
+        },
+        {
+          "title": "Intrinsic size and automatic minimums",
+          "text": "A long unbreakable word contributes a minimum content size. A flex or grid item can preserve that size and extend beyond a narrow container. min-width:0 permits shrinking in a horizontal context, but it does not create wrapping by itself. overflow-wrap, hyphenation and truncation have different content tradeoffs. Prefer preserving the full information when a long identifier must be read or copied."
+        },
+        {
+          "title": "Do not extrapolate from a single diagram",
+          "text": "A real flex algorithm distributes free space with min/max clamping and may repeat resolution when items hit constraints. Grid uses track sizing rules and can grow implicit tracks. Percentages and replaced elements can introduce additional constraints. Use the diagram for the stated zero-basis equal-item case and inspect computed geometry when inputs change."
+        },
+        {
+          "title": "Debug by changing one constraint",
+          "text": "At a narrow viewport, use the layout overlay to check the actual container width and gaps. Inspect computed min-width, white-space, overflow-wrap, and box-sizing on the overflowing child. Test with a longer value and keyboard focus at 200% zoom. If a container is inside a horizontal writing mode, logical min-inline-size can express the same intent across writing directions."
+        },
+        {
+          "title": "Recompute sizes after changing the fixed deductions",
+          "text": "In the flex fixture, each item starts with equal flex criteria and fits within the available width after subtracting the gap. The content area is smaller than its border box by padding and border. In the 1fr/2fr grid example, first subtract fixed gaps, then use one third and two thirds of the remaining width for the two tracks. A long token can change an intrinsic minimum in real layouts, so test it as a separate case to learn when the idealized arithmetic applies."
+        }
+      ],
+      "exercise": "1. Measure the initial flex and grid fixtures. Change flex to 400px with a 40px gap and compute 180px per flex border box before measuring its two sides.\n\n2. Keep the original 320px grid width and change its gap to 40px. Expect track sizes near 93.33px and 186.67px. Check for device-independent subpixel rounding and restore the gap.\n\nOptional extension after the timed practice\n\nChange the flex row to 400px and its gap to 40px. Predict each outer border box and content width before measuring. In the grid example change the gap to 40px and predict the two track sizes. Add a long identifier and verify it wraps without requiring horizontal scrolling.",
+      "references": [
+        {
+          "title": "CSS Flexible Box Layout · Resolving flexible lengths",
+          "url": "https://www.w3.org/TR/css-flexbox-1/#resolve-flexible-lengths",
+          "organization": "W3C",
+          "accessed": "2026-12-26",
+          "authority": "Primary platform documentation or specification for the concept taught."
+        },
+        {
+          "title": "CSS Grid · Flexible lengths",
+          "url": "https://www.w3.org/TR/css-grid-1/#fr-unit",
+          "organization": "W3C",
+          "accessed": "2026-12-26",
+          "authority": "Primary platform documentation or specification for the concept taught."
+        },
+        {
+          "title": "MDN · Box model",
+          "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics/Box_model",
+          "organization": "MDN",
+          "accessed": "2026-12-26",
+          "authority": "Primary platform documentation or specification for the concept taught."
+        }
+      ],
+      "questions": [
+        {
+          "id": "check-1",
+          "difficulty": "beginner",
+          "prompt": "What is included in a border-box width?",
+          "options": [
+            "Content, padding and borders",
+            "Only the margin",
+            "Only content",
+            "The next sibling’s width"
+          ],
+          "answer": 0,
+          "explanation": "border-box includes padding and border in the specified box width."
+        },
+        {
+          "id": "check-2",
+          "difficulty": "beginner",
+          "prompt": "How much width remains for two items in a 320px row with a 20px gap?",
+          "options": [
+            "300px",
+            "320px",
+            "280px",
+            "340px"
+          ],
+          "answer": 0,
+          "explanation": "Subtract the single 20px gap from 320px."
+        },
+        {
+          "id": "check-3",
+          "difficulty": "advanced",
+          "prompt": "What can min-width:0 help a flex item do?",
+          "options": [
+            "Shrink below its automatic minimum",
+            "Delete its padding",
+            "Guarantee all text wraps",
+            "Turn the item into a grid"
+          ],
+          "answer": 0,
+          "explanation": "A zero minimum permits shrinking; wrapping needs an appropriate text rule."
+        },
+        {
+          "id": "check-4",
+          "difficulty": "advanced",
+          "prompt": "What tracks result from 300px free space split 1fr and 2fr in the example?",
+          "options": [
+            "100px and 200px",
+            "150px and 150px",
+            "200px and 100px",
+            "320px and 640px"
+          ],
+          "answer": 0,
+          "explanation": "Three equal fractions of 300px produce 100px and 200px."
+        },
+        {
+          "id": "check-5",
+          "difficulty": "interview",
+          "prompt": "A long identifier overflows a narrow grid cell. What should you inspect?",
+          "options": [
+            "Track minimums and text wrapping rules",
+            "Only the page title",
+            "Only a remote database",
+            "Whether the element is a button"
+          ],
+          "answer": 0,
+          "explanation": "Intrinsic minimum size and wrap opportunities influence overflow."
+        },
+        {
+          "id": "check-6",
+          "difficulty": "interview",
+          "prompt": "Why can an actual flex result differ from the simple example?",
+          "options": [
+            "Minimums, bases, content and flex factors change the algorithm",
+            "CSS ignores available width",
+            "Every flex item always has the same width",
+            "Flexbox never considers content"
+          ],
+          "answer": 0,
+          "explanation": "The simple calculation states its assumptions explicitly."
+        }
+      ],
+      "flow": {
+        "title": "Follow the working model",
+        "steps": [
+          {
+            "label": "Measure container",
+            "detail": "The row begins with 320px of width."
+          },
+          {
+            "label": "Reserve the gap",
+            "detail": "One 20px gap leaves 300px."
+          },
+          {
+            "label": "Distribute free space",
+            "detail": "Equal flex factors allocate 150px per border box."
+          },
+          {
+            "label": "Inspect the inner box",
+            "detail": "Padding and borders leave 120px for each content area."
+          }
+        ]
+      },
+      "revisionNotes": "First publication. The visual model identifies the specified runtime and simplifies implementation details for learning.",
+      "timing": {
+        "study": 10,
+        "practice": 13
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Deduct the gap before allocating",
+          "prompt": "A 100-pixel content box uses two flex items and a 20-pixel gap. What space remains for sizing items?",
+          "solution": "Eighty pixels remain before item-specific constraints. Equal flexible items with compatible bases can receive 40 pixels each."
+        },
+        {
+          "level": "intermediate",
+          "title": "Handle a minimum that resists shrinking",
+          "prompt": "Why might a long unbroken label keep a track or item larger than expected?",
+          "solution": "Implicit minimum sizes can reflect intrinsic content. Test whether allowing a lower track/item minimum and enabling appropriate wrapping resolves the problem."
+        },
+        {
+          "level": "advanced",
+          "title": "Recalculate a fractional split",
+          "prompt": "With 300 pixels available after fixed deductions and tracks 1fr and 2fr, predict the split.",
+          "solution": "Divide by three shares. The two tracks receive 100 and 200 pixels when no content minimum changes those results. Verify with the layout overlay."
+        },
+        {
+          "level": "interview",
+          "title": "Review a visual simplification",
+          "prompt": "What assumptions should an educational diagram state about flex or grid sizing?",
+          "solution": "Identify content width, gaps, bases and item minimums. Treat a diagram as a worked example with stated conditions, rather than a promise about every arrangement."
+        }
+      ]
+    },
+    {
+      "id": "css-positioning-stacking-contexts",
+      "revision": 1,
+      "title": "Positioning, containing blocks, and stacking",
+      "summary": "Trace offsets and compare nested stacking contexts.",
+      "minutes": 27,
+      "skill": "Positioning, containing blocks, and stacking",
+      "level": "intermediate",
+      "prerequisites": [
+        "css-cascade-box"
+      ],
+      "objectives": [
+        "Identify the containing block",
+        "Explain the overlay comparison",
+        "Inspect and repair positioning"
+      ],
+      "flow": {
+        "title": "Positioning, containing blocks, and stacking workflow",
+        "steps": [
+          {
+            "label": "Place",
+            "detail": "A positioned panel establishes the badge containing block."
+          },
+          {
+            "label": "Group",
+            "detail": "Each z-indexed panel forms its own stacking context."
+          },
+          {
+            "label": "Compare",
+            "detail": "The panel at z-index 2 paints above the panel at z-index 1."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Identify the containing block",
+          "text": "Normal-flow content takes its place in document layout. Relative positioning preserves that space while permitting offsets. Absolute positioning removes a box from normal flow and normally uses the nearest positioned ancestor’s padding box as its containing block. In this example both panels are absolute against the relative stage; each badge is absolute against its own panel. Other properties such as transform can also establish containing blocks, so inspect actual computed styles."
+        },
+        {
+          "title": "Run positioning.html",
+          "text": "Save the complete document as positioning.html and open it in Chromium. Inspect computed styles and exercise its controls with a keyboard.",
+          "filename": "positioning.html",
+          "code": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Stacking comparison</title><style>.stage{position:relative;width:280px;height:170px}.panel{position:absolute;width:180px;height:120px;padding:8px;box-sizing:border-box}.low{top:10px;left:10px;z-index:1;background:#bfdbfe}.high{top:40px;left:80px;z-index:2;background:#fde68a}.badge{position:absolute;right:5px;top:5px;z-index:999;background:white}</style></head><body><main><h1>Stacking comparison</h1><p>Blue panel is below yellow even though its badge has a larger z-index.</p><div class=\"stage\"><section class=\"panel low\"><h2>Blue panel</h2><span class=\"badge\">999</span></section><section class=\"panel high\"><h2>Yellow panel</h2><span class=\"badge\">1</span></section></div><p>Each badge is positioned against its own panel.</p></main></body></html>"
+        },
+        {
+          "title": "Explain the overlay comparison",
+          "text": "Each panel has position absolute and a non-auto z-index, making a stacking context. The blue panel and all its children are compared as a unit at level 1; the yellow panel is at level 2. Therefore even a blue child with z-index 999 cannot escape its parent context and paint above the yellow panel. In the yellow context the badge also has 999, and its label is merely a visual label, not a computed style value."
+        },
+        {
+          "title": "Inspect and repair positioning",
+          "text": "Use the browser’s layout and computed-style tools to verify stage position, each panel’s z-index, and badge offsets. Remove position:relative from the stage in a copy and compare the panel positions; restore it afterward. z-index is not a universal priority number, and clipping by overflow is a separate issue. Keep important content readable when it overlaps or at zoom."
+        }
+      ],
+      "exercise": "Run the example, inspect the specified computed values, and complete the four worked challenges. Compare the browser result with your prediction.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Locate an anchor",
+          "prompt": "Identify the containing block of the blue badge.",
+          "solution": "Its positioned blue panel establishes the containing block."
+        },
+        {
+          "level": "intermediate",
+          "title": "Move the badge",
+          "prompt": "Place the blue badge 12px from the panel’s right edge.",
+          "solution": "Set .low .badge { right: 12px; }; its top offset remains unchanged."
+        },
+        {
+          "level": "advanced",
+          "title": "Change panel order",
+          "prompt": "Make the blue panel paint above yellow while preserving the child contexts.",
+          "solution": "Set .low { z-index: 3; }; compare the sibling panel contexts, not only badge values."
+        },
+        {
+          "level": "interview",
+          "title": "Explain an overlay bug",
+          "prompt": "A tooltip has z-index:9999 but is behind a neighboring panel. Explain a likely cause.",
+          "solution": "Its ancestor may form a lower stacking context; inspect and adjust context placement or use an appropriate overlay pattern, then test clipping and focus."
+        }
+      ],
+      "questions": [
+        {
+          "id": "css-positioning-stacking-contexts-q1",
+          "difficulty": "beginner",
+          "prompt": "What happens to an absolutely positioned box in normal flow?",
+          "options": [
+            "It is taken out of normal flow",
+            "It becomes a table",
+            "It always remains fixed to the viewport",
+            "It becomes a stacking context only at opacity zero"
+          ],
+          "answer": 0,
+          "explanation": "Absolute positioning removes the box from normal flow."
+        },
+        {
+          "id": "css-positioning-stacking-contexts-q2",
+          "difficulty": "beginner",
+          "prompt": "Which ancestor positions the badges here?",
+          "options": [
+            "Their positioned panel",
+            "The document title",
+            "The next paragraph",
+            "The browser toolbar"
+          ],
+          "answer": 0,
+          "explanation": "Each badge uses its nearest positioned ancestor, its panel."
+        },
+        {
+          "id": "css-positioning-stacking-contexts-q3",
+          "difficulty": "advanced",
+          "prompt": "Why is the blue badge below the yellow panel?",
+          "options": [
+            "Its parent stacking context is below the yellow panel",
+            "999 is less than 2",
+            "Badges cannot overlap",
+            "The yellow panel comes before blue"
+          ],
+          "answer": 0,
+          "explanation": "The parent contexts are compared as whole units."
+        },
+        {
+          "id": "css-positioning-stacking-contexts-q4",
+          "difficulty": "advanced",
+          "prompt": "What else can establish a containing block?",
+          "options": [
+            "Some transforms",
+            "Only a heading",
+            "A text label",
+            "A URL fragment"
+          ],
+          "answer": 0,
+          "explanation": "A transform can establish a containing block for positioned descendants."
+        },
+        {
+          "id": "css-positioning-stacking-contexts-q5",
+          "difficulty": "interview",
+          "prompt": "Does a large z-index escape an ancestor stacking context?",
+          "options": [
+            "No",
+            "Always",
+            "Only for badges",
+            "Only if the element is blue"
+          ],
+          "answer": 0,
+          "explanation": "Descendants remain within their ancestor stacking context."
+        },
+        {
+          "id": "css-positioning-stacking-contexts-q6",
+          "difficulty": "interview",
+          "prompt": "Does changing z-index fix all clipping?",
+          "options": [
+            "No, overflow clipping is a separate constraint",
+            "Yes, always",
+            "Only in flexbox",
+            "Only with an h1"
+          ],
+          "answer": 0,
+          "explanation": "Stacking order and clipping are different mechanisms."
+        }
+      ],
+      "references": [
+        {
+          "title": "MDN containing blocks",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Display/Containing_block"
+        },
+        {
+          "title": "MDN stacking contexts",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Positioned_layout/Stacking_context"
+        }
+      ],
+      "timing": {
+        "study": 13,
+        "practice": 14
+      },
+      "relatedLessonIds": [
+        "html-document-structure"
+      ],
+      "revisionNotes": "First publication with a complete browser document, observed layout behavior and worked exercises."
+    },
+    {
+      "id": "css-grid-implicit-subgrid",
+      "revision": 1,
+      "title": "Implicit grid, named areas, and subgrid",
+      "summary": "Distinguish explicit and implicit tracks and align nested content with a fallback.",
+      "minutes": 27,
+      "skill": "Implicit grid, named areas, and subgrid",
+      "level": "intermediate",
+      "prerequisites": [
+        "css-cascade-box"
+      ],
+      "objectives": [
+        "Distinguish explicit and implicit tracks",
+        "Share tracks with a fallback",
+        "Gather deterministic evidence"
+      ],
+      "flow": {
+        "title": "Implicit grid, named areas, and subgrid workflow",
+        "steps": [
+          {
+            "label": "Declare",
+            "detail": "Named areas place the header and first card in explicit tracks."
+          },
+          {
+            "label": "Extend",
+            "detail": "An extra card creates an implicit row with a fixed size."
+          },
+          {
+            "label": "Align",
+            "detail": "Subgrid shares parent columns; a feature query retains a fallback."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Distinguish explicit and implicit tracks",
+          "text": "The board explicitly declares two 100px columns and rows of 40px and 60px. Named areas assign the header and first card to those rows. The third item has no available explicit row, so auto-placement creates an implicit row sized by grid-auto-rows:50px. Its grid-column spans both explicit columns. Explicit and implicit describe how the track was created, not whether it is visible."
+        },
+        {
+          "title": "Run grid-tracks.html",
+          "text": "Save the complete document as grid-tracks.html and open it in Chromium. Inspect computed styles and exercise its controls with a keyboard.",
+          "filename": "grid-tracks.html",
+          "code": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Grid tracks</title><style>.board{display:grid;grid-template-columns:100px 100px;grid-template-rows:40px 60px;grid-template-areas:\"header header\" \"first first\";grid-auto-rows:50px;gap:0;width:200px}.header{grid-area:header;background:#dbeafe}.first{grid-area:first;display:grid;grid-template-columns:100px 100px;background:#fef3c7}.extra{grid-column:1 / -1;background:#dcfce7}@supports (grid-template-columns:subgrid){.first{grid-template-columns:subgrid}}</style></head><body><main><h1>Grid tracks</h1><div class=\"board\"><div class=\"header\">Header</div><div class=\"first\"><span>Left</span><span>Right</span></div><div class=\"extra\">Implicit row</div></div><p>The fallback uses two 100px columns; supported subgrid shares the parent tracks.</p></main></body></html>"
+        },
+        {
+          "title": "Share tracks with a fallback",
+          "text": "The first card spans two parent columns and becomes a grid container. Its default two 100px columns are a working fallback. Within @supports, grid-template-columns:subgrid lets its child columns use the parent tracks instead of independently defining them. This example fixes widths to make comparison predictable; production layouts can use fluid tracks and must verify content at narrow widths."
+        },
+        {
+          "title": "Gather deterministic evidence",
+          "text": "Inspect the board’s grid overlay to see named areas and the implicit third row. The computed grid-template-rows resolves to 40px 60px 50px in Chromium after layout; the third item reports 50px height. Compare the left and right text placements. Disable the support rule and verify the fixed fallback still aligns here. A feature query tests syntax support, not every implementation detail."
+        }
+      ],
+      "exercise": "Run the example, inspect the specified computed values, and complete the four worked challenges. Compare the browser result with your prediction.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Name the region",
+          "prompt": "Place a header across both columns using the existing named area.",
+          "solution": "Use grid-area:header on the header item; the template repeats header across both cells."
+        },
+        {
+          "level": "intermediate",
+          "title": "Size an extra row",
+          "prompt": "Make automatically created rows 70px tall.",
+          "solution": "Change grid-auto-rows:50px to grid-auto-rows:70px and verify the extra item height."
+        },
+        {
+          "level": "advanced",
+          "title": "Check fallback",
+          "prompt": "Disable the subgrid rule and explain alignment in this fixture.",
+          "solution": "The nested grid retains two 100px fallback columns, matching the parent’s two 100px columns."
+        },
+        {
+          "level": "interview",
+          "title": "Choose production sizing",
+          "prompt": "The parent becomes fluid. Why might the fixed fallback stop aligning?",
+          "solution": "The fallback remains 100px per column while parent tracks may change; use a suitable responsive fallback and test at real widths."
+        }
+      ],
+      "questions": [
+        {
+          "id": "css-grid-implicit-subgrid-q1",
+          "difficulty": "beginner",
+          "prompt": "What creates an implicit grid row here?",
+          "options": [
+            "An auto-placed item needs another row",
+            "A named area disappears",
+            "A media query changes language",
+            "A paragraph creates a column"
+          ],
+          "answer": 0,
+          "explanation": "Auto-placement creates a row outside the explicit template."
+        },
+        {
+          "id": "css-grid-implicit-subgrid-q2",
+          "difficulty": "beginner",
+          "prompt": "What sizes the implicit row?",
+          "options": [
+            "grid-auto-rows",
+            "grid-template-areas alone",
+            "font-family",
+            "z-index"
+          ],
+          "answer": 0,
+          "explanation": "grid-auto-rows sets its track size."
+        },
+        {
+          "id": "css-grid-implicit-subgrid-q3",
+          "difficulty": "advanced",
+          "prompt": "What does a named grid area describe?",
+          "options": [
+            "A rectangular region of named cells",
+            "A network endpoint",
+            "A font file",
+            "A keyboard shortcut"
+          ],
+          "answer": 0,
+          "explanation": "Named areas assign grid items to declared regions."
+        },
+        {
+          "id": "css-grid-implicit-subgrid-q4",
+          "difficulty": "advanced",
+          "prompt": "What does subgrid do here?",
+          "options": [
+            "Shares the parent column tracks",
+            "Creates a new viewport",
+            "Disables all grid placement",
+            "Hides child content"
+          ],
+          "answer": 0,
+          "explanation": "The nested grid adopts the parent column tracks."
+        },
+        {
+          "id": "css-grid-implicit-subgrid-q5",
+          "difficulty": "interview",
+          "prompt": "Why retain the fallback declaration?",
+          "options": [
+            "Browsers without subgrid can still use two columns",
+            "It grants permissions",
+            "It runs the feature query",
+            "It guarantees all browsers have identical bugs"
+          ],
+          "answer": 0,
+          "explanation": "The ordinary grid declaration supplies a usable alternative."
+        },
+        {
+          "id": "css-grid-implicit-subgrid-q6",
+          "difficulty": "interview",
+          "prompt": "Does @supports prove every layout works?",
+          "options": [
+            "No; test the actual layout",
+            "Yes, it proves all rendering",
+            "Only on mobile",
+            "Only for implicit rows"
+          ],
+          "answer": 0,
+          "explanation": "Feature queries check support for a declaration, not every behavior."
+        }
+      ],
+      "references": [
+        {
+          "title": "MDN implicit and explicit grids",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Grid_layout/Basic_concepts"
+        },
+        {
+          "title": "MDN subgrid",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Grid_layout/Subgrid"
+        }
+      ],
+      "timing": {
+        "study": 13,
+        "practice": 14
+      },
+      "relatedLessonIds": [
+        "html-document-structure"
+      ],
+      "revisionNotes": "First publication with a complete browser document, observed layout behavior and worked exercises."
     },
     {
       "id": "css-responsive-focus",
@@ -184,7 +1033,7 @@
       "body": [
         {
           "title": "Use available width to choose the reading layout",
-          "text": "The complete example begins with a one-column grid. Giving the layout an inline size that leaves gutters keeps text away from the viewport edges. The max of 70rem limits the overall measure on wide screens. At 48rem of viewport width, the media query introduces a second column. Media queries evaluate the viewport; the grid still uses its own smaller available width after the gutters.\n\nHere minmax(0, 1fr) allows the main track to shrink within its available space, and minmax(12rem, 18rem) gives the aside lower and upper track bounds. long unbroken text may still overflow an item, so overflow-wrap: anywhere allows the content to wrap without clipping it."
+          "text": "The complete example begins with a one-column grid. Giving the layout an inline size that leaves gutters keeps text away from the viewport edges. The max of 70rem limits the overall measure on wide screens. At the media query threshold of 48rem, the layout introduces a second column. In a media query rem uses the initial font-size context. Changing the authored html font-size does not move that threshold. Media queries evaluate the viewport; the grid still uses its own smaller available width after the gutters.\n\nHere minmax(0, 1fr) allows the main track to shrink within its available space, and minmax(12rem, 18rem) gives the aside lower and upper track bounds. long unbroken text may still overflow an item, so overflow-wrap: anywhere allows the content to wrap without clipping it."
         },
         {
           "title": "Measure both layouts and traverse every link",
@@ -256,352 +1105,59 @@
       "timing": {
         "study": 8,
         "practice": 11
-      }
-    },
-    {
-      "id": "css-layered-responsive-cards",
-      "revision": 1,
-      "title": "Build responsive cards with a deliberate cascade",
-      "summary": "Combine cascade layers and fluid Grid tracks so component styles remain predictable across different viewport widths.",
-      "minutes": 24,
-      "skill": "CSS component architecture and Grid",
-      "level": "advanced",
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Calculate the narrow layout",
+          "prompt": "At 360 viewport pixels with 32 pixels of total gutter, what is the single-track width?",
+          "solution": "360 − 32 leaves 328 pixels for the track."
+        },
+        {
+          "level": "intermediate",
+          "title": "Use the page width correctly",
+          "prompt": "At 900 pixels, subtract the gutters, gap and 288-pixel sidebar. Which width belongs to the main track?",
+          "solution": "The content box is 868 pixels. Subtract 24 and 288 to get 556 pixels for the main track."
+        },
+        {
+          "level": "advanced",
+          "title": "Test a tighter reading area",
+          "prompt": "Add a long identifier and check the same page below its usual breakpoint. Does matching the rule prove the text fits?",
+          "solution": "No. Inspect the actual widths and long value wrapping. Test that the page scroll width stays within the viewport and the focus outline is visible."
+        },
+        {
+          "level": "interview",
+          "title": "Choose a shared reading order",
+          "prompt": "Why should the article be first in source if it is the primary task?",
+          "solution": "Keyboard and assistive navigation generally follow source order regardless of visual positioning. Keep source and visual priorities coherent at every breakpoint."
+        }
+      ],
+      "level": "beginner",
       "prerequisites": [
-        "css-cascade-box",
-        "css-flex-grid",
-        "css-responsive-focus"
+        "css-flex-grid"
       ],
       "objectives": [
-        "Order normal CSS layers before writing component rules.",
-        "Build a responsive Grid with a flexible minimum rather than hard-coded viewport columns.",
-        "Use computed styles and layout overlays to diagnose unintended overrides and overflow."
+        "Translate viewport and gutter sizes into a track measurement.",
+        "Check source and keyboard order on a wide and narrow layout.",
+        "Find and correct a particular clipping or wrapping failure."
       ],
-      "revisionNotes": "Initial release with executable examples and boundary exercises.",
+      "revisionNotes": "Added learning goals, prerequisites and worked challenges.",
       "flow": {
-        "title": "Order rules, then let the grid solve the available space",
+        "title": "Observe one decision at a time",
         "steps": [
           {
-            "label": "Order",
-            "detail": "Declare the layer sequence once so components and overrides have a known priority."
+            "label": "Predict",
+            "detail": "Translate viewport and gutter sizes into a track measurement."
           },
           {
-            "label": "Bound",
-            "detail": "A min expression prevents the track minimum from exceeding the grid width."
+            "label": "Inspect",
+            "detail": "Check source and keyboard order on a wide and narrow layout."
           },
           {
-            "label": "Fit",
-            "detail": "Auto-fit packs as many tracks as the container allows."
-          },
-          {
-            "label": "Explain",
-            "detail": "Check the winning style and Grid overlay when the layout differs from the plan."
+            "label": "Verify",
+            "detail": "Find and correct a particular clipping or wrapping failure."
           }
         ]
-      },
-      "body": [
-        {
-          "title": "Plan cascade order as part of component design",
-          "text": "A design system can place defaults, reusable components, and a small set of overrides into named layers. For normal declarations of the same origin, a later named layer takes priority over earlier layers before selector specificity inside them is compared. A layer ordering statement makes precedence explicit even when the stylesheet grows. Normal unlayered author declarations can override normal layered author declarations. This is useful during migration, and it also explains why a later library stylesheet might defeat a rule in an intended override layer. Important declarations follow different layer ordering, so avoid assuming the same priority rules apply to them.\n\nLayout uses available space rather than a device label. A fluid card grid can use repeat(auto-fit, minmax(min(100%, 16rem), 1fr)). The min chooses the smaller of 100 percent of the available grid width and a preferred card minimum. minmax permits that minimum to grow. Auto-fit places available columns and collapses empty ones. One fractional unit distributes spare space among those tracks. Gap participates in how many tracks fit. This component responds to its own width even inside a narrow sidebar on a wide viewport."
-        },
-        {
-          "title": "Build and inspect an adaptive service-status panel",
-          "text": "Save as layered-cards.html. The caution card uses the overrides layer for a visible status border alongside a text label. Shrink the viewport until only one column fits, then widen it and watch the cards distribute the space. The min expression lets a card fit even when the available space is narrower than the preferred 16rem. Inspect the caution border in the computed-style panel to see which declaration won.",
-          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Layered service cards</title>\n<style>\n  @layer defaults, components, overrides;\n  @layer defaults {\n    * { box-sizing: border-box; }\n    body {\n      margin: 1rem;\n      font: 1rem/1.5 system-ui, sans-serif;\n      color: #172334;\n      background: #f5f7fb;\n    }\n  }\n\n  @layer components {\n    .cards {\n      display: grid;\n      grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));\n      gap: 1rem;\n      max-inline-size: 62rem;\n    }\n    .card {\n      min-inline-size: 0;\n      overflow-wrap: anywhere;\n      padding: 1rem;\n      border: 3px solid #5e7597;\n      border-radius: 0.5rem;\n      background: white;\n    }\n    .card h2 { margin-block: 0 0.5rem; }\n  }\n\n  @layer overrides {\n    .caution { border-color: #a85006; }\n  }\n</style>\n<main>\n  <h1>Service status</h1>\n  <div class=\"cards\">\n    <article class=\"card\"><h2>Switch inventory</h2><p>Status: ready</p></article>\n    <article class=\"card caution\"><h2>Equipment sync</h2><p>Status: delayed</p></article>\n    <article class=\"card\"><h2>Incident log</h2><p>Status: ready</p></article>\n  </div>\n</main>\n</html>",
-          "filename": "layered-cards.html"
-        },
-        {
-          "title": "Make the winning declaration observable",
-          "text": "Save this complete second version as layered-cards-unlayered.html. The last style declaration is deliberately outside the named layers and changes the caution border to blue. Move that declaration into defaults for one run and observe the overrides layer take precedence again. Then return to the original fixture.",
-          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Layered service cards</title>\n<style>\n  @layer defaults, components, overrides;\n  @layer defaults {\n    * { box-sizing: border-box; }\n    body {\n      margin: 1rem;\n      font: 1rem/1.5 system-ui, sans-serif;\n      color: #172334;\n      background: #f5f7fb;\n    }\n  }\n\n  @layer components {\n    .cards {\n      display: grid;\n      grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));\n      gap: 1rem;\n      max-inline-size: 62rem;\n    }\n    .card {\n      min-inline-size: 0;\n      overflow-wrap: anywhere;\n      padding: 1rem;\n      border: 3px solid #5e7597;\n      border-radius: 0.5rem;\n      background: white;\n    }\n    .card h2 { margin-block: 0 0.5rem; }\n  }\n\n  @layer overrides {\n    .caution { border-color: #a85006; }\n  }\n  .caution { border-color: #2058aa; }\n</style>\n<main>\n  <h1>Service status</h1>\n  <div class=\"cards\">\n    <article class=\"card\"><h2>Switch inventory</h2><p>Status: ready</p></article>\n    <article class=\"card caution\"><h2>Equipment sync</h2><p>Status: delayed</p></article>\n    <article class=\"card\"><h2>Incident log</h2><p>Status: ready</p></article>\n  </div>\n</main>\n</html>",
-          "filename": "layered-cards-unlayered.html"
-        },
-        {
-          "title": "Find intrinsic sizing and overflow problems in a real layout",
-          "text": "Turn on the browser Grid overlay and count tracks as the component shrinks. Inspect a long unbroken equipment label. Grid items can overflow when their intrinsic minimum is wider than the chosen track. Give the item a min-inline-size of zero where it should be shrinkable and use overflow-wrap for content that can break across lines. Check important case pairs rather than one comfortable window. Test a wide desktop, narrow viewport, browser zoom, and long labels. A painted border or color is optional decoration; keep the textual status so the domain meaning survives high contrast settings and a monochrome printout."
-        },
-        {
-          "title": "Verify layer priority and a narrow grid independently",
-          "text": "The normal caution declaration uses the overrides layer. It wins the border color over the components declaration even though both selectors are simple class selectors. The standalone diagnostic adds a normal unlayered declaration. Observe its blue border, then move the rule into defaults to see the later overrides layer regain precedence. Keep this color experiment separate from changes to the grid geometry.\n\nAt 320 CSS pixels, body gutters leave 288px, enough for one 16rem track. The card’s text must still wrap when the device identifier is longer than its available measure. Verify computed track sizes and test a genuinely unbroken identifier before deciding the layout is safe."
-        }
-      ],
-      "exercise": "1. Open layered-cards.html at 320px and an 880px viewport. Measure the tracks and record the caution border color.\n\n2. Open the unlayered version and compare side by side. Move the last declaration into defaults, then inspect which color actually wins. Test a long identifier with the original panel restored.\n\nOptional extension after the timed practice\n\nOpen the fixture at a wide viewport, then at 320 CSS pixels, and record the visible column count. Replace Equipment sync with an unbroken 60-character device identifier and confirm the card can wrap it without horizontal page scrolling. Run the unlayered override diagnostic, inspect the winning layer, then restore the original status border.",
-      "references": [
-        {
-          "title": "CSS cascade layers",
-          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@layer",
-          "organization": "MDN Web Docs",
-          "accessed": "2026-12-26",
-          "authority": "Documents the ordering of named layers and the role of normal unlayered author rules."
-        },
-        {
-          "title": "grid-template-columns",
-          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/grid-template-columns",
-          "organization": "MDN Web Docs",
-          "accessed": "2026-12-26",
-          "authority": "Documents track sizing syntax including repeat, auto-fit, and minmax."
-        }
-      ],
-      "questions": [
-        {
-          "id": "css-layered-responsive-cards-q1",
-          "difficulty": "beginner",
-          "prompt": "What changes the number of visible card columns in the example?",
-          "options": [
-            "Available width of the Grid container",
-            "The number of JavaScript promises",
-            "The document language",
-            "The border width only"
-          ],
-          "answer": 0,
-          "explanation": "Auto-fit fits tracks to the available space."
-        },
-        {
-          "id": "css-layered-responsive-cards-q2",
-          "difficulty": "beginner",
-          "prompt": "Which part of the layout preserves the meaning of the orange caution border without color?",
-          "options": [
-            "The default border radius",
-            "The words Status: delayed",
-            "The event loop",
-            "The viewport unit"
-          ],
-          "answer": 1,
-          "explanation": "The text communicates the status independently of its visual styling."
-        },
-        {
-          "id": "css-layered-responsive-cards-q3",
-          "difficulty": "advanced",
-          "prompt": "Why use min(100%, 16rem) as the preferred track minimum?",
-          "options": [
-            "It lets the minimum fit an available width narrower than 16rem",
-            "It always creates 16 columns",
-            "It prevents all text from wrapping",
-            "It makes the Grid depend on a screen resolution list"
-          ],
-          "answer": 0,
-          "explanation": "A fixed 16rem minimum could exceed a very narrow container, while min caps it at the container width."
-        },
-        {
-          "id": "css-layered-responsive-cards-q4",
-          "difficulty": "advanced",
-          "prompt": "Which normal author declaration wins in the unlayered diagnostic?",
-          "options": [
-            "The normal unlayered caution rule",
-            "The defaults rule regardless of its property",
-            "Always the first source rule",
-            "Whichever value is a custom property only"
-          ],
-          "answer": 0,
-          "explanation": "Normal unlayered author declarations take priority over normal named-layer declarations."
-        },
-        {
-          "id": "css-layered-responsive-cards-q5",
-          "difficulty": "interview",
-          "prompt": "A narrow sidebar overflows only when a card contains a long identifier. What should be checked first?",
-          "options": [
-            "The document title",
-            "The external API response status only",
-            "Grid track minimums, intrinsic item sizing, and available wrapping opportunities",
-            "Whether all colors are written in hexadecimal"
-          ],
-          "answer": 2,
-          "explanation": "A very long value can make the item or track resist shrinking unless the layout permits it."
-        },
-        {
-          "id": "css-layered-responsive-cards-q6",
-          "difficulty": "interview",
-          "prompt": "An override suddenly stops working after integrating additional styles. Which diagnostic supplies concrete evidence?",
-          "options": [
-            "Add important immediately to all declarations",
-            "Inspect the computed value and winning declaration including its origin and layer",
-            "Drop the semantic status text",
-            "Assume source order alone decided the result"
-          ],
-          "answer": 1,
-          "explanation": "The browser’s computed style and matched rules identify which declaration actually wins."
-        }
-      ],
-      "timing": {
-        "study": 10,
-        "practice": 14
-      }
-    },
-    {
-      "id": "css-reduced-motion-states",
-      "revision": 1,
-      "title": "Design interaction states that work without motion",
-      "summary": "Use visible keyboard focus, a low-cost transition, and a reduced-motion override without hiding essential information.",
-      "minutes": 23,
-      "skill": "CSS interaction design and performance",
-      "level": "intermediate",
-      "prerequisites": [
-        "css-responsive-focus",
-        "css-cascade-box"
-      ],
-      "objectives": [
-        "Distinguish hover, focus-visible, and active feedback for native controls.",
-        "Select a specific transition property and turn nonessential movement off for reduced-motion users.",
-        "Verify the UI remains readable and operable in keyboard and reduced-motion modes."
-      ],
-      "revisionNotes": "Initial release with executable examples and boundary exercises.",
-      "flow": {
-        "title": "The same action works under two motion preferences",
-        "steps": [
-          {
-            "label": "Rest",
-            "detail": "The link label explains its destination before interaction."
-          },
-          {
-            "label": "Focus",
-            "detail": "Keyboard navigation shows a persistent outline using focus-visible."
-          },
-          {
-            "label": "Enhance",
-            "detail": "A small transform animation is optional for users who accept default motion."
-          },
-          {
-            "label": "Reduce",
-            "detail": "The media query removes movement while keeping labels and focus intact."
-          }
-        ]
-      },
-      "body": [
-        {
-          "title": "Define feedback without depending on animation",
-          "text": "A visible focus indicator marks the current control while keyboard navigation moves through the page. Hover alone cannot provide that feedback because it depends on a pointing device. Native links and buttons already implement keyboard behavior. Style their focus indicator separately from changes in position. An outline can remain visible whether movement is enabled or disabled. An active state describes press feedback, which is different from the persistent location of keyboard focus. Labels and visible state text should communicate what matters on their own.\n\nThe transition property chooses which changing values animate. Naming one property is more deliberate than transition: all, which could unexpectedly animate a newly introduced color or layout change. A small transform can shift a graphic representation without changing the dimensions of nearby layout boxes. Browsers often animate transform or opacity efficiently, but workload, effects, and compositing choices still depend on the page and browser. Keep nonessential effects short, verify their behavior, and honor a preference for reduced motion."
-        },
-        {
-          "title": "Build a usable link panel with an optional translation",
-          "text": "Save as motion-states.html. Press Tab until Open forwarding notes receives focus and check the outline. Activate it with Enter and look for the destination heading. In your operating system settings or browser developer tools, enable or emulate prefers-reduced-motion: reduce. Focus again and verify the outline remains while the translation does not occur. Some browsers decide when focus-visible matches based on input modality, so test with a keyboard instead of clicking the link before inspecting its style.",
-          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Motion preference demo</title>\n<style>\n  body {\n    margin: 1.25rem;\n    font: 1rem/1.5 system-ui, sans-serif;\n    background: #f5f7fb;\n    color: #172334;\n  }\n  .jump {\n    display: inline-block;\n    padding: 0.65rem 0.85rem;\n    border: 2px solid #1b4c85;\n    border-radius: 0.4rem;\n    color: #173e70;\n    background: #fff;\n    transition: transform 120ms ease-out;\n  }\n  .jump:is(:hover, :focus-visible) {\n    transform: translateY(-2px);\n  }\n  .jump:focus-visible {\n    outline: 3px solid #132b4d;\n    outline-offset: 3px;\n  }\n  .jump:active {\n    text-decoration-thickness: 0.2em;\n  }\n  @media (prefers-reduced-motion: reduce) {\n    .jump { transition: none; }\n    .jump:is(:hover, :focus-visible) { transform: none; }\n  }\n</style>\n<main>\n  <h1>Layer 2 reference</h1>\n  <a class=\"jump\" href=\"#notes\">Open forwarding notes</a>\n  <section id=\"notes\">\n    <h2>Forwarding notes</h2>\n    <p>Switches learn from source MAC addresses.</p>\n  </section>\n</main>\n</html>",
-          "filename": "motion-states.html"
-        },
-        {
-          "title": "Check scope and use a performance trace when it matters",
-          "text": "The reduced-motion rule comes last and uses the same selector as the animated transform rule. This keeps the override effective at the same specificity. Put movement into an optional enhancement so a failed animation or a user override does not block reading the content. Moving a box by animating its margins can force repeated layout calculations. If you compare two effects, record the interaction in the performance panel and examine layout or paint work instead of assuming every transform is always free. Respect the browser’s real rendering budget and do not add permanent will-change settings to many controls without evidence."
-        },
-        {
-          "title": "Verify more than a screenshot",
-          "text": "Check the link with a keyboard at rest, with focus, and during activation. Check reduced motion separately, including the computed transition and transform values. At a zoomed or narrow width, verify the focus outline is not clipped by a parent overflow rule and the link text wraps if necessary. Nav links should not jump away from the pointer while activating. If the action changes page content, the label and destination should remain usable even when every animation is disabled. Record the browser, motion preference, input method, and observed behavior when reporting a regression."
-        },
-        {
-          "title": "Keep feedback present when movement is removed",
-          "text": "The focused link has a 3px outline regardless of the motion preference. With normal motion enabled, a small transform can provide an additional change, and the transition uses transform. Under reduced motion, the media query turns off that transition and translation. The keyboard focus indicator is still present and Enter still follows the link. Test the components as three independent observations: movement styling, focus styling, and navigation.\n\nInspect the resolved transition duration rather than expecting a screenshot to capture motion. A transition can be active for only a fraction of a second. Choose the computed transform assertion for the reduced branch, where the expected value is none as soon as the link has focus."
-        }
-      ],
-      "exercise": "1. Tab to the link using ordinary motion settings. Inspect the computed transition and outline, then press Enter to reach the notes.\n\n2. Emulate reduced motion, reload, and Tab back to the link. Verify the outline stays 3px, the transition duration is 0s, and computed transform is none. Repeat the navigation check.\n\nOptional extension after the timed practice\n\nOpen motion-states.html and test Tab and Enter without a mouse. Toggle reduced motion and record the computed transform and transition with the link focused. Replace the small transform with a margin animation only in a local copy, inspect both in the performance panel, and restore the original. Add a second link and make sure its focus remains visible at a narrow viewport.",
-      "references": [
-        {
-          "title": "prefers-reduced-motion",
-          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion",
-          "organization": "MDN Web Docs",
-          "accessed": "2026-12-26",
-          "authority": "Defines the user preference and media-query behavior used by the override."
-        },
-        {
-          "title": "focus-visible selector",
-          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Selectors/:focus-visible",
-          "organization": "MDN Web Docs",
-          "accessed": "2026-12-26",
-          "authority": "Documents keyboard-related focus indicators and user-agent matching behavior."
-        },
-        {
-          "title": "High-performance CSS animations guide",
-          "url": "https://web.dev/articles/animations-guide",
-          "organization": "Google web.dev",
-          "accessed": "2026-12-26",
-          "authority": "Explains comparing layout, paint, and compositing work when profiling animated properties."
-        },
-        {
-          "title": "Media Queries Level 5 · prefers-reduced-motion",
-          "url": "https://www.w3.org/TR/mediaqueries-5/#prefers-reduced-motion",
-          "organization": "W3C CSS Working Group",
-          "authority": "Defines the user preference used in the reduced-motion fixture."
-        }
-      ],
-      "questions": [
-        {
-          "id": "css-reduced-motion-states-q1",
-          "difficulty": "beginner",
-          "prompt": "Which feedback should remain visible after reduced motion is enabled?",
-          "options": [
-            "The optional translation only",
-            "The keyboard focus outline",
-            "A hidden scrollbar",
-            "A network progress byte count"
-          ],
-          "answer": 1,
-          "explanation": "The outline identifies focus independently of animation."
-        },
-        {
-          "id": "css-reduced-motion-states-q2",
-          "difficulty": "beginner",
-          "prompt": "What does the link do when activated with Enter?",
-          "options": [
-            "Toggles operating system preferences",
-            "Hides the heading",
-            "Navigates to the Forwarding notes section",
-            "Removes all CSS"
-          ],
-          "answer": 2,
-          "explanation": "The anchor’s fragment URL points to the local section with that identifier."
-        },
-        {
-          "id": "css-reduced-motion-states-q3",
-          "difficulty": "advanced",
-          "prompt": "Why repeat the same pseudo-class selector in the reduced-motion block?",
-          "options": [
-            "To keep equal specificity so its later transform override wins",
-            "To make the anchor send a new HTTP method",
-            "Because media queries always lose regardless of specificity",
-            "To add accessibility roles"
-          ],
-          "answer": 0,
-          "explanation": "Equal specificity and later source order let the override replace the earlier declaration within the same precedence level."
-        },
-        {
-          "id": "css-reduced-motion-states-q4",
-          "difficulty": "advanced",
-          "prompt": "What is the practical benefit of transition: transform over transition: all here?",
-          "options": [
-            "It disables every possible visual state",
-            "It guarantees zero layout work in all browsers",
-            "Only the chosen property animates when state changes",
-            "It makes focus-visible match every hovered element"
-          ],
-          "answer": 2,
-          "explanation": "The transition is explicit, reducing unintended effects from later styles."
-        },
-        {
-          "id": "css-reduced-motion-states-q5",
-          "difficulty": "interview",
-          "prompt": "A team wants to know whether a margin animation is expensive. What evidence gives the most useful answer?",
-          "options": [
-            "The animation’s filename",
-            "A performance trace showing layout, paint, and rendering work during the actual interaction",
-            "The number of CSS variables alone",
-            "Whether the device has the browser toolbar hidden"
-          ],
-          "answer": 1,
-          "explanation": "Runtime tracing reveals what the browser computes for that page and device."
-        },
-        {
-          "id": "css-reduced-motion-states-q6",
-          "difficulty": "interview",
-          "prompt": "Removing animations also removes all indication of where keyboard focus is. What change best repairs the experience?",
-          "options": [
-            "Force motion for all users",
-            "Hide the focusable control",
-            "Add a static visible focus indicator and retain the optional motion as a separate enhancement",
-            "Only increase the transition time"
-          ],
-          "answer": 2,
-          "explanation": "Focus must remain visible independently of motion preferences."
-        }
-      ],
-      "timing": {
-        "study": 10,
-        "practice": 13
       }
     },
     {
@@ -782,6 +1338,1182 @@
       "timing": {
         "study": 10,
         "practice": 13
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Choose the text region",
+          "prompt": "Why constrain a long paragraph to a narrower reading measure on a large viewport?",
+          "solution": "A consistent line length makes lines easier to track. The page can remain wide while the reading region has a smaller maximum inline size."
+        },
+        {
+          "level": "intermediate",
+          "title": "Check a font fallback",
+          "prompt": "What can move if the primary font fails to load?",
+          "solution": "Different font metrics can change the text width, line wraps and the component’s height. Verify content still fits and focus remains visible with the fallback font."
+        },
+        {
+          "level": "advanced",
+          "title": "Exercise a long label",
+          "prompt": "Add an unusual unbroken label and increase text zoom. Which dimensions can reveal a layout failure?",
+          "solution": "Compare the item’s measured inline size, its scroll width and the page overflow. Exercise the fallback font at the same size rather than changing text and font at once."
+        },
+        {
+          "level": "interview",
+          "title": "Review a gradient surface",
+          "prompt": "How should a UI designer judge readable text across a changing background?",
+          "solution": "Check contrast where text actually appears across both ends and weaker points. A solid surface beneath the text can make the relationship predictable."
+        }
+      ]
+    },
+    {
+      "id": "css-paint-layers-and-visible-focus",
+      "revision": 1,
+      "title": "Paint surface layers and preserve visible focus",
+      "summary": "Trace layered gradients, clipping and outlines, then verify an actionable state in ordinary and forced-color modes.",
+      "level": "intermediate",
+      "skill": "CSS rendering and behavior",
+      "prerequisites": [
+        "css-cascade-box",
+        "css-responsive-focus"
+      ],
+      "objectives": [
+        "Identify the background painting and positioning boundaries.",
+        "Choose an outline that remains visible independently of a decorative shadow.",
+        "Check a focused component in normal and forced-color modes."
+      ],
+      "minutes": 29,
+      "timing": {
+        "study": 13,
+        "practice": 16
+      },
+      "revisionNotes": "Original chapter with verified browser behavior.",
+      "body": [
+        {
+          "title": "Separate the surface geometry from the decoration",
+          "text": "Backgrounds are painted behind content. When background-image lists multiple layers, the first listed\nimage appears closest to the reader and the background color sits below all the layers. Each layer can\nuse a background-origin box for positioning and a background-clip box for the painted extent. The\nborder-box includes padding, content and borders. The padding-box excludes the border, while the\ncontent-box excludes padding too. A gradient is a generated image. A solid color is still useful beneath\nit, for example when changing or removing an image, and to express the component’s fallback scheme.\n\nShadows and outlines are visual effects that do not participate in normal flow. A normal outside box\nshadow can disappear when a user agent enters forced colors. A border or outline can communicate a\nboundary in that mode. Use color, shape, text and interaction state together. Keep text on a surface\nwhose foreground/background contrast can be checked across all text positions."
+        },
+        {
+          "title": "Compare paint rules and focused outlines",
+          "text": "Save the complete document and use a keyboard to Tab to the first link. The card uses an opaque gradient\nas its front image, an angled image beneath it, and a fallback color at the back. The foreground text\nhas its own solid background. Clipping leaves the background out of the border region. The focus ring is\nan outline outside the link with a separate offset. Forced colors removes the shadow while preserving\nan explicit outline. Compare the computed background-clip, the focused outline and the shadow independently.",
+          "filename": "surface_paint.html",
+          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Surface painting</title>\n<style>\n  body { font: 1rem/1.5 system-ui, sans-serif; padding: 1rem; }\n  article {\n    max-width: 26rem;\n    padding: 1rem;\n    border: 4px solid #36536b;\n    background-color: #dfeef5;\n    background-image: linear-gradient(#e9f3f8b3, #b9d7e3b3), linear-gradient(135deg, #d7eff9, #7aa7bd);\n    background-origin: padding-box;\n    background-clip: padding-box;\n    box-shadow: 0 .35rem .7rem #36536b55;\n  }\n  a {\n    display: inline-block;\n    padding: .3rem .55rem;\n    background-color: #fff;\n    color: #173951;\n  }\n  a:focus-visible { outline: 3px solid #173951; outline-offset: 4px; }\n  @media (forced-colors: active) {\n    article { box-shadow: none; border-color: CanvasText; }\n    a:focus-visible { outline: 3px solid Highlight; outline-offset: 4px; }\n  }\n</style>\n<main>\n  <article><h1>Service readiness</h1><a href=\"#details\">Read details</a></article>\n  <p id=\"details\">Expected checks are recorded after verification.</p>\n</main>\n</html>"
+        },
+        {
+          "title": "Read contrast and clipping at the relevant point",
+          "text": "A visual editor can show a gradient stop's color, but the text may span positions where the rendered\nbackground differs from that value. If the surface contains text, use a dependable region behind the\ntext or check the rendered contrast at the weakest relevant point. The standard WCAG minimum contrast\ncriterion generally uses 4.5:1 for normal text and 3:1 for large text, with documented exceptions.\nSeparately check the focus perimeter, neighboring surfaces and keyboard behavior. Do not infer keyboard\naccessibility from a screenshot."
+        },
+        {
+          "title": "Debug a decoration without changing layout",
+          "text": "Change background-clip to border-box and record where the background extends. With an opaque border,\nthat background may still be hidden under the border paint, so change the border to translucent for\na visual comparison. Then toggle the shadow independently and compare the measured outer box. Finally\nemulate forced colors and Tab to the link so the fallback focus shape is part of the test rather\nthan a guessed styling intention."
+        }
+      ],
+      "exercise": "Open the fixture at normal colors and tab to the link. Record the outline offset and clips. Toggle forced colors and verify the shadow and outline separately. Change the clip and translucent border to inspect what paints under it.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Label the layer order",
+          "prompt": "Which surface lies nearest to the text?",
+          "solution": "The first gradient is the top background image. The second gradient lies beneath it and the fallback color sits beneath both. The link’s own solid background is painted on the link."
+        },
+        {
+          "level": "intermediate",
+          "title": "Distinguish origin and clip",
+          "prompt": "How would changing only background-clip affect the example?",
+          "solution": "It changes where paint can extend. background-origin still determines the positioning area. A translucent border makes the under-border paint difference observable."
+        },
+        {
+          "level": "advanced",
+          "title": "Test forced-color focus",
+          "prompt": "Use the keyboard under forced-color mode. Which two computed properties support the intended result?",
+          "solution": "The article shadow computes to none. The focused link still has a solid outline. Inspect both rather than inferring focus from the presence of a border."
+        },
+        {
+          "level": "interview",
+          "title": "Design a contrast check",
+          "prompt": "A redesign puts text directly over the two gradients. What test must precede that choice?",
+          "solution": "Check the rendered text position against the weakest gradient area and repeat for the responsive layouts and user color modes. Add a solid text surface when the positions make the guarantee difficult."
+        }
+      ],
+      "questions": [
+        {
+          "id": "css-paint-layers-and-visible-focus-q1",
+          "difficulty": "beginner",
+          "prompt": "Which list entry in background-image paints closest to the viewer?",
+          "options": [
+            "First",
+            "Last",
+            "Longest",
+            "Color only"
+          ],
+          "answer": 0,
+          "explanation": "The first background image is the highest image layer."
+        },
+        {
+          "id": "css-paint-layers-and-visible-focus-q2",
+          "difficulty": "beginner",
+          "prompt": "Which painting box excludes the border and includes padding?",
+          "options": [
+            "Content-box",
+            "Padding-box",
+            "Border-box",
+            "Viewport"
+          ],
+          "answer": 1,
+          "explanation": "A padding-box contains content and padding."
+        },
+        {
+          "id": "css-paint-layers-and-visible-focus-q3",
+          "difficulty": "advanced",
+          "prompt": "What happens to the component’s flow size when outline-offset changes?",
+          "options": [
+            "It grows by twice the offset",
+            "The content width becomes zero",
+            "Outline drawing changes without increasing the layout box",
+            "The display type becomes inline"
+          ],
+          "answer": 2,
+          "explanation": "Outline effects lie outside normal layout sizing."
+        },
+        {
+          "id": "css-paint-layers-and-visible-focus-q4",
+          "difficulty": "advanced",
+          "prompt": "Which property is removed by the forced-color rule in the fixture?",
+          "options": [
+            "color",
+            "background-size",
+            "line-height",
+            "box-shadow"
+          ],
+          "answer": 3,
+          "explanation": "The rule suppresses a decorative shadow."
+        },
+        {
+          "id": "css-paint-layers-and-visible-focus-q5",
+          "difficulty": "interview",
+          "prompt": "How do you validate text over a changing gradient?",
+          "options": [
+            "Check only the first stop",
+            "Test the weakest rendered region behind the text or provide a dependable solid surface",
+            "Measure only the border radius",
+            "Ignore the gradient if it starts dark"
+          ],
+          "answer": 1,
+          "explanation": "Contrast depends on the actual background where the text appears."
+        },
+        {
+          "id": "css-paint-layers-and-visible-focus-q6",
+          "difficulty": "interview",
+          "prompt": "Which smoke result supports keyboard usability?",
+          "options": [
+            "Focused control retains a visible outline in both ordinary and forced colors",
+            "The body width changes on hover",
+            "The gradient uses two stops",
+            "The default border is transparent"
+          ],
+          "answer": 0,
+          "explanation": "Keyboard focus must stay discernible across the relevant user preferences."
+        }
+      ],
+      "references": [
+        {
+          "title": "W3C CSS Backgrounds and Borders Level 3 · Painting areas and layers",
+          "url": "https://www.w3.org/TR/css-backgrounds-3/"
+        },
+        {
+          "title": "W3C CSS Color Adjustment Level 1 · Forced colors",
+          "url": "https://www.w3.org/TR/css-color-adjust-1/"
+        },
+        {
+          "title": "W3C WCAG 2.2 · Contrast minimum",
+          "url": "https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html"
+        }
+      ],
+      "flow": {
+        "title": "Check the layout and the observable result",
+        "steps": [
+          {
+            "label": "Predict",
+            "detail": "Identify the background painting and positioning boundaries."
+          },
+          {
+            "label": "Observe",
+            "detail": "Choose an outline that remains visible independently of a decorative shadow."
+          },
+          {
+            "label": "Transfer",
+            "detail": "Check a focused component in normal and forced-color modes."
+          }
+        ]
+      }
+    },
+    {
+      "id": "css-reduced-motion-states",
+      "revision": 1,
+      "title": "Design interaction states that work without motion",
+      "summary": "Use visible keyboard focus, a low-cost transition, and a reduced-motion override without hiding essential information.",
+      "minutes": 23,
+      "skill": "CSS interaction design and performance",
+      "level": "intermediate",
+      "prerequisites": [
+        "css-responsive-focus",
+        "css-cascade-box"
+      ],
+      "objectives": [
+        "Distinguish hover, focus-visible, and active feedback for native controls.",
+        "Select a specific transition property and turn nonessential movement off for reduced-motion users.",
+        "Verify the UI remains readable and operable in keyboard and reduced-motion modes."
+      ],
+      "revisionNotes": "Initial release with executable examples and boundary exercises.",
+      "flow": {
+        "title": "The same action works under two motion preferences",
+        "steps": [
+          {
+            "label": "Rest",
+            "detail": "The link label explains its destination before interaction."
+          },
+          {
+            "label": "Focus",
+            "detail": "Keyboard navigation shows a persistent outline using focus-visible."
+          },
+          {
+            "label": "Enhance",
+            "detail": "A small transform animation is optional for users who accept default motion."
+          },
+          {
+            "label": "Reduce",
+            "detail": "The media query removes movement while keeping labels and focus intact."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Define feedback without depending on animation",
+          "text": "A visible focus indicator marks the current control while keyboard navigation moves through the page. Hover alone cannot provide that feedback because it depends on a pointing device. Native links and buttons already implement keyboard behavior. Style their focus indicator separately from changes in position. An outline can remain visible whether movement is enabled or disabled. An active state describes press feedback, which is different from the persistent location of keyboard focus. Labels and visible state text should communicate what matters on their own.\n\nThe transition property chooses which changing values animate. Naming one property is more deliberate than transition: all, which could unexpectedly animate a newly introduced color or layout change. A small transform can shift a graphic representation without changing the dimensions of nearby layout boxes. Browsers often animate transform or opacity efficiently, but workload, effects, and compositing choices still depend on the page and browser. Keep nonessential effects short, verify their behavior, and honor a preference for reduced motion."
+        },
+        {
+          "title": "Build a usable link panel with an optional translation",
+          "text": "Save as motion-states.html. Press Tab until Open forwarding notes receives focus and check the outline. Activate it with Enter and look for the destination heading. In your operating system settings or browser developer tools, enable or emulate prefers-reduced-motion: reduce. Focus again and verify the outline remains while the translation does not occur. Some browsers decide when focus-visible matches based on input modality, so test with a keyboard instead of clicking the link before inspecting its style.",
+          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Motion preference demo</title>\n<style>\n  body {\n    margin: 1.25rem;\n    font: 1rem/1.5 system-ui, sans-serif;\n    background: #f5f7fb;\n    color: #172334;\n  }\n  .jump {\n    display: inline-block;\n    padding: 0.65rem 0.85rem;\n    border: 2px solid #1b4c85;\n    border-radius: 0.4rem;\n    color: #173e70;\n    background: #fff;\n    transition: transform 120ms ease-out;\n  }\n  .jump:is(:hover, :focus-visible) {\n    transform: translateY(-2px);\n  }\n  .jump:focus-visible {\n    outline: 3px solid #132b4d;\n    outline-offset: 3px;\n  }\n  .jump:active {\n    text-decoration-thickness: 0.2em;\n  }\n  @media (prefers-reduced-motion: reduce) {\n    .jump { transition: none; }\n    .jump:is(:hover, :focus-visible) { transform: none; }\n  }\n</style>\n<main>\n  <h1>Layer 2 reference</h1>\n  <a class=\"jump\" href=\"#notes\">Open forwarding notes</a>\n  <section id=\"notes\">\n    <h2>Forwarding notes</h2>\n    <p>Switches learn from source MAC addresses.</p>\n  </section>\n</main>\n</html>",
+          "filename": "motion-states.html"
+        },
+        {
+          "title": "Check scope and use a performance trace when it matters",
+          "text": "The reduced-motion rule comes last and uses the same selector as the animated transform rule. This keeps the override effective at the same specificity. Put movement into an optional enhancement so a failed animation or a user override does not block reading the content. Moving a box by animating its margins can force repeated layout calculations. If you compare two effects, record the interaction in the performance panel and examine layout or paint work instead of assuming every transform is always free. Respect the browser’s real rendering budget and do not add permanent will-change settings to many controls without evidence."
+        },
+        {
+          "title": "Verify more than a screenshot",
+          "text": "Check the link with a keyboard at rest, with focus, and during activation. Check reduced motion separately, including the computed transition and transform values. At a zoomed or narrow width, verify the focus outline is not clipped by a parent overflow rule and the link text wraps if necessary. Nav links should not jump away from the pointer while activating. If the action changes page content, the label and destination should remain usable even when every animation is disabled. Record the browser, motion preference, input method, and observed behavior when reporting a regression."
+        },
+        {
+          "title": "Keep feedback present when movement is removed",
+          "text": "The focused link has a 3px outline regardless of the motion preference. With normal motion enabled, a small transform can provide an additional change, and the transition uses transform. Under reduced motion, the media query turns off that transition and translation. The keyboard focus indicator is still present and Enter still follows the link. Test the components as three independent observations: movement styling, focus styling, and navigation.\n\nInspect the resolved transition duration rather than expecting a screenshot to capture motion. A transition can be active for only a fraction of a second. Choose the computed transform assertion for the reduced branch, where the expected value is none as soon as the link has focus."
+        }
+      ],
+      "exercise": "1. Tab to the link using ordinary motion settings. Inspect the computed transition and outline, then press Enter to reach the notes.\n\n2. Emulate reduced motion, reload, and Tab back to the link. Verify the outline stays 3px, the transition duration is 0s, and computed transform is none. Repeat the navigation check.\n\nOptional extension after the timed practice\n\nOpen motion-states.html and test Tab and Enter without a mouse. Toggle reduced motion and record the computed transform and transition with the link focused. Replace the small transform with a margin animation only in a local copy, inspect both in the performance panel, and restore the original. Add a second link and make sure its focus remains visible at a narrow viewport.",
+      "references": [
+        {
+          "title": "prefers-reduced-motion",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion",
+          "organization": "MDN Web Docs",
+          "accessed": "2026-12-26",
+          "authority": "Defines the user preference and media-query behavior used by the override."
+        },
+        {
+          "title": "focus-visible selector",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Selectors/:focus-visible",
+          "organization": "MDN Web Docs",
+          "accessed": "2026-12-26",
+          "authority": "Documents keyboard-related focus indicators and user-agent matching behavior."
+        },
+        {
+          "title": "High-performance CSS animations guide",
+          "url": "https://web.dev/articles/animations-guide",
+          "organization": "Google web.dev",
+          "accessed": "2026-12-26",
+          "authority": "Explains comparing layout, paint, and compositing work when profiling animated properties."
+        },
+        {
+          "title": "Media Queries Level 5 · prefers-reduced-motion",
+          "url": "https://www.w3.org/TR/mediaqueries-5/#prefers-reduced-motion",
+          "organization": "W3C CSS Working Group",
+          "authority": "Defines the user preference used in the reduced-motion fixture."
+        }
+      ],
+      "questions": [
+        {
+          "id": "css-reduced-motion-states-q1",
+          "difficulty": "beginner",
+          "prompt": "Which feedback should remain visible after reduced motion is enabled?",
+          "options": [
+            "The optional translation only",
+            "The keyboard focus outline",
+            "A hidden scrollbar",
+            "A network progress byte count"
+          ],
+          "answer": 1,
+          "explanation": "The outline identifies focus independently of animation."
+        },
+        {
+          "id": "css-reduced-motion-states-q2",
+          "difficulty": "beginner",
+          "prompt": "What does the link do when activated with Enter?",
+          "options": [
+            "Toggles operating system preferences",
+            "Hides the heading",
+            "Navigates to the Forwarding notes section",
+            "Removes all CSS"
+          ],
+          "answer": 2,
+          "explanation": "The anchor’s fragment URL points to the local section with that identifier."
+        },
+        {
+          "id": "css-reduced-motion-states-q3",
+          "difficulty": "advanced",
+          "prompt": "Why repeat the same pseudo-class selector in the reduced-motion block?",
+          "options": [
+            "To keep equal specificity so its later transform override wins",
+            "To make the anchor send a new HTTP method",
+            "Because media queries always lose regardless of specificity",
+            "To add accessibility roles"
+          ],
+          "answer": 0,
+          "explanation": "Equal specificity and later source order let the override replace the earlier declaration within the same precedence level."
+        },
+        {
+          "id": "css-reduced-motion-states-q4",
+          "difficulty": "advanced",
+          "prompt": "What is the practical benefit of transition: transform over transition: all here?",
+          "options": [
+            "It disables every possible visual state",
+            "It guarantees zero layout work in all browsers",
+            "Only the chosen property animates when state changes",
+            "It makes focus-visible match every hovered element"
+          ],
+          "answer": 2,
+          "explanation": "The transition is explicit, reducing unintended effects from later styles."
+        },
+        {
+          "id": "css-reduced-motion-states-q5",
+          "difficulty": "interview",
+          "prompt": "A team wants to know whether a margin animation is expensive. What evidence gives the most useful answer?",
+          "options": [
+            "The animation’s filename",
+            "A performance trace showing layout, paint, and rendering work during the actual interaction",
+            "The number of CSS variables alone",
+            "Whether the device has the browser toolbar hidden"
+          ],
+          "answer": 1,
+          "explanation": "Runtime tracing reveals what the browser computes for that page and device."
+        },
+        {
+          "id": "css-reduced-motion-states-q6",
+          "difficulty": "interview",
+          "prompt": "Removing animations also removes all indication of where keyboard focus is. What change best repairs the experience?",
+          "options": [
+            "Force motion for all users",
+            "Hide the focusable control",
+            "Add a static visible focus indicator and retain the optional motion as a separate enhancement",
+            "Only increase the transition time"
+          ],
+          "answer": 2,
+          "explanation": "Focus must remain visible independently of motion preferences."
+        }
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 13
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Separate feedback from movement",
+          "prompt": "What should a keyboard user still see when motion is reduced?",
+          "solution": "The focused link remains visually identifiable through its focus style and state, even if its translation or transition is disabled."
+        },
+        {
+          "level": "intermediate",
+          "title": "Test reduced motion",
+          "prompt": "How do you verify that a style is suppressed by the user’s preference rather than due to an unmatched selector?",
+          "solution": "Keep the control and state the same. Change the emulated motion preference and compare the computed transform or transition property in both cases."
+        },
+        {
+          "level": "advanced",
+          "title": "Keep movement optional",
+          "prompt": "Add a second link with a non-motion state treatment. What do you test?",
+          "solution": "Confirm both links can be reached using Tab and have a discernible focus indicator in ordinary and reduced motion modes. Test whether navigation still works via Enter."
+        },
+        {
+          "level": "interview",
+          "title": "Distinguish performance evidence",
+          "prompt": "Does animating transform guarantee a separate compositor layer?",
+          "solution": "It is often a good candidate for compositing. Inspect the performance trace for the actual browser and page rather than promising a particular rendering path."
+        }
+      ]
+    },
+    {
+      "id": "css-transform-keyframes-reduced",
+      "revision": 1,
+      "title": "Transforms, keyframes, and reduced motion",
+      "summary": "Use decorative animation without making feedback depend on motion.",
+      "minutes": 27,
+      "skill": "Transforms, keyframes, and reduced motion",
+      "level": "intermediate",
+      "prerequisites": [
+        "css-cascade-box"
+      ],
+      "objectives": [
+        "Separate feedback from decoration",
+        "Trace keyframes and transforms",
+        "Respect reduced motion"
+      ],
+      "flow": {
+        "title": "Transforms, keyframes, and reduced motion workflow",
+        "steps": [
+          {
+            "label": "Activate",
+            "detail": "A keyboard-operable button updates a persistent status."
+          },
+          {
+            "label": "Animate",
+            "detail": "Keyframes transform a decorative marker in no-preference mode."
+          },
+          {
+            "label": "Reduce",
+            "detail": "The media query disables motion while retaining the same status."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Separate feedback from decoration",
+          "text": "The button updates a persistent status string immediately when activated. The marker is decorative and hidden from the accessibility tree; its animation is not the only signal of success. The native button supports Enter and Space, while role=status provides a polite status update. The meaningful result remains available after motion ends."
+        },
+        {
+          "title": "Run motion.html",
+          "text": "Save the complete document as motion.html and open it in Chromium. Inspect computed styles and exercise its controls with a keyboard.",
+          "filename": "motion.html",
+          "code": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Motion preference</title><style>.marker{display:inline-block;width:12px;height:12px;background:teal}.running .marker{animation:slide 1s ease both}@keyframes slide{from{transform:translateX(0)}to{transform:translateX(20px)}}@media (prefers-reduced-motion:reduce){.running .marker{animation:none;transform:none}}</style></head><body><main id=\"demo\"><h1>Motion preference</h1><button id=\"start\">Mark reviewed</button><span class=\"marker\" aria-hidden=\"true\"></span><p id=\"status\" role=\"status\">Not reviewed</p></main><script>document.querySelector('#start').addEventListener('click',()=>{document.querySelector('#demo').classList.add('running');document.querySelector('#status').textContent='Reviewed';});</script></body></html>"
+        },
+        {
+          "title": "Trace keyframes and transforms",
+          "text": "The running class applies a one-second animation. @keyframes interpolates transform from translateX(0) to translateX(20px), and both fill mode retains the endpoint. A transform changes visual rendering without relocating surrounding normal-flow boxes. Animation and compositing behavior depend on the browser; profile actual rendering rather than assuming a transform is free."
+        },
+        {
+          "title": "Respect reduced motion",
+          "text": "When prefers-reduced-motion:reduce matches, a later rule removes animation and transform. The same click still sets Reviewed; it does not wait for an animationend event that may never occur. Test both preference settings, keyboard activation and computed animation-name. The disabled animation is a deliberate fallback rather than a loss of task feedback."
+        }
+      ],
+      "exercise": "Run the example, inspect the specified computed values, and complete the four worked challenges. Compare the browser result with your prediction.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Read feedback",
+          "prompt": "Activate Mark reviewed using Enter. What should the status say?",
+          "solution": "Reviewed appears immediately in the status region."
+        },
+        {
+          "level": "intermediate",
+          "title": "Reduce motion",
+          "prompt": "Describe the computed animation-name with reduced motion enabled.",
+          "solution": "The media query applies animation:none, so the computed animation-name is none."
+        },
+        {
+          "level": "advanced",
+          "title": "Change a keyframe",
+          "prompt": "Make the endpoint 10px from the start.",
+          "solution": "Change the to rule to transform:translateX(10px) and retest both preference settings."
+        },
+        {
+          "level": "interview",
+          "title": "Design robust completion",
+          "prompt": "A workflow updates status only on animationend. How would you fix it?",
+          "solution": "Update the meaningful state when the operation completes independently of animation; keep animation optional and verify the reduced-motion path."
+        }
+      ],
+      "questions": [
+        {
+          "id": "css-transform-keyframes-reduced-q1",
+          "difficulty": "beginner",
+          "prompt": "What does transform:translateX change?",
+          "options": [
+            "The element’s visual position",
+            "Its DOM order",
+            "The document language",
+            "The page URL"
+          ],
+          "answer": 0,
+          "explanation": "A transform changes visual rendering without moving normal-flow siblings."
+        },
+        {
+          "id": "css-transform-keyframes-reduced-q2",
+          "difficulty": "beginner",
+          "prompt": "What do keyframes define?",
+          "options": [
+            "Animation values at points in time",
+            "The form method",
+            "A keyboard map",
+            "The server route"
+          ],
+          "answer": 0,
+          "explanation": "Keyframes specify values across an animation."
+        },
+        {
+          "id": "css-transform-keyframes-reduced-q3",
+          "difficulty": "advanced",
+          "prompt": "What happens under reduced motion here?",
+          "options": [
+            "The animation is removed",
+            "The button stops working",
+            "The status disappears",
+            "The page reloads"
+          ],
+          "answer": 0,
+          "explanation": "The media query sets animation:none while the button continues to update status."
+        },
+        {
+          "id": "css-transform-keyframes-reduced-q4",
+          "difficulty": "advanced",
+          "prompt": "Why is the marker aria-hidden?",
+          "options": [
+            "It is decorative and redundant",
+            "It improves timing",
+            "It creates a keyboard shortcut",
+            "It makes text readable"
+          ],
+          "answer": 0,
+          "explanation": "The status text supplies the meaningful feedback."
+        },
+        {
+          "id": "css-transform-keyframes-reduced-q5",
+          "difficulty": "interview",
+          "prompt": "Why not wait for animationend to report success?",
+          "options": [
+            "Reduced motion may remove the animation",
+            "Text cannot be updated by script",
+            "Buttons cannot trigger animations",
+            "A transform changes the server"
+          ],
+          "answer": 0,
+          "explanation": "An absent animation may not dispatch the event, so feedback should not depend on it."
+        },
+        {
+          "id": "css-transform-keyframes-reduced-q6",
+          "difficulty": "interview",
+          "prompt": "Are transforms always free to render?",
+          "options": [
+            "No; measure actual behavior",
+            "Yes, in every browser",
+            "Only on dark backgrounds",
+            "Only for keyboard users"
+          ],
+          "answer": 0,
+          "explanation": "Rendering and compositing depend on the browser and content."
+        }
+      ],
+      "references": [
+        {
+          "title": "MDN prefers-reduced-motion",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/%40media/prefers-reduced-motion"
+        },
+        {
+          "title": "MDN CSS animations",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Animations/Using"
+        }
+      ],
+      "timing": {
+        "study": 13,
+        "practice": 14
+      },
+      "relatedLessonIds": [
+        "html-document-structure"
+      ],
+      "revisionNotes": "First publication with a complete browser document, observed layout behavior and worked exercises."
+    },
+    {
+      "id": "css-layered-responsive-cards",
+      "revision": 1,
+      "title": "Build responsive cards with a deliberate cascade",
+      "summary": "Combine cascade layers and fluid Grid tracks so component styles remain predictable across different viewport widths.",
+      "minutes": 24,
+      "skill": "CSS component architecture and Grid",
+      "level": "advanced",
+      "prerequisites": [
+        "css-cascade-box",
+        "css-flex-grid",
+        "css-responsive-focus"
+      ],
+      "objectives": [
+        "Order normal CSS layers before writing component rules.",
+        "Build a responsive Grid with a flexible minimum rather than hard-coded viewport columns.",
+        "Use computed styles and layout overlays to diagnose unintended overrides and overflow."
+      ],
+      "revisionNotes": "Initial release with executable examples and boundary exercises.",
+      "flow": {
+        "title": "Order rules, then let the grid solve the available space",
+        "steps": [
+          {
+            "label": "Order",
+            "detail": "Declare the layer sequence once so components and overrides have a known priority."
+          },
+          {
+            "label": "Bound",
+            "detail": "A min expression prevents the track minimum from exceeding the grid width."
+          },
+          {
+            "label": "Fit",
+            "detail": "Auto-fit packs as many tracks as the container allows."
+          },
+          {
+            "label": "Explain",
+            "detail": "Check the winning style and Grid overlay when the layout differs from the plan."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Plan cascade order as part of component design",
+          "text": "A design system can place defaults, reusable components, and a small set of overrides into named layers. For normal declarations of the same origin, a later named layer takes priority over earlier layers before selector specificity inside them is compared. A layer ordering statement makes precedence explicit even when the stylesheet grows. Normal unlayered author declarations can override normal layered author declarations. This is useful during migration, and it also explains why a later library stylesheet might defeat a rule in an intended override layer. Important declarations follow different layer ordering, so avoid assuming the same priority rules apply to them.\n\nLayout uses available space rather than a device label. A fluid card grid can use repeat(auto-fit, minmax(min(100%, 16rem), 1fr)). The min chooses the smaller of 100 percent of the available grid width and a preferred card minimum. minmax permits that minimum to grow. Auto-fit places available columns and collapses empty ones. One fractional unit distributes spare space among those tracks. Gap participates in how many tracks fit. This component responds to its own width even inside a narrow sidebar on a wide viewport."
+        },
+        {
+          "title": "Build and inspect an adaptive service-status panel",
+          "text": "Save as layered-cards.html. The caution card uses the overrides layer for a visible status border alongside a text label. Shrink the viewport until only one column fits, then widen it and watch the cards distribute the space. The min expression lets a card fit even when the available space is narrower than the preferred 16rem. Inspect the caution border in the computed-style panel to see which declaration won.",
+          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Layered service cards</title>\n<style>\n  @layer defaults, components, overrides;\n  @layer defaults {\n    * { box-sizing: border-box; }\n    body {\n      margin: 1rem;\n      font: 1rem/1.5 system-ui, sans-serif;\n      color: #172334;\n      background: #f5f7fb;\n    }\n  }\n\n  @layer components {\n    .cards {\n      display: grid;\n      grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));\n      gap: 1rem;\n      max-inline-size: 62rem;\n    }\n    .card {\n      min-inline-size: 0;\n      overflow-wrap: anywhere;\n      padding: 1rem;\n      border: 3px solid #5e7597;\n      border-radius: 0.5rem;\n      background: white;\n    }\n    .card h2 { margin-block: 0 0.5rem; }\n  }\n\n  @layer overrides {\n    .caution { border-color: #a85006; }\n  }\n</style>\n<main>\n  <h1>Service status</h1>\n  <div class=\"cards\">\n    <article class=\"card\"><h2>Switch inventory</h2><p>Status: ready</p></article>\n    <article class=\"card caution\"><h2>Equipment sync</h2><p>Status: delayed</p></article>\n    <article class=\"card\"><h2>Incident log</h2><p>Status: ready</p></article>\n  </div>\n</main>\n</html>",
+          "filename": "layered-cards.html"
+        },
+        {
+          "title": "Make the winning declaration observable",
+          "text": "Save this complete second version as layered-cards-unlayered.html. The last style declaration is deliberately outside the named layers and changes the caution border to blue. Move that declaration into defaults for one run and observe the overrides layer take precedence again. Then return to the original fixture.",
+          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Layered service cards</title>\n<style>\n  @layer defaults, components, overrides;\n  @layer defaults {\n    * { box-sizing: border-box; }\n    body {\n      margin: 1rem;\n      font: 1rem/1.5 system-ui, sans-serif;\n      color: #172334;\n      background: #f5f7fb;\n    }\n  }\n\n  @layer components {\n    .cards {\n      display: grid;\n      grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));\n      gap: 1rem;\n      max-inline-size: 62rem;\n    }\n    .card {\n      min-inline-size: 0;\n      overflow-wrap: anywhere;\n      padding: 1rem;\n      border: 3px solid #5e7597;\n      border-radius: 0.5rem;\n      background: white;\n    }\n    .card h2 { margin-block: 0 0.5rem; }\n  }\n\n  @layer overrides {\n    .caution { border-color: #a85006; }\n  }\n  .caution { border-color: #2058aa; }\n</style>\n<main>\n  <h1>Service status</h1>\n  <div class=\"cards\">\n    <article class=\"card\"><h2>Switch inventory</h2><p>Status: ready</p></article>\n    <article class=\"card caution\"><h2>Equipment sync</h2><p>Status: delayed</p></article>\n    <article class=\"card\"><h2>Incident log</h2><p>Status: ready</p></article>\n  </div>\n</main>\n</html>",
+          "filename": "layered-cards-unlayered.html"
+        },
+        {
+          "title": "Find intrinsic sizing and overflow problems in a real layout",
+          "text": "Turn on the browser Grid overlay and count tracks as the component shrinks. Inspect a long unbroken equipment label. Grid items can overflow when their intrinsic minimum is wider than the chosen track. Give the item a min-inline-size of zero where it should be shrinkable and use overflow-wrap for content that can break across lines. Check important case pairs rather than one comfortable window. Test a wide desktop, narrow viewport, browser zoom, and long labels. A painted border or color is optional decoration; keep the textual status so the domain meaning survives high contrast settings and a monochrome printout."
+        },
+        {
+          "title": "Verify layer priority and a narrow grid independently",
+          "text": "The normal caution declaration uses the overrides layer. It wins the border color over the components declaration even though both selectors are simple class selectors. The standalone diagnostic adds a normal unlayered declaration. Observe its blue border, then move the rule into defaults to see the later overrides layer regain precedence. Keep this color experiment separate from changes to the grid geometry.\n\nAt 320 CSS pixels, body gutters leave 288px, enough for one 16rem track. The card’s text must still wrap when the device identifier is longer than its available measure. Verify computed track sizes and test a genuinely unbroken identifier before deciding the layout is safe."
+        }
+      ],
+      "exercise": "1. Open layered-cards.html at 320px and an 880px viewport. Measure the tracks and record the caution border color.\n\n2. Open the unlayered version and compare side by side. Move the last declaration into defaults, then inspect which color actually wins. Test a long identifier with the original panel restored.\n\nOptional extension after the timed practice\n\nOpen the fixture at a wide viewport, then at 320 CSS pixels, and record the visible column count. Replace Equipment sync with an unbroken 60-character device identifier and confirm the card can wrap it without horizontal page scrolling. Run the unlayered override diagnostic, inspect the winning layer, then restore the original status border.",
+      "references": [
+        {
+          "title": "CSS cascade layers",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@layer",
+          "organization": "MDN Web Docs",
+          "accessed": "2026-12-26",
+          "authority": "Documents the ordering of named layers and the role of normal unlayered author rules."
+        },
+        {
+          "title": "grid-template-columns",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/grid-template-columns",
+          "organization": "MDN Web Docs",
+          "accessed": "2026-12-26",
+          "authority": "Documents track sizing syntax including repeat, auto-fit, and minmax."
+        }
+      ],
+      "questions": [
+        {
+          "id": "css-layered-responsive-cards-q1",
+          "difficulty": "beginner",
+          "prompt": "What changes the number of visible card columns in the example?",
+          "options": [
+            "Available width of the Grid container",
+            "The number of JavaScript promises",
+            "The document language",
+            "The border width only"
+          ],
+          "answer": 0,
+          "explanation": "Auto-fit fits tracks to the available space."
+        },
+        {
+          "id": "css-layered-responsive-cards-q2",
+          "difficulty": "beginner",
+          "prompt": "Which part of the layout preserves the meaning of the orange caution border without color?",
+          "options": [
+            "The default border radius",
+            "The words Status: delayed",
+            "The event loop",
+            "The viewport unit"
+          ],
+          "answer": 1,
+          "explanation": "The text communicates the status independently of its visual styling."
+        },
+        {
+          "id": "css-layered-responsive-cards-q3",
+          "difficulty": "advanced",
+          "prompt": "Why use min(100%, 16rem) as the preferred track minimum?",
+          "options": [
+            "It lets the minimum fit an available width narrower than 16rem",
+            "It always creates 16 columns",
+            "It prevents all text from wrapping",
+            "It makes the Grid depend on a screen resolution list"
+          ],
+          "answer": 0,
+          "explanation": "A fixed 16rem minimum could exceed a very narrow container, while min caps it at the container width."
+        },
+        {
+          "id": "css-layered-responsive-cards-q4",
+          "difficulty": "advanced",
+          "prompt": "Which normal author declaration wins in the unlayered diagnostic?",
+          "options": [
+            "The normal unlayered caution rule",
+            "The defaults rule regardless of its property",
+            "Always the first source rule",
+            "Whichever value is a custom property only"
+          ],
+          "answer": 0,
+          "explanation": "Normal unlayered author declarations take priority over normal named-layer declarations."
+        },
+        {
+          "id": "css-layered-responsive-cards-q5",
+          "difficulty": "interview",
+          "prompt": "A narrow sidebar overflows only when a card contains a long identifier. What should be checked first?",
+          "options": [
+            "The document title",
+            "The external API response status only",
+            "Grid track minimums, intrinsic item sizing, and available wrapping opportunities",
+            "Whether all colors are written in hexadecimal"
+          ],
+          "answer": 2,
+          "explanation": "A very long value can make the item or track resist shrinking unless the layout permits it."
+        },
+        {
+          "id": "css-layered-responsive-cards-q6",
+          "difficulty": "interview",
+          "prompt": "An override suddenly stops working after integrating additional styles. Which diagnostic supplies concrete evidence?",
+          "options": [
+            "Add important immediately to all declarations",
+            "Inspect the computed value and winning declaration including its origin and layer",
+            "Drop the semantic status text",
+            "Assume source order alone decided the result"
+          ],
+          "answer": 1,
+          "explanation": "The browser’s computed style and matched rules identify which declaration actually wins."
+        }
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 14
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Name the deciding layer",
+          "prompt": "Which should carry component rules if a declared theme layer is meant to override them?",
+          "solution": "Place component rules in the earlier component layer and declare the theme layer later. For same-origin normal author declarations across those layers, that order is decided before specificity."
+        },
+        {
+          "level": "intermediate",
+          "title": "Detect the minimum that causes overflow",
+          "prompt": "What should you measure when one service label causes a horizontal scrollbar?",
+          "solution": "Measure the grid width, the resolved minimum track size and the label’s own scroll width. Try wrapping the label and changing the track minimum separately."
+        },
+        {
+          "level": "advanced",
+          "title": "Reproduce one layout difference",
+          "prompt": "Change the card’s available width while leaving the viewport the same. What should you capture?",
+          "solution": "Record the actual card width, number and size of resolved tracks and overflow behavior in both cases. This proves component constraints separately from media queries."
+        },
+        {
+          "level": "interview",
+          "title": "Review a theme override",
+          "prompt": "Why is a named layer more maintainable than adding an ID selector to every theme rule?",
+          "solution": "The priority follows a documented layer decision without increasing every selector’s weight. Component rules can remain reusable and less coupled to markup IDs."
+        }
+      ]
+    },
+    {
+      "id": "css-cascade-container-trace",
+      "revision": 1,
+      "title": "Trace cascade layers and container queries",
+      "summary": "Resolve competing layered declarations and measure a component as its container changes size.",
+      "minutes": 23,
+      "skill": "CSS cascade and component sizing",
+      "level": "intermediate",
+      "prerequisites": [
+        "css-layered-responsive-cards"
+      ],
+      "body": [
+        {
+          "title": "Start with declarations and their origins",
+          "text": "The cascade considers declaration origin and importance, then other cascade rules including layer order, specificity, scoping proximity where applicable and source order. A selector’s specificity does not cross an earlier stage of the cascade to automatically defeat a declaration in a stronger applicable layer. This lesson demonstrates normal author declarations only."
+        },
+        {
+          "title": "Observe two named layers",
+          "text": "Save as layered.html and open it. The layer order statement declares base before components. Each layer gives the same selector .status a normal color declaration. For these declarations the later components layer wins, producing rgb(0, 90, 60). Reverse the layer names in the first @layer statement and observe the red base declaration win.",
+          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Layered card</title>\n<style>\n@layer base, components;\n@layer base { .status { color: rgb(160, 0, 0); } }\n@layer components { .status { color: rgb(0, 90, 60); } }\n</style></head><body><p class=\"status\">Ready</p></body></html>",
+          "filename": "layered.html"
+        },
+        {
+          "title": "Account for unlayered and important rules",
+          "text": "For normal author declarations, unlayered rules have priority over layered rules at the same origin. Important declaration ordering reverses layer precedence, so the first listed layer has higher priority for important declarations and layered important declarations have priority over unlayered important declarations. Check the full origin and importance context before relying on a short rule of thumb."
+        },
+        {
+          "title": "Query the component container",
+          "text": "Save as container-cards.html. The shell establishes an inline-size query container. At 320px the inner .cards element uses one column. In DevTools change the shell width to 420px and the @container rule applies two 205px tracks with a 10px gap. The rule styles a descendant of the query container, so a component can respond to its allocated width rather than the whole viewport.",
+          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Container cards</title>\n<style>\n* { box-sizing: border-box; } body { margin: 0; }\n.shell { container-type: inline-size; width: 320px; }\n.cards { display: grid; gap: 10px; grid-template-columns: 1fr; }\n@container (min-width: 400px) { .cards { grid-template-columns: 1fr 1fr; } }\n.cards > p { margin: 0; }\n</style></head><body><main class=\"shell\"><div class=\"cards\"><p>east</p><p>west</p></div></main>\n</body></html>",
+          "filename": "container-cards.html"
+        },
+        {
+          "title": "Trace the size calculation",
+          "text": "With a 420px container, subtract the 10px gap to obtain 410px. Two equal 1fr tracks each get 205px in this simple example. At 320px, the threshold is not met and one track uses the available 320px. The box sizing rule keeps padding and borders within a declared width for elements where it applies. Wider page or sibling constraints can still change actual container sizing."
+        },
+        {
+          "title": "Debug the actual winning declaration",
+          "text": "In browser developer tools inspect computed color and the rule list for .status. Check the layer, importance, origin, specificity and source order of competing declarations. For the container query inspect the nearest eligible container’s computed width and ensure the target is its descendant. A query cannot use a container’s own size to style that same container in this pattern."
+        },
+        {
+          "title": "Accessibility and performance checks",
+          "text": "A layout change must preserve meaningful source and keyboard order. Test the component inside narrow and wide containers, under zoom and with long labels. Prefer changes that fit the content. When investigating rendering performance use a browser performance trace to distinguish style, layout and paint activity; a visual effect alone does not establish the cost."
+        },
+        {
+          "title": "Change the query container without changing the viewport",
+          "text": "A named layer sets precedence among declarations. A size query sets applicability of rules as the ancestor container crosses its threshold. To isolate the two mechanisms, keep viewport fixed and vary the container’s width. Check the actual container’s computed inline size and track widths before adjusting the query. Altering the viewport may also change container dimensions, but that is a separate measurement and can hide which boundary caused the rule to apply."
+        }
+      ],
+      "exercise": "1. Inspect the computed status color in the layered fixture. Add a later utilities layer for a blue status, then move its declaration within the layer order and compare the winner.\n\n2. At the same viewport, set the query container to 380px then 500px. Record the number of tracks, subtract the gap once when there are two tracks, and confirm east still precedes west in the DOM.\n\nOptional extension after the timed practice\n\nAdd a third normal layer called utilities and make .status blue there. Predict the final color, then measure it in DevTools. Change the container to 380px and 500px, calculate the track sizes for each state, and verify that the DOM reading order remains east then west.",
+      "references": [
+        {
+          "title": "CSS Cascade Level 5 · Cascade layers",
+          "url": "https://www.w3.org/TR/css-cascade-5/#layer-order",
+          "organization": "W3C",
+          "accessed": "2026-12-26",
+          "authority": "Primary specification or platform documentation for the behavior described."
+        },
+        {
+          "title": "CSS Containment Level 3 · Container queries",
+          "url": "https://www.w3.org/TR/css-contain-3/#container-queries",
+          "organization": "W3C",
+          "accessed": "2026-12-26",
+          "authority": "Primary specification or platform documentation for the behavior described."
+        },
+        {
+          "title": "MDN · Container queries",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_containment/Container_queries",
+          "organization": "MDN",
+          "accessed": "2026-12-26",
+          "authority": "Primary specification or platform documentation for the behavior described."
+        }
+      ],
+      "questions": [
+        {
+          "id": "check-1",
+          "difficulty": "beginner",
+          "prompt": "Which named layer wins for normal declarations in the example?",
+          "options": [
+            "components",
+            "base",
+            "Neither applies",
+            "The browser randomly picks one"
+          ],
+          "answer": 0,
+          "explanation": "The layer order declares components later than base."
+        },
+        {
+          "id": "check-2",
+          "difficulty": "beginner",
+          "prompt": "What establishes the example query container?",
+          "options": [
+            "container-type: inline-size",
+            "font-weight: bold",
+            "display: none",
+            "position: static"
+          ],
+          "answer": 0,
+          "explanation": "The container-type declaration makes the shell eligible for size queries."
+        },
+        {
+          "id": "check-3",
+          "difficulty": "advanced",
+          "prompt": "What happens at a 420px shell width?",
+          "options": [
+            "The descendant grid uses two equal tracks",
+            "The shell becomes hidden",
+            "The browser changes HTML source order",
+            "The threshold no longer applies"
+          ],
+          "answer": 0,
+          "explanation": "The 400px minimum query applies to the descendant grid."
+        },
+        {
+          "id": "check-4",
+          "difficulty": "advanced",
+          "prompt": "How are important layered declarations ordered?",
+          "options": [
+            "Layer precedence is reversed",
+            "They always follow normal layer precedence",
+            "They do not participate in the cascade",
+            "They ignore the origin"
+          ],
+          "answer": 0,
+          "explanation": "The cascade reverses layer precedence for important declarations."
+        },
+        {
+          "id": "check-5",
+          "difficulty": "interview",
+          "prompt": "A container query does not apply. What should you inspect?",
+          "options": [
+            "The eligible container and its computed width",
+            "Only the page title",
+            "Only whether the server is running",
+            "The terminal shell name"
+          ],
+          "answer": 0,
+          "explanation": "The nearest eligible ancestor and its size determine whether the query matches."
+        },
+        {
+          "id": "check-6",
+          "difficulty": "interview",
+          "prompt": "Why test source and keyboard order when changing layout?",
+          "options": [
+            "Visual rearrangement can differ from navigation order",
+            "Grid always rewrites HTML source",
+            "CSS deletes interactive controls",
+            "A container query disables the keyboard"
+          ],
+          "answer": 0,
+          "explanation": "Visual placement does not automatically change the document’s navigation sequence."
+        }
+      ],
+      "objectives": [
+        "Resolve a normal declaration using layer order.",
+        "Calculate simple equal grid tracks inside a query container.",
+        "Inspect the actual winning declaration and eligible container."
+      ],
+      "flow": {
+        "title": "Trace the behavior",
+        "steps": [
+          {
+            "label": "Declare layers",
+            "detail": "base comes before components."
+          },
+          {
+            "label": "Resolve color",
+            "detail": "The later normal layer supplies green."
+          },
+          {
+            "label": "Measure container",
+            "detail": "At 320px the grid has one track."
+          },
+          {
+            "label": "Apply query",
+            "detail": "At 420px the descendant grid uses two 205px tracks."
+          }
+        ]
+      },
+      "revisionNotes": "First publication. The diagram is a conceptual teaching model with explicit example assumptions.",
+      "timing": {
+        "study": 10,
+        "practice": 13
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Trace the precedence decision",
+          "prompt": "Which is considered first for normal rules in two named author layers, layer order or specificity?",
+          "solution": "Layer order is considered first. Compare specificity only if the earlier cascade decisions leave the rules in the same group."
+        },
+        {
+          "level": "intermediate",
+          "title": "Identify the query target",
+          "prompt": "Which width can trigger a container query even if the browser window stays the same?",
+          "solution": "The selected eligible ancestor’s query size. Changing that container’s width can trigger a different rule independently of the viewport."
+        },
+        {
+          "level": "advanced",
+          "title": "Test both sides of the threshold",
+          "prompt": "Move the container from just below to just above the configured threshold. What should you inspect?",
+          "solution": "Record the actual container dimension and the queried element’s resulting computed style in both cases. Keep the viewport fixed during the comparison."
+        },
+        {
+          "level": "interview",
+          "title": "Review scope and isolation",
+          "prompt": "When should an engineer prefer a container query to a media query for a design component?",
+          "solution": "When the layout decision depends on available component space. Use viewport queries when the whole page or general screen condition is the relevant constraint."
+        }
+      ]
+    },
+    {
+      "id": "css-fluid-tokens-and-relative-type",
+      "revision": 1,
+      "title": "Build fluid type and sizing with design tokens",
+      "summary": "Resolve inherited custom properties, relative lengths and clamp limits in a responsive reading component.",
+      "level": "intermediate",
+      "skill": "CSS rendering and behavior",
+      "prerequisites": [
+        "css-cascade-box",
+        "css-responsive-focus"
+      ],
+      "objectives": [
+        "Resolve a custom property at the element that consumes it.",
+        "Predict a clamp result at narrow, medium and wide viewports.",
+        "Check measures and line height with a different theme and font setting."
+      ],
+      "minutes": 31,
+      "timing": {
+        "study": 13,
+        "practice": 18
+      },
+      "revisionNotes": "Original chapter with verified browser behavior.",
+      "body": [
+        {
+          "title": "Choose which value should be shared",
+          "text": "A design token is an authored name for a decision such as reading text size or content measure. CSS\ncustom properties hold author-supplied tokens. They normally inherit and can be overridden for a local\nsubtree without repeating every dependent property. var(--size, fallback) substitutes the fallback\nwhen the custom property is missing or has a guaranteed invalid value. Providing a token value in the\nwrong unit can still make the consuming declaration invalid at computed-value time. The fallback does\nnot automatically rescue every wrong type. Review the computed background or dimension at the element\nconsuming the token, alongside the nested property's inherited value.\n\nrem measures the root element's font size in declarations. em has a different reference depending on the\nproperty and uses the inherited font size for the font-size property itself. vw refers to one percent\nof viewport width. These units solve different problems. Use relative text sizing and a readable width,\nand verify that reading remains usable at user-selected zoom and font preferences."
+        },
+        {
+          "title": "Compute the minimum, preferred value and cap",
+          "text": "Save and open this fixture. The root font size is 20 pixels. The reading heading uses clamp(1rem, 5vw,\n2rem). At viewport widths 360, 600 and 1000, the preferred sizes are 18, 30 and 50 pixels. The limits\nof 20 and 40 put the final sizes at 20, 30 and 40. The unitless line-height multiplies the element’s\nactual font size, so 1.5 produces 30, 45 and 60 pixels. The block uses logical sizing to preserve readable\nwidth. The dark theme replaces the paper token at the root and the text takes its background color from it.",
+          "filename": "fluid_tokens.html",
+          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Fluid reading scale</title>\n<style>\n  html { font-size: 20px; }\n  :root {\n    --paper: #f2f5fc;\n    --ink: #192b46;\n    --heading-size: clamp(1rem, 5vw, 2rem);\n    --measure: 24rem;\n  }\n  @media (prefers-color-scheme: dark) {\n    :root { --paper: #192b46; --ink: #f2f5fc; }\n  }\n  body { margin: 0; padding: 1rem; color: var(--ink); background: var(--paper); }\n  article { max-inline-size: var(--measure); margin-inline: auto; }\n  h1 { font-size: var(--heading-size); line-height: 1.5; margin: 0; }\n  p { line-height: 1.6; }\n</style>\n<main><article>\n  <h1>Read a measured heading</h1>\n  <p>Body text still follows the root text size.</p>\n</article></main>\n</html>"
+        },
+        {
+          "title": "Keep viewport formulas and media rules separate",
+          "text": "A length like 5vw can change with the viewport while a media query chooses whether a block of rules\nparticipates. Relative units in media query expressions use the initial values specified by the browser\nand user settings. The page’s html font-size declaration does not move a rem media query breakpoint the\nsame way that it changes a rem value in a declaration. Container queries answer a different question about\nan eligible ancestor’s dimensions. Choose viewport queries for page-level decisions and eligible\ncontainer queries for component-level decisions."
+        },
+        {
+          "title": "Test a token as part of the component contract",
+          "text": "Record the expected room for the heading and body text at each bound before editing. Change the upper bound\nto 1.75rem and recompute the wide result. Then override --paper inside a second component and inspect the\nconsumer of the token to ensure the override applies only inside its scope. Include long unbroken values,\nkeyboard focus and zoom in the inspection. A shorter headline fixture can hide a real overflow."
+        }
+      ],
+      "exercise": "Calculate the heading and line height at 360, 600 and 1000 CSS pixels, then verify every result. Switch the device color preference and check the body color changes. Modify only the maximum heading size and record a new wide result.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Predict the lower bound",
+          "prompt": "At 360px calculate minimum, preferred and maximum before selecting.",
+          "solution": "The values are 20px, 18px and 40px. The preferred value is below the floor, so the result is 20px."
+        },
+        {
+          "level": "intermediate",
+          "title": "Debug a wrong token value",
+          "prompt": "Override --heading-size with an invalid color. Why does the font size not follow the declared numeric scale?",
+          "solution": "A custom property can carry a color token, but inserting it into font-size makes that property invalid at computed-value time. Repair the token rather than increasing selector weight."
+        },
+        {
+          "level": "advanced",
+          "title": "Move the upper bound",
+          "prompt": "Change the maximum to 1.75rem. What should the 1000px heading be?",
+          "solution": "The new maximum is 35px, so clamp caps the 50px preferred value at 35px. Its line-height becomes 52.5px."
+        },
+        {
+          "level": "interview",
+          "title": "Choose responsive scope",
+          "prompt": "A card appears both in a narrow sidebar and wide main column on the same screen. Which query is a better fit?",
+          "solution": "Choose a component container query for its available width. The two cards share a viewport but can have different relevant ancestor dimensions."
+        }
+      ],
+      "questions": [
+        {
+          "id": "css-fluid-tokens-and-relative-type-q1",
+          "difficulty": "beginner",
+          "prompt": "With a 20px root, what is 2rem in a declaration?",
+          "options": [
+            "10px",
+            "20px",
+            "40px",
+            "2px"
+          ],
+          "answer": 2,
+          "explanation": "Multiply the root size by two."
+        },
+        {
+          "id": "css-fluid-tokens-and-relative-type-q2",
+          "difficulty": "beginner",
+          "prompt": "Which size wins at 360px in the fixture?",
+          "options": [
+            "18px",
+            "20px",
+            "40px",
+            "360px"
+          ],
+          "answer": 1,
+          "explanation": "The preferred value 18px falls below the 20px minimum."
+        },
+        {
+          "id": "css-fluid-tokens-and-relative-type-q3",
+          "difficulty": "advanced",
+          "prompt": "What changes h1 when --heading-size is overridden in a subtree?",
+          "options": [
+            "Its inherited token value",
+            "The browser’s viewport dimensions",
+            "The CSS specification",
+            "The stylesheet file name"
+          ],
+          "answer": 0,
+          "explanation": "The consuming declaration uses the local custom-property value."
+        },
+        {
+          "id": "css-fluid-tokens-and-relative-type-q4",
+          "difficulty": "advanced",
+          "prompt": "At 600px what is the sample line height?",
+          "options": [
+            "20px",
+            "30px",
+            "45px",
+            "60px"
+          ],
+          "answer": 2,
+          "explanation": "30px times the unitless multiplier 1.5 gives 45px."
+        },
+        {
+          "id": "css-fluid-tokens-and-relative-type-q5",
+          "difficulty": "interview",
+          "prompt": "Does a document html font-size declaration move a rem media breakpoint the same way it changes a rem property value?",
+          "options": [
+            "Always",
+            "Only with a border",
+            "Only with an ID",
+            "No, media units use the initial value rules"
+          ],
+          "answer": 3,
+          "explanation": "Media expressions are evaluated independently from document declarations."
+        },
+        {
+          "id": "css-fluid-tokens-and-relative-type-q6",
+          "difficulty": "interview",
+          "prompt": "Which evidence supports an accessible fluid scale?",
+          "options": [
+            "A screenshot of one viewport",
+            "Computed sizes at boundaries, zoom and long-text behavior",
+            "The number of CSS tokens defined",
+            "Using vw in every declaration"
+          ],
+          "answer": 1,
+          "explanation": "Validate both the size calculation and usability across text/viewport variations."
+        }
+      ],
+      "references": [
+        {
+          "title": "W3C CSS Values and Units Level 4 · Relative lengths and comparison functions",
+          "url": "https://www.w3.org/TR/css-values-4/"
+        },
+        {
+          "title": "W3C CSS Custom Properties Level 1 · Inheritance and substitution",
+          "url": "https://www.w3.org/TR/css-variables-1/"
+        },
+        {
+          "title": "W3C Media Queries Level 4 · Units in media features",
+          "url": "https://www.w3.org/TR/mediaqueries-4/"
+        }
+      ],
+      "flow": {
+        "title": "Check the layout and the observable result",
+        "steps": [
+          {
+            "label": "Predict",
+            "detail": "Resolve a custom property at the element that consumes it."
+          },
+          {
+            "label": "Observe",
+            "detail": "Predict a clamp result at narrow, medium and wide viewports."
+          },
+          {
+            "label": "Transfer",
+            "detail": "Check measures and line height with a different theme and font setting."
+          }
+        ]
       }
     },
     {
@@ -969,7 +2701,33 @@
       "timing": {
         "study": 10,
         "practice": 14
-      }
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Classify a width symptom",
+          "prompt": "Which measurement shows a child has more content width than its visible area?",
+          "solution": "Compare its scrollWidth with clientWidth. Then identify whether the discrepancy causes a real viewport scrollbar or remains correctly contained."
+        },
+        {
+          "level": "intermediate",
+          "title": "Find the first over-wide box",
+          "prompt": "A parent is wider than expected and has several nested cards. Where do you start?",
+          "solution": "Identify the first element whose measured rectangle exceeds its containing boundary. Inspect its track constraints, intrinsic sizing, or unbroken child content on that branch."
+        },
+        {
+          "level": "advanced",
+          "title": "Separate support from behavior",
+          "prompt": "How would you verify a feature that passes CSS.supports but produces a wrong layout?",
+          "solution": "Render a minimal fixture and measure the resulting positions or widths. Then use the target browser with long values and realistic sizes to test the actual behavior."
+        },
+        {
+          "level": "interview",
+          "title": "Plan a useful trace",
+          "prompt": "What do you record when layout or paint gets slower after a change?",
+          "solution": "Capture the same scripted action on a fixed browser and viewport. Compare time and call order for style, layout and paint. Avoid drawing a general conclusion from a single uncontrolled screenshot."
+        }
+      ]
     },
     {
       "id": "css-shift-review-interface",
@@ -1156,377 +2914,33 @@
       "timing": {
         "study": 11,
         "practice": 15
-      }
-    },
-    {
-      "id": "css-flex-grid-sizing-trace",
-      "revision": 1,
-      "title": "Calculate box sizes in Flexbox and Grid",
-      "summary": "Measure width allocation from the box model, flex basis, gaps and grid fractions with two standalone browser fixtures.",
-      "minutes": 23,
-      "skill": "CSS layout sizing",
-      "level": "intermediate",
-      "prerequisites": [
-        "css-flex-grid"
-      ],
-      "objectives": [
-        "Compute border-box and content-box dimensions.",
-        "Trace free space for a simple flex row and grid.",
-        "Use computed styles and geometry to diagnose an overflowing item."
-      ],
-      "body": [
-        {
-          "title": "A box contains several regions",
-          "text": "The content box holds an element’s content. Padding sits inside the border, while margin lies outside the border. With the default content-box sizing, a specified width describes the content area and padding and borders add to the outer size. With border-box the specified width includes padding and border, subject to minimum size constraints. The example explicitly sets box-sizing so its calculation is clear."
-        },
-        {
-          "title": "Measure an equal flex split",
-          "text": "Save this complete file as flex-sizing.html and open it. The row has a 320px content width. One 20px gap leaves 300px for two flex items with equal flex-grow factors and a zero basis. Each item receives 150px of outer border-box width. With 10px padding and a 5px border on both sides, its content area is 120px. In DevTools inspect the rendered boxes and verify those numbers.",
-          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Flex sizing</title><style>\n* { box-sizing: border-box; }\nbody { margin: 0; }\n.row { display: flex; width: 320px; gap: 20px; }\n.row > article { flex: 1 1 0; min-width: 0; padding: 10px; border: 5px solid; overflow-wrap: anywhere; }\n</style></head><body><main class=\"row\">\n<article><h1>Service</h1><p>edge-01234567890123456789</p></article>\n<article><h2>Checks</h2><p>ready</p></article>\n</main></body></html>",
-          "filename": "flex-sizing.html"
-        },
-        {
-          "title": "Read each relevant declaration",
-          "text": "display:flex makes the row a flex container. gap:20px reserves space between its children. flex:1 1 0 supplies a grow factor, shrink factor and zero length basis. min-width:0 permits this simple item to shrink below the automatic minimum size. overflow-wrap:anywhere allows a long token to break when it would otherwise overflow. These assumptions matter: padding, intrinsic contributions, min/max limits and flex factors can change results."
-        },
-        {
-          "title": "Track a different fractional split in Grid",
-          "text": "Save this second standalone file as grid-sizing.html. With a 320px grid and a 20px gap, 300px remains. The two flexible tracks receive one and two fractions, so the simple resolved sizes are 100px and 200px. minmax(0, 1fr) and minmax(0, 2fr) allow the tracks to shrink below their automatic content minimums in this example. Inspect computed grid-template-columns and each paragraph’s width.",
-          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Grid sizing</title>\n<style>* { box-sizing: border-box; } body { margin: 0; }\n.grid { width: 320px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 20px; }\n.grid > p { margin: 0; min-width: 0; overflow-wrap: anywhere; }</style></head>\n<body><main class=\"grid\"><p>one</p><p>edge-01234567890123456789</p></main></body></html>",
-          "filename": "grid-sizing.html"
-        },
-        {
-          "title": "Intrinsic size and automatic minimums",
-          "text": "A long unbreakable word contributes a minimum content size. A flex or grid item can preserve that size and extend beyond a narrow container. min-width:0 permits shrinking in a horizontal context, but it does not create wrapping by itself. overflow-wrap, hyphenation and truncation have different content tradeoffs. Prefer preserving the full information when a long identifier must be read or copied."
-        },
-        {
-          "title": "Do not extrapolate from a single diagram",
-          "text": "A real flex algorithm distributes free space with min/max clamping and may repeat resolution when items hit constraints. Grid uses track sizing rules and can grow implicit tracks. Percentages and replaced elements can introduce additional constraints. Use the diagram for the stated zero-basis equal-item case and inspect computed geometry when inputs change."
-        },
-        {
-          "title": "Debug by changing one constraint",
-          "text": "At a narrow viewport, use the layout overlay to check the actual container width and gaps. Inspect computed min-width, white-space, overflow-wrap, and box-sizing on the overflowing child. Test with a longer value and keyboard focus at 200% zoom. If a container is inside a horizontal writing mode, logical min-inline-size can express the same intent across writing directions."
-        },
-        {
-          "title": "Recompute sizes after changing the fixed deductions",
-          "text": "In the flex fixture, each item starts with equal flex criteria and fits within the available width after subtracting the gap. The content area is smaller than its border box by padding and border. In the 1fr/2fr grid example, first subtract fixed gaps, then use one third and two thirds of the remaining width for the two tracks. A long token can change an intrinsic minimum in real layouts, so test it as a separate case to learn when the idealized arithmetic applies."
-        }
-      ],
-      "exercise": "1. Measure the initial flex and grid fixtures. Change flex to 400px with a 40px gap and compute 180px per flex border box before measuring its two sides.\n\n2. Keep the original 320px grid width and change its gap to 40px. Expect track sizes near 93.33px and 186.67px. Check for device-independent subpixel rounding and restore the gap.\n\nOptional extension after the timed practice\n\nChange the flex row to 400px and its gap to 40px. Predict each outer border box and content width before measuring. In the grid example change the gap to 40px and predict the two track sizes. Add a long identifier and verify it wraps without requiring horizontal scrolling.",
-      "references": [
-        {
-          "title": "CSS Flexible Box Layout · Resolving flexible lengths",
-          "url": "https://www.w3.org/TR/css-flexbox-1/#resolve-flexible-lengths",
-          "organization": "W3C",
-          "accessed": "2026-12-26",
-          "authority": "Primary platform documentation or specification for the concept taught."
-        },
-        {
-          "title": "CSS Grid · Flexible lengths",
-          "url": "https://www.w3.org/TR/css-grid-1/#fr-unit",
-          "organization": "W3C",
-          "accessed": "2026-12-26",
-          "authority": "Primary platform documentation or specification for the concept taught."
-        },
-        {
-          "title": "MDN · Box model",
-          "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics/Box_model",
-          "organization": "MDN",
-          "accessed": "2026-12-26",
-          "authority": "Primary platform documentation or specification for the concept taught."
-        }
-      ],
-      "questions": [
-        {
-          "id": "check-1",
-          "difficulty": "beginner",
-          "prompt": "What is included in a border-box width?",
-          "options": [
-            "Content, padding and borders",
-            "Only the margin",
-            "Only content",
-            "The next sibling’s width"
-          ],
-          "answer": 0,
-          "explanation": "border-box includes padding and border in the specified box width."
-        },
-        {
-          "id": "check-2",
-          "difficulty": "beginner",
-          "prompt": "How much width remains for two items in a 320px row with a 20px gap?",
-          "options": [
-            "300px",
-            "320px",
-            "280px",
-            "340px"
-          ],
-          "answer": 0,
-          "explanation": "Subtract the single 20px gap from 320px."
-        },
-        {
-          "id": "check-3",
-          "difficulty": "advanced",
-          "prompt": "What can min-width:0 help a flex item do?",
-          "options": [
-            "Shrink below its automatic minimum",
-            "Delete its padding",
-            "Guarantee all text wraps",
-            "Turn the item into a grid"
-          ],
-          "answer": 0,
-          "explanation": "A zero minimum permits shrinking; wrapping needs an appropriate text rule."
-        },
-        {
-          "id": "check-4",
-          "difficulty": "advanced",
-          "prompt": "What tracks result from 300px free space split 1fr and 2fr in the example?",
-          "options": [
-            "100px and 200px",
-            "150px and 150px",
-            "200px and 100px",
-            "320px and 640px"
-          ],
-          "answer": 0,
-          "explanation": "Three equal fractions of 300px produce 100px and 200px."
-        },
-        {
-          "id": "check-5",
-          "difficulty": "interview",
-          "prompt": "A long identifier overflows a narrow grid cell. What should you inspect?",
-          "options": [
-            "Track minimums and text wrapping rules",
-            "Only the page title",
-            "Only a remote database",
-            "Whether the element is a button"
-          ],
-          "answer": 0,
-          "explanation": "Intrinsic minimum size and wrap opportunities influence overflow."
-        },
-        {
-          "id": "check-6",
-          "difficulty": "interview",
-          "prompt": "Why can an actual flex result differ from the simple example?",
-          "options": [
-            "Minimums, bases, content and flex factors change the algorithm",
-            "CSS ignores available width",
-            "Every flex item always has the same width",
-            "Flexbox never considers content"
-          ],
-          "answer": 0,
-          "explanation": "The simple calculation states its assumptions explicitly."
-        }
-      ],
-      "flow": {
-        "title": "Follow the working model",
-        "steps": [
-          {
-            "label": "Measure container",
-            "detail": "The row begins with 320px of width."
-          },
-          {
-            "label": "Reserve the gap",
-            "detail": "One 20px gap leaves 300px."
-          },
-          {
-            "label": "Distribute free space",
-            "detail": "Equal flex factors allocate 150px per border box."
-          },
-          {
-            "label": "Inspect the inner box",
-            "detail": "Padding and borders leave 120px for each content area."
-          }
-        ]
       },
-      "revisionNotes": "First publication. The visual model identifies the specified runtime and simplifies implementation details for learning.",
-      "timing": {
-        "study": 10,
-        "practice": 13
-      }
-    },
-    {
-      "id": "css-cascade-container-trace",
-      "revision": 1,
-      "title": "Trace cascade layers and container queries",
-      "summary": "Resolve competing layered declarations and measure a component as its container changes size.",
-      "minutes": 23,
-      "skill": "CSS cascade and component sizing",
-      "level": "intermediate",
-      "prerequisites": [
-        "css-layered-responsive-cards"
-      ],
-      "body": [
+      "challenges": [
         {
-          "title": "Start with declarations and their origins",
-          "text": "The cascade considers declaration origin and importance, then other cascade rules including layer order, specificity, scoping proximity where applicable and source order. A selector’s specificity does not cross an earlier stage of the cascade to automatically defeat a declaration in a stronger applicable layer. This lesson demonstrates normal author declarations only."
+          "level": "beginner",
+          "title": "Identify a layout shift",
+          "prompt": "How can a late missing region push surrounding content unexpectedly?",
+          "solution": "If no width or height was reserved, inserting or loading that region can change layout and move existing controls. Reserve the appropriate space from the start."
         },
         {
-          "title": "Observe two named layers",
-          "text": "Save as layered.html and open it. The layer order statement declares base before components. Each layer gives the same selector .status a normal color declaration. For these declarations the later components layer wins, producing rgb(0, 90, 60). Reverse the layer names in the first @layer statement and observe the red base declaration win.",
-          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Layered card</title>\n<style>\n@layer base, components;\n@layer base { .status { color: rgb(160, 0, 0); } }\n@layer components { .status { color: rgb(0, 90, 60); } }\n</style></head><body><p class=\"status\">Ready</p></body></html>",
-          "filename": "layered.html"
+          "level": "intermediate",
+          "title": "Test both themes",
+          "prompt": "What evidence supports a fresh theme besides the colors changing?",
+          "solution": "Check state text, focus styles and contrast across both themes, and make sure the layout does not hide or resize important controls unexpectedly."
         },
         {
-          "title": "Account for unlayered and important rules",
-          "text": "For normal author declarations, unlayered rules have priority over layered rules at the same origin. Important declaration ordering reverses layer precedence, so the first listed layer has higher priority for important declarations and layered important declarations have priority over unlayered important declarations. Check the full origin and importance context before relying on a short rule of thumb."
+          "level": "advanced",
+          "title": "Use native disclosure",
+          "prompt": "What should the review details do with JavaScript disabled?",
+          "solution": "If the UI uses details and summary natively, keyboard and mouse should still toggle the authored content. Verify focus does not disappear."
         },
         {
-          "title": "Query the component container",
-          "text": "Save as container-cards.html. The shell establishes an inline-size query container. At 320px the inner .cards element uses one column. In DevTools change the shell width to 420px and the @container rule applies two 205px tracks with a 10px gap. The rule styles a descendant of the query container, so a component can respond to its allocated width rather than the whole viewport.",
-          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Container cards</title>\n<style>\n* { box-sizing: border-box; } body { margin: 0; }\n.shell { container-type: inline-size; width: 320px; }\n.cards { display: grid; gap: 10px; grid-template-columns: 1fr; }\n@container (min-width: 400px) { .cards { grid-template-columns: 1fr 1fr; } }\n.cards > p { margin: 0; }\n</style></head><body><main class=\"shell\"><div class=\"cards\"><p>east</p><p>west</p></div></main>\n</body></html>",
-          "filename": "container-cards.html"
-        },
-        {
-          "title": "Trace the size calculation",
-          "text": "With a 420px container, subtract the 10px gap to obtain 410px. Two equal 1fr tracks each get 205px in this simple example. At 320px, the threshold is not met and one track uses the available 320px. The box sizing rule keeps padding and borders within a declared width for elements where it applies. Wider page or sibling constraints can still change actual container sizing."
-        },
-        {
-          "title": "Debug the actual winning declaration",
-          "text": "In browser developer tools inspect computed color and the rule list for .status. Check the layer, importance, origin, specificity and source order of competing declarations. For the container query inspect the nearest eligible container’s computed width and ensure the target is its descendant. A query cannot use a container’s own size to style that same container in this pattern."
-        },
-        {
-          "title": "Accessibility and performance checks",
-          "text": "A layout change must preserve meaningful source and keyboard order. Test the component inside narrow and wide containers, under zoom and with long labels. Prefer changes that fit the content. When investigating rendering performance use a browser performance trace to distinguish style, layout and paint activity; a visual effect alone does not establish the cost."
-        },
-        {
-          "title": "Change the query container without changing the viewport",
-          "text": "A named layer sets precedence among declarations. A size query sets applicability of rules as the ancestor container crosses its threshold. To isolate the two mechanisms, keep viewport fixed and vary the container’s width. Check the actual container’s computed inline size and track widths before adjusting the query. Altering the viewport may also change container dimensions, but that is a separate measurement and can hide which boundary caused the rule to apply."
+          "level": "interview",
+          "title": "Define release checks",
+          "prompt": "How would you defend a portfolio CSS change to another engineer?",
+          "solution": "Report viewport and browser, before and after geometry, keyboard and preference checks, plus any remaining constraints. Explain the tradeoff using measured evidence."
         }
-      ],
-      "exercise": "1. Inspect the computed status color in the layered fixture. Add a later utilities layer for a blue status, then move its declaration within the layer order and compare the winner.\n\n2. At the same viewport, set the query container to 380px then 500px. Record the number of tracks, subtract the gap once when there are two tracks, and confirm east still precedes west in the DOM.\n\nOptional extension after the timed practice\n\nAdd a third normal layer called utilities and make .status blue there. Predict the final color, then measure it in DevTools. Change the container to 380px and 500px, calculate the track sizes for each state, and verify that the DOM reading order remains east then west.",
-      "references": [
-        {
-          "title": "CSS Cascade Level 5 · Cascade layers",
-          "url": "https://www.w3.org/TR/css-cascade-5/#layer-order",
-          "organization": "W3C",
-          "accessed": "2026-12-26",
-          "authority": "Primary specification or platform documentation for the behavior described."
-        },
-        {
-          "title": "CSS Containment Level 3 · Container queries",
-          "url": "https://www.w3.org/TR/css-contain-3/#container-queries",
-          "organization": "W3C",
-          "accessed": "2026-12-26",
-          "authority": "Primary specification or platform documentation for the behavior described."
-        },
-        {
-          "title": "MDN · Container queries",
-          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_containment/Container_queries",
-          "organization": "MDN",
-          "accessed": "2026-12-26",
-          "authority": "Primary specification or platform documentation for the behavior described."
-        }
-      ],
-      "questions": [
-        {
-          "id": "check-1",
-          "difficulty": "beginner",
-          "prompt": "Which named layer wins for normal declarations in the example?",
-          "options": [
-            "components",
-            "base",
-            "Neither applies",
-            "The browser randomly picks one"
-          ],
-          "answer": 0,
-          "explanation": "The layer order declares components later than base."
-        },
-        {
-          "id": "check-2",
-          "difficulty": "beginner",
-          "prompt": "What establishes the example query container?",
-          "options": [
-            "container-type: inline-size",
-            "font-weight: bold",
-            "display: none",
-            "position: static"
-          ],
-          "answer": 0,
-          "explanation": "The container-type declaration makes the shell eligible for size queries."
-        },
-        {
-          "id": "check-3",
-          "difficulty": "advanced",
-          "prompt": "What happens at a 420px shell width?",
-          "options": [
-            "The descendant grid uses two equal tracks",
-            "The shell becomes hidden",
-            "The browser changes HTML source order",
-            "The threshold no longer applies"
-          ],
-          "answer": 0,
-          "explanation": "The 400px minimum query applies to the descendant grid."
-        },
-        {
-          "id": "check-4",
-          "difficulty": "advanced",
-          "prompt": "How are important layered declarations ordered?",
-          "options": [
-            "Layer precedence is reversed",
-            "They always follow normal layer precedence",
-            "They do not participate in the cascade",
-            "They ignore the origin"
-          ],
-          "answer": 0,
-          "explanation": "The cascade reverses layer precedence for important declarations."
-        },
-        {
-          "id": "check-5",
-          "difficulty": "interview",
-          "prompt": "A container query does not apply. What should you inspect?",
-          "options": [
-            "The eligible container and its computed width",
-            "Only the page title",
-            "Only whether the server is running",
-            "The terminal shell name"
-          ],
-          "answer": 0,
-          "explanation": "The nearest eligible ancestor and its size determine whether the query matches."
-        },
-        {
-          "id": "check-6",
-          "difficulty": "interview",
-          "prompt": "Why test source and keyboard order when changing layout?",
-          "options": [
-            "Visual rearrangement can differ from navigation order",
-            "Grid always rewrites HTML source",
-            "CSS deletes interactive controls",
-            "A container query disables the keyboard"
-          ],
-          "answer": 0,
-          "explanation": "Visual placement does not automatically change the document’s navigation sequence."
-        }
-      ],
-      "objectives": [
-        "Resolve a normal declaration using layer order.",
-        "Calculate simple equal grid tracks inside a query container.",
-        "Inspect the actual winning declaration and eligible container."
-      ],
-      "flow": {
-        "title": "Trace the behavior",
-        "steps": [
-          {
-            "label": "Declare layers",
-            "detail": "base comes before components."
-          },
-          {
-            "label": "Resolve color",
-            "detail": "The later normal layer supplies green."
-          },
-          {
-            "label": "Measure container",
-            "detail": "At 320px the grid has one track."
-          },
-          {
-            "label": "Apply query",
-            "detail": "At 420px the descendant grid uses two 205px tracks."
-          }
-        ]
-      },
-      "revisionNotes": "First publication. The diagram is a conceptual teaching model with explicit example assumptions.",
-      "timing": {
-        "study": 10,
-        "practice": 13
-      }
+      ]
     }
   ]
 }

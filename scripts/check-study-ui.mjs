@@ -92,6 +92,37 @@ try {
   await page.goto(origin + '/mentor?lesson=' + lesson.id);
   assert.ok(await page.getByRole('link', { name: lesson.title, exact: true }).isVisible());
 
+  await page.goto(origin + '/lessons/js-values-functions');
+  const scriptRunner = page.locator('[data-playground-mode="javascript"]').first();
+  const runScript = scriptRunner.getByRole('button', { name: 'Run JavaScript' });
+  await runScript.click();
+  await scriptRunner.getByText('Output matches the reference.', { exact: true }).waitFor();
+  await scriptRunner.getByRole('button', { name: 'Edit a copy' }).click();
+  const scriptEditor = scriptRunner.getByRole('textbox').first();
+  await scriptEditor.fill('console.log("Edited exercise", 21);');
+  await runScript.click();
+  await scriptRunner.getByText('Run complete. Output differs from the reference.', { exact: true }).waitFor();
+  assert.match(await scriptRunner.getByLabel('Browser program output').innerText(), /Edited exercise 21/);
+  await scriptEditor.fill('throw new Error("exercise error");');
+  await runScript.click();
+  await scriptRunner.getByText('Error: exercise error', { exact: true }).waitFor();
+
+  let outboundRequests = 0;
+  server.on('request', req => { if (req.url === '/healthz?playground-network-check') ++outboundRequests; });
+  await scriptEditor.fill(`await fetch(${JSON.stringify(origin + '/healthz?playground-network-check')})\n` +
+    '.then(() => console.log("Unexpected network access"), () => console.log("Network unavailable"));');
+  await runScript.click();
+  await scriptRunner.getByText('Run complete. Output differs from the reference.', { exact: true }).waitFor();
+  assert.match(await scriptRunner.getByLabel('Browser program output').innerText(), /Network unavailable/);
+  assert.equal(outboundRequests, 0);
+
+  const htmlTrack = getLesson('html-document-structure');
+  await page.goto(origin + '/lessons/' + htmlTrack.id);
+  const htmlPreview = page.locator('[data-playground-mode="html"]').first();
+  await htmlPreview.getByRole('button', { name: 'Preview layout' }).click();
+  await htmlPreview.getByText(/Static preview ready/).waitFor();
+  assert.ok((await page.frameLocator('[title="Rendered markup preview"]').locator('main').first().innerText()).trim());
+
   await page.goto(origin + '/register');
   await page.getByLabel('Display name').fill('ITVerse fixture');
   await page.getByLabel('Email address').fill('fixture@example.test');

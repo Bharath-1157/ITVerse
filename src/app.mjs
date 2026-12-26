@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { isIP } from 'node:net';
@@ -15,6 +15,13 @@ const difficulties = ['beginner', 'advanced', 'interview'];
 const difficultyWeights = { beginner: 1, advanced: 1.5, interview: 2 };
 const bodyLimit = 65_536;
 const tokenPattern = /^[a-zA-Z0-9_-]{43}$/;
+const frameScript = readFileSync(new URL('../public/playground-frame.js', import.meta.url), 'utf8');
+const frameHash = createHash('sha256').update(frameScript).digest('base64');
+const framePolicy = "default-src 'none'; script-src 'sha256-" + frameHash +
+  "'; style-src 'unsafe-inline'; img-src data:; media-src data:; font-src data:; worker-src blob:; connect-src 'none'; " +
+  "base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts";
+const framePage = '<!doctype html><html lang="en"><meta charset="utf-8"><title>Study example</title>' +
+  '<body><main></main><script>' + frameScript + '</script></body></html>';
 const staticFiles = new Map([
   ['/app.css', ['text/css; charset=utf-8', '../public/app.css']],
   ['/study.css', ['text/css; charset=utf-8', '../public/study.css']],
@@ -45,7 +52,7 @@ class RequestError extends Error {
 }
 
 function setHeaders(res, secure) {
-  res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+  res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; frame-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
@@ -273,6 +280,12 @@ export function createApp({ store, origin, railwayIngress = false, mentor = null
         if (asset.filename) res.setHeader('Content-Disposition', 'attachment; filename="' + asset.filename + '"');
         res.writeHead(200, { 'Content-Type': asset.type, 'Cache-Control': 'public, max-age=300' });
         res.end(req.method === 'HEAD' ? undefined : asset.data);
+        return;
+      }
+      if (req.method !== 'POST' && path === '/study/playground-frame') {
+        res.setHeader('Content-Security-Policy', framePolicy);
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end(req.method === 'HEAD' ? undefined : framePage);
         return;
       }
       if (req.method !== 'POST' && path === '/healthz') {

@@ -10,7 +10,7 @@ const languageExtensions = {
   postgres: 'sql', python: 'py', rust: 'rs', sqlite: 'sql', typescript: 'ts',
 };
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const filenamePattern = /^[a-zA-Z][a-zA-Z0-9_-]*\.[a-z]+$/;
+const filenamePattern = /^[a-zA-Z][a-zA-Z0-9_-]*\.(?:d\.ts|[a-z]+)$/;
 const rfcNumberPattern = /^[1-9][0-9]*$/;
 const tracksById = new Map();
 const lessonsById = new Map();
@@ -128,6 +128,13 @@ function validateLesson(lesson, context) {
     list(lesson.projectIds, context + '.projectIds');
     for (const projectId of lesson.projectIds) slug(projectId, context + '.projectIds');
   }
+  if (lesson.relatedLessonIds !== undefined) {
+    list(lesson.relatedLessonIds, context + '.relatedLessonIds');
+    for (const id of lesson.relatedLessonIds) {
+      slug(id, context + '.relatedLessonIds');
+      checked(id !== lesson.id, context, 'a lesson cannot link to itself as related reading');
+    }
+  }
   const levelsDeclared = ['level', 'objectives', 'prerequisites', 'revisionNotes', 'flow'].some(key => lesson[key] !== undefined);
   if (levelsDeclared) {
     checked(lessonLevels.includes(lesson.level), context, 'expected an explicit publication level');
@@ -163,6 +170,7 @@ function validateLesson(lesson, context) {
       object(example, location + '.example');
       const extension = Object.hasOwn(languageExtensions, example.runtime) && languageExtensions[example.runtime];
       checked(extension && typeof example.filename === 'string' && filenamePattern.test(example.filename) &&
+        !example.filename.endsWith('.d.ts') &&
         example.filename.endsWith('.' + extension), location, 'invalid runnable example runtime or filename');
       const allowed = example.runtime === 'cpp' ? ['c++17', 'c++20'] :
         example.runtime === 'rust' ? ['2021'] : example.runtime === 'c' ? ['c17'] :
@@ -172,6 +180,10 @@ function validateLesson(lesson, context) {
         Number.isInteger(example.testCount) && example.testCount > 0), location, 'invalid embedded test count');
       checked(example.threaded === undefined || (example.runtime === 'c' && typeof example.threaded === 'boolean'),
         location, 'invalid POSIX threads build option');
+      checked(example.emit === undefined || (example.runtime === 'typescript' && typeof example.emit === 'boolean'),
+        location, 'invalid TypeScript emit option');
+      checked(example.browser === undefined || (example.runtime === 'javascript' && typeof example.browser === 'boolean'),
+        location, 'invalid browser runner option');
       if (example.companions !== undefined) {
         list(example.companions, location + '.example.companions');
         const companionType = example.runtime === 'c' ? /\.[ch]$/ : example.runtime === 'cpp' ? /\.(cpp|hpp|h)$/ : null;
@@ -243,6 +255,11 @@ const trackFiles = readdirSync(curriculumDirectory, {withFileTypes: true})
 checked(trackFiles.length > 0, 'curriculum/', 'no track files found');
 
 export const tracks = freezeData(trackFiles.map(readTrack).sort((left, right) => left.position - right.position || left.id.localeCompare(right.id)));
+for (const lesson of lessonsById.values()) {
+  for (const id of lesson.relatedLessonIds ?? []) {
+    checked(lessonsById.has(id), lesson.id, 'unknown related lesson ' + id);
+  }
+}
 
 function readSyllabus(syllabus, location) {
   object(syllabus, location);

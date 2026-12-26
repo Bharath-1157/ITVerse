@@ -135,6 +135,15 @@ function localRunInstructions(example) {
     case 'python':
       run = ['python3', '-B', file];
       break;
+    case 'javascript':
+      run = ['node', file];
+      break;
+    case 'typescript':
+      compile = example.emit
+        ? ['tsc', '--strict', '--target', 'ES2022', '--module', 'commonjs', '--outDir', 'compiled', file]
+        : ['tsc', '--strict', '--noEmit', '--target', 'ES2022', file];
+      run = ['node', example.emit ? 'compiled/' + name + '.js' : file];
+      break;
     default:
       return '';
   }
@@ -150,10 +159,13 @@ function localRunInstructions(example) {
 export function codeWorkspace(section, track, id) {
   const filename = section.example?.filename ?? section.filename ?? 'example.' + (programmingFiletypes[track.id] ?? 'txt');
   const lines = section.code.trimEnd().split('\n');
-  return `<section class="code-workspace" data-code-workspace data-filename="${html(filename)}" aria-label="${html(section.title)} code example">
+  const runner = section.example?.browser ? 'javascript' :
+    (filename.endsWith('.html') && /^\s*(?:<!doctype\s+html\b|<html\b)/i.test(section.code) ? 'html' : null);
+  return `<section class="code-workspace" data-code-workspace data-filename="${html(filename)}"${runner ? ` data-playground-mode="${runner}"` : ''} aria-label="${html(section.title)} code example">
     <div class="workspace-toolbar">
       <span class="workspace-name"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-2-15-4 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>${html(filename)}</span>
       <div class="workspace-actions" hidden data-workspace-actions>
+        ${runner ? `<button type="button" data-playground-run aria-controls="${id}-result">${runner === 'html' ? 'Preview layout' : 'Run JavaScript'}</button>` : ''}
         <button type="button" data-editor-open aria-controls="${id}-editor" aria-expanded="false">Edit a copy</button>
         <button type="button" data-editor-copy>Copy</button>
         <button type="button" data-editor-download>Download</button>
@@ -164,12 +176,18 @@ export function codeWorkspace(section, track, id) {
     <div class="workspace-editor" data-editor-panel id="${id}-editor" hidden>
       <div class="editor-input"><pre data-editor-gutter aria-hidden="true"></pre><textarea aria-label="Edit a copy of ${html(filename)}" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" rows="${Math.max(5, Math.min(16, lines.length))}">
 ${html(section.code)}</textarea></div>
-      <div class="editor-caption"><span class="small muted">Edits stay on this page. Download a copy to run it locally.</span><button type="button" data-editor-reset>Restore reference</button></div>
+      <div class="editor-caption"><span class="small muted">${runner === 'javascript' ? 'Edits and output stay in your browser.' :
+        runner === 'html' ? 'Preview shows markup and styles. Run scripted pages locally.' : 'Edits stay on this page. Download a copy to run it locally.'}</span><button type="button" data-editor-reset>Restore reference</button></div>
     </div>
     <p class="small workspace-status" data-editor-status role="status"></p>
     <textarea class="workspace-copy-fallback" data-copy-fallback aria-label="Code selected for manual copying" rows="4" readonly hidden></textarea>
+    ${runner ? `<div class="workspace-playground" id="${id}-result" data-playground-result hidden>
+      <p class="small" data-playground-status role="status"></p>
+      <pre tabindex="0" aria-label="Browser program output" data-playground-output hidden></pre>
+      <div data-playground-frame></div>
+    </div>` : ''}
     ${section.example ? localRunInstructions(section.example) : ''}
-    ${section.example ? `<details class="workspace-output"><summary>Expected program output</summary><pre tabindex="0"><code>${html(section.example.expected)}</code></pre></details>` : ''}
+    ${section.example ? `<details class="workspace-output"><summary>Expected program output</summary><pre tabindex="0"><code data-example-expected>${html(section.example.expected)}</code></pre></details>` : ''}
   </section>`;
 }
 

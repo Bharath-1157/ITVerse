@@ -69,6 +69,11 @@ test('learner can study, save progress, take a quiz and manage their account', a
   assert.equal(home.status, 200);
   assert.match(home.body, /ITVerse/);
   assert.match(home.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  const runner = await learner.get('/study/playground-frame');
+  assert.equal(runner.status, 200);
+  assert.match(runner.headers.get('content-security-policy'), /sandbox allow-scripts/);
+  assert.match(runner.headers.get('content-security-policy'), /connect-src 'none'/);
+  assert.match(runner.headers.get('content-security-policy'), /frame-ancestors 'self'/);
   assert.equal((await learner.get('/app.css')).status, 200);
   assert.equal((await learner.get('/theme.js')).status, 200);
   const packetCapture = await learner.get('/labs/ospf/hello-sample.pcap', { method: 'HEAD' });
@@ -318,7 +323,10 @@ test('every published lesson has a timing breakdown, a walkthrough, and an execu
 });
 
 test('expanded courses have ordered study paths, worked challenges, and valid project links', () => {
-  for (const trackId of ['c-developer', 'cpp-developer', 'python-developer', 'java-developer']) {
+  for (const trackId of [
+    'c-developer', 'cpp-developer', 'python-developer', 'java-developer',
+    'javascript-developer', 'typescript-developer', 'html-developer', 'css-developer',
+  ]) {
     const syllabus = getSyllabus(trackId);
     const lessons = getStudyLessons(trackId);
     assert.deepEqual(lessons.map(lesson => lesson.id), syllabus.modules.flatMap(module => module.lessonIds));

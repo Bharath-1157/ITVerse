@@ -463,6 +463,9 @@ function lessonPage(model) {
           ${lesson.prerequisites.length ? `<p><strong>Before starting</strong></p><ul class="scope-list">
             ${lesson.prerequisites.map(getLesson).map(prerequisite => `<li><a href="${lessonUrl(prerequisite)}">${escapeHtml(prerequisite.title)}</a></li>`).join('')}
           </ul>` : ''}
+          ${lesson.relatedLessonIds ? `<p><strong>Related lessons</strong></p><ul class="scope-list">
+            ${lesson.relatedLessonIds.map(getLesson).map(related => `<li><a href="${lessonUrl(related)}">${escapeHtml(related.title)}</a></li>`).join('')}
+          </ul>` : ''}
         </section>` : ''}
         <details class="lesson-index panel" open><summary>In this lesson</summary>
           <ul>${visuals.map(visual => `<li><a href="#${visual.id}">${escapeHtml(visual.title)}</a></li>`).join('')}

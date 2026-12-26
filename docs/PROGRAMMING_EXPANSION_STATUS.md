@@ -6,8 +6,8 @@ The baseline [programming expansion audit](PROGRAMMING_EXPANSION_AUDIT.md) recor
 | --- | --- | --- |
 | 1. Audit all 12 courses | Complete | 141 programming lessons, 105 modules and 1,090 tracked concepts inspected. The audit records direct coverage, partial treatment and gaps. Account flows and representative responsive pages passed before content changes. |
 | 2. Expand and validate C | Passed and deployed | 43 chapters and 107 tracked concepts linked to instruction. Native examples, build bundles, responsive lesson controls and account tests passed locally and in CI. Production served all lesson routes. [CI run](https://github.com/Bharath-1157/ITVerse/actions/runs/51992797935) |
-| 3. Expand C++, Python and Java | Local gate passed | 28 new chapters. All 119 CLI fixtures in this group passed on the local C++, Python and Java toolchains. CMake/CTest and the account tests passed. Linux CI provides the release gate. |
-| 4. Expand JavaScript, TypeScript, HTML and CSS | Pending | Verify browser rendering and interactions, language fixtures and strict type checks. |
+| 3. Expand C++, Python and Java | Passed and deployed | 28 new chapters. All 119 group CLI fixtures, CMake/CTest, account tests and Linux CI passed. Production checks reached 225 lessons and walkthroughs. [CI run](https://github.com/Bharath-1157/ITVerse/actions/runs/51994390862) |
+| 4. Expand JavaScript, TypeScript, HTML and CSS | Local gate passed | 27 new chapters, four worked challenges per lesson, 54 JavaScript and TypeScript CLI fixtures, Chromium interactions and layout checks. Linux CI provides the release gate. |
 | 5. Expand SQL, Bash, Go and Rust | Pending | Verify the actual database, shell, Go and Rust runtime behavior. |
 | 6. Cross-course audit | Pending | Compare the revised course coverage, practical work, navigation, assessments and responsive behavior with the baseline. |
 
@@ -33,3 +33,16 @@ Further verification includes Linux debugger and profiling practice on the docum
 | Java | 9 | 10 | 60 / 94 | More API design, JVM and GC diagnostics across versions, build-tool depth, advanced enterprise integration, and more portfolio work. |
 
 The group adds 112 worked challenges in the new chapters and four challenges in each revised lesson. C++ verifies strict fixtures and an actual multi-file CMake/CTest build. Python verifies interpreter, process, SQLite, and loopback HTTP workflows. Java verifies both JDK release targets, plus separate H2, Maven/JUnit, and Spring Boot exercises. The Stage 3 source check reached all 178 distinct reference endpoints over HTTPS. The project catalog also adds an owning C++ index, a Python incident register, and a beginner Java study budget.
+
+## Web programming checkpoint
+
+| Course | New chapters and diagrams | Revised existing lessons | Concepts linked / inventoried | Remaining gaps |
+| --- | ---: | ---: | ---: | --- |
+| JavaScript | 8 | 11 | 49 / 82 | Additional syntax and data structures, application architecture, offline services, and larger browser projects. |
+| TypeScript | 7 | 10 | 72 / 77 | Deeper variance, reusable type predicates and helper contracts, state pattern tradeoffs, and maintainable abstraction comparisons. |
+| HTML | 6 | 11 | 39 / 77 | Additional document metadata and semantics, more assistive technology testing, and advanced form and media cases. |
+| CSS | 6 | 10 | 66 / 91 | Wider selector and layout coverage, production design systems, additional browser comparisons, and hardware-backed performance measurements. |
+
+New examples cover ECMAScript value and binding behavior, browser event and worker boundaries, strict inference and JavaScript emit, HTML media and parser behavior, and CSS cascade layers, grid, positioning, and user preferences. The 54 JavaScript and TypeScript CLI fixtures passed, and all 135 course reference endpoints returned HTTPS 2xx. Chromium exercised storage reload, transferred buffers, rendered interactions, forced colors, reduced motion, responsive rules and the isolated lesson editor. The two new projects check keyboard-driven filters and category totals with empty, invalid and out-of-range data.
+
+The editor runs selected JavaScript examples in an isolated browser worker. The HTML and CSS editor previews static layout. Download a source file to run browser scripts, access developer tools, or use another runtime. The displayed output comparison is formative practice.

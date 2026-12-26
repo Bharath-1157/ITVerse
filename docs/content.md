@@ -28,7 +28,9 @@ For deterministic executable examples, add an `example` object alongside the sec
 
 Use `node scripts/check-lessons.mjs --track=c-developer --require-all` to check a track or `--lesson=c-types-conversions` to check one lesson. C examples that use POSIX threads set `threaded: true` to include the thread compiler flag. For a multi-file C or C++ example, name the other source files and headers in `example.companions`. These names resolve to code sections in the same chapter. Java fixtures default to release 17. Set `standard: "21"` when a fixture explicitly requires JDK 21. The website displays matching local commands and expected output.
 
-The lesson editor makes a local copy of authored source and offers copy, download, and restore. Run the edited file in the runtime documented by the lesson. Keep the published example and expected output visible for comparison.
+The lesson editor makes a local copy of authored source and offers copy, download, and restore. Set `example.browser` for JavaScript examples that use worker-compatible APIs and produce deterministic console output. Learners can compare their output with the reference result. The browser worker has no network access and a two-second execution budget. Node-specific and DOM-dependent code runs in its documented local environment. HTML and CSS documents have a static preview. Download them for script execution, browser developer tools and responsive viewport checks.
+
+Set `example.emit` only for TypeScript examples that need JavaScript emitted by the compiler. The fixture compiles in strict mode for ES2022 CommonJS and runs the emitted file. Other TypeScript fixtures use strict type checking, followed by Node's type stripping. Use `relatedLessonIds` for cross-course reading; prerequisites describe the current course's study order.
 
 Cite issuing standards bodies, official documentation and exact sections. Record the publisher, publication revision or date when known, the date you consulted it, and why it supports the lesson. Check current status and amendments with the standards body. [RFC Editor](https://www.rfc-editor.org/)
 

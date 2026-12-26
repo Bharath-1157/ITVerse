@@ -88,93 +88,269 @@
       "timing": {
         "study": 7,
         "practice": 10
-      }
-    },
-    {
-      "id": "html-forms",
-      "revision": 1,
-      "title": "Forms and input labels",
-      "summary": "Give controls clear names, choose useful input types, and understand what is submitted.",
-      "minutes": 19,
-      "skill": "Accessible HTML forms",
-      "body": [
+      },
+      "challenges": [
         {
-          "title": "Connect the prompt, control, and submitted field",
-          "text": "Read id, for, and name as three roles. id identifies one element in the document. label[for] names the control whose id it matches, so clicking the prompt focuses that control. name identifies the submitted field and need not equal id. A key such as topic can be shared with a server contract even when the local input id is search-topic.\n\nControls with a name can contribute entries to the form data when eligible. For example, a disabled control is omitted and an unchecked checkbox does not contribute its value. The browser checks constraints before a normal submission; required rejects an empty field in this example."
+          "level": "beginner",
+          "title": "Fix a fragment",
+          "prompt": "The footer points to #review but its section was renamed topics. Repair the link.",
+          "solution": "Change href=\"#review\" to href=\"#topics\" and keep id=\"topics\" unique."
         },
         {
-          "title": "Preview the exact GET query before sending",
-          "text": "Save the complete file as search.html. Initially click Search with an empty field. The invalid input matches :invalid and the submit event does not reach the preview handler. The browser may show its own message. Then type C & C++ and submit. The local example prevents navigation and separately builds the same kind of URL-encoded query from the form entries. You should see topic=C+%26+C%2B%2B. The spaces become +, the ampersand is escaped, and literal plus signs are escaped as well.\n\nTry again with arrays and expect topic=arrays. Reading encoded text is useful when checking what an app actually sends. This example only previews the query so it works from an offline file.",
-          "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>Search study notes</title>\n</head>\n<body>\n  <main>\n    <h1>Search study notes</h1>\n    <form id=\"search\" method=\"get\">\n      <label for=\"search-topic\">Topic to find</label>\n      <input id=\"search-topic\" name=\"topic\" type=\"search\" required>\n      <button type=\"submit\">Search</button>\n    </form>\n    <p id=\"preview\" role=\"status\"></p>\n  </main>\n  <script>\n    const form = document.querySelector(\"#search\");\n    const preview = document.querySelector(\"#preview\");\n    form.addEventListener(\"submit\", event => {\n      event.preventDefault();\n      const parameters = new URLSearchParams(new FormData(form));\n      preview.textContent = parameters.toString();\n    });\n  </script>\n</body>\n</html>",
-          "filename": "search.html"
+          "level": "intermediate",
+          "title": "Add a subsection",
+          "prompt": "Add a Practice projects section under main and a footer link to it.",
+          "solution": "Use <section id=\"projects\"><h2>Practice projects</h2>…</section> and <a href=\"#projects\">Practice projects</a>."
         },
         {
-          "title": "Place server validation at the receiving boundary",
-          "text": "A real search page can use a GET form whose action points to the search route. The query appears in the URL and can be copied or bookmarked, so keep private information out of it. An operation that changes data, such as saving a note, needs an endpoint designed for a state-changing request. Changing an HTML method alone cannot enforce authorization or validate input. The handler should apply those checks when it reads the request.\n\nTry removing the name attribute. The input still has its label and validation, yet the preview is empty after submitting because the expected named entry is gone. Compare that result with removing required, which changes the browser’s validation path but leaves serialization in place."
+          "level": "advanced",
+          "title": "Trace a missing target",
+          "prompt": "The fragment changes but navigation does not reach the intended heading. Diagnose it.",
+          "solution": "Compare href after # with all IDs in the live DOM; correct any mismatch or duplicate and test Enter on the link."
         },
         {
-          "title": "Diagnose a field by following its entire path",
-          "text": "If a reported field never arrives, check the label/control association for usability, then the actual entries for submission. Confirm that the backend reads the same key and can process a missing or repeated value. Keep each test focused on one failure so you can tell which of those boundaries needs a fix."
+          "level": "interview",
+          "title": "Choose a semantic control",
+          "prompt": "A pill-shaped control opens another page. Choose its HTML and explain.",
+          "solution": "Use <a href=\"…\"> because it navigates; style the link as a pill and retain visible focus."
         }
       ],
-      "exercise": "1. Test empty and nonempty input. Verify the encoded query for C & C++. Remove name, submit again, and explain why the field is absent even though the label still works.\n\n2. Add a labeled select named level with beginner and advanced options. Submit arrays with advanced and expect topic=arrays&level=advanced in that order if the select comes after the input.\n\n3. Add a checked checkbox with value=yes named only-open and submit again. Uncheck it and compare which entries are present.",
-      "references": [
+      "level": "beginner",
+      "prerequisites": [],
+      "objectives": [
+        "Identify the head, body, landmarks and headings of a complete document.",
+        "Connect a same-page link to a unique target and test it by keyboard.",
+        "Compare source markup with the live DOM."
+      ],
+      "flow": {
+        "title": "Document structure and semantics workflow",
+        "steps": [
+          {
+            "label": "Structure",
+            "detail": "Declare document language, metadata and main regions."
+          },
+          {
+            "label": "Connect",
+            "detail": "Point a fragment link at a unique target."
+          },
+          {
+            "label": "Inspect",
+            "detail": "Check source, DOM and keyboard navigation."
+          }
+        ]
+      },
+      "revisionNotes": "Added explicit study objectives, a lesson flow and worked exercises."
+    },
+    {
+      "id": "html-dom-rendering-trace",
+      "revision": 1,
+      "title": "Trace HTML bytes into a DOM and painted page",
+      "summary": "Follow parsing, DOM relationships, style calculation and a local DOM update, with two complete browser examples.",
+      "minutes": 21,
+      "skill": "HTML parsing and browser rendering",
+      "level": "intermediate",
+      "prerequisites": [
+        "html-document-structure"
+      ],
+      "objectives": [
+        "Distinguish source markup from the live DOM tree.",
+        "Trace CSS application, layout and paint as a simplified rendering model.",
+        "Inspect an updated node and parser recovery using browser developer tools."
+      ],
+      "body": [
         {
-          "title": "HTML Living Standard · Forms",
-          "url": "https://html.spec.whatwg.org/multipage/forms.html"
+          "title": "Start with bytes and character decoding",
+          "text": "A browser receives a document as bytes and decodes them using an encoding. Declaring UTF-8 early with meta charset helps the browser interpret characters consistently. HTML tokenization and tree construction produce a document tree. The DOM exposes nodes and relationships to JavaScript; it is the living in-memory representation, not a string copy of the file."
         },
         {
-          "title": "HTML Living Standard · Form submission and entry lists",
-          "url": "https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#form-submission-algorithm",
+          "title": "Open the first complete document",
+          "text": "Save this as dom-trace.html and open it locally. The main element contains a heading, two paragraphs and a button. The class hidden applies display:none to one paragraph. Click Update status and the visible status text changes to Ready without reloading. In DevTools Elements inspect both paragraphs. The hidden paragraph remains in the DOM even when it generates no visible box.",
+          "code": "<!doctype html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>DOM trace</title>\n<style>.hidden { display: none; } p { color: rgb(0, 80, 120); }</style></head>\n<body><main><h1>Service status</h1><p id=\"status\">Starting</p>\n<p class=\"hidden\" id=\"hidden\">Hidden content</p>\n<button id=\"update\">Update status</button></main>\n<script>\n  const status = document.querySelector('#status');\n  document.querySelector('#update').addEventListener('click', () => {\n    status.textContent = 'Ready';\n  });\n</script></body></html>",
+          "filename": "dom-trace.html"
+        },
+        {
+          "title": "Walk through each important line",
+          "text": "The html lang attribute identifies the language for tools and assistive technology. The style element supplies a simple author rule. The parser creates main and its child elements. querySelector finds the existing status element. addEventListener registers a click callback. Assigning textContent replaces text as text; it does not parse user content as markup. After the change, browser work may update the affected display; exact engine internals are implementation-specific."
+        },
+        {
+          "title": "Relate DOM, CSS rules, layout and pixels",
+          "text": "The browser parses CSS into a representation of rules and resolves styles using the cascade and inheritance. A useful teaching model combines document structure and resolved styles to determine rendered boxes, then lays out and paints pixels. This is a conceptual sequence. Engines can perform work incrementally or combine stages, and generated or hidden content means rendered boxes need not map one-to-one to DOM elements."
+        },
+        {
+          "title": "Try invalid nesting and inspect recovery",
+          "text": "Save this independent file as repair.html. A paragraph cannot contain a section element. Inspect the DOM generated by the browser: the paragraph ends before the section. The parser recovers a tree from erroneous markup, so the DOM in Elements can differ from the exact source. Use a validator and fix the markup to make the intended relationships explicit.",
+          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Parser repair</title></head>\n<body><main><p>Before<section><h1>Service</h1></section>After</p></main></body></html>",
+          "filename": "repair.html"
+        },
+        {
+          "title": "Stylesheets, scripts and layout timing",
+          "text": "CSS rules may affect first rendering and layout. A blocking script can pause parsing while it executes. defer, module scripts and async scripts have different loading and execution rules. The example keeps a small script after the elements it uses. Avoid assuming an image, remote stylesheet or network request has completed just because a DOM node exists."
+        },
+        {
+          "title": "Practical diagnosis",
+          "text": "For an invisible label first check that the element exists, then inspect computed display and visibility, its geometry and overlays. For unexpected text inspect the live DOM and compare it with View Source. For slow updates use the Performance panel and reduce unnecessary repeated layout reads and writes. Use a semantic button so keyboard activation has a native behavior."
+        },
+        {
+          "title": "Change one representation before inspecting the next",
+          "text": "In the fixture the hidden paragraph is still a DOM node, but display: none means it generates no box for regular rendering. Toggle only that declaration and see what changes. Next click the update button and inspect the status text in Elements before considering the pixel result. The handler changes the DOM property textContent; CSS and layout then decide how that content appears. This split helps separate event-dispatch issues from presentation issues."
+        }
+      ],
+      "exercise": "1. Verify that the hidden paragraph is in the DOM and measure its computed display. Remove its class in DevTools and check the result without modifying its text.\n\n2. Click Update and read the new status text. Open the parsing fixture and confirm its section’s actual parent. Then change the source in a copy and compare the new tree.\n\nOptional extension after the timed practice\n\nAdd a second button that restores Starting using textContent. Check the hidden paragraph in the DOM, then remove its class in DevTools and observe it. Fix repair.html by closing the paragraph before the section, validate the saved document, and describe its resulting tree.",
+      "references": [
+        {
+          "title": "WHATWG HTML · Parsing HTML documents",
+          "url": "https://html.spec.whatwg.org/multipage/parsing.html",
           "organization": "WHATWG",
-          "authority": "Describes validation before submission and construction of successful form entries."
+          "accessed": "2026-12-26",
+          "authority": "Primary platform documentation or specification for the concept taught."
+        },
+        {
+          "title": "DOM Standard · Nodes",
+          "url": "https://dom.spec.whatwg.org/#concept-node",
+          "organization": "WHATWG",
+          "accessed": "2026-12-26",
+          "authority": "Primary platform documentation or specification for the concept taught."
+        },
+        {
+          "title": "MDN · Critical rendering path",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/Critical_rendering_path",
+          "organization": "MDN",
+          "accessed": "2026-12-26",
+          "authority": "Primary platform documentation or specification for the concept taught."
         }
       ],
       "questions": [
         {
-          "id": "label-pair",
+          "id": "check-1",
           "difficulty": "beginner",
-          "prompt": "Which input attribute must match the label's for attribute?",
+          "prompt": "What does the DOM represent?",
           "options": [
-            "id",
-            "name",
-            "type",
-            "required"
+            "A live tree of document nodes",
+            "Only the original bytes",
+            "Only CSS rules",
+            "A network packet"
           ],
           "answer": 0,
-          "explanation": "The label uses the input's ID for its explicit association."
+          "explanation": "The DOM exposes the current node tree to browser APIs."
         },
         {
-          "id": "form-name",
+          "id": "check-2",
+          "difficulty": "beginner",
+          "prompt": "What happens to an element with display:none?",
+          "options": [
+            "It remains in the DOM but generates no visible box",
+            "It is deleted from source",
+            "It is moved to the server",
+            "It becomes a comment"
+          ],
+          "answer": 0,
+          "explanation": "DOM membership and visual rendering are separate concepts."
+        },
+        {
+          "id": "check-3",
           "difficulty": "advanced",
-          "prompt": "An enabled input has an id and value but no name. What happens in a normal submission?",
+          "prompt": "What does textContent do with '<b>Ready</b>'?",
           "options": [
-            "The browser uses id as the name",
-            "The form automatically switches to POST",
-            "The value is submitted under the label text",
-            "The control contributes no named value"
+            "Adds that string as text",
+            "Parses it as a bold element",
+            "Executes it as JavaScript",
+            "Sends it to a server"
           ],
-          "answer": 3,
-          "explanation": "A typical text input must have a name to contribute an entry to the submitted form data."
+          "answer": 0,
+          "explanation": "textContent sets text rather than interpreting an HTML string."
         },
         {
-          "id": "web-validation",
-          "difficulty": "interview",
-          "prompt": "Why should a server check an email address even when the HTML input uses type=\"email\" and required?",
+          "id": "check-4",
+          "difficulty": "advanced",
+          "prompt": "Why can the browser DOM differ from invalid source?",
           "options": [
-            "The browser always checks it after the request arrives",
-            "A request can reach the server without passing the browser checks",
-            "type=\"email\" sends a boolean instead of text",
-            "Email inputs are never checked by browsers"
+            "The HTML parser applies defined error recovery",
+            "The browser never creates a DOM",
+            "Every source file is rewritten permanently",
+            "CSS changes stored source bytes"
           ],
-          "answer": 1,
-          "explanation": "Browser checks provide convenience for a form user. The server is responsible for the data it accepts."
+          "answer": 0,
+          "explanation": "The parser constructs a document tree even from many invalid sequences."
+        },
+        {
+          "id": "check-5",
+          "difficulty": "interview",
+          "prompt": "Which statement about the rendering diagram is accurate?",
+          "options": [
+            "It is a conceptual model and engines can work incrementally",
+            "Every engine must implement four separate full passes",
+            "Every DOM node creates exactly one visible box",
+            "JavaScript always waits for every image"
+          ],
+          "answer": 0,
+          "explanation": "The model helps reasoning without claiming one mandatory engine architecture."
+        },
+        {
+          "id": "check-6",
+          "difficulty": "interview",
+          "prompt": "A node exists but is invisible. Which evidence helps first?",
+          "options": [
+            "Inspect computed style and element geometry",
+            "Assume the network failed",
+            "Delete all the markup",
+            "Only change the document title"
+          ],
+          "answer": 0,
+          "explanation": "Style, box generation and layout can explain an invisible existing node."
         }
       ],
+      "flow": {
+        "title": "Follow the working model",
+        "steps": [
+          {
+            "label": "Decode and parse",
+            "detail": "The parser constructs a DOM tree from HTML bytes."
+          },
+          {
+            "label": "Resolve style",
+            "detail": "CSS rules and the cascade produce styles for elements."
+          },
+          {
+            "label": "Lay out and paint",
+            "detail": "The browser determines boxes and draws the page."
+          },
+          {
+            "label": "Update",
+            "detail": "A click changes a text node and causes affected rendering work."
+          }
+        ]
+      },
+      "revisionNotes": "First publication. The visual model identifies the specified runtime and simplifies implementation details for learning.",
       "timing": {
-        "study": 8,
-        "practice": 11
-      }
+        "study": 9,
+        "practice": 12
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Find a hidden node",
+          "prompt": "Does a hidden paragraph disappear from the DOM?",
+          "solution": "No. It remains a DOM node but hidden styling prevents a displayed box."
+        },
+        {
+          "level": "intermediate",
+          "title": "Trace the update",
+          "prompt": "Activate Update and compare source with the live status node.",
+          "solution": "The script changes the live node text to Ready; original source text is not rewritten."
+        },
+        {
+          "level": "advanced",
+          "title": "Predict parser recovery",
+          "prompt": "A section start occurs inside a paragraph. What tree relationship should you inspect?",
+          "solution": "The parser closes the paragraph in this context; inspect section as a sibling in the live DOM, not a child of p."
+        },
+        {
+          "level": "interview",
+          "title": "Diagnose a missing result",
+          "prompt": "An element is present in Elements but absent visually. What distinguishes likely causes?",
+          "solution": "Check hidden/display and computed styles, layout dimensions, clipping, and current DOM state; presence alone does not prove it is painted or accessible."
+        }
+      ]
     },
     {
       "id": "html-tables-disclosure",
@@ -258,179 +434,60 @@
       "timing": {
         "study": 7,
         "practice": 10
-      }
-    },
-    {
-      "id": "html-form-feedback",
-      "revision": 1,
-      "title": "Give a form accessible validation feedback",
-      "summary": "Associate labels and instructions with controls, keep native validation, and report errors and success in context.",
-      "minutes": 23,
-      "skill": "HTML form validation and accessibility",
-      "level": "intermediate",
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Read the axes",
+          "prompt": "A cell at the intersection of HTML and Completed shows 3. State its meaning.",
+          "solution": "Three HTML lessons are complete; row and column headers provide the context."
+        },
+        {
+          "level": "intermediate",
+          "title": "Add a goal",
+          "prompt": "Add a Goal column to every row of the existing table.",
+          "solution": "Add <th scope=\"col\">Goal</th> in the header and one aligned <td> value in each data row."
+        },
+        {
+          "level": "advanced",
+          "title": "Test the disclosure",
+          "prompt": "Verify the counting rule is accessible without a mouse.",
+          "solution": "Tab to summary and press Enter or Space; confirm details has open and the explanation is visible, then close it."
+        },
+        {
+          "level": "interview",
+          "title": "Choose table structure",
+          "prompt": "A complex report has several nested header groups. Explain a simpler first option.",
+          "solution": "Split it into smaller clearly captioned tables where that preserves meaning; otherwise explicitly associate complex headers with their data cells."
+        }
+      ],
+      "level": "beginner",
       "prerequisites": [
-        "html-document-structure",
-        "html-forms"
+        "html-document-structure"
       ],
       "objectives": [
-        "Give a control a visible accessible name and separate guidance text.",
-        "Respond to native constraint failures without replacing the browser’s validation mechanism.",
-        "Verify invalid, corrected, and successful submission flows using a keyboard."
+        "Identify table captions and row and column headers.",
+        "Use a native disclosure with a keyboard.",
+        "Add an aligned data column without losing relationships."
       ],
-      "revisionNotes": "Initial release with executable examples and boundary exercises.",
       "flow": {
-        "title": "Accessible feedback follows the field’s lifecycle",
+        "title": "Data tables and disclosures workflow",
         "steps": [
           {
-            "label": "Identify",
-            "detail": "The label for attribute matches the control id."
+            "label": "Name",
+            "detail": "A caption identifies the table."
           },
           {
-            "label": "Guide",
-            "detail": "aria-describedby connects the help text and optional error message."
+            "label": "Relate",
+            "detail": "Row and column headers give cells context."
           },
           {
-            "label": "Validate",
-            "detail": "Native email and required constraints check the submitted value."
-          },
-          {
-            "label": "Recover",
-            "detail": "The field remains editable and a status region confirms success."
+            "label": "Disclose",
+            "detail": "A native summary toggles optional details."
           }
         ]
       },
-      "body": [
-        {
-          "title": "Use different elements for name, guidance, and status",
-          "text": "The label is the control’s name. With for=\"contact\" and id=\"contact\", selecting the label can focus the associated control and assistive technology can announce its name. A placeholder is only a hint and can disappear when text is entered. Place durable guidance in a separate paragraph and reference its ID through aria-describedby. If a correction is needed, place a dedicated error near the control and reference it alongside the guidance. aria-invalid declares an error state for assistive technology, while Constraint Validation is a separate set of browser checks.\n\nUse fieldset and legend for a related group when a question needs multiple controls. A persistent form-wide result belongs in a status region if the user should hear a successful operation without moving focus. For an error requiring work, say what needs to change and keep a direct route back to the affected control. Built-in constraints can check whether an email field is nonempty and syntactically acceptable. That does not verify ownership of an email address or remove the requirement for server-side validation."
-        },
-        {
-          "title": "Keep HTML constraints active and add helpful feedback",
-          "text": "Save as form-feedback.html and open the file. Leave Email address empty and press Save. The browser should block submission and focus or identify the invalid control. After the error appears, type use@example.com and press Save again. The status reads Sample saved. This local demonstration prevents real submission and does not send addresses to any server. Use synthetic values. The invalid event is captured on the form because it does not bubble from the input.",
-          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Contact preference</title>\n<main>\n  <h1>Contact preference</h1>\n  <form id=\"preferences\" method=\"post\">\n    <label for=\"contact\">Email address</label>\n    <p id=\"contact-help\">Use an example address for this local exercise.</p>\n    <input id=\"contact\" name=\"email\" type=\"email\" required\n           aria-describedby=\"contact-help contact-error\">\n    <p id=\"contact-error\"></p>\n    <button>Save</button>\n  </form>\n  <p id=\"result\" role=\"status\"></p>\n</main>\n<script>\n  const form = document.querySelector('#preferences');\n  const field = document.querySelector('#contact');\n  const error = document.querySelector('#contact-error');\n  form.addEventListener('invalid', (event) => {\n    if (event.target !== field) return;\n    field.setAttribute('aria-invalid', 'true');\n    error.textContent = field.validity.valueMissing\n      ? 'Enter an email address.'\n      : 'Use an address in the form name@example.com.';\n  }, true);\n  field.addEventListener('input', () => {\n    if (field.validity.valid) {\n      field.removeAttribute('aria-invalid');\n      error.textContent = '';\n    }\n  });\n  form.addEventListener('submit', (event) => {\n    event.preventDefault();\n    document.querySelector('#result').textContent = 'Sample saved.';\n  });\n</script>\n</html>",
-          "filename": "form-feedback.html"
-        },
-        {
-          "title": "Trace the two control paths independently",
-          "text": "The submit button starts native validation. When a field fails, invalid is dispatched and the usual submit listener is not called. The capture handler marks the field and writes a correction using textContent. When a later input has a valid value, it clears that custom error. Once all current constraints pass, submit runs and updates the status. Pressing Enter from the field can also invoke normal form submission, so attaching the only application handler to a button click would miss a common interaction.\n\nA matching control id, visible label, and the help and error IDs should each be unique in the document. If two forms are displayed on the same screen, giving them both id=\"contact\" can associate the second label or script with the wrong control. Inspect the DOM when native validation behavior seems unrelated to the focused field. For important user-facing forms, include at least one real keyboard path and one assistive technology check. Native error popup appearance and screen reader announcement timing differ across browsers."
-        },
-        {
-          "title": "Use observable acceptance checks instead of visual guesses",
-          "text": "Verify a malformed address produces a local error and prevents success. Verify that correcting it clears aria-invalid, returns the input to a valid state, and reports success in the existing status region. As a separate test, tab to the field and make sure the visible label and nearby instructions are meaningful even without color. For a production service, return associated field errors after the server rejects a submission, retain values that are safe to redisplay, and provide a form-level summary for several failures. Give the same input reasonable guidance before and after submission so users do not have to infer what the form expects."
-        },
-        {
-          "title": "Read each failure from the validity state",
-          "text": "The control has one label, help shown before submission, and an initially empty error paragraph. Its aria-describedby references both help and error. The capture listener receives invalid because that event does not bubble. When a blank value reaches the native submission check, validity.valueMissing is true and the handler sets a distinct message. A nonempty invalid value such as not-an-address reaches the type-mismatch case. A valid value clears aria-invalid on input and allows the submit handler to set the result status.\n\nCheck what happens when you repair only part of a malformed value. The current demo clears the error after valid input, so an invalid intermediate edit can keep the earlier message until the next submit. If you choose to update on each edit, avoid flooding a learner with messages while they are still typing."
-        }
-      ],
-      "exercise": "1. Submit blank, enter not-an-address, and submit again. Record the text and aria-invalid state for both failures.\n\n2. Enter demo@example.com and check that the inline error and aria-invalid clear before submitting. Verify the status shows Sample saved. when you submit valid input. Use only test values in this demonstration.\n\nOptional extension after the timed practice\n\nOpen the example and use a keyboard to submit a blank value, a value such as not-an-address, and demo@example.com. Record the two distinct inline messages and Sample saved. Duplicate the form in a separate fixture, assign distinct IDs and names where needed, and verify clicking each label focuses the correct input. Do not enter personal data into the local demonstration.",
-      "references": [
-        {
-          "title": "HTML Standard label element",
-          "url": "https://html.spec.whatwg.org/multipage/forms.html#the-label-element",
-          "organization": "WHATWG HTML Standard",
-          "accessed": "2026-12-26",
-          "authority": "Defines association of a label with its control through for and id."
-        },
-        {
-          "title": "HTML Standard constraint validation",
-          "url": "https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#constraint-validation",
-          "organization": "WHATWG HTML Standard",
-          "accessed": "2026-12-26",
-          "authority": "Defines invalid states and where native validation prevents normal submission."
-        },
-        {
-          "title": "WAI forms tutorial on user notification",
-          "url": "https://www.w3.org/WAI/tutorials/forms/notifications/",
-          "organization": "W3C Web Accessibility Initiative",
-          "accessed": "2026-12-26",
-          "authority": "Provides accessible feedback patterns for errors and successful form submission."
-        }
-      ],
-      "questions": [
-        {
-          "id": "html-form-feedback-q1",
-          "difficulty": "beginner",
-          "prompt": "What connects the visible Email address text to the control?",
-          "options": [
-            "The placeholder alone",
-            "The label’s for matching the control id",
-            "The error paragraph",
-            "The CSS width of the input"
-          ],
-          "answer": 1,
-          "explanation": "The matching identifier creates a semantic label relationship."
-        },
-        {
-          "id": "html-form-feedback-q2",
-          "difficulty": "beginner",
-          "prompt": "What happens when the learner presses Save with the required input empty?",
-          "options": [
-            "The status says Sample saved",
-            "The browser blocks normal submission",
-            "The input becomes a password field",
-            "The browser exports the form to a file"
-          ],
-          "answer": 1,
-          "explanation": "Native constraint validation prevents a normal submit event when a required field is missing."
-        },
-        {
-          "id": "html-form-feedback-q3",
-          "difficulty": "advanced",
-          "prompt": "Why pass true when registering invalid on the form?",
-          "options": [
-            "To use the capture phase for a control event that does not bubble",
-            "To disable constraint validation",
-            "To make malformed email values valid",
-            "To guarantee status text is read aloud before focus changes"
-          ],
-          "answer": 0,
-          "explanation": "The capture listener observes the event dispatched on the input."
-        },
-        {
-          "id": "html-form-feedback-q4",
-          "difficulty": "advanced",
-          "prompt": "What does aria-describedby add?",
-          "options": [
-            "A second control with the same id",
-            "Email authentication",
-            "An accessible description assembled from the referenced help and error nodes",
-            "The field value saved to disk"
-          ],
-          "answer": 2,
-          "explanation": "The described-by references connect supplemental descriptions without replacing the control’s name."
-        },
-        {
-          "id": "html-form-feedback-q5",
-          "difficulty": "interview",
-          "prompt": "A valid-looking form is submitted by a custom client that skipped the browser. What is the service’s responsibility?",
-          "options": [
-            "Accept any value if required was present in HTML",
-            "Validate submitted data on the server independently",
-            "Only add more CSS",
-            "Assume type=email verified the account"
-          ],
-          "answer": 1,
-          "explanation": "Browser validation improves interaction but does not define the server trust boundary."
-        },
-        {
-          "id": "html-form-feedback-q6",
-          "difficulty": "interview",
-          "prompt": "A user sees a red field but cannot tell what went wrong without color. Which change improves the design?",
-          "options": [
-            "Use a darker red alone",
-            "Hide the label when there is an error",
-            "Replace the field with a paragraph",
-            "Add a specific text error associated with the field and keep the label visible"
-          ],
-          "answer": 3,
-          "explanation": "Useful text and semantic association do not rely on color alone."
-        }
-      ],
-      "timing": {
-        "study": 10,
-        "practice": 13
-      }
+      "revisionNotes": "Added explicit study objectives, a lesson flow and worked exercises."
     },
     {
       "id": "html-accessible-svg",
@@ -602,7 +659,937 @@
       "timing": {
         "study": 10,
         "practice": 12
-      }
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Name an image",
+          "prompt": "Give an informative inline SVG an accessible name.",
+          "solution": "Use an appropriate role and accessible name, such as role=\"img\" aria-label=\"Network path from client to server\"."
+        },
+        {
+          "level": "intermediate",
+          "title": "Explain a viewBox",
+          "prompt": "For viewBox=\"0 0 200 100\", what coordinate extent is described?",
+          "solution": "It describes an internal coordinate rectangle starting at (0,0), 200 units wide and 100 high; CSS controls the rendered viewport."
+        },
+        {
+          "level": "advanced",
+          "title": "Provide equivalent information",
+          "prompt": "A diagram uses arrows to describe a route. What must the adjacent text convey?",
+          "solution": "Describe the same endpoints, order, and direction in text; a caption alone need not supply all diagram details."
+        },
+        {
+          "level": "interview",
+          "title": "Choose an embedding approach",
+          "prompt": "You need a diagram whose individual nodes are interactive. What tradeoff matters?",
+          "solution": "Inline SVG exposes its elements to the DOM, but interactive nodes still need names, keyboard support, focus visibility, and an equivalent usable experience."
+        }
+      ]
+    },
+    {
+      "id": "html-responsive-media",
+      "revision": 1,
+      "title": "Responsive media and captions",
+      "summary": "Select responsive image sources and provide alternatives for time-based media.",
+      "minutes": 25,
+      "skill": "Accessible media",
+      "level": "intermediate",
+      "prerequisites": [
+        "html-document-structure"
+      ],
+      "objectives": [
+        "Select an image for its context",
+        "Provide equivalent media access",
+        "Inspect resource selection"
+      ],
+      "flow": {
+        "title": "Responsive media and captions flow",
+        "steps": [
+          {
+            "label": "Choose",
+            "detail": "Picture selects the first matching source."
+          },
+          {
+            "label": "Describe",
+            "detail": "The img alternative communicates the image purpose."
+          },
+          {
+            "label": "Caption",
+            "detail": "Timed captions and transcript convey the media content."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Select an image for its context",
+          "text": "The picture element evaluates source elements in order; img supplies the fallback and its alt applies to the selected image. Use picture for art direction or format choices. For resolution selection, srcset width descriptors and sizes give the browser candidates and an intended display width; the browser retains selection control. Set intrinsic width and height to reserve space."
+        },
+        {
+          "title": "Run media.html",
+          "text": "Save this complete document as media.html and open it in Chromium. Follow the visible controls and inspect the named elements in developer tools. The example is self-contained and uses sample data.",
+          "code": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Media choices</title></head><body><main><h1>Media choices</h1><figure><picture><source media=\"(min-width: 700px)\" srcset=\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='60'%3E%3Crect width='120' height='60' fill='teal'/%3E%3C/svg%3E\"><img width=\"120\" height=\"60\" alt=\"A teal rectangle\" src=\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='60'%3E%3Crect width='120' height='60' fill='teal'/%3E%3C/svg%3E\"></picture><figcaption>A simple color sample</figcaption></figure><video controls aria-label=\"Sample video\"><track kind=\"captions\" srclang=\"en\" label=\"English\" src=\"data:text/vtt,WEBVTT%0A%0A00%3A00%3A00.000%20--%3E%2000%3A00%3A01.000%0ASample%20caption%0A\"></video><p id=\"transcript\">Transcript: This example has no video file.</p></main></body></html>",
+          "filename": "media.html"
+        },
+        {
+          "title": "Provide equivalent media access",
+          "text": "Video controls expose native playback controls. A track with kind captions points to timed WebVTT text for speech and meaningful sounds. Supply a readable transcript and, where necessary, audio description of visual information. This demonstration intentionally has no video asset: its track is illustrative and the transcript says so; real caption timing must be checked against a real clip."
+        },
+        {
+          "title": "Inspect resource selection",
+          "text": "At narrow and wide viewport sizes inspect currentSrc and the network panel. Confirm useful alt in the accessibility tree and keyboard access to native controls. A decorative image can use empty alt; figure captions supplement rather than automatically replace an appropriate alternative."
+        }
+      ],
+      "exercise": "Run the example and explain the observed result. Complete the four worked challenges, then compare the DOM and the rendered page.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Beginner practice",
+          "prompt": "Replace the alt with a description of a route map.",
+          "solution": "Use alt=\"Route map from station to library\" when that is the relevant content."
+        },
+        {
+          "level": "intermediate",
+          "title": "Intermediate practice",
+          "prompt": "Add a WebVTT caption track for a real clip.",
+          "solution": "Add <track kind=\"captions\" srclang=\"en\" label=\"English\" src=\"captions.vtt\"> and provide synchronized WebVTT cues."
+        },
+        {
+          "level": "advanced",
+          "title": "Advanced practice",
+          "prompt": "Prevent layout shift for an image with known dimensions.",
+          "solution": "Set width and height to the intrinsic dimensions and constrain max-width with CSS."
+        },
+        {
+          "level": "interview",
+          "title": "Interview practice",
+          "prompt": "Explain why a transcript and captions serve different needs.",
+          "solution": "Captions synchronize speech and meaningful sounds with playback; a transcript can be read independently and may include visual description."
+        }
+      ],
+      "references": [
+        {
+          "title": "WHATWG HTML images",
+          "url": "https://html.spec.whatwg.org/multipage/images.html"
+        },
+        {
+          "title": "MDN track",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/track"
+        }
+      ],
+      "questions": [
+        {
+          "id": "html-responsive-media-q1",
+          "difficulty": "beginner",
+          "prompt": "Which element supplies the image fallback inside picture?",
+          "options": [
+            "img",
+            "track",
+            "caption",
+            "source"
+          ],
+          "answer": 0,
+          "explanation": "The img is required as the fallback and carries alt."
+        },
+        {
+          "id": "html-responsive-media-q2",
+          "difficulty": "beginner",
+          "prompt": "What is a caption track?",
+          "options": [
+            "Timed text for speech and relevant sounds",
+            "A poster image",
+            "A document title",
+            "A CSS rule"
+          ],
+          "answer": 0,
+          "explanation": "Captions are synchronized text, usually WebVTT."
+        },
+        {
+          "id": "html-responsive-media-q3",
+          "difficulty": "advanced",
+          "prompt": "What does a width descriptor in srcset represent?",
+          "options": [
+            "The intrinsic width of a candidate",
+            "Its file size",
+            "The viewport height",
+            "A duration"
+          ],
+          "answer": 0,
+          "explanation": "Width descriptors describe candidate image widths."
+        },
+        {
+          "id": "html-responsive-media-q4",
+          "difficulty": "advanced",
+          "prompt": "What does sizes tell the browser?",
+          "options": [
+            "The intended rendered width for selection",
+            "The exact file that must load",
+            "The caption language",
+            "The alt text"
+          ],
+          "answer": 0,
+          "explanation": "The browser combines sizes with srcset and device conditions."
+        },
+        {
+          "id": "html-responsive-media-q5",
+          "difficulty": "interview",
+          "prompt": "A video has captions. Is a transcript still useful?",
+          "options": [
+            "Yes, it offers a separately readable alternative",
+            "No, captions forbid transcripts",
+            "Only for decorative video",
+            "Only when muted"
+          ],
+          "answer": 0,
+          "explanation": "A transcript supports reading and search; descriptions may also be needed."
+        },
+        {
+          "id": "html-responsive-media-q6",
+          "difficulty": "interview",
+          "prompt": "What should alt describe?",
+          "options": [
+            "The image purpose in context",
+            "Its filename",
+            "Every pixel",
+            "The image format"
+          ],
+          "answer": 0,
+          "explanation": "Context determines the useful alternative."
+        }
+      ],
+      "timing": {
+        "study": 12,
+        "practice": 13
+      },
+      "revisionNotes": "First publication with a complete browser document, observed layout behavior and worked exercises."
+    },
+    {
+      "id": "html-canvas-svg-access",
+      "revision": 1,
+      "title": "Canvas, SVG, and accessible interaction",
+      "summary": "Compare bitmap and vector rendering while providing text and keyboard interaction.",
+      "minutes": 25,
+      "skill": "Accessible graphics",
+      "level": "intermediate",
+      "prerequisites": [
+        "html-document-structure"
+      ],
+      "objectives": [
+        "Compare graphics models",
+        "Provide an equivalent path",
+        "Inspect the behavior"
+      ],
+      "flow": {
+        "title": "Canvas, SVG, and accessible interaction flow",
+        "steps": [
+          {
+            "label": "Draw",
+            "detail": "Canvas paints pixels into a bitmap."
+          },
+          {
+            "label": "Represent",
+            "detail": "SVG keeps named shapes in the DOM."
+          },
+          {
+            "label": "Operate",
+            "detail": "Native controls and text convey an equivalent action and result."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Compare graphics models",
+          "text": "Canvas exposes a bitmap drawing surface: painting a rectangle changes pixels rather than adding a semantic rectangle to the DOM. SVG uses vector elements such as rect, which remain inspectable nodes and scale with the viewBox. Choose based on the interaction and rendering needs, not appearance alone."
+        },
+        {
+          "title": "Run graphics.html",
+          "text": "Save this complete document as graphics.html and open it in Chromium. Follow the visible controls and inspect the named elements in developer tools. The example is self-contained and uses sample data.",
+          "code": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Graphics</title></head><body><main><h1>Progress graphics</h1><canvas id=\"chart\" width=\"120\" height=\"40\">Two of three tasks complete.</canvas><svg role=\"img\" aria-label=\"Two of three tasks complete\" width=\"120\" height=\"40\" viewBox=\"0 0 120 40\"><rect width=\"120\" height=\"40\" fill=\"lightgray\"/><rect width=\"80\" height=\"40\" fill=\"teal\"/></svg><p id=\"summary\">Two of three tasks complete.</p><button id=\"reset\">Reset progress</button></main><script>const canvas=document.querySelector('#chart');const ctx=canvas.getContext('2d');ctx.fillStyle='teal';ctx.fillRect(0,0,80,40);document.querySelector('#reset').addEventListener('click',()=>{ctx.clearRect(0,0,120,40);document.querySelector('#summary').textContent='Progress reset.';});</script></body></html>",
+          "filename": "graphics.html"
+        },
+        {
+          "title": "Provide an equivalent path",
+          "text": "The visible summary communicates the same value as both initial graphics. Canvas fallback content helps when canvas is unavailable but does not by itself make painted pixels accessible. The native button is reachable and operable with Enter or Space. Reset clears the canvas and changes the summary; the SVG is a static comparison and does not represent live state after reset."
+        },
+        {
+          "title": "Inspect the behavior",
+          "text": "Use keyboard to activate Reset and check the text. Inspect SVG rect nodes and compare the canvas DOM. For a real interactive chart, update every representation consistently and offer the underlying data as a table; test with assistive technology."
+        }
+      ],
+      "exercise": "Run the example and explain the observed result. Complete the four worked challenges, then compare the DOM and the rendered page.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Beginner practice",
+          "prompt": "Add a text summary for a chart.",
+          "solution": "Place a visible sentence or table with the chart values beside it."
+        },
+        {
+          "level": "intermediate",
+          "title": "Intermediate practice",
+          "prompt": "Give an SVG a name.",
+          "solution": "Use role=\"img\" with an accessible name, for example aria-label=\"Two completed tasks\"."
+        },
+        {
+          "level": "advanced",
+          "title": "Advanced practice",
+          "prompt": "Make a graphic action keyboard accessible.",
+          "solution": "Use a native button that triggers the same action and updates a status region."
+        },
+        {
+          "level": "interview",
+          "title": "Interview practice",
+          "prompt": "Choose between SVG and canvas for an interactive diagram.",
+          "solution": "SVG offers DOM shapes and scalable vectors; canvas suits pixel-based drawing. Either needs tested keyboard operation and an accessible equivalent."
+        }
+      ],
+      "references": [
+        {
+          "title": "MDN canvas accessibility",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/canvas"
+        },
+        {
+          "title": "W3C SVG accessibility",
+          "url": "https://www.w3.org/TR/SVG-access/"
+        }
+      ],
+      "questions": [
+        {
+          "id": "html-canvas-svg-access-q1",
+          "difficulty": "beginner",
+          "prompt": "What is canvas primarily?",
+          "options": [
+            "A drawing surface",
+            "A semantic list",
+            "A form label",
+            "A video caption"
+          ],
+          "answer": 0,
+          "explanation": "Canvas paints graphics into a bitmap."
+        },
+        {
+          "id": "html-canvas-svg-access-q2",
+          "difficulty": "beginner",
+          "prompt": "What is SVG?",
+          "options": [
+            "A vector graphics format",
+            "A storage API",
+            "A caption file",
+            "A browser permission"
+          ],
+          "answer": 0,
+          "explanation": "SVG describes shapes and can expose semantics."
+        },
+        {
+          "id": "html-canvas-svg-access-q3",
+          "difficulty": "advanced",
+          "prompt": "Does canvas automatically expose painted text?",
+          "options": [
+            "No",
+            "Always",
+            "Only on mobile",
+            "Only in dark mode"
+          ],
+          "answer": 0,
+          "explanation": "Pixels are not automatically semantic text."
+        },
+        {
+          "id": "html-canvas-svg-access-q4",
+          "difficulty": "advanced",
+          "prompt": "What makes this example operable by keyboard?",
+          "options": [
+            "A native button",
+            "The colored pixels",
+            "The width attribute",
+            "An SVG path"
+          ],
+          "answer": 0,
+          "explanation": "Native buttons have keyboard behavior."
+        },
+        {
+          "id": "html-canvas-svg-access-q5",
+          "difficulty": "interview",
+          "prompt": "How can a chart remain understandable without sight?",
+          "options": [
+            "Provide an equivalent textual data summary",
+            "Only set its color",
+            "Hide the table",
+            "Use canvas alone"
+          ],
+          "answer": 0,
+          "explanation": "An equivalent text or data table communicates values."
+        },
+        {
+          "id": "html-canvas-svg-access-q6",
+          "difficulty": "interview",
+          "prompt": "Does fallback content alone ensure universal accessibility?",
+          "options": [
+            "No; test the accessible experience and provide an equivalent",
+            "Yes, always",
+            "Only on desktop",
+            "Only with SVG"
+          ],
+          "answer": 0,
+          "explanation": "Canvas support does not guarantee its pixels are perceivable."
+        }
+      ],
+      "timing": {
+        "study": 12,
+        "practice": 13
+      },
+      "revisionNotes": "First publication with a complete browser document, observed layout behavior and worked exercises."
+    },
+    {
+      "id": "html-forms",
+      "revision": 1,
+      "title": "Forms and input labels",
+      "summary": "Give controls clear names, choose useful input types, and understand what is submitted.",
+      "minutes": 19,
+      "skill": "Accessible HTML forms",
+      "body": [
+        {
+          "title": "Connect the prompt, control, and submitted field",
+          "text": "Read id, for, and name as three roles. id identifies one element in the document. label[for] names the control whose id it matches, so clicking the prompt focuses that control. name identifies the submitted field and need not equal id. A key such as topic can be shared with a server contract even when the local input id is search-topic.\n\nControls with a name can contribute entries to the form data when eligible. For example, a disabled control is omitted and an unchecked checkbox does not contribute its value. The browser checks constraints before a normal submission; required rejects an empty field in this example."
+        },
+        {
+          "title": "Preview the exact GET query before sending",
+          "text": "Save the complete file as search.html. Initially click Search with an empty field. The invalid input matches :invalid and the submit event does not reach the preview handler. The browser may show its own message. Then type C & C++ and submit. The local example prevents navigation and separately builds the same kind of URL-encoded query from the form entries. You should see topic=C+%26+C%2B%2B. The spaces become +, the ampersand is escaped, and literal plus signs are escaped as well.\n\nTry again with arrays and expect topic=arrays. Reading encoded text is useful when checking what an app actually sends. This example only previews the query so it works from an offline file.",
+          "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>Search study notes</title>\n</head>\n<body>\n  <main>\n    <h1>Search study notes</h1>\n    <form id=\"search\" method=\"get\">\n      <label for=\"search-topic\">Topic to find</label>\n      <input id=\"search-topic\" name=\"topic\" type=\"search\" required>\n      <button type=\"submit\">Search</button>\n    </form>\n    <p id=\"preview\" role=\"status\"></p>\n  </main>\n  <script>\n    const form = document.querySelector(\"#search\");\n    const preview = document.querySelector(\"#preview\");\n    form.addEventListener(\"submit\", event => {\n      event.preventDefault();\n      const parameters = new URLSearchParams(new FormData(form));\n      preview.textContent = parameters.toString();\n    });\n  </script>\n</body>\n</html>",
+          "filename": "search.html"
+        },
+        {
+          "title": "Place server validation at the receiving boundary",
+          "text": "A real search page can use a GET form whose action points to the search route. The query appears in the URL and can be copied or bookmarked, so keep private information out of it. An operation that changes data, such as saving a note, needs an endpoint designed for a state-changing request. Changing an HTML method alone cannot enforce authorization or validate input. The handler should apply those checks when it reads the request.\n\nTry removing the name attribute. The input still has its label and validation, yet the preview is empty after submitting because the expected named entry is gone. Compare that result with removing required, which changes the browser’s validation path but leaves serialization in place."
+        },
+        {
+          "title": "Diagnose a field by following its entire path",
+          "text": "If a reported field never arrives, check the label/control association for usability, then the actual entries for submission. Confirm that the backend reads the same key and can process a missing or repeated value. Keep each test focused on one failure so you can tell which of those boundaries needs a fix."
+        }
+      ],
+      "exercise": "1. Test empty and nonempty input. Verify the encoded query for C & C++. Remove name, submit again, and explain why the field is absent even though the label still works.\n\n2. Add a labeled select named level with beginner and advanced options. Submit arrays with advanced and expect topic=arrays&level=advanced in that order if the select comes after the input.\n\n3. Add a checked checkbox with value=yes named only-open and submit again. Uncheck it and compare which entries are present.",
+      "references": [
+        {
+          "title": "HTML Living Standard · Forms",
+          "url": "https://html.spec.whatwg.org/multipage/forms.html"
+        },
+        {
+          "title": "HTML Living Standard · Form submission and entry lists",
+          "url": "https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#form-submission-algorithm",
+          "organization": "WHATWG",
+          "authority": "Describes validation before submission and construction of successful form entries."
+        }
+      ],
+      "questions": [
+        {
+          "id": "label-pair",
+          "difficulty": "beginner",
+          "prompt": "Which input attribute must match the label's for attribute?",
+          "options": [
+            "id",
+            "name",
+            "type",
+            "required"
+          ],
+          "answer": 0,
+          "explanation": "The label uses the input's ID for its explicit association."
+        },
+        {
+          "id": "form-name",
+          "difficulty": "advanced",
+          "prompt": "An enabled input has an id and value but no name. What happens in a normal submission?",
+          "options": [
+            "The browser uses id as the name",
+            "The form automatically switches to POST",
+            "The value is submitted under the label text",
+            "The control contributes no named value"
+          ],
+          "answer": 3,
+          "explanation": "A typical text input must have a name to contribute an entry to the submitted form data."
+        },
+        {
+          "id": "web-validation",
+          "difficulty": "interview",
+          "prompt": "Why should a server check an email address even when the HTML input uses type=\"email\" and required?",
+          "options": [
+            "The browser always checks it after the request arrives",
+            "A request can reach the server without passing the browser checks",
+            "type=\"email\" sends a boolean instead of text",
+            "Email inputs are never checked by browsers"
+          ],
+          "answer": 1,
+          "explanation": "Browser checks provide convenience for a form user. The server is responsible for the data it accepts."
+        }
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 11
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Associate the field",
+          "prompt": "Add a visible label for a text input with id=\"topic\".",
+          "solution": "Use <label for=\"topic\">Topic</label><input id=\"topic\" name=\"topic\">."
+        },
+        {
+          "level": "intermediate",
+          "title": "Predict encoding",
+          "prompt": "Submit the existing search example with C & C++. What does its preview show?",
+          "solution": "topic=C+%26+C%2B%2B: spaces become +, & becomes %26, and literal + becomes %2B."
+        },
+        {
+          "level": "advanced",
+          "title": "Trace a missing field",
+          "prompt": "A labeled input is enabled and filled but absent from FormData. Find a likely cause.",
+          "solution": "Give it the expected name attribute; id associates the label but does not name the submitted entry."
+        },
+        {
+          "level": "interview",
+          "title": "Design the receiving boundary",
+          "prompt": "The form uses required. Can a server trust that a submitted value exists?",
+          "solution": "No. Requests can bypass browser validation; the server validates data and authorizes the action independently."
+        }
+      ],
+      "level": "beginner",
+      "prerequisites": [
+        "html-document-structure"
+      ],
+      "objectives": [
+        "Associate a label, control, and submitted field name.",
+        "Predict URL encoding and successful form entries.",
+        "Explain the separate server validation boundary."
+      ],
+      "flow": {
+        "title": "Forms and input labels workflow",
+        "steps": [
+          {
+            "label": "Label",
+            "detail": "Connect a visible label to the control ID."
+          },
+          {
+            "label": "Validate",
+            "detail": "Browser constraints check eligible input."
+          },
+          {
+            "label": "Serialize",
+            "detail": "Named successful controls become form entries."
+          },
+          {
+            "label": "Receive",
+            "detail": "The server validates and authorizes the request."
+          }
+        ]
+      },
+      "revisionNotes": "Added explicit study objectives, a lesson flow and worked exercises."
+    },
+    {
+      "id": "html-form-feedback",
+      "revision": 1,
+      "title": "Give a form accessible validation feedback",
+      "summary": "Associate labels and instructions with controls, keep native validation, and report errors and success in context.",
+      "minutes": 23,
+      "skill": "HTML form validation and accessibility",
+      "level": "intermediate",
+      "prerequisites": [
+        "html-document-structure",
+        "html-forms"
+      ],
+      "objectives": [
+        "Give a control a visible accessible name and separate guidance text.",
+        "Respond to native constraint failures without replacing the browser’s validation mechanism.",
+        "Verify invalid, corrected, and successful submission flows using a keyboard."
+      ],
+      "revisionNotes": "Initial release with executable examples and boundary exercises.",
+      "flow": {
+        "title": "Accessible feedback follows the field’s lifecycle",
+        "steps": [
+          {
+            "label": "Identify",
+            "detail": "The label for attribute matches the control id."
+          },
+          {
+            "label": "Guide",
+            "detail": "aria-describedby connects the help text and optional error message."
+          },
+          {
+            "label": "Validate",
+            "detail": "Native email and required constraints check the submitted value."
+          },
+          {
+            "label": "Recover",
+            "detail": "The field remains editable and a status region confirms success."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Use different elements for name, guidance, and status",
+          "text": "The label is the control’s name. With for=\"contact\" and id=\"contact\", selecting the label can focus the associated control and assistive technology can announce its name. A placeholder is only a hint and can disappear when text is entered. Place durable guidance in a separate paragraph and reference its ID through aria-describedby. If a correction is needed, place a dedicated error near the control and reference it alongside the guidance. aria-invalid declares an error state for assistive technology, while Constraint Validation is a separate set of browser checks.\n\nUse fieldset and legend for a related group when a question needs multiple controls. A persistent form-wide result belongs in a status region if the user should hear a successful operation without moving focus. For an error requiring work, say what needs to change and keep a direct route back to the affected control. Built-in constraints can check whether an email field is nonempty and syntactically acceptable. That does not verify ownership of an email address or remove the requirement for server-side validation."
+        },
+        {
+          "title": "Keep HTML constraints active and add helpful feedback",
+          "text": "Save as form-feedback.html and open the file. Leave Email address empty and press Save. The browser should block submission and focus or identify the invalid control. After the error appears, type use@example.com and press Save again. The status reads Sample saved. This local demonstration prevents real submission and does not send addresses to any server. Use synthetic values. The invalid event is captured on the form because it does not bubble from the input.",
+          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Contact preference</title>\n<main>\n  <h1>Contact preference</h1>\n  <form id=\"preferences\" method=\"post\">\n    <label for=\"contact\">Email address</label>\n    <p id=\"contact-help\">Use an example address for this local exercise.</p>\n    <input id=\"contact\" name=\"email\" type=\"email\" required\n           aria-describedby=\"contact-help contact-error\">\n    <p id=\"contact-error\"></p>\n    <button>Save</button>\n  </form>\n  <p id=\"result\" role=\"status\"></p>\n</main>\n<script>\n  const form = document.querySelector('#preferences');\n  const field = document.querySelector('#contact');\n  const error = document.querySelector('#contact-error');\n  form.addEventListener('invalid', (event) => {\n    if (event.target !== field) return;\n    field.setAttribute('aria-invalid', 'true');\n    error.textContent = field.validity.valueMissing\n      ? 'Enter an email address.'\n      : 'Use an address in the form name@example.com.';\n  }, true);\n  field.addEventListener('input', () => {\n    if (field.validity.valid) {\n      field.removeAttribute('aria-invalid');\n      error.textContent = '';\n    }\n  });\n  form.addEventListener('submit', (event) => {\n    event.preventDefault();\n    document.querySelector('#result').textContent = 'Sample saved.';\n  });\n</script>\n</html>",
+          "filename": "form-feedback.html"
+        },
+        {
+          "title": "Trace the two control paths independently",
+          "text": "The submit button starts native validation. When a field fails, invalid is dispatched and the usual submit listener is not called. The capture handler marks the field and writes a correction using textContent. When a later input has a valid value, it clears that custom error. Once all current constraints pass, submit runs and updates the status. Pressing Enter from the field can also invoke normal form submission, so attaching the only application handler to a button click would miss a common interaction.\n\nA matching control id, visible label, and the help and error IDs should each be unique in the document. If two forms are displayed on the same screen, giving them both id=\"contact\" can associate the second label or script with the wrong control. Inspect the DOM when native validation behavior seems unrelated to the focused field. For important user-facing forms, include at least one real keyboard path and one assistive technology check. Native error popup appearance and screen reader announcement timing differ across browsers."
+        },
+        {
+          "title": "Use observable acceptance checks instead of visual guesses",
+          "text": "Verify a malformed address produces a local error and prevents success. Verify that correcting it clears aria-invalid, returns the input to a valid state, and reports success in the existing status region. As a separate test, tab to the field and make sure the visible label and nearby instructions are meaningful even without color. For a production service, return associated field errors after the server rejects a submission, retain values that are safe to redisplay, and provide a form-level summary for several failures. Give the same input reasonable guidance before and after submission so users do not have to infer what the form expects."
+        },
+        {
+          "title": "Read each failure from the validity state",
+          "text": "The control has one label, help shown before submission, and an initially empty error paragraph. Its aria-describedby references both help and error. The capture listener receives invalid because that event does not bubble. When a blank value reaches the native submission check, validity.valueMissing is true and the handler sets a distinct message. A nonempty invalid value such as not-an-address reaches the type-mismatch case. A valid value clears aria-invalid on input and allows the submit handler to set the result status.\n\nCheck what happens when you repair only part of a malformed value. The current demo clears the error after valid input, so an invalid intermediate edit can keep the earlier message until the next submit. If you choose to update on each edit, avoid flooding a learner with messages while they are still typing."
+        }
+      ],
+      "exercise": "1. Submit blank, enter not-an-address, and submit again. Record the text and aria-invalid state for both failures.\n\n2. Enter demo@example.com and check that the inline error and aria-invalid clear before submitting. Verify the status shows Sample saved. when you submit valid input. Use only test values in this demonstration.\n\nOptional extension after the timed practice\n\nOpen the example and use a keyboard to submit a blank value, a value such as not-an-address, and demo@example.com. Record the two distinct inline messages and Sample saved. Duplicate the form in a separate fixture, assign distinct IDs and names where needed, and verify clicking each label focuses the correct input. Do not enter personal data into the local demonstration.",
+      "references": [
+        {
+          "title": "HTML Standard label element",
+          "url": "https://html.spec.whatwg.org/multipage/forms.html#the-label-element",
+          "organization": "WHATWG HTML Standard",
+          "accessed": "2026-12-26",
+          "authority": "Defines association of a label with its control through for and id."
+        },
+        {
+          "title": "HTML Standard constraint validation",
+          "url": "https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#constraint-validation",
+          "organization": "WHATWG HTML Standard",
+          "accessed": "2026-12-26",
+          "authority": "Defines invalid states and where native validation prevents normal submission."
+        },
+        {
+          "title": "WAI forms tutorial on user notification",
+          "url": "https://www.w3.org/WAI/tutorials/forms/notifications/",
+          "organization": "W3C Web Accessibility Initiative",
+          "accessed": "2026-12-26",
+          "authority": "Provides accessible feedback patterns for errors and successful form submission."
+        }
+      ],
+      "questions": [
+        {
+          "id": "html-form-feedback-q1",
+          "difficulty": "beginner",
+          "prompt": "What connects the visible Email address text to the control?",
+          "options": [
+            "The placeholder alone",
+            "The label’s for matching the control id",
+            "The error paragraph",
+            "The CSS width of the input"
+          ],
+          "answer": 1,
+          "explanation": "The matching identifier creates a semantic label relationship."
+        },
+        {
+          "id": "html-form-feedback-q2",
+          "difficulty": "beginner",
+          "prompt": "What happens when the learner presses Save with the required input empty?",
+          "options": [
+            "The status says Sample saved",
+            "The browser blocks normal submission",
+            "The input becomes a password field",
+            "The browser exports the form to a file"
+          ],
+          "answer": 1,
+          "explanation": "Native constraint validation prevents a normal submit event when a required field is missing."
+        },
+        {
+          "id": "html-form-feedback-q3",
+          "difficulty": "advanced",
+          "prompt": "Why pass true when registering invalid on the form?",
+          "options": [
+            "To use the capture phase for a control event that does not bubble",
+            "To disable constraint validation",
+            "To make malformed email values valid",
+            "To guarantee status text is read aloud before focus changes"
+          ],
+          "answer": 0,
+          "explanation": "The capture listener observes the event dispatched on the input."
+        },
+        {
+          "id": "html-form-feedback-q4",
+          "difficulty": "advanced",
+          "prompt": "What does aria-describedby add?",
+          "options": [
+            "A second control with the same id",
+            "Email authentication",
+            "An accessible description assembled from the referenced help and error nodes",
+            "The field value saved to disk"
+          ],
+          "answer": 2,
+          "explanation": "The described-by references connect supplemental descriptions without replacing the control’s name."
+        },
+        {
+          "id": "html-form-feedback-q5",
+          "difficulty": "interview",
+          "prompt": "A valid-looking form is submitted by a custom client that skipped the browser. What is the service’s responsibility?",
+          "options": [
+            "Accept any value if required was present in HTML",
+            "Validate submitted data on the server independently",
+            "Only add more CSS",
+            "Assume type=email verified the account"
+          ],
+          "answer": 1,
+          "explanation": "Browser validation improves interaction but does not define the server trust boundary."
+        },
+        {
+          "id": "html-form-feedback-q6",
+          "difficulty": "interview",
+          "prompt": "A user sees a red field but cannot tell what went wrong without color. Which change improves the design?",
+          "options": [
+            "Use a darker red alone",
+            "Hide the label when there is an error",
+            "Replace the field with a paragraph",
+            "Add a specific text error associated with the field and keep the label visible"
+          ],
+          "answer": 3,
+          "explanation": "Useful text and semantic association do not rely on color alone."
+        }
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 13
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Connect help",
+          "prompt": "Associate existing help and error elements with the email field.",
+          "solution": "Set aria-describedby=\"contact-help contact-error\" on the input, keeping both IDs unique."
+        },
+        {
+          "level": "intermediate",
+          "title": "Trace a blank submission",
+          "prompt": "Submit the empty email and predict the handler path.",
+          "solution": "Native validity fails; the captured invalid event sets aria-invalid and an error, while submit is not dispatched."
+        },
+        {
+          "level": "advanced",
+          "title": "Repair the value",
+          "prompt": "After a failed submission type a valid sample address and submit.",
+          "solution": "The input handler removes aria-invalid and clears the error; successful submission changes the status to Sample saved."
+        },
+        {
+          "level": "interview",
+          "title": "Plan server feedback",
+          "prompt": "The server rejects an address that passed browser constraints. How should the form respond?",
+          "solution": "Redisplay an associated field error and safe retained values, provide a route to the field, and enforce validation on the server."
+        }
+      ]
+    },
+    {
+      "id": "html-form-constraint-flow",
+      "revision": 1,
+      "title": "Trace an accessible form through validation and submission",
+      "summary": "Follow labels, constraints, feedback, focus and successful controls using two standalone browser forms.",
+      "minutes": 21,
+      "skill": "HTML forms and accessible feedback",
+      "level": "intermediate",
+      "prerequisites": [
+        "html-form-feedback"
+      ],
+      "body": [
+        {
+          "title": "Connect a visible label to a field",
+          "text": "A label with for matching the control id gives the input an accessible name and a larger click target. name identifies a successful field during form submission. An id must be unique within the document. required and minlength express browser constraints, while help text explains the rule before the user submits."
+        },
+        {
+          "title": "Run the validation example",
+          "text": "Save as report-validation.html and open it in a browser. The form uses novalidate so this demonstration can handle submission itself while still reading the control’s ValidityState. Submit empty, and the handler prevents navigation, marks the field invalid, gives a clear message, and focuses the field. Enter east and submit. The invalid attribute is removed and the message becomes Preview: east. This example produces a local preview, not a saved report.",
+          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Report validation</title></head>\n<body><main><h1>Service report</h1><form id=\"report\" novalidate>\n<label for=\"site\">Site name</label>\n<input id=\"site\" name=\"site\" minlength=\"3\" required aria-describedby=\"help error\">\n<p id=\"help\">Use at least three characters.</p>\n<p id=\"error\" role=\"status\"></p><button>Preview</button></form>\n<script>\nconst form = document.querySelector('#report');\nconst field = document.querySelector('#site');\nconst feedback = document.querySelector('#error');\nform.addEventListener('submit', event => {\n  event.preventDefault();\n  if (!field.validity.valid) {\n    field.setAttribute('aria-invalid', 'true');\n    feedback.textContent = 'Enter at least three characters.';\n    field.focus();\n    return;\n  }\n  field.removeAttribute('aria-invalid');\n  feedback.textContent = 'Preview: ' + field.value;\n});\n</script></main></body></html>",
+          "filename": "report-validation.html"
+        },
+        {
+          "title": "Walk through the handler",
+          "text": "form.addEventListener listens for submission from the form, including keyboard submission. preventDefault stops navigation for this local preview. validity.valid reads native constraints. On failure the handler sets aria-invalid, updates the status text, focuses the named control and returns. On success it removes the invalid marker and uses textContent to treat the submitted value as text."
+        },
+        {
+          "title": "Group mutually exclusive values",
+          "text": "Save as region.html and choose East or West. A fieldset groups the related radios and legend names the group. Both controls share name=region, so only one can be selected. The browser requires one selection before normal submission because one radio in the group is required. On a normal GET submission the chosen successful value is encoded into the destination URL.",
+          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Pick a route</title></head>\n<body><main><h1>Select a deployment</h1><form action=\"#result\" method=\"get\">\n<fieldset><legend>Region</legend>\n<label><input type=\"radio\" name=\"region\" value=\"east\" required> East</label>\n<label><input type=\"radio\" name=\"region\" value=\"west\"> West</label>\n</fieldset><button>Continue</button></form><section id=\"result\"><h2>Result</h2></section>\n</main></body></html>",
+          "filename": "region.html"
+        },
+        {
+          "title": "Understand the browser and server boundary",
+          "text": "Native validation improves feedback, but a request can arrive from a different client and must be validated again by the destination. Use an appropriate submission method and avoid placing sensitive data into a query string. Disabled controls and unchecked radios do not contribute normal form values. Set the control name explicitly and test actual submitted data."
+        },
+        {
+          "title": "Keep the experience usable without visual assumptions",
+          "text": "Name each field, provide visible guidance, and describe the error close to the control. Focus must move meaningfully after a failed form without repeatedly stealing it. The status region announces feedback without requiring color recognition. For a larger form consider an error summary linking to each invalid field; test with keyboard and assistive technologies."
+        },
+        {
+          "title": "Investigate validation surprises",
+          "text": "Browser minlength behavior can depend on how a value was entered, so test actual input and submission. Check willValidate and validity, then confirm there is no novalidate attribute or preventDefault call altering expected behavior. Run the page at narrow widths and confirm guidance and focus indicators remain visible."
+        },
+        {
+          "title": "Observe the validation event and the eventual request separately",
+          "text": "An invalid interactive submission can be rejected before a submit handler runs. In this lesson, the custom feedback example deliberately controls its own reporting. Review where the validity rule is evaluated and which attribute the script changes. The radio example shows another level of constraint: related options share one name and the required flag applies to selection within that group. Use a legend to communicate the group prompt and keep distinct labels for the options."
+        }
+      ],
+      "exercise": "1. Run the first fixture, press submit with an empty name, then enter east and resubmit. Observe both the inline message and aria-invalid before and after.\n\n2. Open the radio fixture. Check its group name and each option label, then submit without choosing an option and compare that outcome with choosing one.\n\nOptional extension after the timed practice\n\nAdd a named text field for a ticket ID, include a label and concise help, and require a nonempty value. Extend the preview handler so failure messages identify the affected field. Test empty and valid submissions with a keyboard. For region.html inspect the query string after selecting West.",
+      "references": [
+        {
+          "title": "HTML Living Standard · Constraint validation",
+          "url": "https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#the-constraint-validation-api",
+          "organization": "WHATWG",
+          "accessed": "2026-12-26",
+          "authority": "Primary specification or platform documentation for the behavior described."
+        },
+        {
+          "title": "HTML Living Standard · Label element",
+          "url": "https://html.spec.whatwg.org/multipage/forms.html#the-label-element",
+          "organization": "WHATWG",
+          "accessed": "2026-12-26",
+          "authority": "Primary specification or platform documentation for the behavior described."
+        },
+        {
+          "title": "WAI · Form instructions",
+          "url": "https://www.w3.org/WAI/tutorials/forms/instructions/",
+          "organization": "W3C WAI",
+          "accessed": "2026-12-26",
+          "authority": "Primary specification or platform documentation for the behavior described."
+        }
+      ],
+      "questions": [
+        {
+          "id": "check-1",
+          "difficulty": "beginner",
+          "prompt": "What connects a label to the example input?",
+          "options": [
+            "The label for value matches the input id",
+            "The color of the input",
+            "The position of the submit button",
+            "The page filename"
+          ],
+          "answer": 0,
+          "explanation": "A matching for and id associates the label with that control."
+        },
+        {
+          "id": "check-2",
+          "difficulty": "beginner",
+          "prompt": "Why do the radio controls share a name?",
+          "options": [
+            "They form one mutually exclusive group",
+            "They become checkboxes",
+            "They always submit both values",
+            "The browser hides their labels"
+          ],
+          "answer": 0,
+          "explanation": "Radio inputs with the same group name allow one selected value in the group."
+        },
+        {
+          "id": "check-3",
+          "difficulty": "advanced",
+          "prompt": "What does preventDefault do here?",
+          "options": [
+            "Stops the local preview form from navigating",
+            "Turns off required permanently",
+            "Sends the report to a server",
+            "Clears the browser cache"
+          ],
+          "answer": 0,
+          "explanation": "The handler uses the event to prevent the browser’s default submission action."
+        },
+        {
+          "id": "check-4",
+          "difficulty": "advanced",
+          "prompt": "What does novalidate mean for this demonstration?",
+          "options": [
+            "The form handler can run and inspect validity itself",
+            "Constraints no longer exist",
+            "The browser never reports validity",
+            "The form cannot receive a submit event"
+          ],
+          "answer": 0,
+          "explanation": "The controls retain their validity state while automatic interactive validation is bypassed."
+        },
+        {
+          "id": "check-5",
+          "difficulty": "interview",
+          "prompt": "Why must a server validate submitted values too?",
+          "options": [
+            "Clients can send requests without following the page’s constraints",
+            "The HTML label is unavailable to the server",
+            "All browsers use one database",
+            "A required attribute encrypts a request"
+          ],
+          "answer": 0,
+          "explanation": "Server validation applies the destination’s own rules to every request."
+        },
+        {
+          "id": "check-6",
+          "difficulty": "interview",
+          "prompt": "What happens to an unchecked radio on ordinary form submission?",
+          "options": [
+            "It is not included as a successful value",
+            "It is submitted with false automatically",
+            "It becomes a text field",
+            "It deletes the selected radio"
+          ],
+          "answer": 0,
+          "explanation": "Only the selected radio in a group contributes its value to normal form data."
+        }
+      ],
+      "objectives": [
+        "Associate controls with visible labels and help.",
+        "Trace validity, focus and feedback through a form submission.",
+        "Explain successful controls and server-side validation."
+      ],
+      "flow": {
+        "title": "Trace the behavior",
+        "steps": [
+          {
+            "label": "Read the constraint",
+            "detail": "The field is required and needs at least three characters."
+          },
+          {
+            "label": "Submit",
+            "detail": "The handler prevents navigation for the local preview."
+          },
+          {
+            "label": "Check",
+            "detail": "An invalid value receives feedback and focus."
+          },
+          {
+            "label": "Confirm",
+            "detail": "A valid value is displayed as plain text."
+          }
+        ]
+      },
+      "revisionNotes": "First publication. The diagram is a conceptual teaching model with explicit example assumptions.",
+      "timing": {
+        "study": 9,
+        "practice": 12
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Connect a label",
+          "prompt": "Associate a label reading Email with an input whose id is email.",
+          "solution": "Use <label for=\"email\">Email</label><input id=\"email\" name=\"email\">."
+        },
+        {
+          "level": "intermediate",
+          "title": "Trace a failed submit",
+          "prompt": "A required field is blank. What happens before a normal submit event?",
+          "solution": "Constraint validation reports the invalid control and prevents the normal submit event until the field is valid."
+        },
+        {
+          "level": "advanced",
+          "title": "Inspect a radio group",
+          "prompt": "Why should two mutually exclusive options share a name?",
+          "solution": "A shared name makes them one radio group; required can demand a selection from the group, and the selected value contributes an entry."
+        },
+        {
+          "level": "interview",
+          "title": "Distinguish validation layers",
+          "prompt": "A client allows a valid-looking value but the server rejects it. Is that contradictory?",
+          "solution": "No. Client constraints aid input; the server independently applies its own validation and authorization and should return useful associated errors."
+        }
+      ]
     },
     {
       "id": "html-progressive-assets",
@@ -775,7 +1762,565 @@
       "timing": {
         "study": 10,
         "practice": 13
-      }
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Inspect an inert template",
+          "prompt": "Before pressing Add, how many cloned list rows appear in the displayed list?",
+          "solution": "Only the initial row appears; content inside template is inert until cloned and inserted."
+        },
+        {
+          "level": "intermediate",
+          "title": "Trace a clone",
+          "prompt": "Explain why adding a row does not consume the template.",
+          "solution": "cloneNode(true) copies template.content; appending the clone leaves the original fragment available for another copy."
+        },
+        {
+          "level": "advanced",
+          "title": "Compare loading choices",
+          "prompt": "Which executes after parsing: a classic deferred script or an async script?",
+          "solution": "A deferred classic script executes after parsing; async runs when available and has no guaranteed ordering relative to parsing completion."
+        },
+        {
+          "level": "interview",
+          "title": "Handle user text",
+          "prompt": "A name from a user is displayed in a cloned row. Choose an insertion API.",
+          "solution": "Assign textContent on the target node so the value is displayed as text; separately validate and authorize at relevant server boundaries."
+        }
+      ]
+    },
+    {
+      "id": "html-metadata-previews",
+      "revision": 1,
+      "title": "Metadata, headings, and link previews",
+      "summary": "Connect document metadata, visible headings, canonical links, and social previews.",
+      "minutes": 25,
+      "skill": "Document metadata",
+      "level": "intermediate",
+      "prerequisites": [
+        "html-document-structure"
+      ],
+      "objectives": [
+        "Distinguish metadata from visible content",
+        "Prepare a link preview",
+        "Match hierarchy to content"
+      ],
+      "flow": {
+        "title": "Metadata, headings, and link previews flow",
+        "steps": [
+          {
+            "label": "Identify",
+            "detail": "Title and description describe the document."
+          },
+          {
+            "label": "Link",
+            "detail": "Canonical URL identifies the preferred page."
+          },
+          {
+            "label": "Preview",
+            "detail": "Social properties are hints consumed by external services."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Distinguish metadata from visible content",
+          "text": "The title identifies a page in browser tabs and history; h1 labels the visible page. Description metadata offers a summary that search engines may use. Canonical links identify a preferred URL for similar pages, but are hints rather than redirects or authorization rules."
+        },
+        {
+          "title": "Run metadata.html",
+          "text": "Save this complete document as metadata.html and open it in Chromium. Follow the visible controls and inspect the named elements in developer tools. The example is self-contained and uses sample data.",
+          "code": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Field guide | Learning Lab</title><meta name=\"description\" content=\"A short guide to field notes.\"><link rel=\"canonical\" href=\"https://example.com/guide\"><meta property=\"og:title\" content=\"Field guide\"><meta property=\"og:description\" content=\"A short guide to field notes.\"><meta property=\"og:image\" content=\"https://example.com/guide.png\"></head><body><main><h1>Field guide</h1><section aria-labelledby=\"notes\"><h2 id=\"notes\">Notes</h2><p>Record observations clearly.</p></section><a href=\"#notes\">Jump to notes</a></main></body></html>",
+          "filename": "metadata.html"
+        },
+        {
+          "title": "Prepare a link preview",
+          "text": "Open Graph properties can suggest a title, description and image to a consuming service. Use an absolute publicly fetchable URL for a real image and meaningful image content; example.com here is a placeholder. Services decide which properties to use and can cache old results. Validate the deployed page with the relevant service and inspect its fetched metadata."
+        },
+        {
+          "title": "Match hierarchy to content",
+          "text": "Heading levels describe the document relationship and are not a styling shortcut. The fragment href targets the matching ID, and section uses that heading for its name. Inspect the DOM and accessibility tree, then activate the link with the keyboard."
+        }
+      ],
+      "exercise": "Run the example and explain the observed result. Complete the four worked challenges, then compare the DOM and the rendered page.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Beginner practice",
+          "prompt": "Give the page a meaningful title.",
+          "solution": "Use <title>Field guide</title> in head."
+        },
+        {
+          "level": "intermediate",
+          "title": "Intermediate practice",
+          "prompt": "Add a description for search snippets.",
+          "solution": "Use <meta name=\"description\" content=\"A practical field guide.\">; a search engine may choose other text."
+        },
+        {
+          "level": "advanced",
+          "title": "Advanced practice",
+          "prompt": "Declare a preferred public URL.",
+          "solution": "Use <link rel=\"canonical\" href=\"https://example.com/guide\">; it is a hint, not a redirect."
+        },
+        {
+          "level": "interview",
+          "title": "Interview practice",
+          "prompt": "Explain a stale social preview.",
+          "solution": "A service may cache metadata or be unable to fetch the URL; check its debugger and invalidate or refresh the cache when supported."
+        }
+      ],
+      "references": [
+        {
+          "title": "WHATWG document metadata",
+          "url": "https://html.spec.whatwg.org/multipage/semantics.html#document-metadata"
+        },
+        {
+          "title": "Open Graph protocol",
+          "url": "https://ogp.me/"
+        }
+      ],
+      "questions": [
+        {
+          "id": "html-metadata-previews-q1",
+          "difficulty": "beginner",
+          "prompt": "Where is the document title?",
+          "options": [
+            "head",
+            "footer",
+            "main only",
+            "figure"
+          ],
+          "answer": 0,
+          "explanation": "The title element is metadata in head."
+        },
+        {
+          "id": "html-metadata-previews-q2",
+          "difficulty": "beginner",
+          "prompt": "What is an h1?",
+          "options": [
+            "A visible top-level heading",
+            "A canonical URL",
+            "A character encoding",
+            "A social image"
+          ],
+          "answer": 0,
+          "explanation": "The h1 labels page content."
+        },
+        {
+          "id": "html-metadata-previews-q3",
+          "difficulty": "advanced",
+          "prompt": "What does canonical indicate?",
+          "options": [
+            "A preferred URL for duplicate or similar content",
+            "An automatic redirect",
+            "An access permission",
+            "A required image"
+          ],
+          "answer": 0,
+          "explanation": "A canonical link is a hint, not a redirect."
+        },
+        {
+          "id": "html-metadata-previews-q4",
+          "difficulty": "advanced",
+          "prompt": "Which URL is appropriate for a share image?",
+          "options": [
+            "A publicly reachable absolute image URL",
+            "A private localhost path",
+            "A fragment alone",
+            "A password-protected local file"
+          ],
+          "answer": 0,
+          "explanation": "Preview services need access to the image."
+        },
+        {
+          "id": "html-metadata-previews-q5",
+          "difficulty": "interview",
+          "prompt": "Will every service show the same preview?",
+          "options": [
+            "No; consumers choose whether and how to use metadata",
+            "Yes, HTML mandates a layout",
+            "Only browsers generate previews",
+            "Only title matters"
+          ],
+          "answer": 0,
+          "explanation": "Preview behavior and caching differ by service."
+        },
+        {
+          "id": "html-metadata-previews-q6",
+          "difficulty": "interview",
+          "prompt": "How should headings relate to page content?",
+          "options": [
+            "Reflect the actual hierarchy",
+            "Choose levels by font size",
+            "Skip all headings",
+            "Use metadata instead"
+          ],
+          "answer": 0,
+          "explanation": "Heading levels communicate structure; CSS controls appearance."
+        }
+      ],
+      "timing": {
+        "study": 12,
+        "practice": 13
+      },
+      "revisionNotes": "First publication with a complete browser document, observed layout behavior and worked exercises."
+    },
+    {
+      "id": "html-custom-elements",
+      "revision": 1,
+      "title": "Templates, slots, and custom elements",
+      "summary": "Compose reusable UI with inert templates and a shadow tree.",
+      "minutes": 25,
+      "skill": "Web Components",
+      "level": "intermediate",
+      "prerequisites": [
+        "html-document-structure"
+      ],
+      "objectives": [
+        "Separate author content and component structure",
+        "Understand the boundary",
+        "Inspect an instance"
+      ],
+      "flow": {
+        "title": "Templates, slots, and custom elements flow",
+        "steps": [
+          {
+            "label": "Define",
+            "detail": "Register a hyphenated custom-element name."
+          },
+          {
+            "label": "Clone",
+            "detail": "Import inert template content into the shadow root."
+          },
+          {
+            "label": "Compose",
+            "detail": "A slot presents caller-supplied light DOM content."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Separate author content and component structure",
+          "text": "The template holds inert content until cloned. Registering study-note upgrades matching elements. Each instance receives an open shadow root and its own imported clone. A slot presents the host’s light DOM children; if none are assigned, slot fallback text appears."
+        },
+        {
+          "title": "Run component.html",
+          "text": "Save this complete document as component.html and open it in Chromium. Follow the visible controls and inspect the named elements in developer tools. The example is self-contained and uses sample data.",
+          "code": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Study note</title></head><body><main><h1>Study note</h1><template id=\"note-template\"><style>:host { display:block; border:1px solid teal; padding:1rem }</style><strong>Note: </strong><slot>Nothing supplied</slot></template><study-note>Review CSS</study-note><p id=\"status\">Before registration</p></main><script>customElements.define('study-note',class extends HTMLElement { constructor(){super();const root=this.attachShadow({mode:'open'});root.append(document.importNode(document.querySelector('#note-template').content,true));} });document.querySelector('#status').textContent='Component registered';</script></body></html>",
+          "filename": "component.html"
+        },
+        {
+          "title": "Understand the boundary",
+          "text": "Styles inside the shadow tree scope to that tree, while inheritance and explicit styling mechanisms can cross the boundary. An open shadow root can be inspected by page scripts. Shadow DOM is not a security boundary. The light DOM note remains in the document if JavaScript is unavailable, though the component decoration will not appear."
+        },
+        {
+          "title": "Inspect an instance",
+          "text": "Use developer tools to open the shadow root and locate the slot and assigned text. Add a second host and confirm independent instances. Keep ordinary text and native controls usable; test keyboard operation when a component adds interaction."
+        }
+      ],
+      "exercise": "Run the example and explain the observed result. Complete the four worked challenges, then compare the DOM and the rendered page.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Beginner practice",
+          "prompt": "Put a label inside the custom element.",
+          "solution": "Write <study-note>Review CSS</study-note> as the light DOM content."
+        },
+        {
+          "level": "intermediate",
+          "title": "Intermediate practice",
+          "prompt": "Add a default slot message.",
+          "solution": "Put fallback text inside <slot>Nothing supplied</slot> in the template."
+        },
+        {
+          "level": "advanced",
+          "title": "Advanced practice",
+          "prompt": "Create two independent instances.",
+          "solution": "Insert two hosts and clone the template separately for each shadow root."
+        },
+        {
+          "level": "interview",
+          "title": "Interview practice",
+          "prompt": "Explain why shadow DOM is not a security boundary.",
+          "solution": "It scopes component structure and styles but page scripts and browser policies still determine security; do not treat it as isolation from untrusted code."
+        }
+      ],
+      "references": [
+        {
+          "title": "MDN Web Components",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Web_components"
+        },
+        {
+          "title": "MDN templates and slots",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_templates_and_slots"
+        }
+      ],
+      "questions": [
+        {
+          "id": "html-custom-elements-q1",
+          "difficulty": "beginner",
+          "prompt": "What is template content before cloning?",
+          "options": [
+            "Inert and not rendered as normal page content",
+            "A live dialog",
+            "A fetched file",
+            "A stylesheet URL"
+          ],
+          "answer": 0,
+          "explanation": "Template content is held in a document fragment."
+        },
+        {
+          "id": "html-custom-elements-q2",
+          "difficulty": "beginner",
+          "prompt": "What does a slot do?",
+          "options": [
+            "Presents supplied light DOM content",
+            "Downloads markup",
+            "Grants permissions",
+            "Creates a server"
+          ],
+          "answer": 0,
+          "explanation": "Slots compose caller content into the shadow tree."
+        },
+        {
+          "id": "html-custom-elements-q3",
+          "difficulty": "advanced",
+          "prompt": "Why use importNode on template content?",
+          "options": [
+            "Clone it in the current document context",
+            "Remove the host",
+            "Make it a network request",
+            "Disable JavaScript"
+          ],
+          "answer": 0,
+          "explanation": "Importing creates a clone in the target document."
+        },
+        {
+          "id": "html-custom-elements-q4",
+          "difficulty": "advanced",
+          "prompt": "What does shadow DOM encapsulate?",
+          "options": [
+            "A component tree and much of its styling",
+            "All security concerns",
+            "Network access",
+            "The entire document"
+          ],
+          "answer": 0,
+          "explanation": "Shadow DOM is an encapsulation boundary, not a security boundary."
+        },
+        {
+          "id": "html-custom-elements-q5",
+          "difficulty": "interview",
+          "prompt": "What happens if JavaScript fails in this example?",
+          "options": [
+            "The light DOM text remains available",
+            "The text is deleted",
+            "The browser sends a request",
+            "The host becomes a form"
+          ],
+          "answer": 0,
+          "explanation": "The supplied text remains in light DOM."
+        },
+        {
+          "id": "html-custom-elements-q6",
+          "difficulty": "interview",
+          "prompt": "Why must a custom element name contain a hyphen?",
+          "options": [
+            "To distinguish custom names from built-in elements",
+            "To turn on CSS",
+            "To load a module",
+            "To grant a permission"
+          ],
+          "answer": 0,
+          "explanation": "Custom element names follow naming rules including a hyphen."
+        }
+      ],
+      "timing": {
+        "study": 12,
+        "practice": 13
+      },
+      "revisionNotes": "First publication with a complete browser document, observed layout behavior and worked exercises."
+    },
+    {
+      "id": "html-browser-capabilities",
+      "revision": 1,
+      "title": "Drag, storage, and location fallbacks",
+      "summary": "Build accessible alternatives and handle optional browser capabilities.",
+      "minutes": 25,
+      "skill": "Progressive enhancement",
+      "level": "intermediate",
+      "prerequisites": [
+        "html-document-structure"
+      ],
+      "objectives": [
+        "Pair pointer interactions with keyboard controls",
+        "Treat capabilities as optional",
+        "Test both paths and limitations"
+      ],
+      "flow": {
+        "title": "Drag, storage, and location fallbacks flow",
+        "steps": [
+          {
+            "label": "Offer",
+            "detail": "A button supplies a keyboard alternative to dragging."
+          },
+          {
+            "label": "Store",
+            "detail": "Storage may fail and is guarded."
+          },
+          {
+            "label": "Locate",
+            "detail": "Geolocation requires permission and a suitable context."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Pair pointer interactions with keyboard controls",
+          "text": "A dragstart handler puts a known token in dataTransfer; the target allows dragover and checks the token before moving the existing node. A native button invokes the same move function, so dragging is not the only path. Real interfaces should also communicate destination and result clearly."
+        },
+        {
+          "title": "Run capabilities.html",
+          "text": "Save this complete document as capabilities.html and open it in Chromium. Follow the visible controls and inspect the named elements in developer tools. The example is self-contained and uses sample data.",
+          "code": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Optional features</title></head><body><main><h1>Optional features</h1><p id=\"card\" draggable=\"true\">Review notes</p><div id=\"destination\">Destination</div><button id=\"move\">Move note</button><button id=\"save\">Save sample preference</button><button id=\"location\">Check location availability</button><p id=\"status\" role=\"status\">Ready</p></main><script>const card=document.querySelector('#card'),dest=document.querySelector('#destination'),status=document.querySelector('#status');function move(){dest.append(card);status.textContent='Note moved.'}card.addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain','note'));dest.addEventListener('dragover',e=>e.preventDefault());dest.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.getData('text/plain')==='note')move()});document.querySelector('#move').addEventListener('click',move);document.querySelector('#save').addEventListener('click',()=>{try{localStorage.setItem('sample-preference','saved');status.textContent='Sample preference saved.'}catch(e){status.textContent='Storage unavailable; preference not saved.'}});document.querySelector('#location').addEventListener('click',()=>{status.textContent=(window.isSecureContext && 'geolocation' in navigator)?'Location API available; no location requested.':'Location unavailable in this context; enter a location manually.'});</script></body></html>",
+          "filename": "capabilities.html"
+        },
+        {
+          "title": "Treat capabilities as optional",
+          "text": "The storage operation is inside try/catch because policies or origin conditions can prevent it. It stores only a harmless sample, not sensitive information. The diagnostic checks secure-context status and API presence without requesting a location. A real location request must explain its purpose, be user initiated, handle permission denial and timeout, and offer manual entry."
+        },
+        {
+          "title": "Test both paths and limitations",
+          "text": "Press Move note with the keyboard and confirm the result. Try saving, including with storage disabled. The location button deliberately does not request coordinates; API presence does not guarantee permission or a successful position. Real permission testing should use HTTPS or localhost and include denial and timeout."
+        }
+      ],
+      "exercise": "Run the example and explain the observed result. Complete the four worked challenges, then compare the DOM and the rendered page.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Beginner practice",
+          "prompt": "Provide an alternative to dragging a card.",
+          "solution": "Use a native button that moves the same item."
+        },
+        {
+          "level": "intermediate",
+          "title": "Intermediate practice",
+          "prompt": "Handle unavailable storage.",
+          "solution": "Wrap getItem and setItem in try/catch and show a nonpersistent fallback."
+        },
+        {
+          "level": "advanced",
+          "title": "Advanced practice",
+          "prompt": "Handle a denied location request.",
+          "solution": "Provide a clear message and a manual location option; avoid repeated automatic requests."
+        },
+        {
+          "level": "interview",
+          "title": "Interview practice",
+          "prompt": "Explain why a local file is a poor production permission test.",
+          "solution": "Secure-context and origin policies vary; serve over HTTPS or localhost and verify actual permission and failure behavior."
+        }
+      ],
+      "references": [
+        {
+          "title": "MDN drag and drop",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/HTML_Drag_and_Drop_API"
+        },
+        {
+          "title": "MDN secure contexts",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts"
+        },
+        {
+          "title": "MDN geolocation",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Geolocation_API"
+        }
+      ],
+      "questions": [
+        {
+          "id": "html-browser-capabilities-q1",
+          "difficulty": "beginner",
+          "prompt": "What should accompany drag and drop?",
+          "options": [
+            "A keyboard-operable alternative",
+            "Only a color change",
+            "A hidden pointer target",
+            "A video"
+          ],
+          "answer": 0,
+          "explanation": "Not all users can drag with a pointer."
+        },
+        {
+          "id": "html-browser-capabilities-q2",
+          "difficulty": "beginner",
+          "prompt": "When should location be requested?",
+          "options": [
+            "After an explicit user action and explanation",
+            "On every page load",
+            "Without a purpose",
+            "By writing an HTML attribute"
+          ],
+          "answer": 0,
+          "explanation": "Request only when needed and explain the purpose."
+        },
+        {
+          "id": "html-browser-capabilities-q3",
+          "difficulty": "advanced",
+          "prompt": "Can localStorage throw?",
+          "options": [
+            "Yes, for example when access is blocked",
+            "No, it always succeeds",
+            "Only when writing numbers",
+            "Only offline"
+          ],
+          "answer": 0,
+          "explanation": "Storage can be unavailable or denied."
+        },
+        {
+          "id": "html-browser-capabilities-q4",
+          "difficulty": "advanced",
+          "prompt": "What can geolocation return?",
+          "options": [
+            "A position or an error",
+            "A guaranteed street address",
+            "A password",
+            "A local file"
+          ],
+          "answer": 0,
+          "explanation": "Permission, context, and device conditions affect results."
+        },
+        {
+          "id": "html-browser-capabilities-q5",
+          "difficulty": "interview",
+          "prompt": "Is localStorage appropriate for secrets?",
+          "options": [
+            "No; scripts on the origin can access it",
+            "Yes, it is encrypted by default",
+            "Only if named private",
+            "Only in a data attribute"
+          ],
+          "answer": 0,
+          "explanation": "Avoid storing sensitive secrets there."
+        },
+        {
+          "id": "html-browser-capabilities-q6",
+          "difficulty": "interview",
+          "prompt": "How should a denied location request behave?",
+          "options": [
+            "Offer an understandable fallback",
+            "Keep retrying silently",
+            "Block all navigation",
+            "Pretend a location was received"
+          ],
+          "answer": 0,
+          "explanation": "Allow recovery without requiring location."
+        }
+      ],
+      "timing": {
+        "study": 12,
+        "practice": 13
+      },
+      "revisionNotes": "First publication with a complete browser document, observed layout behavior and worked exercises."
     },
     {
       "id": "html-language-bidi-navigation",
@@ -962,7 +2507,33 @@
       "timing": {
         "study": 10,
         "practice": 13
-      }
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Declare language",
+          "prompt": "Set the page language to English and identify Arabic text.",
+          "solution": "Use lang=\"en\" on html and lang=\"ar\" on the Arabic span or quotation."
+        },
+        {
+          "level": "intermediate",
+          "title": "Isolate a name",
+          "prompt": "Place an unknown-direction display name within English text.",
+          "solution": "Wrap the name in <bdi>…</bdi> so its direction is isolated from surrounding text."
+        },
+        {
+          "level": "advanced",
+          "title": "Mark a timestamp",
+          "prompt": "Represent a UTC instant while showing a readable date.",
+          "solution": "Use <time datetime=\"2030-02-04T08:30:00Z\">4 February 2030, 08:30 UTC</time>; display and machine value must agree."
+        },
+        {
+          "level": "interview",
+          "title": "Audit a skip link",
+          "prompt": "A skip link is first in the DOM but invisible on keyboard focus. What should be checked?",
+          "solution": "Make it visible when focused, point it at a unique main-content target, and test the keyboard navigation and resulting focus behavior."
+        }
+      ]
     },
     {
       "id": "html-validate-rendered-documents",
@@ -988,7 +2559,7 @@
         },
         {
           "title": "Compare a misnested paragraph with a valid fragment",
-          "text": "Use the first three source lines only as an isolated throwaway diagnostic. HTML parsing closes a paragraph when it encounters a section, and the explicit closer can yield an additional empty paragraph. In the repaired version the paragraph and section are intentional siblings.",
+          "text": "In the complete example, find the line immediately following the Diagnostic-only fragment comment. That malformed paragraph is an isolated throwaway diagnostic. HTML parsing closes a paragraph when it encounters a section, and the explicit closer can yield an additional empty paragraph. In the valid replacement below it, the paragraph and section are intentional siblings.",
           "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>Compare parser trees</title>\n</head>\n<body>\n  <main>\n  <h1>Compare parser trees</h1>\n  <!-- Diagnostic-only fragment -->\n  <p>Before<section>Details</section></p>\n  <!-- Valid replacement -->\n  <p>Before</p>\n  <section aria-labelledby=\"details\"><h2 id=\"details\">Details</h2></section>\n  </main>\n</body>\n</html>",
           "filename": "parser-repair.html"
         },
@@ -1149,7 +2720,209 @@
       "timing": {
         "study": 10,
         "practice": 13
-      }
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Locate a repair",
+          "prompt": "In the diagnostic fragment, can p > section match after HTML parsing?",
+          "solution": "No. The parser closes the paragraph before the section in this context."
+        },
+        {
+          "level": "intermediate",
+          "title": "Compare URL bases",
+          "prompt": "Resolve child from /guide/topic/ and /guide/topic.",
+          "solution": "The respective paths are /guide/topic/child and /guide/child because the final segment without a trailing slash is treated as the base file segment."
+        },
+        {
+          "level": "advanced",
+          "title": "Inspect a narrow viewport",
+          "prompt": "A long identifier creates horizontal overflow at 320 CSS pixels. How do you investigate?",
+          "solution": "Inspect computed widths and the overflowing element; try an appropriate wrapping rule, then retest at narrow width and zoom."
+        },
+        {
+          "level": "interview",
+          "title": "Separate evidence",
+          "prompt": "A validator reports no errors. Is the page proven accessible across browsers?",
+          "solution": "No. Conformance does not prove keyboard behavior, accessible names, reflow, or compatibility; record actual tests in relevant browsers and assistive technology."
+        }
+      ]
+    },
+    {
+      "id": "html-parser-responsive-boundaries",
+      "revision": 1,
+      "title": "Parsing, responsive layout, and trust boundaries",
+      "summary": "Inspect parser recovery, narrow layouts, and safe text insertion.",
+      "minutes": 25,
+      "skill": "Browser delivery",
+      "level": "intermediate",
+      "prerequisites": [
+        "html-document-structure"
+      ],
+      "objectives": [
+        "Inspect the parsed tree",
+        "Test narrow rendering",
+        "Keep user text as text"
+      ],
+      "flow": {
+        "title": "Parsing, responsive layout, and trust boundaries flow",
+        "steps": [
+          {
+            "label": "Parse",
+            "detail": "The parser constructs and may repair the DOM."
+          },
+          {
+            "label": "Lay out",
+            "detail": "Viewport and CSS determine the rendered layout."
+          },
+          {
+            "label": "Protect",
+            "detail": "Text insertion and server checks preserve trust boundaries."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Inspect the parsed tree",
+          "text": "This diagnostic intentionally places section inside a paragraph in source. The HTML parser closes the paragraph before section, so the rendered DOM differs from the source indentation. Inspect the Elements panel and run a conformance checker; parser recovery is not a reason to ship invalid markup."
+        },
+        {
+          "title": "Run delivery.html",
+          "text": "Save this complete document as delivery.html and open it in Chromium. Follow the visible controls and inspect the named elements in developer tools. The example is self-contained and uses sample data.",
+          "code": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Delivery check</title><style>main{max-width:40rem;margin:auto}p{overflow-wrap:anywhere}</style></head><body><main><h1>Delivery check</h1><p>Before<section id=\"repaired\"><h2>Parsed section</h2></section><p>After</p><label for=\"note\">Sample note</label><input id=\"note\" value=\"&lt;b&gt;Example&lt;/b&gt;\"><button id=\"show\">Show note</button><p id=\"result\" role=\"status\"></p></main><script>document.querySelector('#show').addEventListener('click',()=>{document.querySelector('#result').textContent=document.querySelector('#note').value});</script></body></html>",
+          "filename": "delivery.html"
+        },
+        {
+          "title": "Test narrow rendering",
+          "text": "The viewport meta tag gives mobile browsers a device-width layout viewport. A max-width container and overflow wrapping keep long unbroken sample text from forcing horizontal overflow. Test at narrow and wide viewport widths, zoom, and keyboard navigation; visual reflow alone cannot establish accessibility."
+        },
+        {
+          "title": "Keep user text as text",
+          "text": "The button assigns the input value to textContent, so angle brackets display as literal text rather than becoming elements. This prevents markup interpretation at this insertion point, not every web vulnerability. A server must independently validate input and enforce authorization; browser-side checks can be bypassed."
+        }
+      ],
+      "exercise": "Run the example and explain the observed result. Complete the four worked challenges, then compare the DOM and the rendered page.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Beginner practice",
+          "prompt": "Add the mobile viewport declaration.",
+          "solution": "Use <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">."
+        },
+        {
+          "level": "intermediate",
+          "title": "Intermediate practice",
+          "prompt": "Show user input as text.",
+          "solution": "Assign the value to an element’s textContent instead of parsing it as markup."
+        },
+        {
+          "level": "advanced",
+          "title": "Advanced practice",
+          "prompt": "Explain a parser repair.",
+          "solution": "A section cannot remain inside a paragraph in this parse context; inspect the browser DOM to see where the paragraph ends."
+        },
+        {
+          "level": "interview",
+          "title": "Interview practice",
+          "prompt": "Describe the server trust boundary.",
+          "solution": "Treat all client input as untrusted and enforce validation and authorization on the server; browser checks help users but can be bypassed."
+        }
+      ],
+      "references": [
+        {
+          "title": "WHATWG parsing HTML",
+          "url": "https://html.spec.whatwg.org/multipage/parsing.html"
+        },
+        {
+          "title": "MDN textContent",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Node/textContent"
+        }
+      ],
+      "questions": [
+        {
+          "id": "html-parser-responsive-boundaries-q1",
+          "difficulty": "beginner",
+          "prompt": "What can a browser parser do with invalid nesting?",
+          "options": [
+            "Repair the resulting DOM",
+            "Always stop rendering",
+            "Encrypt the page",
+            "Change the server"
+          ],
+          "answer": 0,
+          "explanation": "HTML parsing includes error recovery."
+        },
+        {
+          "id": "html-parser-responsive-boundaries-q2",
+          "difficulty": "beginner",
+          "prompt": "What does viewport metadata influence?",
+          "options": [
+            "The layout viewport on mobile devices",
+            "The document language",
+            "Server permissions",
+            "The title"
+          ],
+          "answer": 0,
+          "explanation": "Viewport metadata helps mobile layout."
+        },
+        {
+          "id": "html-parser-responsive-boundaries-q3",
+          "difficulty": "advanced",
+          "prompt": "Why inspect the DOM as well as source?",
+          "options": [
+            "The parser may produce a different tree",
+            "Source is always encrypted",
+            "The DOM is a screenshot",
+            "CSS changes source files"
+          ],
+          "answer": 0,
+          "explanation": "Browser recovery may alter the tree."
+        },
+        {
+          "id": "html-parser-responsive-boundaries-q4",
+          "difficulty": "advanced",
+          "prompt": "Why use textContent for user text?",
+          "options": [
+            "It inserts text rather than parsing markup",
+            "It validates server requests",
+            "It grants access",
+            "It prevents all security bugs"
+          ],
+          "answer": 0,
+          "explanation": "textContent avoids interpreting a string as HTML in that insertion."
+        },
+        {
+          "id": "html-parser-responsive-boundaries-q5",
+          "difficulty": "interview",
+          "prompt": "Is client validation sufficient for server authorization?",
+          "options": [
+            "No",
+            "Yes",
+            "Only with CSS",
+            "Only on mobile"
+          ],
+          "answer": 0,
+          "explanation": "The server must enforce authorization and validation."
+        },
+        {
+          "id": "html-parser-responsive-boundaries-q6",
+          "difficulty": "interview",
+          "prompt": "Does a responsive viewport guarantee accessibility?",
+          "options": [
+            "No; test reflow and keyboard use",
+            "Yes",
+            "Only at 320 pixels",
+            "Only with JavaScript"
+          ],
+          "answer": 0,
+          "explanation": "Responsive behavior is one part of accessibility."
+        }
+      ],
+      "timing": {
+        "study": 12,
+        "practice": 13
+      },
+      "revisionNotes": "First publication with a complete browser document, observed layout behavior and worked exercises."
     },
     {
       "id": "html-handoff-document",
@@ -1336,377 +3109,33 @@
       "timing": {
         "study": 11,
         "practice": 15
-      }
-    },
-    {
-      "id": "html-dom-rendering-trace",
-      "revision": 1,
-      "title": "Trace HTML bytes into a DOM and painted page",
-      "summary": "Follow parsing, DOM relationships, style calculation and a local DOM update, with two complete browser examples.",
-      "minutes": 21,
-      "skill": "HTML parsing and browser rendering",
-      "level": "intermediate",
-      "prerequisites": [
-        "html-document-structure"
-      ],
-      "objectives": [
-        "Distinguish source markup from the live DOM tree.",
-        "Trace CSS application, layout and paint as a simplified rendering model.",
-        "Inspect an updated node and parser recovery using browser developer tools."
-      ],
-      "body": [
-        {
-          "title": "Start with bytes and character decoding",
-          "text": "A browser receives a document as bytes and decodes them using an encoding. Declaring UTF-8 early with meta charset helps the browser interpret characters consistently. HTML tokenization and tree construction produce a document tree. The DOM exposes nodes and relationships to JavaScript; it is the living in-memory representation, not a string copy of the file."
-        },
-        {
-          "title": "Open the first complete document",
-          "text": "Save this as dom-trace.html and open it locally. The main element contains a heading, two paragraphs and a button. The class hidden applies display:none to one paragraph. Click Update status and the visible status text changes to Ready without reloading. In DevTools Elements inspect both paragraphs. The hidden paragraph remains in the DOM even when it generates no visible box.",
-          "code": "<!doctype html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>DOM trace</title>\n<style>.hidden { display: none; } p { color: rgb(0, 80, 120); }</style></head>\n<body><main><h1>Service status</h1><p id=\"status\">Starting</p>\n<p class=\"hidden\" id=\"hidden\">Hidden content</p>\n<button id=\"update\">Update status</button></main>\n<script>\n  const status = document.querySelector('#status');\n  document.querySelector('#update').addEventListener('click', () => {\n    status.textContent = 'Ready';\n  });\n</script></body></html>",
-          "filename": "dom-trace.html"
-        },
-        {
-          "title": "Walk through each important line",
-          "text": "The html lang attribute identifies the language for tools and assistive technology. The style element supplies a simple author rule. The parser creates main and its child elements. querySelector finds the existing status element. addEventListener registers a click callback. Assigning textContent replaces text as text; it does not parse user content as markup. After the change, browser work may update the affected display; exact engine internals are implementation-specific."
-        },
-        {
-          "title": "Relate DOM, CSS rules, layout and pixels",
-          "text": "The browser parses CSS into a representation of rules and resolves styles using the cascade and inheritance. A useful teaching model combines document structure and resolved styles to determine rendered boxes, then lays out and paints pixels. This is a conceptual sequence. Engines can perform work incrementally or combine stages, and generated or hidden content means rendered boxes need not map one-to-one to DOM elements."
-        },
-        {
-          "title": "Try invalid nesting and inspect recovery",
-          "text": "Save this independent file as repair.html. A paragraph cannot contain a section element. Inspect the DOM generated by the browser: the paragraph ends before the section. The parser recovers a tree from erroneous markup, so the DOM in Elements can differ from the exact source. Use a validator and fix the markup to make the intended relationships explicit.",
-          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Parser repair</title></head>\n<body><main><p>Before<section><h1>Service</h1></section>After</p></main></body></html>",
-          "filename": "repair.html"
-        },
-        {
-          "title": "Stylesheets, scripts and layout timing",
-          "text": "CSS rules may affect first rendering and layout. A blocking script can pause parsing while it executes. defer, module scripts and async scripts have different loading and execution rules. The example keeps a small script after the elements it uses. Avoid assuming an image, remote stylesheet or network request has completed just because a DOM node exists."
-        },
-        {
-          "title": "Practical diagnosis",
-          "text": "For an invisible label first check that the element exists, then inspect computed display and visibility, its geometry and overlays. For unexpected text inspect the live DOM and compare it with View Source. For slow updates use the Performance panel and reduce unnecessary repeated layout reads and writes. Use a semantic button so keyboard activation has a native behavior."
-        },
-        {
-          "title": "Change one representation before inspecting the next",
-          "text": "In the fixture the hidden paragraph is still a DOM node, but display: none means it generates no box for regular rendering. Toggle only that declaration and see what changes. Next click the update button and inspect the status text in Elements before considering the pixel result. The handler changes the DOM property textContent; CSS and layout then decide how that content appears. This split helps separate event-dispatch issues from presentation issues."
-        }
-      ],
-      "exercise": "1. Verify that the hidden paragraph is in the DOM and measure its computed display. Remove its class in DevTools and check the result without modifying its text.\n\n2. Click Update and read the new status text. Open the parsing fixture and confirm its section’s actual parent. Then change the source in a copy and compare the new tree.\n\nOptional extension after the timed practice\n\nAdd a second button that restores Starting using textContent. Check the hidden paragraph in the DOM, then remove its class in DevTools and observe it. Fix repair.html by closing the paragraph before the section, validate the saved document, and describe its resulting tree.",
-      "references": [
-        {
-          "title": "WHATWG HTML · Parsing HTML documents",
-          "url": "https://html.spec.whatwg.org/multipage/parsing.html",
-          "organization": "WHATWG",
-          "accessed": "2026-12-26",
-          "authority": "Primary platform documentation or specification for the concept taught."
-        },
-        {
-          "title": "DOM Standard · Nodes",
-          "url": "https://dom.spec.whatwg.org/#concept-node",
-          "organization": "WHATWG",
-          "accessed": "2026-12-26",
-          "authority": "Primary platform documentation or specification for the concept taught."
-        },
-        {
-          "title": "MDN · Critical rendering path",
-          "url": "https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/Critical_rendering_path",
-          "organization": "MDN",
-          "accessed": "2026-12-26",
-          "authority": "Primary platform documentation or specification for the concept taught."
-        }
-      ],
-      "questions": [
-        {
-          "id": "check-1",
-          "difficulty": "beginner",
-          "prompt": "What does the DOM represent?",
-          "options": [
-            "A live tree of document nodes",
-            "Only the original bytes",
-            "Only CSS rules",
-            "A network packet"
-          ],
-          "answer": 0,
-          "explanation": "The DOM exposes the current node tree to browser APIs."
-        },
-        {
-          "id": "check-2",
-          "difficulty": "beginner",
-          "prompt": "What happens to an element with display:none?",
-          "options": [
-            "It remains in the DOM but generates no visible box",
-            "It is deleted from source",
-            "It is moved to the server",
-            "It becomes a comment"
-          ],
-          "answer": 0,
-          "explanation": "DOM membership and visual rendering are separate concepts."
-        },
-        {
-          "id": "check-3",
-          "difficulty": "advanced",
-          "prompt": "What does textContent do with '<b>Ready</b>'?",
-          "options": [
-            "Adds that string as text",
-            "Parses it as a bold element",
-            "Executes it as JavaScript",
-            "Sends it to a server"
-          ],
-          "answer": 0,
-          "explanation": "textContent sets text rather than interpreting an HTML string."
-        },
-        {
-          "id": "check-4",
-          "difficulty": "advanced",
-          "prompt": "Why can the browser DOM differ from invalid source?",
-          "options": [
-            "The HTML parser applies defined error recovery",
-            "The browser never creates a DOM",
-            "Every source file is rewritten permanently",
-            "CSS changes stored source bytes"
-          ],
-          "answer": 0,
-          "explanation": "The parser constructs a document tree even from many invalid sequences."
-        },
-        {
-          "id": "check-5",
-          "difficulty": "interview",
-          "prompt": "Which statement about the rendering diagram is accurate?",
-          "options": [
-            "It is a conceptual model and engines can work incrementally",
-            "Every engine must implement four separate full passes",
-            "Every DOM node creates exactly one visible box",
-            "JavaScript always waits for every image"
-          ],
-          "answer": 0,
-          "explanation": "The model helps reasoning without claiming one mandatory engine architecture."
-        },
-        {
-          "id": "check-6",
-          "difficulty": "interview",
-          "prompt": "A node exists but is invisible. Which evidence helps first?",
-          "options": [
-            "Inspect computed style and element geometry",
-            "Assume the network failed",
-            "Delete all the markup",
-            "Only change the document title"
-          ],
-          "answer": 0,
-          "explanation": "Style, box generation and layout can explain an invisible existing node."
-        }
-      ],
-      "flow": {
-        "title": "Follow the working model",
-        "steps": [
-          {
-            "label": "Decode and parse",
-            "detail": "The parser constructs a DOM tree from HTML bytes."
-          },
-          {
-            "label": "Resolve style",
-            "detail": "CSS rules and the cascade produce styles for elements."
-          },
-          {
-            "label": "Lay out and paint",
-            "detail": "The browser determines boxes and draws the page."
-          },
-          {
-            "label": "Update",
-            "detail": "A click changes a text node and causes affected rendering work."
-          }
-        ]
       },
-      "revisionNotes": "First publication. The visual model identifies the specified runtime and simplifies implementation details for learning.",
-      "timing": {
-        "study": 9,
-        "practice": 12
-      }
-    },
-    {
-      "id": "html-form-constraint-flow",
-      "revision": 1,
-      "title": "Trace an accessible form through validation and submission",
-      "summary": "Follow labels, constraints, feedback, focus and successful controls using two standalone browser forms.",
-      "minutes": 21,
-      "skill": "HTML forms and accessible feedback",
-      "level": "intermediate",
-      "prerequisites": [
-        "html-form-feedback"
-      ],
-      "body": [
+      "challenges": [
         {
-          "title": "Connect a visible label to a field",
-          "text": "A label with for matching the control id gives the input an accessible name and a larger click target. name identifies a successful field during form submission. An id must be unique within the document. required and minlength express browser constraints, while help text explains the rule before the user submits."
+          "level": "beginner",
+          "title": "Read the table",
+          "prompt": "Which markup names the status column for data cells?",
+          "solution": "The status header uses <th scope=\"col\">Status</th>; data cells belong under it in the same column."
         },
         {
-          "title": "Run the validation example",
-          "text": "Save as report-validation.html and open it in a browser. The form uses novalidate so this demonstration can handle submission itself while still reading the control’s ValidityState. Submit empty, and the handler prevents navigation, marks the field invalid, gives a clear message, and focuses the field. Enter east and submit. The invalid attribute is removed and the message becomes Preview: east. This example produces a local preview, not a saved report.",
-          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Report validation</title></head>\n<body><main><h1>Service report</h1><form id=\"report\" novalidate>\n<label for=\"site\">Site name</label>\n<input id=\"site\" name=\"site\" minlength=\"3\" required aria-describedby=\"help error\">\n<p id=\"help\">Use at least three characters.</p>\n<p id=\"error\" role=\"status\"></p><button>Preview</button></form>\n<script>\nconst form = document.querySelector('#report');\nconst field = document.querySelector('#site');\nconst feedback = document.querySelector('#error');\nform.addEventListener('submit', event => {\n  event.preventDefault();\n  if (!field.validity.valid) {\n    field.setAttribute('aria-invalid', 'true');\n    feedback.textContent = 'Enter at least three characters.';\n    field.focus();\n    return;\n  }\n  field.removeAttribute('aria-invalid');\n  feedback.textContent = 'Preview: ' + field.value;\n});\n</script></main></body></html>",
-          "filename": "report-validation.html"
+          "level": "intermediate",
+          "title": "Test an empty draft",
+          "prompt": "Press Preview with fewer than five characters. What should the status say?",
+          "solution": "Enter at least five characters. The draft remains available for correction."
         },
         {
-          "title": "Walk through the handler",
-          "text": "form.addEventListener listens for submission from the form, including keyboard submission. preventDefault stops navigation for this local preview. validity.valid reads native constraints. On failure the handler sets aria-invalid, updates the status text, focuses the named control and returns. On success it removes the invalid marker and uses textContent to treat the submitted value as text."
+          "level": "advanced",
+          "title": "Test literal markup",
+          "prompt": "Enter <b>Confirm</b> and preview it. What should appear?",
+          "solution": "Draft: <b>Confirm</b> appears as text, and the response contains no b element because the example uses textContent."
         },
         {
-          "title": "Group mutually exclusive values",
-          "text": "Save as region.html and choose East or West. A fieldset groups the related radios and legend names the group. Both controls share name=region, so only one can be selected. The browser requires one selection before normal submission because one radio in the group is required. On a normal GET submission the chosen successful value is encoded into the destination URL.",
-          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Pick a route</title></head>\n<body><main><h1>Select a deployment</h1><form action=\"#result\" method=\"get\">\n<fieldset><legend>Region</legend>\n<label><input type=\"radio\" name=\"region\" value=\"east\" required> East</label>\n<label><input type=\"radio\" name=\"region\" value=\"west\"> West</label>\n</fieldset><button>Continue</button></form><section id=\"result\"><h2>Result</h2></section>\n</main></body></html>",
-          "filename": "region.html"
-        },
-        {
-          "title": "Understand the browser and server boundary",
-          "text": "Native validation improves feedback, but a request can arrive from a different client and must be validated again by the destination. Use an appropriate submission method and avoid placing sensitive data into a query string. Disabled controls and unchecked radios do not contribute normal form values. Set the control name explicitly and test actual submitted data."
-        },
-        {
-          "title": "Keep the experience usable without visual assumptions",
-          "text": "Name each field, provide visible guidance, and describe the error close to the control. Focus must move meaningfully after a failed form without repeatedly stealing it. The status region announces feedback without requiring color recognition. For a larger form consider an error summary linking to each invalid field; test with keyboard and assistive technologies."
-        },
-        {
-          "title": "Investigate validation surprises",
-          "text": "Browser minlength behavior can depend on how a value was entered, so test actual input and submission. Check willValidate and validity, then confirm there is no novalidate attribute or preventDefault call altering expected behavior. Run the page at narrow widths and confirm guidance and focus indicators remain visible."
-        },
-        {
-          "title": "Observe the validation event and the eventual request separately",
-          "text": "An invalid interactive submission can be rejected before a submit handler runs. In this lesson, the custom feedback example deliberately controls its own reporting. Review where the validity rule is evaluated and which attribute the script changes. The radio example shows another level of constraint: related options share one name and the required flag applies to selection within that group. Use a legend to communicate the group prompt and keep distinct labels for the options."
+          "level": "interview",
+          "title": "Prepare a handoff",
+          "prompt": "List evidence needed before claiming production readiness.",
+          "solution": "Record keyboard and screen-reader checks, narrow and zoomed layouts, actual endpoint validation and authorization, supported browser versions, and known limitations; the offline preview alone does not prove these."
         }
-      ],
-      "exercise": "1. Run the first fixture, press submit with an empty name, then enter east and resubmit. Observe both the inline message and aria-invalid before and after.\n\n2. Open the radio fixture. Check its group name and each option label, then submit without choosing an option and compare that outcome with choosing one.\n\nOptional extension after the timed practice\n\nAdd a named text field for a ticket ID, include a label and concise help, and require a nonempty value. Extend the preview handler so failure messages identify the affected field. Test empty and valid submissions with a keyboard. For region.html inspect the query string after selecting West.",
-      "references": [
-        {
-          "title": "HTML Living Standard · Constraint validation",
-          "url": "https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#the-constraint-validation-api",
-          "organization": "WHATWG",
-          "accessed": "2026-12-26",
-          "authority": "Primary specification or platform documentation for the behavior described."
-        },
-        {
-          "title": "HTML Living Standard · Label element",
-          "url": "https://html.spec.whatwg.org/multipage/forms.html#the-label-element",
-          "organization": "WHATWG",
-          "accessed": "2026-12-26",
-          "authority": "Primary specification or platform documentation for the behavior described."
-        },
-        {
-          "title": "WAI · Form instructions",
-          "url": "https://www.w3.org/WAI/tutorials/forms/instructions/",
-          "organization": "W3C WAI",
-          "accessed": "2026-12-26",
-          "authority": "Primary specification or platform documentation for the behavior described."
-        }
-      ],
-      "questions": [
-        {
-          "id": "check-1",
-          "difficulty": "beginner",
-          "prompt": "What connects a label to the example input?",
-          "options": [
-            "The label for value matches the input id",
-            "The color of the input",
-            "The position of the submit button",
-            "The page filename"
-          ],
-          "answer": 0,
-          "explanation": "A matching for and id associates the label with that control."
-        },
-        {
-          "id": "check-2",
-          "difficulty": "beginner",
-          "prompt": "Why do the radio controls share a name?",
-          "options": [
-            "They form one mutually exclusive group",
-            "They become checkboxes",
-            "They always submit both values",
-            "The browser hides their labels"
-          ],
-          "answer": 0,
-          "explanation": "Radio inputs with the same group name allow one selected value in the group."
-        },
-        {
-          "id": "check-3",
-          "difficulty": "advanced",
-          "prompt": "What does preventDefault do here?",
-          "options": [
-            "Stops the local preview form from navigating",
-            "Turns off required permanently",
-            "Sends the report to a server",
-            "Clears the browser cache"
-          ],
-          "answer": 0,
-          "explanation": "The handler uses the event to prevent the browser’s default submission action."
-        },
-        {
-          "id": "check-4",
-          "difficulty": "advanced",
-          "prompt": "What does novalidate mean for this demonstration?",
-          "options": [
-            "The form handler can run and inspect validity itself",
-            "Constraints no longer exist",
-            "The browser never reports validity",
-            "The form cannot receive a submit event"
-          ],
-          "answer": 0,
-          "explanation": "The controls retain their validity state while automatic interactive validation is bypassed."
-        },
-        {
-          "id": "check-5",
-          "difficulty": "interview",
-          "prompt": "Why must a server validate submitted values too?",
-          "options": [
-            "Clients can send requests without following the page’s constraints",
-            "The HTML label is unavailable to the server",
-            "All browsers use one database",
-            "A required attribute encrypts a request"
-          ],
-          "answer": 0,
-          "explanation": "Server validation applies the destination’s own rules to every request."
-        },
-        {
-          "id": "check-6",
-          "difficulty": "interview",
-          "prompt": "What happens to an unchecked radio on ordinary form submission?",
-          "options": [
-            "It is not included as a successful value",
-            "It is submitted with false automatically",
-            "It becomes a text field",
-            "It deletes the selected radio"
-          ],
-          "answer": 0,
-          "explanation": "Only the selected radio in a group contributes its value to normal form data."
-        }
-      ],
-      "objectives": [
-        "Associate controls with visible labels and help.",
-        "Trace validity, focus and feedback through a form submission.",
-        "Explain successful controls and server-side validation."
-      ],
-      "flow": {
-        "title": "Trace the behavior",
-        "steps": [
-          {
-            "label": "Read the constraint",
-            "detail": "The field is required and needs at least three characters."
-          },
-          {
-            "label": "Submit",
-            "detail": "The handler prevents navigation for the local preview."
-          },
-          {
-            "label": "Check",
-            "detail": "An invalid value receives feedback and focus."
-          },
-          {
-            "label": "Confirm",
-            "detail": "A valid value is displayed as plain text."
-          }
-        ]
-      },
-      "revisionNotes": "First publication. The diagram is a conceptual teaching model with explicit example assumptions.",
-      "timing": {
-        "study": 9,
-        "practice": 12
-      }
+      ]
     }
   ]
 }

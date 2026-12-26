@@ -94,7 +94,274 @@
       "timing": {
         "study": 7,
         "practice": 11
-      }
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Trace a nullish default",
+          "prompt": "Predict the line for { title: 'Bash', completed: 1, target: 0 } and then omit target.",
+          "solution": "The explicit zero prints Bash: 1/0. Omitting target changes the denominator to 10 because the read is undefined."
+        },
+        {
+          "level": "intermediate",
+          "title": "Separate source and input failures",
+          "prompt": "Find where a literal completed: '3' should fail and what should happen when the same value arrives from an external file.",
+          "solution": "A typed Progress argument fails the compiler check. External input starts unknown; its string completed field fails the runtime number check."
+        },
+        {
+          "level": "advanced",
+          "title": "Choose a count contract",
+          "prompt": "Change the accepted range to zero through 100 completed lessons and test 0, 100 and 101.",
+          "solution": "Add input.completed > 100 to the rejection guard after typeof. Zero and 100 succeed; 101 returns null."
+        },
+        {
+          "level": "interview",
+          "title": "Keep a model stable",
+          "prompt": "Support an optional external note and explain which component should preserve an explicitly empty value.",
+          "solution": "The decoder can accept a string or an absent field and reject numbers. Preserve an empty string as an explicit note if your application distinguishes it. The renderer can use note === undefined for omission."
+        }
+      ],
+      "level": "beginner",
+      "prerequisites": [],
+      "objectives": [
+        "Identify required properties and optional reads.",
+        "Compare undefined and a meaningful zero.",
+        "Validate unknown fields before reading typed values."
+      ],
+      "flow": {
+        "title": "Trace the example from input to output",
+        "steps": [
+          {
+            "label": "Read an object shape",
+            "detail": "Identify required properties and optional reads."
+          },
+          {
+            "label": "Trace the default",
+            "detail": "Compare undefined and a meaningful zero."
+          },
+          {
+            "label": "Check incoming data",
+            "detail": "Validate unknown fields before reading typed values."
+          }
+        ]
+      },
+      "revisionNotes": "Added a lesson sequence and four worked practice challenges."
+    },
+    {
+      "id": "ts-structural-models-and-inference",
+      "title": "Model object shapes, literal intent and inferred callbacks",
+      "summary": "Follow one monitoring record through a structural assignment, then preserve a discriminant and tuple shape without losing inference.",
+      "skill": "TypeScript modeling",
+      "revision": 1,
+      "level": "beginner",
+      "prerequisites": [
+        "ts-types-objects"
+      ],
+      "minutes": 27,
+      "timing": {
+        "study": 12,
+        "practice": 15
+      },
+      "objectives": [
+        "Distinguish a required field, optional property, readonly view and tuple position.",
+        "Predict why structural assignment can accept an existing richer object while fresh literals get additional checks.",
+        "Use contextual typing, satisfies and const assertions to preserve the intended literal evidence."
+      ],
+      "flow": {
+        "title": "Build a concrete mental model",
+        "steps": [
+          {
+            "label": "Choose the accepted shape",
+            "detail": "Decide which inputs are required and which are optional."
+          },
+          {
+            "label": "Trace assignment",
+            "detail": "Compare an existing variable with a literal at the same boundary."
+          },
+          {
+            "label": "Preserve a tag",
+            "detail": "Use an explicit contract without discarding useful inference."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Model the values a consumer needs",
+          "text": "A TypeScript annotation tells the checker what operations to permit before runtime. The JavaScript\nprimitive types include string, number, bigint, boolean, symbol, undefined and null. Under strict\nnull checks, a value such as null must be admitted by the type before you use it. A union A | B\nrepresents alternatives. An intersection A & B describes an obligation to meet both type contracts.\nFor example a node identity with a timing field can use an intersection of named shapes. When the\nintersecting shapes demand incompatible values for one field, the combined type may be impossible\nto construct. Choose unions for alternative business outcomes and intersections for independent\nobligations that a single object can satisfy.\n\nAn interface can describe the required public properties of many implementations; a type alias\ncan give a name to an object contract, union, tuple or intersection. Class identity is not the\ndefault basis for compatibility between basic object shapes. Optional properties indicate a field\nmay be absent. In strict mode a read of an optional string needs an undefined check or a fallback.\nThe exactOptionalPropertyTypes option tightens which writes are allowed; projects can choose it in\naddition to strict. A readonly property limits writes through that view. Another writable alias\nto the same object can still make an observed change."
+        },
+        {
+          "title": "Accept a richer shape without accepting a misspelled fresh object",
+          "text": "Save shape_views.ts and verify using\ntsc --strict --noEmit --target ES2022 shape_views.ts followed by node shape_views.ts on Node 24.\nCapped combines a node interface, optional label, and latency. The richer value stored in source\nmeets Capped and keeps its own additional area property. A fresh object passed directly to an\nannotated parameter gets an extra property check. The compile-only call in the unreachable\nbranch demonstrates that diagnostic. @ts-expect-error requires a compiler problem on its next\nline; if the call starts type-checking, the directive itself becomes an error.\n\nThe read-only view sees the owner's later update. Ownership is about the lifetime of the actual\nJavaScript object. For a runtime immutability guarantee, establish how the object and its aliases\nare created, copied or frozen. The readonly interface alone is a checked use boundary.",
+          "code": "interface NodeIdentity {\n    readonly node: string;\n    label?: string;\n}\n\ntype Capped = NodeIdentity & { milliseconds: number };\n\nfunction describe(found: Capped): string {\n    return `${found.label ?? found.node} ${found.milliseconds} ms`;\n}\n\nconst source = { node: \"edge-1\", milliseconds: 7, area: \"west\" };\nconst view: Capped = source;\nconsole.log(describe(view));\nconsole.log(`retained source field: ${source.area}`);\n\nif (false) {\n    // @ts-expect-error area is an extra field on this fresh literal.\n    describe({ node: \"edge-1\", milliseconds: 7, area: \"west\" });\n}\n\nsource.node = \"edge-2\";\nconsole.log(`view after owner update: ${view.node}`);",
+          "example": {
+            "runtime": "typescript",
+            "filename": "shape_views.ts",
+            "expected": "edge-1 7 ms\nretained source field: west\nview after owner update: edge-2"
+          }
+        },
+        {
+          "title": "Read the context that guides inference",
+          "text": "An unannotated initialized value gets an inferred type. let mode = \"waiting\" usually widens to\nstring because mode can later receive other strings. const mode = \"waiting\" retains the literal\ntype for that primitive. const alone still allows inferred mutable object properties to widen;\nconst state = {kind: \"waiting\"} can admit changing state.kind to another string. Use an explicit\ntagged annotation, a const assertion or an appropriate satisfies constraint when the tag's literal\nchoice matters. For an object literal, as const keeps literal types and marks properties readonly.\nFor an array literal it also infers a readonly tuple shape. It leaves the actual emitted JavaScript\nobject construction and mutability behavior unchanged.\n\nContextual typing works in the other direction: an expected type can guide a callback parameter\nbefore the callback body is checked. The expected tuple type can lock positions such as [node,\ncount] so a readonly row exposes a string in position zero and a number in position one. A regular\narray of (string | number) elements does not carry those guaranteed positions."
+        },
+        {
+          "title": "Preserve literal evidence while checking a caller contract",
+          "text": "Save contextual_model.ts and repeat the strict ES2022 check and Node 24 run.\nWaiting is a const-asserted initializer. The ready object satisfies Snapshot, which checks\ncompatibility and preserves its useful literal tag instead of resetting the variable's type\nto the broad union. This still allows a contextual type to affect inference at the initializer.\nIn the callback assigned to display, the parameter annotation is supplied by the expected\nRenderer type. Inside the ready branch, the compiler uses the discriminant to expose count.\nThe little tuple carries separate types per position.",
+          "code": "type Snapshot = { kind: \"waiting\" } | { kind: \"ready\"; count: number };\ntype Renderer = (state: Snapshot) => string;\ntype ReportRow = readonly [node: string, total: number];\n\nconst waiting = { kind: \"waiting\" } as const;\nconst ready = { kind: \"ready\", count: 4 } satisfies Snapshot;\nconst row: ReportRow = [\"port-3\", 4];\n\nconst display: Renderer = state =>\n    state.kind === \"ready\" ? `ready: ${state.count}` : \"waiting\";\n\nconst tag: \"ready\" = ready.kind;\nconsole.log(display(waiting));\nconsole.log(display(ready));\nconsole.log(`${row[0]} ${row[1]} (${tag})`);",
+          "example": {
+            "runtime": "typescript",
+            "filename": "contextual_model.ts",
+            "expected": "waiting\nready: 4\nport-3 4 (ready)"
+          }
+        }
+      ],
+      "exercise": "Repeat both examples using TypeScript 5.9.3 and Node 24. Add a valid label and test the fallback\nbehavior with that label missing. Move the richer value into the fresh argument and verify the\nexpected checker diagnostic. In the second example, add a ready state with count zero and keep the\nexplicit ready tag assertion. Predict the result before running.",
+      "references": [
+        {
+          "title": "Type compatibility",
+          "url": "https://www.typescriptlang.org/docs/handbook/type-compatibility.html",
+          "organization": "TypeScript",
+          "authority": "Explains structural compatibility and excess properties.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Everyday types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html",
+          "organization": "TypeScript",
+          "authority": "Defines annotations, unions, literal types and aliases.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Object and tuple types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/objects.html",
+          "organization": "TypeScript",
+          "authority": "Explains optional properties, readonly and tuple positions.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "satisfies and contextual shape checks",
+          "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-9.html",
+          "organization": "TypeScript",
+          "authority": "Defines the satisfies operator and preserves useful inference.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "TypeScript 5.9 release notes",
+          "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-9.html",
+          "organization": "TypeScript",
+          "authority": "Records the compiler edition used in these fixtures.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication with worked examples, four challenge tiers and a walkthrough.",
+      "questions": [
+        {
+          "id": "ts-structural-models-and-inference-q1",
+          "difficulty": "beginner",
+          "prompt": "Why does source match the Capped variable in the example?",
+          "options": [
+            "The shapes share a class definition",
+            "All required fields have compatible types",
+            "The checker deletes area before execution",
+            "Its area field is undefined"
+          ],
+          "answer": 1,
+          "explanation": "Assignability is structural for these object types."
+        },
+        {
+          "id": "ts-structural-models-and-inference-q2",
+          "difficulty": "beginner",
+          "prompt": "What does readonly prevent when using view?",
+          "options": [
+            "A write through that static property access",
+            "Any change by any alias at runtime",
+            "Returning the object from a function",
+            "Reading optional fields"
+          ],
+          "answer": 0,
+          "explanation": "It constrains operations through the typed view."
+        },
+        {
+          "id": "ts-structural-models-and-inference-q3",
+          "difficulty": "advanced",
+          "prompt": "What happens to a fresh literal with an unknown area field at the describe boundary?",
+          "options": [
+            "Every extra field is frozen",
+            "The runtime strips area automatically",
+            "The checker flags the extra field in this call",
+            "The size of Capped changes"
+          ],
+          "answer": 2,
+          "explanation": "An excess-property check applies where the fresh literal is checked against Capped."
+        },
+        {
+          "id": "ts-structural-models-and-inference-q4",
+          "difficulty": "advanced",
+          "prompt": "Which expression in the fixture keeps kind typed exactly as ready and checks the shape?",
+          "options": [
+            "let ready = {kind: 'ready', count: 4}",
+            "new Object()",
+            "Snapshot as const",
+            "{kind: 'ready', count: 4} satisfies Snapshot"
+          ],
+          "answer": 3,
+          "explanation": "The assertion is checked against Snapshot while the variable retains its inferred useful tag."
+        },
+        {
+          "id": "ts-structural-models-and-inference-q5",
+          "difficulty": "interview",
+          "prompt": "What does the visual shape of a readonly [string, number] clarify that an arbitrary array does not?",
+          "options": [
+            "Every entry is a number",
+            "The allowable runtime CPU instruction for each read",
+            "Which value type is available at each checked position",
+            "Whether JavaScript uses UTF-16 for the node"
+          ],
+          "answer": 2,
+          "explanation": "The tuple encodes position-specific expectations."
+        },
+        {
+          "id": "ts-structural-models-and-inference-q6",
+          "difficulty": "interview",
+          "prompt": "An application accepts data from an HTTP client directly as Capped. Which additional step establishes the actual runtime shape?",
+          "options": [
+            "Declare the variable readonly",
+            "Use an explicit decoder that checks the incoming fields",
+            "Add satisfies to an unknown external object",
+            "Give the interface a descriptive name"
+          ],
+          "answer": 1,
+          "explanation": "TypeScript annotations do not inspect remote object values. A decoder supplies that evidence."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Read a fallback",
+          "prompt": "What does describe print initially when source has no label?",
+          "solution": "The missing optional label makes the nullish fallback use node. The first line is edge-1 7 ms."
+        },
+        {
+          "level": "intermediate",
+          "title": "Diagnose a fresh argument",
+          "prompt": "Why can the assigned object keep area but the inline describe call in the example has an expected error?",
+          "solution": "The existing value has compatible required fields. The fresh object literal is checked for unintended excess properties at the call boundary. Use an explicit documented view or extend the API when area really belongs in the contract."
+        },
+        {
+          "level": "advanced",
+          "title": "Separate static and runtime guarantees",
+          "prompt": "Provide a safe mutation test for a function that accepts a readonly view and promises a stable snapshot.",
+          "solution": "Pass an owner and a view of the same object, mutate the owner and check whether the caller observes a change. To promise a snapshot, construct an owned copy and test alias changes separately. Deeply nested values may require deeper copying or a domain-specific policy."
+        },
+        {
+          "level": "interview",
+          "title": "Choose a model for two outcomes",
+          "prompt": "A load operation returns either a pending state or an observed count of zero. Design the literal tag and access rules.",
+          "solution": "Use {kind:\"waiting\"} | {kind:\"ready\";count:number}. Branch on kind; only the ready branch reads count. Verify ready zero stays distinguishable from a waiting payload."
+        }
+      ],
+      "projectIds": [
+        "typescript-developer-stage4-hour-totals"
+      ]
     },
     {
       "id": "ts-narrowing-state",
@@ -184,7 +451,272 @@
       "timing": {
         "study": 7,
         "practice": 12
-      }
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Predict a successful state",
+          "prompt": "What should statusText print for a successful state with titles: []?",
+          "solution": "It prints Lessons: followed by one space. The success branch ran, and joining an empty array yields an empty string."
+        },
+        {
+          "level": "intermediate",
+          "title": "Add a missing state",
+          "prompt": "Add kind: 'empty' before changing statusText. What does the checker identify?",
+          "solution": "The default branch now receives the empty member, which is incompatible with never. Add a branch that returns an intentional empty message."
+        },
+        {
+          "level": "advanced",
+          "title": "Fix a lossy guard",
+          "prompt": "Preserve 0 and '' while defaulting an absent string or number.",
+          "solution": "Use value === undefined for this input type and supply a fallback only in that branch, or use ?? when null also means missing. Test 0, '', undefined and a normal value."
+        },
+        {
+          "level": "interview",
+          "title": "Protect the renderer",
+          "prompt": "An external payload says kind: 'success' and titles: 17. How should the UI layer handle it?",
+          "solution": "Have a boundary decoder verify an array of strings, then build either a real success member or an error member with a reason. The renderer can keep one switch over validated states."
+        }
+      ],
+      "level": "beginner",
+      "prerequisites": [
+        "ts-types-objects"
+      ],
+      "objectives": [
+        "Represent loading, success and failure with distinct tags.",
+        "Use a tag check to read the matching fields.",
+        "Add a variant and inspect which branch needs an update."
+      ],
+      "flow": {
+        "title": "Trace the example from input to output",
+        "steps": [
+          {
+            "label": "Define valid variants",
+            "detail": "Represent loading, success and failure with distinct tags."
+          },
+          {
+            "label": "Trace one branch",
+            "detail": "Use a tag check to read the matching fields."
+          },
+          {
+            "label": "Exercise exhaustiveness",
+            "detail": "Add a variant and inspect which branch needs an update."
+          }
+        ]
+      },
+      "revisionNotes": "Added a lesson sequence and four worked practice challenges."
+    },
+    {
+      "id": "ts-narrowing-control-flow",
+      "revision": 1,
+      "title": "Follow TypeScript narrowing across control flow",
+      "summary": "Use runtime guards to refine unknown input, trace discriminated unions, and separate compile-time checking from validation.",
+      "minutes": 21,
+      "skill": "TypeScript type narrowing",
+      "level": "intermediate",
+      "prerequisites": [
+        "ts-narrowing-state"
+      ],
+      "objectives": [
+        "Trace how a discriminant narrows a union in each branch.",
+        "Validate unknown data before using a property.",
+        "Explain why erased types cannot validate an API payload at runtime."
+      ],
+      "body": [
+        {
+          "title": "A union describes multiple possibilities",
+          "text": "A variable of type Reading may contain an ok result with a numeric value or an error result with a message. The literal kind property is the discriminant. Before checking kind, code must account for both alternatives. TypeScript narrows the apparent type on each branch using the condition and reachability."
+        },
+        {
+          "title": "Run a discriminated union",
+          "text": "Save as reading.ts. Run tsc --strict --noEmit --target ES2022 reading.ts, then run node reading.ts on Node 24 or compile before executing. Line 1 declares two variants. Lines 2–4 branch on kind and access only the property present in that branch. The calls print the successful value and the error message. Try using reading.message in the ok branch and verify the compiler diagnostic.",
+          "code": "type Reading = { kind: 'ok'; value: number } | { kind: 'error'; message: string };\nfunction describe(reading: Reading): string {\n  if (reading.kind === 'ok') return `value=${reading.value}`;\n  return `error=${reading.message}`;\n}\nconsole.log(describe({ kind: 'ok', value: 4 }));\nconsole.log(describe({ kind: 'error', message: 'missing' }));",
+          "example": {
+            "runtime": "typescript",
+            "filename": "reading.ts",
+            "expected": "value=4\nerror=missing"
+          }
+        },
+        {
+          "title": "Follow the boundary from unknown",
+          "text": "unknown can hold any incoming value, but code cannot safely access arbitrary properties until checks refine it. typeof value === object still includes null, so check null separately. The in operator establishes the property exists on the checked object, including inherited properties. Then inspect the value’s actual runtime type before applying Number.isInteger."
+        },
+        {
+          "title": "Validate a runtime object before use",
+          "text": "Save as decode.ts, run the strict compiler and execute it. The first guard rejects primitives, null and absent count. The second guard rejects nonnumeric, fractional and negative values. Successful input yields 3. The string 3 yields null. Type annotations vanish when TypeScript is compiled, so the if statements supply the checks at runtime.",
+          "code": "function decode(value: unknown): number | null {\n  if (typeof value !== 'object' || value === null || !('count' in value)) return null;\n  const count = value.count;\n  if (typeof count !== 'number' || !Number.isInteger(count) || count < 0) return null;\n  return count;\n}\nconsole.log(decode({ count: 3 }));\nconsole.log(decode({ count: '3' }));",
+          "example": {
+            "runtime": "typescript",
+            "filename": "decode.ts",
+            "expected": "3\nnull"
+          }
+        },
+        {
+          "title": "Assignments and branches change what is known",
+          "text": "Narrowing applies at a specific program point. A reassignment can change the next inferred possibility. An early return excludes invalid branches in later code. A function returning number | null forces callers to handle the null case instead of pretending every payload succeeds. A custom type predicate can encapsulate a guard, but an incorrect predicate can mislead the compiler."
+        },
+        {
+          "title": "Use exhaustive checking carefully",
+          "text": "A switch on a discriminant can cover every known variant. Assign the remaining value to never in the default branch so adding a new variant produces a compile error until it is handled. This is a compile-time completeness check for the declared union, not proof that arbitrary JSON obeys that declaration. Parse and validate inputs first."
+        },
+        {
+          "title": "Debug and test the boundary",
+          "text": "Use strict mode and test valid, missing, null, negative and wrong-type inputs. Test unexpected keys according to your interface policy. Avoid value as Reading as a substitute for validation: a type assertion changes what the compiler assumes, not the supplied data. For security-sensitive uses check own properties and define size limits at the boundary."
+        },
+        {
+          "title": "Explain narrowing after a return and after assignment",
+          "text": "The decoder’s early return removes an invalid possibility from later reachable code. When the remaining branch can only see an object with a count field, another check narrows count itself to number. A later assignment can introduce a value with a different type, so do not assume an earlier test describes values after reassignment. If callbacks need a stable narrowed value, store the checked value in a local binding and pass that value explicitly. Guard inherited records separately when the contract requires own properties."
+        }
+      ],
+      "exercise": "1. Run reading.ts and decode.ts. Add unknown inputs null and { count: 0 } and predict the output.\n\n2. Observe that the existing integer check already rejects Infinity and 1.5. Test a record from Object.create({ count: 3 }). Then keep the in check for type narrowing and add Object.hasOwn(value, 'count') to require an own property. Verify the inherited input now yields null and a literal { count: 3 } still yields 3.\n\nOptional extension after the timed practice\n\nReturn a tagged result that distinguishes an invalid object, a missing own field, a wrong value type, and a count outside the allowed domain. Write tests for null, inherited count, a fraction, a valid integer, and a string.",
+      "references": [
+        {
+          "title": "TypeScript Handbook · Narrowing",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+          "organization": "TypeScript project",
+          "accessed": "2026-12-26",
+          "authority": "Primary platform documentation or specification for the concept taught."
+        },
+        {
+          "title": "TypeScript Handbook · Everyday types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html",
+          "organization": "TypeScript project",
+          "accessed": "2026-12-26",
+          "authority": "Primary platform documentation or specification for the concept taught."
+        }
+      ],
+      "questions": [
+        {
+          "id": "check-1",
+          "difficulty": "beginner",
+          "prompt": "What does the kind property do?",
+          "options": [
+            "Distinguishes union variants",
+            "Stores a compiled class",
+            "Automatically checks network data",
+            "Creates a database field"
+          ],
+          "answer": 0,
+          "explanation": "Literal kind values let control flow narrow the declared union."
+        },
+        {
+          "id": "check-2",
+          "difficulty": "beginner",
+          "prompt": "What is unknown used for?",
+          "options": [
+            "A value that needs refinement before operations",
+            "A guarantee of object shape",
+            "A runtime decoder",
+            "An always-empty value"
+          ],
+          "answer": 0,
+          "explanation": "unknown represents a value whose type is not yet established."
+        },
+        {
+          "id": "check-3",
+          "difficulty": "advanced",
+          "prompt": "Why test value !== null after typeof value === object?",
+          "options": [
+            "JavaScript classifies null as object for typeof",
+            "Every object is null",
+            "null is a numeric value",
+            "TypeScript rewrites null into an object"
+          ],
+          "answer": 0,
+          "explanation": "The explicit check removes null before accessing properties."
+        },
+        {
+          "id": "check-4",
+          "difficulty": "advanced",
+          "prompt": "What happens to a type assertion at runtime?",
+          "options": [
+            "It is erased and does not check data",
+            "It adds a validator",
+            "It converts strings into numbers",
+            "It opens an HTTP connection"
+          ],
+          "answer": 0,
+          "explanation": "Assertions influence the compiler and do not perform a runtime test."
+        },
+        {
+          "id": "check-5",
+          "difficulty": "interview",
+          "prompt": "Why is never useful after handling all union cases?",
+          "options": [
+            "A new unhandled variant causes a compile error",
+            "It validates a JSON payload",
+            "It catches an OS signal",
+            "It permits every property access"
+          ],
+          "answer": 0,
+          "explanation": "An exhaustive branch is only valid when no declared alternatives remain."
+        },
+        {
+          "id": "check-6",
+          "difficulty": "interview",
+          "prompt": "How should an API client handle a response typed unknown?",
+          "options": [
+            "Run guards and return a typed success or failure",
+            "Cast and trust all remote fields",
+            "Suppress all compiler errors",
+            "Call methods before checking input"
+          ],
+          "answer": 0,
+          "explanation": "Runtime checks establish a safe boundary for untrusted data."
+        }
+      ],
+      "flow": {
+        "title": "Follow the working model",
+        "steps": [
+          {
+            "label": "Receive",
+            "detail": "Treat input as unknown at a boundary."
+          },
+          {
+            "label": "Guard",
+            "detail": "Check object, null, property and primitive types."
+          },
+          {
+            "label": "Narrow",
+            "detail": "The compiler tracks the possible alternatives on each branch."
+          },
+          {
+            "label": "Use",
+            "detail": "Only the accepted branch returns a number; others return null."
+          }
+        ]
+      },
+      "revisionNotes": "First publication. The visual model identifies the specified runtime and simplifies implementation details for learning.",
+      "timing": {
+        "study": 9,
+        "practice": 12
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Trace the tags",
+          "prompt": "What lines do the two objects in reading.ts produce?",
+          "solution": "The ok object produces value=4. The error member produces error=missing."
+        },
+        {
+          "level": "intermediate",
+          "title": "Check meaningful zero",
+          "prompt": "Predict decode({count: 0}), decode({count: -1}) and decode({count: 1.5}).",
+          "solution": "Zero succeeds. Minus one fails the nonnegative check and 1.5 fails Number.isInteger."
+        },
+        {
+          "level": "advanced",
+          "title": "Check an inherited count",
+          "prompt": "What does the existing decode return for Object.create({count: 3})? Change the result when your contract requires an own property.",
+          "solution": "The in condition sees inherited count and the original decoder returns 3. Add an Object.hasOwn(value, 'count') check alongside in and the variant returns null."
+        },
+        {
+          "level": "interview",
+          "title": "Keep reasons without leaking internal assumptions",
+          "prompt": "Replace null with a discriminated result. Which negative tests make the difference visible?",
+          "solution": "Return a shape reason for null or missing own count, a type reason for a string, and a range reason for fractions or negative values. Keep success distinct for zero and include an inherited-count fixture."
+        }
+      ]
     },
     {
       "id": "ts-generics",
@@ -200,7 +732,7 @@
         },
         {
           "title": "Run the same generic function on two domains",
-          "text": "Check first.ts with tsc --strict --noEmit --target ES2022 first.ts, then emit with --target ES2022 and run first.js. The nonempty call returns \"Arrays\". The empty numeric call returns 0. An explicit firstOr<number>([], \"none\") would be rejected. In the inferred case, TypeScript uses the arguments to infer a suitable T. Use an explicit type argument when the caller needs to pin a domain and surface a mismatch.",
+          "text": "Check first.ts with tsc --strict --noEmit --target ES2022 first.ts, then run node first.ts on Node 24 or compile with tsc --strict --target ES2022 first.ts and run node first.js. The nonempty call returns \"Arrays\". The empty numeric call returns 0. An explicit firstOr<number>([], \"none\") would be rejected. In the inferred case, TypeScript uses the arguments to infer a suitable T. Use an explicit type argument when the caller needs to pin a domain and surface a mismatch.",
           "code": "function firstOr<T>(items: readonly T[], fallback: T): T {\n  for (const item of items) return item;\n  return fallback;\n}\n\nconst title: string = firstOr([\"Arrays\", \"Objects\"], \"No lesson\");\nconst score: number = firstOr<number>([], 0);\nconsole.log(title);\nconsole.log(score);",
           "example": {
             "runtime": "typescript",
@@ -274,7 +806,274 @@
       "timing": {
         "study": 7,
         "practice": 11
-      }
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Trace the fallback",
+          "prompt": "What does firstOr<number>([], 0) return and why?",
+          "solution": "It returns 0. The loop has no item, so it returns the supplied numeric fallback."
+        },
+        {
+          "level": "intermediate",
+          "title": "Fix an argument mismatch",
+          "prompt": "The caller pins T to number but gives 'none' as fallback. Give two choices depending on the domain.",
+          "solution": "If the result must be a number, supply a numeric fallback. If both outcomes are meaningful, declare the wider type or a tagged result so callers can handle either."
+        },
+        {
+          "level": "advanced",
+          "title": "Preserve information in a lookup",
+          "prompt": "Call byId with { id: 'r1', building: 'west' }. How should the returned building value be read?",
+          "solution": "Use byId(records, 'r1')?.building or branch on undefined. The constrained T preserves building even though the body only needs id."
+        },
+        {
+          "level": "interview",
+          "title": "Stress a generic interface",
+          "prompt": "A consumer expects the lookup to return a string and has no use for other fields. How do you decide whether to keep the generic function?",
+          "solution": "Use the generic for callers that need to retain the complete record. An API returning one fixed field can instead return string | undefined directly and avoid a generic result contract."
+        }
+      ],
+      "level": "intermediate",
+      "prerequisites": [
+        "ts-types-objects"
+      ],
+      "objectives": [
+        "Determine a fallback and resulting type from the arguments.",
+        "Choose which property the implementation needs.",
+        "Use an undefined check while retaining the record's fields."
+      ],
+      "flow": {
+        "title": "Trace the example from input to output",
+        "steps": [
+          {
+            "label": "Follow a generic call",
+            "detail": "Determine a fallback and resulting type from the arguments."
+          },
+          {
+            "label": "Add a small constraint",
+            "detail": "Choose which property the implementation needs."
+          },
+          {
+            "label": "Handle a missing result",
+            "detail": "Use an undefined check while retaining the record's fields."
+          }
+        ]
+      },
+      "revisionNotes": "Added a lesson sequence and four worked practice challenges."
+    },
+    {
+      "id": "ts-overloads-and-constrained-registries",
+      "title": "Choose overloads and preserve a type relationship through a registry",
+      "summary": "Publish accurate callable signatures, use generic defaults deliberately, and keep property keys connected to the values they select.",
+      "skill": "TypeScript function contracts",
+      "revision": 1,
+      "level": "intermediate",
+      "prerequisites": [
+        "ts-generics",
+        "ts-structural-models-and-inference"
+      ],
+      "minutes": 28,
+      "timing": {
+        "study": 12,
+        "practice": 16
+      },
+      "objectives": [
+        "Differentiate overload signatures, an implementation signature and a union parameter.",
+        "Build a generic reader interface and registry with a justified constraint and default type.",
+        "Verify key-value relationships and the direction allowed by strict callback parameter checking."
+      ],
+      "flow": {
+        "title": "Build a concrete mental model",
+        "steps": [
+          {
+            "label": "Define the call result",
+            "detail": "Decide whether the output type really depends on the input type."
+          },
+          {
+            "label": "Carry inferred evidence",
+            "detail": "Preserve the selected field type through generic constraints."
+          },
+          {
+            "label": "Check substituted callers",
+            "detail": "Use accepted and rejected examples to test variance and overload boundaries."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Use an overload when input determines output shape",
+          "text": "A callable interface can list more than one overload signature. Each describes a supported\ncombination of arguments and result. TypeScript checks a call against that public list. The\nsignature on the implementation must be compatible with the public signatures and describes the\nbody. Callers can use only the overloads declared for public use. A broad union parameter in\nthe body therefore does not authorize every caller with a union input. If the operation has\nthe same output shape for all inputs, a single union parameter is often clearer. If a\nsingle relationship covers a wide family of inputs, a generic can preserve it without listing\nunrelated overloads.\n\nJavaScript executes one function body. It chooses a branch using runtime evidence, such as\ntypeof input. Compiler overload selection does not create separate implementations. Since only\none body runs, verify each accepted signature, especially when one call can have extra optional\nparameters. Validate runtime data before passing it into a trusted overloaded function."
+        },
+        {
+          "title": "Prove two overload results and reject a broad caller",
+          "text": "Save format_overloads.ts and run tsc --strict --noEmit --target ES2022 format_overloads.ts,\nthen node format_overloads.ts on Node 24. The public string signature has result Label.\nThe number signature has result Timing. With a union input inspect must narrow the input to\na callable signature (or publish a third appropriate overload). The compile-only call in its\nfalse branch verifies the public overload list rather than assuming the implementation's\nunion parameter is visible to its callers.",
+          "code": "type Label = { kind: \"label\"; text: string };\ntype Timing = { kind: \"timing\"; milliseconds: number };\n\nfunction format(input: string): Label;\nfunction format(input: number): Timing;\nfunction format(input: string | number): Label | Timing {\n    return typeof input === \"string\"\n        ? { kind: \"label\", text: input.trim() }\n        : { kind: \"timing\", milliseconds: input };\n}\n\nfunction inspect(input: string | number): string {\n    if (false) {\n        // @ts-expect-error No public overload accepts the union itself.\n        format(input);\n    }\n    if (typeof input === \"string\") {\n        return `label ${format(input).text}`;\n    }\n    return `timing ${format(input).milliseconds}ms`;\n}\n\nconsole.log(inspect(\" edge \"));\nconsole.log(inspect(12));",
+          "example": {
+            "runtime": "typescript",
+            "filename": "format_overloads.ts",
+            "expected": "label edge\ntiming 12ms"
+          }
+        },
+        {
+          "title": "Use constraints to express the required capability",
+          "text": "A type parameter represents a relationship the caller can instantiate or infer. A constraint\nsuch as T extends Identified lets the implementation rely on a string id. It leaves the\nconcrete subtype in the result, including extra properties used by the consumer. A generic\ninterface can describe only operations the consumer needs. For example Lookup<T> promises\nread without granting mutation. A default argument on a generic type is used when no explicit\nchoice or relevant type inference supplies the parameter, and it still has to satisfy the\ndeclared constraint. An implements clause checks the class's public capability against the\ninterface without changing how properties run at runtime.\n\nA key parameter K extends keyof T restricts callers to property keys of T. The result type\nT[K] preserves the selected key's value type. You can obtain T from a value with typeof in\na type position, then select one field type or derive a map from those keys. Variance asks\nhow substitution of one input or result type affects the larger type, such as a reader or\ncallback. Under strictFunctionTypes an ordinary function type that accepts a broad input can\nbe used where a narrower callback is required. The reverse can be rejected because the\ncaller might supply a valid broad object missing the more specific field. Method signatures\nretain a compatibility exception, so use function types when teaching strict parameter checking."
+        },
+        {
+          "title": "Preserve a lookup's type and verify callback substitution",
+          "text": "Save typed_registry.ts and run the strict check and Node 24 command from the previous example.\nRegistry keeps T through put and read. Its default supports a base object with id and its\nspecialized instance returns a reading with milliseconds. undefined represents a miss and\nremains part of the result until checked. field derives an indexed result from the caller's\nactual key by using keyof and T[K]. The last block checks that a function expecting only\nReading cannot serve as a consumer of every Identified value.",
+          "code": "interface Identified { id: string }\ninterface Reading extends Identified { milliseconds: number }\ninterface Lookup<T extends Identified> {\n    read(id: string): T | undefined;\n}\n\nclass Registry<T extends Identified = Identified> implements Lookup<T> {\n    #rows = new Map<string, T>();\n\n    put(entry: T): void {\n        this.#rows.set(entry.id, entry);\n    }\n\n    read(id: string): T | undefined {\n        return this.#rows.get(id);\n    }\n}\n\nfunction field<T, K extends keyof T>(record: T, key: K): T[K] {\n    return record[key];\n}\n\nconst base = new Registry();\nbase.put({ id: \"unmeasured\" });\nconsole.log(`base: ${base.read(\"unmeasured\")?.id}`);\n\nconst specific: Registry<Reading> = new Registry();\nspecific.put({ id: \"edge\", milliseconds: 7 });\nconst match = specific.read(\"edge\");\nif (match === undefined) {\n    throw new Error(\"expected edge\");\n}\ntype Latency = (typeof match)[\"milliseconds\"];\nconst latency: Latency = field(match, \"milliseconds\");\nconsole.log(`specialized: ${latency}`);\nconsole.log(specific.read(\"absent\") ?? \"miss\");\n\nconst printId = (item: Identified) => item.id;\nconst printReading = (item: Reading) => item.milliseconds.toFixed(0);\nconst consumeReading: (item: Reading) => string = printId;\nconsole.log(`accepted callback: ${consumeReading(match)}`);\nif (false) {\n    // @ts-expect-error A non-reading Identified value could lack milliseconds.\n    const consumeBase: (item: Identified) => string = printReading;\n    console.log(consumeBase({ id: \"base\" }));\n}",
+          "example": {
+            "runtime": "typescript",
+            "filename": "typed_registry.ts",
+            "expected": "base: unmeasured\nspecialized: 7\nmiss\naccepted callback: edge"
+          }
+        }
+      ],
+      "exercise": "Run both examples with the pinned compiler and Node runtime. Add an explicit overload for a\nstring-or-number input and compare the result you can use without narrowing. Add a second typed\nregistry entry and a compile-only call to field with an unknown key. Explain both checker outcomes.",
+      "references": [
+        {
+          "title": "Function overloads and callable shapes",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/functions.html",
+          "organization": "TypeScript",
+          "authority": "Defines signatures, overload visibility and function compatibility.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Generics, constraints and defaults",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/generics.html",
+          "organization": "TypeScript",
+          "authority": "Explains constrained classes and preserving relationships.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Indexed access types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/indexed-access-types.html",
+          "organization": "TypeScript",
+          "authority": "Defines T[K] and key constraints.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Strict function parameter checks",
+          "url": "https://www.typescriptlang.org/tsconfig/strictFunctionTypes.html",
+          "organization": "TypeScript",
+          "authority": "Explains function assignability and method exceptions.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "TypeScript 5.9 release notes",
+          "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-9.html",
+          "organization": "TypeScript",
+          "authority": "Records the compiler edition used in these fixtures.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication with worked examples, four challenge tiers and a walkthrough.",
+      "questions": [
+        {
+          "id": "ts-overloads-and-constrained-registries-q1",
+          "difficulty": "beginner",
+          "prompt": "Which type is visible after calling format with a string literal?",
+          "options": [
+            "Timing",
+            "Label",
+            "unknown",
+            "Only the implementation's returned union"
+          ],
+          "answer": 1,
+          "explanation": "The string overload returns Label."
+        },
+        {
+          "id": "ts-overloads-and-constrained-registries-q2",
+          "difficulty": "beginner",
+          "prompt": "What does the runtime execute for every overload call here?",
+          "options": [
+            "One implementation body",
+            "A generated body per public signature",
+            "One body for each declared const type",
+            "Only a generic standard-library decoder"
+          ],
+          "answer": 0,
+          "explanation": "TypeScript erases overload declarations and JavaScript executes the implementation."
+        },
+        {
+          "id": "ts-overloads-and-constrained-registries-q3",
+          "difficulty": "advanced",
+          "prompt": "What relationship does field<T,K> preserve?",
+          "options": [
+            "Every object key is a numeric index",
+            "An absent key always returns undefined",
+            "The selected key and its own value type",
+            "Every result is the whole union of fields"
+          ],
+          "answer": 2,
+          "explanation": "The result is T[K] for the supplied key type."
+        },
+        {
+          "id": "ts-overloads-and-constrained-registries-q4",
+          "difficulty": "advanced",
+          "prompt": "Why does Registry<Reading>.read still include undefined?",
+          "options": [
+            "Every public method widens its return type",
+            "Generic constraints require it",
+            "The class has a private field",
+            "The named record can be absent"
+          ],
+          "answer": 3,
+          "explanation": "The underlying lookup can miss independently from the value type."
+        },
+        {
+          "id": "ts-overloads-and-constrained-registries-q5",
+          "difficulty": "interview",
+          "prompt": "Why can printId accept a Reading where a narrow callback is needed?",
+          "options": [
+            "Every Reading meets the input shape of Identified",
+            "A callback's parameter doesn't participate in type checking",
+            "The registry has erased the id",
+            "The callback inserts the milliseconds value"
+          ],
+          "answer": 0,
+          "explanation": "A function accepting the wider type can handle all the narrower subtype's values."
+        },
+        {
+          "id": "ts-overloads-and-constrained-registries-q6",
+          "difficulty": "interview",
+          "prompt": "Which design best serves an API with one result shape for both string and number input?",
+          "options": [
+            "Two required overloads with identical results in all cases",
+            "A single union parameter with a checked runtime branch",
+            "Casting every argument to unknown before calling",
+            "Private implementation signatures that callers invoke directly"
+          ],
+          "answer": 1,
+          "explanation": "A union parameter expresses the accepted input set without implying unnecessary result distinctions."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Predict overload selection",
+          "prompt": "What does format(0) return, and which member can you read?",
+          "solution": "The number overload yields {kind: \"timing\", milliseconds: 0}. Read milliseconds even when it is zero."
+        },
+        {
+          "level": "intermediate",
+          "title": "Repair a broad call",
+          "prompt": "A caller has a string | number and sees a no-overload match error. Give a repair that checks at runtime.",
+          "solution": "Use typeof input === \"string\" then call format in each separate branch. The then call matches the string signature and the else call matches number."
+        },
+        {
+          "level": "advanced",
+          "title": "Keep an indexed relationship",
+          "prompt": "Read id and milliseconds from the same Reading through field. Substitute a bad key and verify the compile-time rejection.",
+          "solution": "field(match, \"id\") is string. field(match, \"milliseconds\") is number. A key such as \"latency\" isn't in keyof Reading and should fail type-checking."
+        },
+        {
+          "level": "interview",
+          "title": "Design a safe callback consumer",
+          "prompt": "An API invokes a supplied callback with any Identified, including objects with only id. How do you add a specialized reading formatter without a cast?",
+          "solution": "Use a callback accepting Identified and narrow when runtime evidence establishes a full Reading, or make the API generic and restrict it to Lookup<Reading> and Reading inputs. Keep the identity-only behavior and tests for a record lacking milliseconds."
+        }
+      ]
     },
     {
       "id": "ts-generic-key-projections",
@@ -322,7 +1121,7 @@
         },
         {
           "title": "Infer a number from the latency property",
-          "text": "Save as read-fields.ts and run node read-fields.ts on Node.js 24. Also use tsc --strict --noEmit --target ES2022 --target ES2022 read-fields.ts to check the static contract directly. The string-literal key selects one property. decimal calls toFixed on the exact returned number, and lowercasing device remains valid for the string result. To check the constraint yourself, add a call to readField with the key missing, run tsc, and remove that deliberate compile error before trying Node again.",
+          "text": "Save as read-fields.ts and run node read-fields.ts on Node.js 24. Also use tsc --strict --noEmit --target ES2022 read-fields.ts to check the static contract directly. The string-literal key selects one property. decimal calls toFixed on the exact returned number, and lowercasing device remains valid for the string result. To check the constraint yourself, add a call to readField with the key missing, run tsc, and remove that deliberate compile error before trying Node again.",
           "code": "function readField<T, K extends keyof T>(value: T, key: K): T[K] {\n  return value[key];\n}\n\nconst reading = {device: 'EDGE-1', latency: 12.45, healthy: true};\nconst latency = readField(reading, 'latency');\nconst device = readField(reading, 'device');\nconsole.log(device.toLowerCase());\nconsole.log(latency.toFixed(2));",
           "example": {
             "runtime": "typescript",
@@ -463,183 +1262,470 @@
       "timing": {
         "study": 10,
         "practice": 13
-      }
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Trace a selected property",
+          "prompt": "What is the type readField(reading, 'healthy') and what prints for that field?",
+          "solution": "The indexed access type is boolean. With this reading, logging the value prints true."
+        },
+        {
+          "level": "intermediate",
+          "title": "Fix a static property error",
+          "prompt": "The field is named latency but a caller requests 'latencyMs'. What is the diagnosis?",
+          "solution": "The literal 'latencyMs' fails K extends keyof T. Ask for 'latency' or deliberately rename both the source property and all callers."
+        },
+        {
+          "level": "advanced",
+          "title": "Verify actual projection",
+          "prompt": "Suppose makeView returns row directly with its PublicReading return annotation. How would you detect the unwanted field?",
+          "solution": "At runtime test Object.hasOwn(view, 'operatorNote') and expect false. Returning row can satisfy the static shape but retains operatorNote. Construct a new object with the chosen keys."
+        },
+        {
+          "level": "interview",
+          "title": "Choose the correct abstraction",
+          "prompt": "A UI wants only device and a formatted numeric latency string. Which part should be a type projection and which part should be implemented?",
+          "solution": "Declare the purpose-built view with device and displayLatency. Create it at runtime from selected fields and format the number there. Test both the approved keys and the formatted string."
+        }
+      ]
     },
     {
-      "id": "ts-runtime-status-decoding",
+      "id": "ts-mapped-conditional-types",
       "revision": 1,
-      "title": "Decode unknown input into an exhaustive result",
-      "summary": "Narrow unknown data using runtime checks, keep success and failure distinct, and make missing cases fail at compile time.",
-      "minutes": 25,
-      "skill": "TypeScript runtime validation",
-      "level": "advanced",
+      "title": "Build mapped and conditional TypeScript types",
+      "summary": "Transform an object shape and unwrap a promise type while tracing type-level behavior and runtime code.",
+      "minutes": 22,
+      "skill": "TypeScript type composition",
+      "level": "intermediate",
       "prerequisites": [
-        "ts-narrowing-state",
-        "ts-generics",
         "ts-generic-key-projections"
       ],
-      "objectives": [
-        "Treat JSON-derived input as unknown and prove each property before using it.",
-        "Use a discriminated union to make error and success states mutually explicit.",
-        "Use a never assignment to reveal a new unhandled variant during compilation."
+      "body": [
+        {
+          "title": "Transform a known set of keys",
+          "text": "A mapped type iterates over a key union at compile time. keyof T obtains known keys of T and T[K] retains the value type at each key. Optional and readonly modifiers change the static view. They do not alter runtime object properties or freeze an object."
+        },
+        {
+          "title": "Build a readonly partial patch",
+          "text": "Save as patch.ts, run tsc --strict --noEmit --target ES2022 patch.ts and then node patch.ts on Node 24. Patch maps every key K of T to an optional readonly property with the original value type T[K]. Device has a string name and numeric ports. update supplies only ports. The first output is 4; the missing name triggers the nullish fallback. Try update.ports = 5 and observe a compile error.",
+          "code": "type Patch<T> = { readonly [K in keyof T]?: T[K] };\ntype Device = { name: string; ports: number };\nconst update: Patch<Device> = { ports: 4 };\nconsole.log(update.ports);\nconsole.log(update.name ?? 'unchanged');",
+          "example": {
+            "runtime": "typescript",
+            "filename": "patch.ts",
+            "expected": "4\nunchanged"
+          }
+        },
+        {
+          "title": "Select a type using a condition",
+          "text": "A conditional type takes the form T extends U ? X : Y. This is a type-level assignability check, not a JavaScript if statement. In a generic conditional, a naked type parameter checked against a type can distribute over a union. This can be useful, but it can surprise readers when they expect the union to be evaluated as a whole."
+        },
+        {
+          "title": "Infer a promise result type",
+          "text": "Save as unwrap.ts, compile in strict mode and run it. The conditional checks whether T fits Promise<infer V>. infer V captures the promise’s value type for the true branch, while the false branch leaves T alone. The function argument is therefore number when instantiated with Promise<number>. The runtime report function accepts a number and formats it; no type comparison runs at runtime.",
+          "code": "type UnwrapPromise<T> = T extends Promise<infer V> ? V : T;\nfunction report(value: UnwrapPromise<Promise<number>>): string {\n  return `count=${value}`;\n}\nconsole.log(report(3));",
+          "example": {
+            "runtime": "typescript",
+            "filename": "unwrap.ts",
+            "expected": "count=3"
+          }
+        },
+        {
+          "title": "Reason about distribution",
+          "text": "For UnwrapPromise<Promise<number> | string>, the conditional is applied to each union member and produces number | string. Wrapping both sides in tuples, as in [T] extends [Promise<infer V>], prevents that particular distributive behavior. Check inferred types with compiler diagnostics rather than printing a supposed runtime type."
+        },
+        {
+          "title": "Build contracts at boundaries",
+          "text": "Mapped and conditional types help express a typed internal API, but external JSON is still unknown. Decode its shape with runtime checks before assigning it to the mapped view. Readonly provides a constraint through that typed reference and does not perform a deep freeze. Document whether a patch permits a missing field and whether null represents clearing a field."
+        },
+        {
+          "title": "Debug excessive type machinery",
+          "text": "Start with a small test type and inspect the compiler’s inferred result. Check union distribution, optional modifiers and generic constraints one at a time. Avoid deeply recursive mapped conditional types when a simpler domain type expresses the actual contract, since maintainability and compiler performance matter too."
+        },
+        {
+          "title": "Compare distributive and whole-union checks",
+          "text": "A conditional with a naked type parameter on the left of extends distributes when given a union. Follow both branches by substituting one member at a time, then union the outputs. Wrapping both sides in a one-element tuple instead asks a single question about the whole union. For mapped types, select keys from the source object and decide which property modifiers change. The transformation is a source-level rule. Creating a readonly patch type does not freeze a JavaScript object."
+        }
       ],
-      "revisionNotes": "Initial release with executable examples and boundary exercises.",
+      "exercise": "1. Run patch.ts and unwrap.ts. Add UnwrapPromise<Promise<number> | string> to a compile-only assertion and verify that both a string and a number are accepted.\n\n2. Introduce a second alias whose condition uses [T] extends [Promise<infer U>]. Verify that the mixed union now takes the false branch as a whole. Write down the resulting type before checking it.\n\nOptional extension after the timed practice\n\nDefine Patch<T>, then use it for a service with name and timeout. Confirm a string timeout is rejected by tsc. Write UnwrapPromise<Promise<number> | string> and a function accepting its resulting type. Verify both a number and a string compile, then implement runtime input validation separately.",
+      "references": [
+        {
+          "title": "TypeScript Handbook · Mapped types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/mapped-types.html",
+          "organization": "TypeScript project",
+          "accessed": "2026-12-26",
+          "authority": "Primary specification or platform documentation for the behavior described."
+        },
+        {
+          "title": "TypeScript Handbook · Conditional types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/conditional-types.html",
+          "organization": "TypeScript project",
+          "accessed": "2026-12-26",
+          "authority": "Primary specification or platform documentation for the behavior described."
+        }
+      ],
+      "questions": [
+        {
+          "id": "check-1",
+          "difficulty": "beginner",
+          "prompt": "What does keyof T produce?",
+          "options": [
+            "A union of known property keys",
+            "Runtime object values",
+            "A string containing the source file",
+            "An HTTP response"
+          ],
+          "answer": 0,
+          "explanation": "keyof obtains a type representing an object’s keys."
+        },
+        {
+          "id": "check-2",
+          "difficulty": "beginner",
+          "prompt": "Does readonly freeze a JavaScript object?",
+          "options": [
+            "No, it constrains access through a TypeScript type",
+            "Yes, it recursively freezes all values",
+            "Yes, it changes JSON before parsing",
+            "It deletes writable properties"
+          ],
+          "answer": 0,
+          "explanation": "Readonly is a static constraint and is erased at runtime."
+        },
+        {
+          "id": "check-3",
+          "difficulty": "advanced",
+          "prompt": "What does T[K] express in a mapped type?",
+          "options": [
+            "The value type at key K",
+            "The number of keys",
+            "The property name as a runtime string",
+            "A database table"
+          ],
+          "answer": 0,
+          "explanation": "Indexed access retains the relationship between a key and its value type."
+        },
+        {
+          "id": "check-4",
+          "difficulty": "advanced",
+          "prompt": "What does infer V do in Promise<infer V>?",
+          "options": [
+            "Captures the matched promise value type",
+            "Executes the promise",
+            "Converts an error into a number",
+            "Creates a timer"
+          ],
+          "answer": 0,
+          "explanation": "infer introduces a type variable in a conditional match."
+        },
+        {
+          "id": "check-5",
+          "difficulty": "interview",
+          "prompt": "Why validate JSON even when a Patch type exists?",
+          "options": [
+            "Types do not verify incoming runtime data",
+            "JSON always becomes a Patch automatically",
+            "Readonly validates numbers",
+            "Generic types run as a database query"
+          ],
+          "answer": 0,
+          "explanation": "Runtime checks are needed at untyped input boundaries."
+        },
+        {
+          "id": "check-6",
+          "difficulty": "interview",
+          "prompt": "What can a naked generic conditional do to a union?",
+          "options": [
+            "Distribute over its union members",
+            "Force all values to strings",
+            "Always run asynchronously",
+            "Automatically freeze each value"
+          ],
+          "answer": 0,
+          "explanation": "A conditional with a naked type parameter can be applied to each union alternative."
+        }
+      ],
+      "objectives": [
+        "Map keys and preserve their value types.",
+        "Trace conditional type inference and distribution.",
+        "Explain why type transformations do not validate runtime data."
+      ],
       "flow": {
-        "title": "Untyped input gains evidence one check at a time",
+        "title": "Trace the behavior",
         "steps": [
           {
-            "label": "Parse",
-            "detail": "Convert JSON text to a JavaScript value behind an unknown boundary."
+            "label": "Obtain keys",
+            "detail": "keyof T gives the property key union."
           },
           {
-            "label": "Inspect",
-            "detail": "Check object shape, required property types, and numeric finiteness."
+            "label": "Map each key",
+            "detail": "K in keyof T visits each key at compile time."
           },
           {
-            "label": "Decode",
-            "detail": "Return a tagged success value or a tagged failure with a reason."
+            "label": "Choose a branch",
+            "detail": "A conditional type compares assignability."
           },
           {
-            "label": "Handle",
-            "detail": "A switch selects the correct rendering behavior for each legal state."
+            "label": "Keep a runtime boundary",
+            "detail": "Separate runtime guards validate incoming values."
+          }
+        ]
+      },
+      "revisionNotes": "First publication. The diagram is a conceptual teaching model with explicit example assumptions.",
+      "timing": {
+        "study": 10,
+        "practice": 12
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Trace a partial patch",
+          "prompt": "What is the value of update.name, and what does the fixture print in its place?",
+          "solution": "The read is undefined because name was omitted. The fallback prints unchanged."
+        },
+        {
+          "level": "intermediate",
+          "title": "Reject an invalid patch field",
+          "prompt": "What happens if ports is replaced with a string field value?",
+          "solution": "The type checker rejects it because the mapped patch retains Device's number type for ports."
+        },
+        {
+          "level": "advanced",
+          "title": "Compare two unwrappers",
+          "prompt": "Predict UnwrapPromise<Promise<number> | string> and a conditional [T] extends [Promise<infer V>] ? V : T for the same input.",
+          "solution": "The first distributes, so the result is number | string. The tuple-wrapped check tests the entire union and its fallback leaves Promise<number> | string."
+        },
+        {
+          "level": "interview",
+          "title": "Keep update semantics explicit",
+          "prompt": "A remote caller wants omitted fields plus an explicit reset. How can you model and test the difference?",
+          "solution": "Use a typed operation per field such as { kind: 'set', value } or { kind: 'reset' }, with omission as no change. Decode the payload and verify no change, set, reset and rejected malformed operations independently."
+        }
+      ]
+    },
+    {
+      "id": "ts-derived-event-contracts",
+      "title": "Derive event names and payloads from one model",
+      "summary": "Build a typed event contract with key remapping, then project successful payloads from a discriminated result union.",
+      "skill": "TypeScript type composition",
+      "revision": 1,
+      "level": "advanced",
+      "prerequisites": [
+        "ts-mapped-conditional-types",
+        "ts-overloads-and-constrained-registries"
+      ],
+      "minutes": 30,
+      "timing": {
+        "study": 13,
+        "practice": 17
+      },
+      "objectives": [
+        "Preserve the relationship between an event name and its payload with a mapped type.",
+        "Use readonly, optional modifiers and utility types to state what changes across a boundary.",
+        "Predict conditional distribution and use infer to extract a payload without widening the model."
+      ],
+      "flow": {
+        "title": "Build a concrete mental model",
+        "steps": [
+          {
+            "label": "List source keys",
+            "detail": "Select the fields used by the public contract."
+          },
+          {
+            "label": "Remap and index",
+            "detail": "Add a suffix to each public key and retain its own indexed value type."
+          },
+          {
+            "label": "Project one branch",
+            "detail": "Pull the value of a successful variant out of a union."
+          },
+          {
+            "label": "Check expansion cost",
+            "detail": "Keep the transformation bounded and inspect compiler diagnostics if it becomes costly."
           }
         ]
       },
       "body": [
         {
-          "title": "Treat parsing and decoding as separate questions",
-          "text": "JSON syntax can be valid while its decoded value has the wrong shape. A program expecting a device status might receive null, a number, or an object with a string in the latency field. TypeScript cannot validate that value merely because a developer writes a type assertion. Treat the result at the trust boundary as unknown until runtime evidence establishes what it is. First check that the value is a non-null object. The language reports typeof null as object, so this special case requires explicit attention. Use a property existence check before narrowing an unknown property type. For a numeric reading, finite values and the business range can both matter.\n\nThe tagged result expresses the contract to typed callers. In the success branch, the caller receives a fresh object with the accepted values. The failure branch contains a reason and no pretend payload. Narrowing by comparing a discriminant such as ok or kind lets the compiler know which fields are available inside a branch. This design makes the code handle a failed reading directly rather than passing invalid data to a later formatter."
+          "title": "Generate a contract with explicit scope",
+          "text": "Suppose a settings screen reports changes in label and refresh interval. Two maps of names and payloads can drift. Begin with Pick<Settings, \"label\" | \"refreshSeconds\"> so the model's internal flag stays out of the public contract. In the mapping, keyof Model & string excludes numeric or symbol keys before the template adds Changed. Model[Key] refers to the original key, preserving string for the label and number for the interval. Omit makes the complementary projection. Use Record<KeyUnion, Value> when every key has the same value shape. Partial means each property can be absent; Required removes optional modifiers from the selected shape. In a homomorphic mapped type a leading minus removes a modifier, so -readonly and -? can describe an editable form that requires every field. A runtime operation still needs to read, validate and assign data."
         },
         {
-          "title": "Decode a device reading and display only safe data",
-          "text": "Save as decode-reading.ts. Run node decode-reading.ts under Node.js 24, then tsc --strict --noEmit --target ES2022 --target ES2022 decode-reading.ts to check static guarantees. Casting the result is unnecessary. Assigning JSON.parse to unknown prevents its permissive result type from spreading. The decoder copies accepted fields into a new object. For arbitrary live objects with unusual prototypes or accessors, define whether inherited properties are allowed and use stronger own-property checks as appropriate. This example consumes values from JSON text.",
-          "code": "type Reading = {device: string; latency: number};\ntype Result =\n  | {ok: true; value: Reading}\n  | {ok: false; reason: string};\n\nfunction decode(input: unknown): Result {\n  if (typeof input !== 'object' || input === null) {\n    return {ok: false, reason: 'expected an object'};\n  }\n  if (!('device' in input) || typeof input.device !== 'string' || input.device.trim() === '') {\n    return {ok: false, reason: 'invalid device'};\n  }\n  if (!('latency' in input) || typeof input.latency !== 'number' ||\n      !Number.isFinite(input.latency) || input.latency < 0) {\n    return {ok: false, reason: 'invalid latency'};\n  }\n  return {ok: true, value: {device: input.device, latency: input.latency}};\n}\n\nfor (const text of ['{\"device\":\"core\",\"latency\":7}', '{\"device\":\"edge\",\"latency\":\"4\"}', 'null']) {\n  const input: unknown = JSON.parse(text);\n  const result = decode(input);\n  console.log(result.ok ? result.value.device + ' ' + result.value.latency : result.reason);\n}",
+          "title": "Check payloads against derived names",
+          "text": "Check with tsc --strict --noEmit --target ES2022 settings_events.ts, then run node settings_events.ts on Node 24. EventPayloads remaps keys while preserving each value type. A separate tuple union keeps the name and value paired even when an event comes in as a union. The switch narrows that pair before reporting it. The compile-only branches document rejected string payloads and unknown internal events. The editable draft is a different contract than the source view; validate the payload immediately before applying a change.",
+          "code": "interface Settings {\n  readonly label: string;\n  readonly refreshSeconds?: number;\n  internalEnabled: boolean;\n}\n\ntype PublicSettings = Pick<Settings, \"label\" | \"refreshSeconds\">;\ntype Editable<T> = { -readonly [K in keyof T]-?: T[K] };\ntype EventPayloads<T> = {\n  [K in keyof T & string as `${K}Changed`]-?: T[K];\n};\ntype Pair<T> = { [K in keyof T]-?: [event: K, value: T[K]] }[keyof T];\ntype SettingEvent = Pair<EventPayloads<Editable<PublicSettings>>>;\n\nconst draft = { label: \"core\", refreshSeconds: 15 } as const satisfies Editable<PublicSettings>;\n\nfunction print(...event: SettingEvent): void {\n  switch (event[0]) {\n    case \"labelChanged\":\n      console.log(\"label\", event[1].toUpperCase());\n      return;\n    case \"refreshSecondsChanged\":\n      console.log(\"seconds\", event[1].toFixed(0));\n      return;\n  }\n}\n\nprint(\"labelChanged\", draft.label);\nprint(\"refreshSecondsChanged\", draft.refreshSeconds);\nif (false) {\n  // @ts-expect-error the payload for this event is numeric\n  print(\"refreshSecondsChanged\", \"15\");\n  // @ts-expect-error the internal flag was excluded\n  print(\"internalEnabledChanged\", true);\n}",
           "example": {
             "runtime": "typescript",
-            "filename": "decode-reading.ts",
-            "expected": "core 7\ninvalid latency\nexpected an object"
+            "filename": "settings_events.ts",
+            "expected": "label CORE\nseconds 15"
           }
         },
         {
-          "title": "Require each display state to be handled explicitly",
-          "text": "Save as status-view.ts and run it. The switch narrows by kind. In the default branch, no current variant reaches the typed assignment to never. Add a stalled variant, compile with strict checks, and observe that the assignment fails until you add its case. A runtime throw covers malformed values that bypassed a validated caller, while the never check catches unfinished variant handling while building a typed feature.",
-          "code": "type State =\n  | {kind: 'idle'}\n  | {kind: 'success'; device: string}\n  | {kind: 'error'; message: string};\n\nfunction describe(state: State): string {\n  switch (state.kind) {\n    case 'idle': return 'waiting';\n    case 'success': return 'ready ' + state.device;\n    case 'error': return 'cannot continue ' + state.message;\n    default: {\n      const unexpected: never = state;\n      throw new Error('Unexpected state ' + String(unexpected));\n    }\n  }\n}\n\nconsole.log(describe({kind: 'idle'}));\nconsole.log(describe({kind: 'success', device: 'edge'}));\nconsole.log(describe({kind: 'error', message: 'missing reading'}));",
+          "title": "Extract a union's successful payload",
+          "text": "Check with tsc --strict --noEmit --target ES2022 result_payload.ts and run it on Node 24. Payload distributes when its checked type is the bare type parameter T. Successful variants supply string and number. The failed variant supplies never, which drops out of the resulting union. Wrapping the comparison in tuples in AllSuccessful stops distribution. Both decisions stay in the checker. The result.ok branch in values supplies corresponding JavaScript evidence. Limit nested transformations to a small domain model and when experimenting, measure wider expansions with tsc --extendedDiagnostics. Compiler instantiation depth and performance can change by edition and by the surrounding project.",
+          "code": "type Success<T> = { ok: true; data: T };\ntype Failure = { ok: false; reason: string };\ntype SearchResult = Success<string> | Success<number> | Failure;\n\ntype Payload<T> = T extends Success<infer P> ? P : never;\ntype AllSuccessful<T> = [T] extends [Success<unknown>] ? true : false;\n\nconst allSuccess: AllSuccessful<Success<string> | Success<number>> = true;\nconst mixed: AllSuccessful<SearchResult> = false;\n\nfunction values(results: readonly SearchResult[]): Payload<SearchResult>[] {\n  return results.flatMap((result) => {\n    if (!result.ok) return [];\n    const payload: Payload<SearchResult> = result.data;\n    return [payload];\n  });\n}\n\nconst ready = values([\n  { ok: true, data: \"edge\" },\n  { ok: false, reason: \"waiting\" },\n  { ok: true, data: 7 },\n]);\nconsole.log(ready.join(\",\"));\nconsole.log(\"all\", allSuccess, mixed);",
           "example": {
             "runtime": "typescript",
-            "filename": "status-view.ts",
-            "expected": "waiting\nready edge\ncannot continue missing reading"
+            "filename": "result_payload.ts",
+            "expected": "edge,7\nall true false"
           }
         },
         {
-          "title": "Review the failure policy with actual fixtures",
-          "text": "Distinguish malformed JSON text from valid JSON with rejected fields. The fixtures all contain valid JSON; syntax errors would arise before decode runs. Handle syntax failures at the parsing boundary and report them separately when callers need that distinction. In older JavaScript, a code path may intentionally accept numeric strings. For this contract keep validation exact so new optional conversions do not silently loosen behavior. Add fixtures for zero latency, a negative number, an empty device, a missing field, and extra fields. The decoder should accept zero, reject invalid required fields, and copy only the fields the application needs. Tests should also confirm the successful formatting path uses a real numeric value."
-        },
-        {
-          "title": "Assign failures to parsing, validation, or display",
-          "text": "JSON parsing builds values from input text. A syntax exception means there is no parsed value to decode. Successful parsing can still yield null, arrays, strings, or objects that violate the reading contract. The decoder should report its reason before building the display state. Treat latency 0 as a valid numeric value if the range permits it; a truthy check would accidentally reject it. In the view switch, add cases only for valid state variants the application may create."
+          "title": "Debug the contract in small steps",
+          "text": "Inspect one intermediate name union with keyof EventPayloads<...>, then inspect the property for one event before lifting both into a tuple. An explicit return type can help reveal which transformation grew broad. Use a localized @ts-expect-error as a regression check on a minimal expression. The directive raises a diagnostic if the expected error disappears. Confirm the type failure is attributed to the intended expression and keep the invalid call out of runtime execution. Feed incoming events through a decoder at the service boundary before forwarding them to a typed handler."
         }
       ],
-      "exercise": "1. Run decode-reading.ts and classify the observed failures as the object boundary or the numeric rule. Add a zero-latency input and a non-object input and write their exact expected lines.\n\n2. Run status-view.ts, then add a new tag without a render case. Observe the compiler error and repair it with an explicit view message.\n\nOptional extension after the timed practice\n\nAdd {\"device\":\"access\",\"latency\":0} and verify access 0. Add a sample with a blank device and verify invalid device. Add a syntax-error case caught distinctly from decoder failure. Then introduce the stalled state in status-view.ts, run a strict compiler check, implement its branch, and add an exact output line.",
+      "exercise": "Add threshold as a public numeric setting and print a named thresholdChanged event. Include threshold in Pick and make the switch handle its numeric value. Expect threshold 20 for value 20. Add an invalid boolean payload inside the unreachable compile-test block and run the checker. Then add a successful boolean to SearchResult and identify which projection now includes boolean and which remains false.",
       "references": [
         {
-          "title": "TypeScript Handbook narrowing",
-          "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
-          "organization": "TypeScript project",
-          "accessed": "2026-12-26",
-          "authority": "Describes runtime control-flow narrowing and checking discriminated unions with never."
+          "title": "TypeScript 5.9 release notes",
+          "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-9.html",
+          "organization": "TypeScript",
+          "authority": "Records the compiler edition used in these fixtures.",
+          "accessed": "2026-12-26"
         },
         {
-          "title": "JSON.parse",
-          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/parse",
-          "organization": "MDN Web Docs",
-          "accessed": "2026-12-26",
-          "authority": "Defines JSON value conversion and the syntax errors reported before decoding."
+          "title": "Handbook — Mapped Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/mapped-types.html",
+          "organization": "TypeScript",
+          "authority": "Explains modifiers and the as clause for key remapping.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Handbook — Template Literal Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/template-literal-types.html",
+          "organization": "TypeScript",
+          "authority": "Shows how source keys form event names and preserve payload information.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Handbook — Conditional Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/conditional-types.html",
+          "organization": "TypeScript",
+          "authority": "Defines infer, distributivity and the tuple wrapper to stop it.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Handbook — Utility Types",
+          "url": "https://www.typescriptlang.org/docs/handbook/utility-types.html",
+          "organization": "TypeScript",
+          "authority": "Documents Pick, Omit, Record, Partial and Required.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Handbook — The satisfies Operator",
+          "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-9.html#the-satisfies-operator",
+          "organization": "TypeScript",
+          "authority": "Shows how a constraint check affects an inferred expression type.",
+          "accessed": "2026-12-26"
         }
       ],
+      "revisionNotes": "First publication with worked examples, four challenge tiers and a walkthrough.",
       "questions": [
         {
-          "id": "ts-runtime-status-decoding-q1",
+          "id": "ts-derived-event-contracts-q1",
           "difficulty": "beginner",
-          "prompt": "What is a sound starting type for a value coming from JSON before validation?",
+          "prompt": "Which event key comes from refreshSeconds?",
           "options": [
-            "unknown",
-            "The final Reading type with no checks",
-            "never because all JSON fails",
-            "string even for valid numbers and objects"
-          ],
-          "answer": 0,
-          "explanation": "Unknown obliges code to narrow the result before access."
-        },
-        {
-          "id": "ts-runtime-status-decoding-q2",
-          "difficulty": "beginner",
-          "prompt": "What does the sample with \"latency\":\"4\" return?",
-          "options": [
-            "A valid reading with latency 4",
-            "invalid latency",
-            "The syntax error is malformed JSON",
-            "expected an object"
-          ],
-          "answer": 1,
-          "explanation": "A string value is valid JSON but violates this decoder’s numeric property policy."
-        },
-        {
-          "id": "ts-runtime-status-decoding-q3",
-          "difficulty": "advanced",
-          "prompt": "Why is input === null part of the guard?",
-          "options": [
-            "typeof null returns object",
-            "null is always an array",
-            "JSON.parse deletes null inputs",
-            "Finite-number checks can only operate on null"
-          ],
-          "answer": 0,
-          "explanation": "The typeof check alone would not distinguish null from an actual object."
-        },
-        {
-          "id": "ts-runtime-status-decoding-q4",
-          "difficulty": "advanced",
-          "prompt": "Why does assigning state to never catch an omitted case?",
-          "options": [
-            "It mutates the state at runtime",
-            "It automatically creates a switch branch",
-            "An unhandled declared variant still reaches default and is not assignable to never",
-            "JavaScript no longer accepts a switch with default"
+            "refreshSeconds",
+            "changedRefreshSeconds",
+            "refreshSecondsChanged",
+            "Changed"
           ],
           "answer": 2,
-          "explanation": "The type of the narrowed state must be impossible at that point if all variants are handled."
+          "explanation": "The template appends Changed to the source property's name."
         },
         {
-          "id": "ts-runtime-status-decoding-q5",
-          "difficulty": "interview",
-          "prompt": "Why might you return a freshly constructed Reading instead of the original input object?",
+          "id": "ts-derived-event-contracts-q2",
+          "difficulty": "beginner",
+          "prompt": "Which type chooses label and refreshSeconds?",
           "options": [
-            "To remove extra fields from this output and preserve only validated values",
-            "Because validation always erases extra JavaScript properties",
-            "To skip reading from the input",
-            "To disable static analysis"
-          ],
-          "answer": 0,
-          "explanation": "Constructing an explicit result creates a runtime boundary with deliberate fields."
-        },
-        {
-          "id": "ts-runtime-status-decoding-q6",
-          "difficulty": "interview",
-          "prompt": "The same screen should distinguish a malformed message from a device that failed validation. Where should handlers live?",
-          "options": [
-            "Put all checks in CSS",
-            "Catch syntax failure around parsing and represent validity failures in the decoder result",
-            "Use a type assertion and ignore both errors",
-            "Replace zero latency with null without a requirement"
+            "Required",
+            "Pick",
+            "Record",
+            "Partial"
           ],
           "answer": 1,
-          "explanation": "Parsing and semantic validation have separate scopes and should produce distinct evidence when the caller needs it."
+          "explanation": "Pick projects a named subset of existing fields."
+        },
+        {
+          "id": "ts-derived-event-contracts-q3",
+          "difficulty": "advanced",
+          "prompt": "Why does string | number remain after applying Payload to SearchResult?",
+          "options": [
+            "Failure contributes never",
+            "Every branch becomes string",
+            "Tuples force each branch to boolean",
+            "SearchResult is only evaluated at runtime"
+          ],
+          "answer": 0,
+          "explanation": "The conditional visits each union member and never contributes no values to the union."
+        },
+        {
+          "id": "ts-derived-event-contracts-q4",
+          "difficulty": "advanced",
+          "prompt": "What does -readonly do to an Editable mapped property?",
+          "options": [
+            "Adds a getter",
+            "Freezes the object",
+            "Adds an undefined value",
+            "Removes the static readonly modifier"
+          ],
+          "answer": 3,
+          "explanation": "The modifier changes the generated property contract."
+        },
+        {
+          "id": "ts-derived-event-contracts-q5",
+          "difficulty": "interview",
+          "prompt": "Why use a tuple union for the event parameter?",
+          "options": [
+            "It converts every payload to a string",
+            "It preserves the link between each name and its payload",
+            "It makes the switch optional",
+            "It replaces input checks"
+          ],
+          "answer": 1,
+          "explanation": "The name and value narrow together as a tuple branch."
+        },
+        {
+          "id": "ts-derived-event-contracts-q6",
+          "difficulty": "interview",
+          "prompt": "Where should JSON event fields be validated?",
+          "options": [
+            "Inside keyof",
+            "In a type assertion",
+            "In code at the runtime boundary",
+            "In the compiler cache"
+          ],
+          "answer": 2,
+          "explanation": "A type imposes a static contract on checked callers. External data needs executable validation."
         }
       ],
-      "timing": {
-        "study": 11,
-        "practice": 14
-      }
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Predict a derived key",
+          "prompt": "What type should EventPayloads report for labelChanged after Editable?",
+          "solution": "The key is labelChanged and its payload is string. The source label was already required."
+        },
+        {
+          "level": "intermediate",
+          "title": "Repair an editing form",
+          "prompt": "A draft has label = edge and omits refreshSeconds. Why does it fail and how do you fix it?",
+          "solution": "Editable removes the optional marker. Supply a number such as refreshSeconds: 30. Retain omission only if that is a meaningful separate patch operation."
+        },
+        {
+          "level": "advanced",
+          "title": "Compare distribution choices",
+          "prompt": "Compute Payload<Success<boolean> | Failure> and AllSuccessful<Success<boolean> | Failure>.",
+          "solution": "Payload is boolean because the failure contributes never. AllSuccessful is false because the whole union must satisfy Success<unknown>."
+        },
+        {
+          "level": "interview",
+          "title": "Design a versioned contract",
+          "prompt": "Your stored Settings adds a token and the UI needs a new threshold. Keep token out of outgoing events and maintain type checks.",
+          "solution": "Keep a Pick of public fields and add threshold with its type. Regenerate event names, handle thresholdChanged and run negative typed payload tests. Decode and authorize events at the runtime boundary."
+        }
+      ]
     },
     {
       "id": "ts-class-module-boundaries",
@@ -823,7 +1909,901 @@
       "timing": {
         "study": 10,
         "practice": 14
-      }
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Predict a missing label",
+          "prompt": "What does describe('missing') return and which operator chooses it?",
+          "solution": "It returns unregistered because read gives undefined and ?? selects the fallback."
+        },
+        {
+          "level": "intermediate",
+          "title": "Respect empty labels",
+          "prompt": "Add 'quiet' with an empty string. What does describe('quiet') return?",
+          "solution": "It returns the empty string. Nullish coalescing preserves it, while a truthiness-based fallback would change it."
+        },
+        {
+          "level": "advanced",
+          "title": "Implement a compatible class",
+          "prompt": "Supply a reader whose id 'lab' resolves to 'Practice' and every other id is unknown.",
+          "solution": "Extend LabelRepository and implement read(id) to return 'Practice' for lab and undefined otherwise. Describe still uses the inherited formatting behavior."
+        },
+        {
+          "level": "interview",
+          "title": "Test at the correct boundary",
+          "prompt": "Which parameter type should the dashboard accept if it only needs read, and how could you isolate its tests?",
+          "solution": "Accept Reader and pass a plain object stub supplying read. Keep a separate test of the MemoryLabels backing map and the repository's describe fallback."
+        }
+      ]
+    },
+    {
+      "id": "ts-class-enum-lowering",
+      "title": "Design class boundaries and inspect enum output",
+      "summary": "Create a reusable sampling class with a precise public contract and compare the runtime behavior of numeric and string enums.",
+      "skill": "TypeScript class design",
+      "revision": 1,
+      "level": "intermediate",
+      "prerequisites": [
+        "ts-class-module-boundaries"
+      ],
+      "minutes": 27,
+      "timing": {
+        "study": 12,
+        "practice": 15
+      },
+      "objectives": [
+        "Use an interface and an abstract class to describe different design needs.",
+        "Distinguish checker-enforced access from JavaScript private fields.",
+        "Predict numeric and string enum output and choose a serialization representation."
+      ],
+      "flow": {
+        "title": "Build a concrete mental model",
+        "steps": [
+          {
+            "label": "Sketch the public contract",
+            "detail": "Choose the behavior a dashboard consumer needs."
+          },
+          {
+            "label": "Move shared behavior into a base",
+            "detail": "Delegate environment-specific behavior to a named hook."
+          },
+          {
+            "label": "Inspect a runtime boundary",
+            "detail": "Compare TypeScript visibility with actual class storage."
+          },
+          {
+            "label": "Compile the enum fixture",
+            "detail": "Look at both outputs and the generated enum object."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Choose a contract and a shared lifecycle",
+          "text": "A dashboard only needs a next() method. An interface describes that public shape and can be matched structurally by a class or a plain object. Adding implements asks the compiler to check the class against the contract. Runtime dispatch is still ordinary JavaScript method lookup. A base sampler has a separate responsibility: increment the sequence, ask the subclass for the current measurement, and format the row. Keep that sequence in one abstract class if all subclasses need it. Its protected hook is available to subclasses, and the abstract method declaration requires a concrete subclass to supply behavior. A caller can customize a subclass with extends and use a plain stub for unit tests."
+        },
+        {
+          "title": "Trace public, protected and private class members",
+          "text": "Check with tsc --strict --noEmit --target ES2022 collector.ts and run node collector.ts on Node 24. The TypeScript modifiers public, protected and private constrain typed access. The source field is still an ordinary JavaScript property. The #sequence field uses JavaScript private slot syntax and is absent from that object's enumerable keys. The source initializer and known values make enumeration sufficient for this illustration. The interface-facing caller only needs next. The guarded compile check shows what happens when a public caller attempts to invoke the protected hook.",
+          "code": "interface Sampler {\n  next(): string;\n}\n\nabstract class CounterSampler implements Sampler {\n  #sequence = 0;\n  private readonly source = \"counter\";\n  protected abstract value(): number;\n\n  public next(): string {\n    this.#sequence += 1;\n    return [this.source, this.#sequence, this.value()].join(\" \");\n  }\n}\n\nclass RampSampler extends CounterSampler {\n  #reading = 6;\n\n  protected value(): number {\n    this.#reading += 2;\n    return this.#reading;\n  }\n}\n\nfunction exercise(sampler: Sampler): void {\n  console.log(sampler.next());\n  console.log(sampler.next());\n}\n\nconst ramp = new RampSampler();\nexercise(ramp);\nconsole.log(\"visible fields\", Object.keys(ramp).join(\",\"));\n\nconst stub: Sampler = { next: () => \"simulated\" };\nconsole.log(stub.next());\nif (false) {\n  // @ts-expect-error the base hook isn't public\n  ramp.value();\n}",
+          "example": {
+            "runtime": "typescript",
+            "filename": "collector.ts",
+            "expected": "counter 1 8\ncounter 2 10\nvisible fields source\nsimulated"
+          }
+        },
+        {
+          "title": "Compile and inspect numeric and string enums",
+          "text": "Run tsc --strict --target ES2022 --module commonjs --outDir build dispatch_enum.ts and then node build/dispatch_enum.js. The checked example uses emitted JavaScript. In the output source, locate the two writes to the numeric enum object that link Ready with 2. The string enum writes the named direction only. It works well to render a wire status once a decoder verifies the input. The literal union under WireStatus is another stable wire vocabulary. Its literals come from an ordinary JavaScript object; as const applies to the static type. Callers use toWire to centralize how these values are exposed.",
+          "code": "enum QueueState {\n  Waiting = 1,\n  Ready = 2,\n}\n\nenum RenderState {\n  Waiting = \"waiting\",\n  Ready = \"ready\",\n}\n\nconst WireStatus = { waiting: \"waiting\", ready: \"ready\" } as const;\ntype WireStatus = (typeof WireStatus)[keyof typeof WireStatus];\n\nfunction toWire(state: QueueState): WireStatus {\n  switch (state) {\n    case QueueState.Waiting: return WireStatus.waiting;\n    case QueueState.Ready: return WireStatus.ready;\n  }\n}\n\nconsole.log(\"numeric\", QueueState.Ready, QueueState[2]);\nconsole.log(\"string\", RenderState.Ready, Object.hasOwn(RenderState, \"ready\"));\nconsole.log(\"wire\", toWire(QueueState.Ready));",
+          "example": {
+            "runtime": "typescript",
+            "filename": "dispatch_enum.ts",
+            "expected": "numeric 2 Ready\nstring ready false\nwire ready",
+            "emit": true
+          }
+        },
+        {
+          "title": "Choose the runtime representation",
+          "text": "Use explicit numeric values when a protocol reserves numbers. Document unknown codes and check received values before handing them to internal code. A bare numeric enum annotation cannot validate a variable carrying an unrecognized number. A string enum gives named constants with inspectable serialized values. A plain object plus a literal union works with Node type stripping and can be imported by JavaScript. Treat a const enum as a separate publishing decision: its members can be inlined in consumers, so mixing package and compiler versions can introduce inconsistencies. The two ordinary representations in this lesson work across more consumer configurations."
+        }
+      ],
+      "exercise": "Add a subclass whose value always returns 16. Run the class fixture and exercise the new instance twice; expect counter 1 16 and counter 2 16 with its own sequence. Then add a Failed state to the numeric enum and stable wire value, compile and verify toWire handles it. Feed an unrecognized code into a decoder that returns undefined or a labeled error with the original value.",
+      "references": [
+        {
+          "title": "TypeScript 5.9 release notes",
+          "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-9.html",
+          "organization": "TypeScript",
+          "authority": "Records the compiler edition used in these fixtures.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Node.js 24 TypeScript execution",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/typescript.html",
+          "organization": "Node.js",
+          "authority": "Defines the runtime type-stripping support and its limits.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Handbook — Classes",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/classes.html",
+          "organization": "TypeScript",
+          "authority": "Describes implements, abstract classes and visibility.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Handbook — Enums",
+          "url": "https://www.typescriptlang.org/docs/handbook/enums.html",
+          "organization": "TypeScript",
+          "authority": "Explains enum lowering, numeric reverse mapping and const enum publishing pitfalls.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication with worked examples, four challenge tiers and a walkthrough.",
+      "questions": [
+        {
+          "id": "ts-class-enum-lowering-q1",
+          "difficulty": "beginner",
+          "prompt": "Which component does exercise require?",
+          "options": [
+            "A RampSampler instance",
+            "A class with a private source field",
+            "Anything satisfying Sampler",
+            "A numeric enum"
+          ],
+          "answer": 2,
+          "explanation": "The function parameter checks for the public next signature."
+        },
+        {
+          "id": "ts-class-enum-lowering-q2",
+          "difficulty": "beginner",
+          "prompt": "Where does the sequence live?",
+          "options": [
+            "A JavaScript private instance field",
+            "A module-global number",
+            "An abstract member with no value",
+            "A class interface property erased at runtime"
+          ],
+          "answer": 0,
+          "explanation": "Each CounterSampler instance gets its own #sequence slot."
+        },
+        {
+          "id": "ts-class-enum-lowering-q3",
+          "difficulty": "advanced",
+          "prompt": "Why is source visible in Object.keys(ramp)?",
+          "options": [
+            "The debugger disables private modifiers",
+            "The TypeScript private modifier is erased",
+            "The field is explicitly public",
+            "CounterSampler returns a plain object"
+          ],
+          "answer": 1,
+          "explanation": "The initialized source field is an ordinary output property."
+        },
+        {
+          "id": "ts-class-enum-lowering-q4",
+          "difficulty": "advanced",
+          "prompt": "Why does node alone need help on the enum fixture?",
+          "options": [
+            "Type assertions require libraries",
+            "Object.hasOwn rewrites enum values",
+            "An enum generates a runtime object",
+            "Every ES2022 class needs a transform"
+          ],
+          "answer": 2,
+          "explanation": "The enum syntax requires lowering beyond Node's default type stripping."
+        },
+        {
+          "id": "ts-class-enum-lowering-q5",
+          "difficulty": "interview",
+          "prompt": "Which expression produces Ready in the example?",
+          "options": [
+            "RenderState.Ready",
+            "Object.hasOwn(RenderState, 'ready')",
+            "toWire(QueueState.Ready)",
+            "QueueState[2]"
+          ],
+          "answer": 3,
+          "explanation": "The numeric enum receives a reverse mapping from 2 to Ready."
+        },
+        {
+          "id": "ts-class-enum-lowering-q6",
+          "difficulty": "interview",
+          "prompt": "How should a service handle a new unknown wire code?",
+          "options": [
+            "Give it the enum type with a cast",
+            "Validate the code and return a distinct unknown outcome",
+            "Pass it through to the switch and expect a member",
+            "Require a private field on all input values"
+          ],
+          "answer": 1,
+          "explanation": "The decoder enforces the runtime contract before the enum value is used."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Predict an independent counter",
+          "prompt": "What does a second new RampSampler return for its first call?",
+          "solution": "counter 1 8. Each instance initializes #sequence and #reading separately."
+        },
+        {
+          "level": "intermediate",
+          "title": "Protect the right field",
+          "prompt": "Replace source's static-private declaration with a JavaScript private field. Which reads and output change?",
+          "solution": "Use readonly #source = 'counter' and refer to this.#source in the base. Rows are identical; Object.keys no longer includes source."
+        },
+        {
+          "level": "advanced",
+          "title": "Validate a numeric source",
+          "prompt": "Implement a decoder for an unknown number while preserving QueueState typing.",
+          "solution": "Test input === QueueState.Waiting or input === QueueState.Ready, return that narrowed value, and return undefined or an error otherwise. Include 1, 2, 3 and '2'."
+        },
+        {
+          "level": "interview",
+          "title": "Choose a package vocabulary",
+          "prompt": "A data contract needs language-neutral status strings and a Node script that uses type stripping. Which representation serves both?",
+          "solution": "Use a plain object and derive a string literal union, decode raw values explicitly, and verify representative known and unknown strings at runtime."
+        }
+      ]
+    },
+    {
+      "id": "ts-module-package-and-declarations",
+      "title": "Publish an ESM package with checked declarations",
+      "summary": "Trace a value import, a type-only import and a namespace through Node resolution and TypeScript emit.",
+      "skill": "TypeScript package boundaries",
+      "revision": 1,
+      "level": "advanced",
+      "prerequisites": [
+        "ts-class-module-boundaries",
+        "ts-class-enum-lowering"
+      ],
+      "minutes": 34,
+      "timing": {
+        "study": 14,
+        "practice": 20
+      },
+      "objectives": [
+        "Distinguish runtime exports, emitted declaration files and ambient module descriptions.",
+        "Use NodeNext and an exports map to test a package from an independent consumer.",
+        "Interpret a legacy namespace and distinguish namespace merging from ES module packaging."
+      ],
+      "flow": {
+        "title": "Build a concrete mental model",
+        "steps": [
+          {
+            "label": "Trace legacy grouping",
+            "detail": "Follow two namespace declarations that extend one emitted object."
+          },
+          {
+            "label": "Define the public subpath",
+            "detail": "Choose what consumers can resolve from the package name."
+          },
+          {
+            "label": "Build and package",
+            "detail": "Emit JavaScript plus declarations and inspect the archive."
+          },
+          {
+            "label": "Verify as a consumer",
+            "detail": "Compile a separate consumer and run its emitted JavaScript in Node."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Read the three kinds of module evidence",
+          "text": "Consider a Node package that exports a counter reading. A value import must resolve to JavaScript the runtime can load. A type-only import must resolve to a declaration for the checker and disappears from JavaScript. A package exports map ties public names to files for the correct conditions. For this ESM example the package.json type field tells Node that its .js files are ES modules. TypeScript 5.9.3 NodeNext matches the Node package boundary and resolves a source import ending in .js to the corresponding .ts file while checking, then preserves the specifier for the emitted .js files. Place types before import in the exports map. Node's ordinary import follows import; a TypeScript ESM consumer can use types to find the separate declaration. This exposes the root path. Adding a supported subpath also needs an explicit exports entry."
+        },
+        {
+          "title": "Inspect legacy namespace and interface merging",
+          "text": "Compile with tsc --strict --target ES2022 --module commonjs --outDir build namespace_catalog.ts, then run node build/namespace_catalog.js. Each namespace adds its exported value to the Catalog object. The two exported Row interfaces contribute fields to one static interface. Inspect the emitted file and identify where Catalog.revision becomes visible. Only the namespace contributes a shared runtime object. An ESM consumer of the package below can import each published value independently.",
+          "code": "namespace Catalog {\n  export interface Row { name: string }\n  export function display(row: Row): string {\n    return row.code + \":\" + row.name;\n  }\n}\n\nnamespace Catalog {\n  export interface Row { code: number }\n  export function describe(code: number): Row {\n    return { name: \"sample\", code };\n  }\n  export const revision = 2;\n}\n\nconsole.log(Catalog.display(Catalog.describe(7)));\nconsole.log(\"revision\", Catalog.revision);",
+          "example": {
+            "runtime": "typescript",
+            "filename": "namespace_catalog.ts",
+            "expected": "7:sample\nrevision 2",
+            "emit": true
+          }
+        },
+        {
+          "title": "Keep ambient declarations aligned with their JavaScript provider",
+          "text": "A .d.ts file describes the shape of code provided elsewhere. An ambient declaration such as declare module \"legacy-reading\" { export function read(): number } in a declaration script tells the compiler the module name and type it should assume. The JavaScript module still must be installed or supplied by the runtime. When a file is itself an ES module, the same declare module syntax can be used for augmentation; load the original module and extend its supported declarations. Generate declarations from your own checked source to reduce drift. For an existing JS-only package, pin the supported implementation version, use a matching distribution of declarations where available, and run a real import with representative values."
+        },
+        {
+          "title": "Package source · counter.ts",
+          "text": "Save in a new package directory along with index.ts, package.json and tsconfig.json.",
+          "filename": "counter.ts",
+          "code": "export interface Reading {\n  readonly id: string;\n  readonly count: number;\n}\n\nexport function reading(id: string, count: number): Reading {\n  return { id, count };\n}"
+        },
+        {
+          "title": "Public entry point · index.ts",
+          "text": "Use the .js specifier the compiled output will use. Export the value and the type explicitly.",
+          "filename": "index.ts",
+          "code": "export { reading } from \"./counter.js\";\nexport type { Reading } from \"./counter.js\";"
+        },
+        {
+          "title": "Public package metadata · package.json",
+          "text": "The export map establishes the runtime and type entry points for an ESM consumer.",
+          "filename": "package.json",
+          "code": "{\n  \"name\": \"itverse-reading-sdk\",\n  \"version\": \"1.0.0\",\n  \"type\": \"module\",\n  \"files\": [\"dist\"],\n  \"exports\": {\n    \".\": { \"types\": \"./dist/index.d.ts\", \"import\": \"./dist/index.js\" }\n  }\n}"
+        },
+        {
+          "title": "Compiler entry · tsconfig.json",
+          "text": "Emit declarations beside the JavaScript that Node will execute. Include only the package sources in this build.",
+          "filename": "tsconfig.json",
+          "code": "{\n  \"compilerOptions\": {\n    \"strict\": true,\n    \"target\": \"ES2022\",\n    \"module\": \"NodeNext\",\n    \"verbatimModuleSyntax\": true,\n    \"declaration\": true,\n    \"outDir\": \"dist\",\n    \"noEmitOnError\": true\n  },\n  \"include\": [\"index.ts\", \"counter.ts\"]\n}"
+        },
+        {
+          "title": "Independent entry · consumer.ts",
+          "text": "Save in a sibling consumer directory with its own package.json whose type is module.",
+          "filename": "consumer.ts",
+          "code": "import { reading } from \"itverse-reading-sdk\";\nimport type { Reading } from \"itverse-reading-sdk\";\n\nfunction render(sample: Reading): string {\n  return [sample.id, sample.count].join(\" \");\n}\n\nconsole.log(render(reading(\"edge\", 4)));"
+        },
+        {
+          "title": "Ship the archive and check the installed entry points",
+          "text": "From the package directory run tsc -p tsconfig.json and tar -czf itverse-reading-sdk-1.0.0.tgz package.json dist. The compiler writes dist/index.js and dist/index.d.ts plus the counter files they refer to. From the sibling consumer directory, add {\"type\":\"module\"} as its package.json and run mkdir -p node_modules/itverse-reading-sdk. Extract the archive with tar -xzf ../package/itverse-reading-sdk-1.0.0.tgz -C node_modules/itverse-reading-sdk (assuming the sibling directory is named package). This tests the package manifest and artifacts with Node resolution without accessing a registry. Then run tsc --strict --target ES2022 --module NodeNext --outDir build consumer.ts and node build/consumer.js. Expected output is edge 4. Inspect the generated consumer.js to see that only the value import remains. TypeScript accepts Reading via the package name because its declaration is in the packed release. Test broken packaging in a scratch copy by running the consumer check after removing the installed dist/index.d.ts, then restore the installed package from the archive and rerun both commands."
+        }
+      ],
+      "exercise": "Follow the package build and add a public reset(id) value in counter.ts that returns reading(id, 0). Re-export it from index.ts, rebuild and repack, reinstall in a fresh consumer directory, then expect edge 0 for reset(\"edge\"). In a scratch copy, remove the value export from the runtime entry while leaving the declarations in place; compare tsc's outcome with Node's when the consumer imports reset. Restore the file and retest.",
+      "references": [
+        {
+          "title": "TypeScript 5.9 release notes",
+          "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-9.html",
+          "organization": "TypeScript",
+          "authority": "Records the compiler edition used in these fixtures.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Handbook — Modules Reference",
+          "url": "https://www.typescriptlang.org/docs/handbook/modules/reference.html",
+          "organization": "TypeScript",
+          "authority": "Covers NodeNext, declaration imports, ambient modules and export conditions.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Handbook — Declaration Merging",
+          "url": "https://www.typescriptlang.org/docs/handbook/declaration-merging.html",
+          "organization": "TypeScript",
+          "authority": "Describes namespace and interface merging.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Handbook — Namespaces and Modules",
+          "url": "https://www.typescriptlang.org/docs/handbook/namespaces-and-modules.html",
+          "organization": "TypeScript",
+          "authority": "Explains legacy namespaces and ES module file scoping.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "TSConfig — declaration",
+          "url": "https://www.typescriptlang.org/tsconfig/#declaration",
+          "organization": "TypeScript",
+          "authority": "Documents declaration output.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication with worked examples, four challenge tiers and a walkthrough.",
+      "questions": [
+        {
+          "id": "ts-module-package-and-declarations-q1",
+          "difficulty": "beginner",
+          "prompt": "What remains of import type { Reading } after emit?",
+          "options": [
+            "A generated default import",
+            "A namespace binding",
+            "No runtime import for Reading",
+            "A CommonJS require call"
+          ],
+          "answer": 2,
+          "explanation": "The reading value import remains separately."
+        },
+        {
+          "id": "ts-module-package-and-declarations-q2",
+          "difficulty": "beginner",
+          "prompt": "Which file supplies the runtime entry for an ESM consumer?",
+          "options": [
+            "dist/index.js",
+            "dist/index.d.ts",
+            "tsconfig.json",
+            "consumer.ts"
+          ],
+          "answer": 0,
+          "explanation": "Node uses the import branch of the package export map."
+        },
+        {
+          "id": "ts-module-package-and-declarations-q3",
+          "difficulty": "advanced",
+          "prompt": "What contributes code to Catalog in the first example?",
+          "options": [
+            "The merged interfaces",
+            "The two namespace declarations with their exported values",
+            "The compiler's package metadata",
+            "A declaration-only interface export"
+          ],
+          "answer": 1,
+          "explanation": "The lowered namespace blocks contribute to a shared runtime object."
+        },
+        {
+          "id": "ts-module-package-and-declarations-q4",
+          "difficulty": "advanced",
+          "prompt": "Why do source files use ./counter.js instead of ./counter without an extension?",
+          "options": [
+            "All TypeScript sources must use the .js extension",
+            "The import installs the dependency",
+            "Export maps never accept .ts input",
+            "The Node ESM runtime loads the emitted file at that specifier"
+          ],
+          "answer": 3,
+          "explanation": "The NodeNext checker resolves a source counterpart while preserving the emitted runtime path."
+        },
+        {
+          "id": "ts-module-package-and-declarations-q5",
+          "difficulty": "interview",
+          "prompt": "Why verify with the archive and a clean consumer?",
+          "options": [
+            "It silently rebuilds missing dependencies",
+            "It ensures source imports always take priority",
+            "It exercises the files and metadata that consumers actually install",
+            "It removes the need for a runtime test"
+          ],
+          "answer": 2,
+          "explanation": "A monorepo source import can hide missing exports or declarations."
+        },
+        {
+          "id": "ts-module-package-and-declarations-q6",
+          "difficulty": "interview",
+          "prompt": "Can an ambient declaration produce a working runtime module?",
+          "options": [
+            "Yes whenever its file is loaded by tsc",
+            "Only when module is NodeNext",
+            "Only when its exports are all functions",
+            "A matching runtime provider is required"
+          ],
+          "answer": 3,
+          "explanation": "The declaration gives static information about an implementation supplied separately."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Trace the two entry points",
+          "prompt": "Which part of package.json resolves the import in the consumer, and where is Reading defined?",
+          "solution": "The exports root supplies dist/index.js for the import condition; the types branch resolves to dist/index.d.ts, which re-exports Reading from the corresponding counter declarations."
+        },
+        {
+          "level": "intermediate",
+          "title": "Fix a compile success and runtime failure",
+          "prompt": "A .d.ts promises reading but the Node import reports a missing named export. What do you inspect?",
+          "solution": "Inspect the archive and emitted dist/index.js for its named export. Restore the export in source, regenerate the runtime and type artifacts together, then test the rebuilt package."
+        },
+        {
+          "level": "advanced",
+          "title": "Test consumer compatibility",
+          "prompt": "A provider changes Reading.count from number to string. What should you exercise in a typed contract test?",
+          "solution": "Have the consumer use sample.count.toFixed(0) in addition to checking representative runtime value types. The numeric contract will reject the new type when declarations are regenerated."
+        },
+        {
+          "level": "interview",
+          "title": "Plan a migration from a namespace",
+          "prompt": "Describe an incremental migration while keeping a known consumer running.",
+          "solution": "Use a module that exports the consumed operations and interfaces. Keep a focused old compatibility entry while supported consumers adopt the import. Pack the package and test its declared entry points and runtime values in separate consumers."
+        }
+      ]
+    },
+    {
+      "id": "ts-runtime-status-decoding",
+      "revision": 1,
+      "title": "Decode unknown input into an exhaustive result",
+      "summary": "Narrow unknown data using runtime checks, keep success and failure distinct, and make missing cases fail at compile time.",
+      "minutes": 25,
+      "skill": "TypeScript runtime validation",
+      "level": "advanced",
+      "prerequisites": [
+        "ts-narrowing-state",
+        "ts-generics",
+        "ts-generic-key-projections"
+      ],
+      "objectives": [
+        "Treat JSON-derived input as unknown and prove each property before using it.",
+        "Use a discriminated union to make error and success states mutually explicit.",
+        "Use a never assignment to reveal a new unhandled variant during compilation."
+      ],
+      "revisionNotes": "Initial release with executable examples and boundary exercises.",
+      "flow": {
+        "title": "Untyped input gains evidence one check at a time",
+        "steps": [
+          {
+            "label": "Parse",
+            "detail": "Convert JSON text to a JavaScript value behind an unknown boundary."
+          },
+          {
+            "label": "Inspect",
+            "detail": "Check object shape, required property types, and numeric finiteness."
+          },
+          {
+            "label": "Decode",
+            "detail": "Return a tagged success value or a tagged failure with a reason."
+          },
+          {
+            "label": "Handle",
+            "detail": "A switch selects the correct rendering behavior for each legal state."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Treat parsing and decoding as separate questions",
+          "text": "JSON syntax can be valid while its decoded value has the wrong shape. A program expecting a device status might receive null, a number, or an object with a string in the latency field. TypeScript cannot validate that value merely because a developer writes a type assertion. Treat the result at the trust boundary as unknown until runtime evidence establishes what it is. First check that the value is a non-null object. The language reports typeof null as object, so this special case requires explicit attention. Use a property existence check before narrowing an unknown property type. For a numeric reading, finite values and the business range can both matter.\n\nThe tagged result expresses the contract to typed callers. In the success branch, the caller receives a fresh object with the accepted values. The failure branch contains a reason and no pretend payload. Narrowing by comparing a discriminant such as ok or kind lets the compiler know which fields are available inside a branch. This design makes the code handle a failed reading directly rather than passing invalid data to a later formatter."
+        },
+        {
+          "title": "Decode a device reading and display only safe data",
+          "text": "Save as decode-reading.ts. Run node decode-reading.ts under Node.js 24, then tsc --strict --noEmit --target ES2022 decode-reading.ts to check static guarantees. Casting the result is unnecessary. Assigning JSON.parse to unknown prevents its permissive result type from spreading. The decoder copies accepted fields into a new object. For arbitrary live objects with unusual prototypes or accessors, define whether inherited properties are allowed and use stronger own-property checks as appropriate. This example consumes values from JSON text.",
+          "code": "type Reading = {device: string; latency: number};\ntype Result =\n  | {ok: true; value: Reading}\n  | {ok: false; reason: string};\n\nfunction decode(input: unknown): Result {\n  if (typeof input !== 'object' || input === null) {\n    return {ok: false, reason: 'expected an object'};\n  }\n  if (!('device' in input) || typeof input.device !== 'string' || input.device.trim() === '') {\n    return {ok: false, reason: 'invalid device'};\n  }\n  if (!('latency' in input) || typeof input.latency !== 'number' ||\n      !Number.isFinite(input.latency) || input.latency < 0) {\n    return {ok: false, reason: 'invalid latency'};\n  }\n  return {ok: true, value: {device: input.device, latency: input.latency}};\n}\n\nfor (const text of ['{\"device\":\"core\",\"latency\":7}', '{\"device\":\"edge\",\"latency\":\"4\"}', 'null']) {\n  const input: unknown = JSON.parse(text);\n  const result = decode(input);\n  console.log(result.ok ? result.value.device + ' ' + result.value.latency : result.reason);\n}",
+          "example": {
+            "runtime": "typescript",
+            "filename": "decode-reading.ts",
+            "expected": "core 7\ninvalid latency\nexpected an object"
+          }
+        },
+        {
+          "title": "Require each display state to be handled explicitly",
+          "text": "Save as status-view.ts and run it. The switch narrows by kind. In the default branch, no current variant reaches the typed assignment to never. Add a stalled variant, compile with strict checks, and observe that the assignment fails until you add its case. A runtime throw covers malformed values that bypassed a validated caller, while the never check catches unfinished variant handling while building a typed feature.",
+          "code": "type State =\n  | {kind: 'idle'}\n  | {kind: 'success'; device: string}\n  | {kind: 'error'; message: string};\n\nfunction describe(state: State): string {\n  switch (state.kind) {\n    case 'idle': return 'waiting';\n    case 'success': return 'ready ' + state.device;\n    case 'error': return 'cannot continue ' + state.message;\n    default: {\n      const unexpected: never = state;\n      throw new Error('Unexpected state ' + String(unexpected));\n    }\n  }\n}\n\nconsole.log(describe({kind: 'idle'}));\nconsole.log(describe({kind: 'success', device: 'edge'}));\nconsole.log(describe({kind: 'error', message: 'missing reading'}));",
+          "example": {
+            "runtime": "typescript",
+            "filename": "status-view.ts",
+            "expected": "waiting\nready edge\ncannot continue missing reading"
+          }
+        },
+        {
+          "title": "Review the failure policy with actual fixtures",
+          "text": "Distinguish malformed JSON text from valid JSON with rejected fields. The fixtures all contain valid JSON; syntax errors would arise before decode runs. Handle syntax failures at the parsing boundary and report them separately when callers need that distinction. In older JavaScript, a code path may intentionally accept numeric strings. For this contract keep validation exact so new optional conversions do not silently loosen behavior. Add fixtures for zero latency, a negative number, an empty device, a missing field, and extra fields. The decoder should accept zero, reject invalid required fields, and copy only the fields the application needs. Tests should also confirm the successful formatting path uses a real numeric value."
+        },
+        {
+          "title": "Assign failures to parsing, validation, or display",
+          "text": "JSON parsing builds values from input text. A syntax exception means there is no parsed value to decode. Successful parsing can still yield null, arrays, strings, or objects that violate the reading contract. The decoder should report its reason before building the display state. Treat latency 0 as a valid numeric value if the range permits it; a truthy check would accidentally reject it. In the view switch, add cases only for valid state variants the application may create."
+        }
+      ],
+      "exercise": "1. Run decode-reading.ts and classify the observed failures as the object boundary or the numeric rule. Add a zero-latency input and a non-object input and write their exact expected lines.\n\n2. Run status-view.ts, then add a new tag without a render case. Observe the compiler error and repair it with an explicit view message.\n\nOptional extension after the timed practice\n\nAdd {\"device\":\"access\",\"latency\":0} and verify access 0. Add a sample with a blank device and verify invalid device. Add a syntax-error case caught distinctly from decoder failure. Then introduce the stalled state in status-view.ts, run a strict compiler check, implement its branch, and add an exact output line.",
+      "references": [
+        {
+          "title": "TypeScript Handbook narrowing",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+          "organization": "TypeScript project",
+          "accessed": "2026-12-26",
+          "authority": "Describes runtime control-flow narrowing and checking discriminated unions with never."
+        },
+        {
+          "title": "JSON.parse",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/parse",
+          "organization": "MDN Web Docs",
+          "accessed": "2026-12-26",
+          "authority": "Defines JSON value conversion and the syntax errors reported before decoding."
+        }
+      ],
+      "questions": [
+        {
+          "id": "ts-runtime-status-decoding-q1",
+          "difficulty": "beginner",
+          "prompt": "What is a sound starting type for a value coming from JSON before validation?",
+          "options": [
+            "unknown",
+            "The final Reading type with no checks",
+            "never because all JSON fails",
+            "string even for valid numbers and objects"
+          ],
+          "answer": 0,
+          "explanation": "Unknown obliges code to narrow the result before access."
+        },
+        {
+          "id": "ts-runtime-status-decoding-q2",
+          "difficulty": "beginner",
+          "prompt": "What does the sample with \"latency\":\"4\" return?",
+          "options": [
+            "A valid reading with latency 4",
+            "invalid latency",
+            "The syntax error is malformed JSON",
+            "expected an object"
+          ],
+          "answer": 1,
+          "explanation": "A string value is valid JSON but violates this decoder’s numeric property policy."
+        },
+        {
+          "id": "ts-runtime-status-decoding-q3",
+          "difficulty": "advanced",
+          "prompt": "Why is input === null part of the guard?",
+          "options": [
+            "typeof null returns object",
+            "null is always an array",
+            "JSON.parse deletes null inputs",
+            "Finite-number checks can only operate on null"
+          ],
+          "answer": 0,
+          "explanation": "The typeof check alone would not distinguish null from an actual object."
+        },
+        {
+          "id": "ts-runtime-status-decoding-q4",
+          "difficulty": "advanced",
+          "prompt": "Why does assigning state to never catch an omitted case?",
+          "options": [
+            "It mutates the state at runtime",
+            "It automatically creates a switch branch",
+            "An unhandled declared variant still reaches default and is not assignable to never",
+            "JavaScript no longer accepts a switch with default"
+          ],
+          "answer": 2,
+          "explanation": "The type of the narrowed state must be impossible at that point if all variants are handled."
+        },
+        {
+          "id": "ts-runtime-status-decoding-q5",
+          "difficulty": "interview",
+          "prompt": "Why might you return a freshly constructed Reading instead of the original input object?",
+          "options": [
+            "To remove extra fields from this output and preserve only validated values",
+            "Because validation always erases extra JavaScript properties",
+            "To skip reading from the input",
+            "To disable static analysis"
+          ],
+          "answer": 0,
+          "explanation": "Constructing an explicit result creates a runtime boundary with deliberate fields."
+        },
+        {
+          "id": "ts-runtime-status-decoding-q6",
+          "difficulty": "interview",
+          "prompt": "The same screen should distinguish a malformed message from a device that failed validation. Where should handlers live?",
+          "options": [
+            "Put all checks in CSS",
+            "Catch syntax failure around parsing and represent validity failures in the decoder result",
+            "Use a type assertion and ignore both errors",
+            "Replace zero latency with null without a requirement"
+          ],
+          "answer": 1,
+          "explanation": "Parsing and semantic validation have separate scopes and should produce distinct evidence when the caller needs it."
+        }
+      ],
+      "timing": {
+        "study": 11,
+        "practice": 14
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Trace allowed zero",
+          "prompt": "Predict the output from a raw reading with device 'east' and numeric latency 0.",
+          "solution": "It prints east 0 because zero is finite and satisfies the lower bound."
+        },
+        {
+          "level": "intermediate",
+          "title": "Distinguish two invalid values",
+          "prompt": "Explain the outcomes for a device of '  ' and a latency of '4'.",
+          "solution": "Whitespace device values fail the trim check. A numeric string fails typeof latency === 'number' even if the text looks numeric."
+        },
+        {
+          "level": "advanced",
+          "title": "Localize malformed JSON",
+          "prompt": "The for loop receives a fourth entry consisting of '{'. What needs to change for the loop to continue?",
+          "solution": "Catch JSON.parse at the parsing boundary. Report a syntax failure and continue to the next text; route parsed data to the existing decoder."
+        },
+        {
+          "level": "interview",
+          "title": "Keep delivery state and data state distinct",
+          "prompt": "Describe how an offline request should reach the renderer that takes State.",
+          "solution": "Classify the request failure where it is awaited, convert it to an error state with a user-facing message, and leave the reading decoder for responses with acquired data. Test offline and an invalid reading separately."
+        }
+      ]
+    },
+    {
+      "id": "ts-versioned-decoder-and-promises",
+      "title": "Decode versioned payloads and classify promise failures",
+      "summary": "Translate two DTO versions into an internal latency model, then exercise a service with injected asynchronous inputs.",
+      "skill": "TypeScript service contracts",
+      "revision": 1,
+      "level": "advanced",
+      "prerequisites": [
+        "ts-runtime-status-decoding",
+        "ts-narrowing-control-flow",
+        "ts-overloads-and-constrained-registries"
+      ],
+      "minutes": 35,
+      "timing": {
+        "study": 14,
+        "practice": 21
+      },
+      "objectives": [
+        "Decode external object and JSON values as unknown and validate version-specific fields.",
+        "Normalize versioned transport fields to one internal API type with explicit units.",
+        "Test success, rejected input and decoding failures using an injected Promise source."
+      ],
+      "flow": {
+        "title": "Build a concrete mental model",
+        "steps": [
+          {
+            "label": "List allowed wire versions",
+            "detail": "State the units, range and required properties separately."
+          },
+          {
+            "label": "Normalize valid values",
+            "detail": "Return a stable internal record or a labeled decode result."
+          },
+          {
+            "label": "Separate the asynchronous boundary",
+            "detail": "Handle an unknown rejection where the source is awaited."
+          },
+          {
+            "label": "Test the outcomes",
+            "detail": "Use deterministic source functions and mixed payload fixtures."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Document the versions before writing the decoder",
+          "text": "A data transfer object or DTO describes the data crossing a boundary. Version 1 in this lab sends an id and whole seconds. Version 2 sends an id and whole milliseconds. Both versions represent between 0 and 60 seconds inclusive. Internally every accepted reading has an id and milliseconds, independent of the DTO used. Begin with unknown, reject primitives, null and arrays, and prefer an own-property check for fields the DTO must supply. Check units and value range before multiplication, so a valid whole-second value arrives within the internal bound. Keep transport versions separate from internal model versions. The UI can consume one stable internal contract while the service measures how many clients still send the old format."
+        },
+        {
+          "title": "Decode both versions into one model",
+          "text": "Check with tsc --strict --noEmit --target ES2022 decode_versions.ts and run it in Node 24. The two type aliases at the start document the producer contract; every received value still enters decode as unknown. own() checks that required values came from the record. The range check uses Number.isInteger and accepts zero. Missing or unknown versions receive an explicit version outcome. The reader used for internal output never sees the version or units of the transport.",
+          "code": "type ReadingV1 = { version: 1; id: string; seconds: number };\ntype ReadingV2 = { version: 2; id: string; milliseconds: number };\ntype Reading = { id: string; milliseconds: number };\ntype Decode =\n  | { ok: true; reading: Reading }\n  | { ok: false; reason: \"object\" | \"id\" | \"version\" | \"range\" };\n\nfunction isRecord(value: unknown): value is Record<string, unknown> {\n  return typeof value === \"object\" && value !== null && !Array.isArray(value);\n}\n\nfunction own(record: Record<string, unknown>, key: string): unknown {\n  return Object.hasOwn(record, key) ? record[key] : undefined;\n}\n\nfunction inRange(value: unknown, maximum: number): value is number {\n  return typeof value === \"number\" && Number.isInteger(value)\n    && value >= 0 && value <= maximum;\n}\n\nfunction decode(value: unknown): Decode {\n  if (!isRecord(value)) return { ok: false, reason: \"object\" };\n  const id = own(value, \"id\");\n  if (typeof id !== \"string\" || id.trim() === \"\") return { ok: false, reason: \"id\" };\n  const version = own(value, \"version\");\n  if (version !== 1 && version !== 2) return { ok: false, reason: \"version\" };\n  const amount = own(value, version === 1 ? \"seconds\" : \"milliseconds\");\n  if (!inRange(amount, version === 1 ? 60 : 60000)) {\n    return { ok: false, reason: \"range\" };\n  }\n  return { ok: true, reading: { id, milliseconds: version === 1 ? amount * 1000 : amount } };\n}\n\nconst oldRow = { version: 1, id: \"edge\", seconds: 2 } satisfies ReadingV1;\nconst newRow = { version: 2, id: \"core\", milliseconds: 0 } satisfies ReadingV2;\nfor (const row of [oldRow, newRow, { ...newRow, version: 3 }, { ...oldRow, seconds: -1 }, null]) {\n  const result = decode(row);\n  console.log(result.ok ? result.reading.id + \" \" + result.reading.milliseconds : result.reason);\n}",
+          "example": {
+            "runtime": "typescript",
+            "filename": "decode_versions.ts",
+            "expected": "edge 2000\ncore 0\nversion\nrange\nobject"
+          }
+        },
+        {
+          "title": "Test success and failure of an asynchronous source",
+          "text": "Check with tsc --strict --noEmit --target ES2022 promise_boundary.ts and run node promise_boundary.ts. Inject a Promise-producing source into load. Its rejection is caught only around the await and classified as transport; a source can reject with an Error or with another value. JSON.parse can throw independently, so its errors have a separate code. The result of a successful parse enters the fixture's simple count decoder as unknown. The versioned decoder above can replace the count decoder in a reading service. The printed tests exercise the injected contract locally, with no server or network dependency.",
+          "code": "type Result =\n  | { ok: true; count: number }\n  | { ok: false; category: \"transport\" | \"syntax\" | \"shape\"; message: string };\ntype ReadText = () => Promise<string>;\n\nfunction isCount(value: unknown): value is { count: number } {\n  return typeof value === \"object\" && value !== null && !Array.isArray(value)\n    && \"count\" in value && Object.hasOwn(value, \"count\")\n    && typeof value.count === \"number\" && Number.isSafeInteger(value.count)\n    && value.count >= 0;\n}\n\nasync function load(read: ReadText): Promise<Result> {\n  let text: string;\n  try {\n    text = await read();\n  } catch (failure: unknown) {\n    return {\n      ok: false,\n      category: \"transport\",\n      message: failure instanceof Error ? failure.message : \"source failed\",\n    };\n  }\n\n  let raw: unknown;\n  try {\n    raw = JSON.parse(text);\n  } catch {\n    return { ok: false, category: \"syntax\", message: \"expected JSON\" };\n  }\n\n  return isCount(raw)\n    ? { ok: true, count: raw.count }\n    : { ok: false, category: \"shape\", message: \"expected a whole count\" };\n}\n\nasync function main(): Promise<void> {\n  const tests: ReadText[] = [\n    async () => '{\"count\":0}',\n    async () => { throw new Error(\"offline\"); },\n    async () => { throw \"timeout\"; },\n    async () => \"{broken\",\n    async () => '{\"count\":\"0\"}',\n  ];\n  for (const read of tests) {\n    const result = await load(read);\n    console.log(result.ok ? \"count \" + result.count : result.category + \" \" + result.message);\n  }\n}\n\nvoid main();",
+          "example": {
+            "runtime": "typescript",
+            "filename": "promise_boundary.ts",
+            "expected": "count 0\ntransport offline\ntransport source failed\nsyntax expected JSON\nshape expected a whole count"
+          }
+        },
+        {
+          "title": "Put retries and display logic above the result",
+          "text": "Keep the caller's decisions independent of the wire shape. Data validation failures can show which field category is broken and can be counted by version. A transport problem can be transient, so a caller might permit a retry with a separate policy. The service reports the problem without masking unrelated programmer errors; the narrow try blocks cover individual external operations. Unit tests give the injected source real values for success, transport error, invalid JSON and incompatible shape. An integration test can later replace that source with the project's actual transport and exercise its behavior, including unexpected status codes and timeouts."
+        }
+      ],
+      "exercise": "Extend the sample with a version 3 that sends centiseconds as whole numbers from 0 through 6000. Convert to milliseconds and keep the same internal Reading type. Verify 250 gives 2500, 0 gives 0, 6000 gives 60000 and 6001 returns range. Change the asynchronous fixture or a copy so the shape test calls the versioned decoder; keep syntax and transport error handling separate.",
+      "references": [
+        {
+          "title": "TypeScript 5.9 release notes",
+          "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-9.html",
+          "organization": "TypeScript",
+          "authority": "Records the compiler edition used in these fixtures.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Node.js 24 TypeScript execution",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/typescript.html",
+          "organization": "Node.js",
+          "authority": "Defines the runtime type-stripping support and its limits.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Handbook — Narrowing",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+          "organization": "TypeScript",
+          "authority": "Covers unknown input, in checks, type predicates and discriminated unions.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "TSConfig — useUnknownInCatchVariables",
+          "url": "https://www.typescriptlang.org/tsconfig/useUnknownInCatchVariables.html",
+          "organization": "TypeScript",
+          "authority": "Shows why a catch variable needs narrowing before using Error methods.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication with worked examples, four challenge tiers and a walkthrough.",
+      "questions": [
+        {
+          "id": "ts-versioned-decoder-and-promises-q1",
+          "difficulty": "beginner",
+          "prompt": "What internal measurement does a version 1 value of 2 produce?",
+          "options": [
+            "2 milliseconds",
+            "2000 milliseconds",
+            "20 milliseconds",
+            "An unknown version"
+          ],
+          "answer": 1,
+          "explanation": "Version 1 uses seconds; multiplication by 1000 yields the internal unit."
+        },
+        {
+          "id": "ts-versioned-decoder-and-promises-q2",
+          "difficulty": "beginner",
+          "prompt": "Why can the loader print count 0?",
+          "options": [
+            "A falsy count is converted to undefined",
+            "The syntax parser inserts zero on bad input",
+            "The count predicate accepts a safe integer of zero",
+            "The failure branch always prints zero"
+          ],
+          "answer": 2,
+          "explanation": "The lower bound is inclusive, and the result's ok flag separates success from failure."
+        },
+        {
+          "id": "ts-versioned-decoder-and-promises-q3",
+          "difficulty": "advanced",
+          "prompt": "Which outcome follows a resolved Promise containing invalid JSON?",
+          "options": [
+            "transport",
+            "shape",
+            "version",
+            "syntax"
+          ],
+          "answer": 3,
+          "explanation": "The source resolved successfully, but the JSON parser rejected its text."
+        },
+        {
+          "id": "ts-versioned-decoder-and-promises-q4",
+          "difficulty": "advanced",
+          "prompt": "Why declare the result of JSON.parse as unknown?",
+          "options": [
+            "It makes a successful parse guarantee the schema",
+            "It requires evidence before treating data as a model",
+            "It makes JSON.parse asynchronous",
+            "It forces a transport retry"
+          ],
+          "answer": 1,
+          "explanation": "Runtime data needs a shape check after the syntax check."
+        },
+        {
+          "id": "ts-versioned-decoder-and-promises-q5",
+          "difficulty": "interview",
+          "prompt": "What is protected by Object.hasOwn in the version decoder?",
+          "options": [
+            "Only the service's private variables",
+            "Own DTO fields that must be supplied by the input record",
+            "The order of Object.keys output",
+            "The order of version branches"
+          ],
+          "answer": 1,
+          "explanation": "The field lookup ignores inherited values."
+        },
+        {
+          "id": "ts-versioned-decoder-and-promises-q6",
+          "difficulty": "interview",
+          "prompt": "Which error policy suits a rejected Promise carrying a plain string?",
+          "options": [
+            "Read .message before checking",
+            "Call JSON.parse on the thrown string",
+            "Classify it as transport and use a safe fallback message",
+            "Return a successful count of zero"
+          ],
+          "answer": 2,
+          "explanation": "A rejection can carry any value, so the source category and the display message are separate decisions."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Predict boundary outputs",
+          "prompt": "Pass version 2 measurements of 60000, 60001 and '60000'. What happens?",
+          "solution": "60000 is accepted. 60001 exceeds the bound; the string fails the number check. Both invalid amounts return range."
+        },
+        {
+          "level": "intermediate",
+          "title": "Distinguish two similar failures",
+          "prompt": "Your logs contain load results for an invalid JSON token and for valid JSON with a negative count. Which categories should you see?",
+          "solution": "Invalid JSON yields syntax; the negative count parses successfully but fails the predicate, so it yields shape."
+        },
+        {
+          "level": "advanced",
+          "title": "Add a decoding test",
+          "prompt": "Design a test for inherited DTO data and numeric zero.",
+          "solution": "Pass a record that inherits version 2 while owning id and milliseconds. Expect version because the required version is inherited. Pass a literal owning all three fields with milliseconds: 0 and expect success with zero."
+        },
+        {
+          "level": "interview",
+          "title": "Plan compatibility and retries",
+          "prompt": "How can a service roll out a third DTO version while keeping the consumer stable?",
+          "solution": "Accept versions explicitly, normalize to the same unit and measure outcomes by version. Retest oldest and newest accepted payloads and unknown versions. Keep retry policy for transport failures separate from decode failures."
+        }
+      ]
     },
     {
       "id": "ts-compiler-contracts",
@@ -1007,7 +2987,260 @@
       "timing": {
         "study": 10,
         "practice": 14
-      }
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Find the protected literal set",
+          "prompt": "Which priority values are accepted, and what is the fixture's first line?",
+          "solution": "Priority accepts urgent and normal. normalize(ticket) prints r1:urgent."
+        },
+        {
+          "level": "intermediate",
+          "title": "Verify a negative compile case",
+          "prompt": "Change the bad value under @ts-expect-error to normal. What should the compiler report?",
+          "solution": "The assignment now succeeds, so TypeScript reports an unused @ts-expect-error directive. Restore untracked to preserve the regression check."
+        },
+        {
+          "level": "advanced",
+          "title": "Check external data separately",
+          "prompt": "A CI type check passes, but an external JSON file contains priority 'later'. How would you catch it?",
+          "solution": "Parse into unknown and check for exact accepted strings at runtime. Add a rejected file fixture and keep the negative TypeScript case for the source contract."
+        },
+        {
+          "level": "interview",
+          "title": "Keep two guarantees visible",
+          "prompt": "How should a release job verify both the normalized output and the strict Priority definition?",
+          "solution": "Run the pinned compiler with strict mode to exercise the expected error, then execute the compiled example and compare r1:urgent. Preserve both checks as independent gates."
+        }
+      ]
+    },
+    {
+      "id": "ts-js-migration-and-tsconfig",
+      "title": "Migrate a JavaScript module with a strict compiler project",
+      "summary": "Add checks to a JavaScript module, tighten two compiler options and verify source maps and incremental metadata.",
+      "skill": "TypeScript compiler verification",
+      "revision": 1,
+      "level": "intermediate",
+      "prerequisites": [
+        "ts-compiler-contracts",
+        "ts-structural-models-and-inference"
+      ],
+      "minutes": 30,
+      "timing": {
+        "study": 12,
+        "practice": 18
+      },
+      "objectives": [
+        "Explain how allowJs, checkJs, target and lib affect a library migration.",
+        "Guard property access and choose a meaningful optional-field contract.",
+        "Check emitted JavaScript, source maps and reproducible compiler diagnostics in CI."
+      ],
+      "flow": {
+        "title": "Build a concrete mental model",
+        "steps": [
+          {
+            "label": "Select an entry",
+            "detail": "Check one JavaScript file before renaming shared code."
+          },
+          {
+            "label": "Separate host and syntax",
+            "detail": "Describe matching library APIs and a runtime baseline."
+          },
+          {
+            "label": "Tighten input modeling",
+            "detail": "Test absent settings and optionally present fields."
+          },
+          {
+            "label": "Verify build artifacts",
+            "detail": "Run the same compiler configuration in a clean directory."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Inventory syntax, libraries and runtime independently",
+          "text": "Start a legacy JavaScript migration by enabling allowJs to include .js sources, adding JSDoc where caller contracts are unclear, and enabling checkJs to report errors in JavaScript. A single-file // @ts-check also opts in. strict enables a related family of checks, including strictNullChecks and noImplicitAny. Two useful additional checks, exactOptionalPropertyTypes and noUncheckedIndexedAccess, are separate flags in 5.9.3. target controls JavaScript syntax lowering and affects default library declarations; lib can explicitly describe APIs available to the checker. Choosing ES2022 declarations makes Object.hasOwn visible to TypeScript. It takes a runtime with that API, or a suitable implementation, to run calls to it. This lab pairs ES2022 with Node 24 and explicitly includes the DOM library for console's ambient declaration; it uses no DOM API. In a Node app, installed Node declarations describe Node-specific APIs."
+        },
+        {
+          "title": "Guard configured values at the host boundary",
+          "text": "Check with tsc --strict --noEmit --target ES2022 configured_region.ts and run node configured_region.ts on Node 24. A missing key can occur in a sparse environment even if other keys contain strings. This source stays correct with or without noUncheckedIndexedAccess because its own index signature includes undefined and the function handles it. We pass synthetic environments so these runs are reproducible. Keep configuration access near startup and pass the normalized type to the rest of your code.",
+          "code": "type Environment = Readonly<Record<string, string | undefined>>;\ntype Region = \"local\" | \"west\";\n\ntype RegionConfig =\n  | { ok: true; region: Region }\n  | { ok: false; reason: string };\n\nfunction configure(env: Environment): RegionConfig {\n  const input = env.REGION;\n  if (input === undefined) return { ok: true, region: \"local\" };\n  if (input === \"local\" || input === \"west\") return { ok: true, region: input };\n  return { ok: false, reason: \"invalid region\" };\n}\n\nfor (const env of [{}, { REGION: \"west\" }, { REGION: \"\" }]) {\n  const cfg = configure(env);\n  console.log(cfg.ok ? cfg.region : cfg.reason);\n}",
+          "example": {
+            "runtime": "typescript",
+            "filename": "configured_region.ts",
+            "expected": "local\nwest\ninvalid region"
+          }
+        },
+        {
+          "title": "Source for the migration · legacy_summary.js",
+          "text": "Save this JavaScript file beside tsconfig.json. JSDoc supplies the caller model and the final checked call verifies rejection of a wrong argument.",
+          "filename": "legacy_summary.js",
+          "code": "// @ts-check\n/** @param {{ label: string, count: number, region?: string }} sample */\nfunction summary(sample) {\n  const place = sample.region ?? \"local\";\n  return [sample.label, sample.count, place].join(\" \");\n}\n\nconsole.log(summary({ label: \"edge\", count: 3 }));\nconsole.log(summary({ label: \"core\", count: 0, region: \"west\" }));\n\nif (false) {\n  // @ts-expect-error a reading supplies a numeric count\n  summary({ label: \"edge\", count: \"3\" });\n}"
+        },
+        {
+          "title": "Strict project configuration · tsconfig.json",
+          "text": "Put both source files beside this project configuration. A build should create a distinct output directory and reusable local metadata.",
+          "filename": "tsconfig.json",
+          "code": "{\n  \"compilerOptions\": {\n    \"allowJs\": true,\n    \"checkJs\": true,\n    \"strict\": true,\n    \"exactOptionalPropertyTypes\": true,\n    \"noUncheckedIndexedAccess\": true,\n    \"target\": \"ES2022\",\n    \"lib\": [\"ES2022\", \"DOM\"],\n    \"module\": \"CommonJS\",\n    \"sourceMap\": true,\n    \"incremental\": true,\n    \"tsBuildInfoFile\": \"./build/project.tsbuildinfo\",\n    \"outDir\": \"./build\",\n    \"noEmitOnError\": true\n  },\n  \"include\": [\"legacy_summary.js\", \"configured_region.ts\"]\n}"
+        },
+        {
+          "title": "Compare static option behavior with runtime artifacts",
+          "text": "Run tsc -p tsconfig.json, then node build/legacy_summary.js. Expect edge 3 local and core 0 west on separate lines. Inspect build/legacy_summary.js.map for sources and the mapping file reference at the end of build/legacy_summary.js. Node can use source maps for stack traces via --enable-source-maps. Rerun the project with tsc -p tsconfig.json --extendedDiagnostics. The .tsbuildinfo file lets later builds reuse work, so compare cold and warm checks separately and keep the same compiler version. Compare whether lines, types, instantiations and checking time grow after a type change; timing fluctuates between runs. Teach CI to build from a clean directory and verify a small runtime test. noEmitOnError prevents writes during a failed build; a reusable output folder might still contain artifacts from a previous build. In exactOptionalPropertyTypes mode, region?: string permits omission and string values; an explicit undefined requires a declared union with undefined. noUncheckedIndexedAccess adds undefined to unchecked accesses through an index signature even when it says values are strings."
+        }
+      ],
+      "exercise": "In the migration folder, call summary with region explicitly set to undefined and verify that the current compiler configuration reports the mismatch. Omit region and rerun to restore the expected runtime output. Add a local function that reads a dynamic key from Record<string, string> and returns its length; check why the proposed code fails with noUncheckedIndexedAccess, then guard undefined with a documented fallback.",
+      "references": [
+        {
+          "title": "TypeScript 5.9 release notes",
+          "url": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-9.html",
+          "organization": "TypeScript",
+          "authority": "Records the compiler edition used in these fixtures.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "TSConfig Reference",
+          "url": "https://www.typescriptlang.org/tsconfig/",
+          "organization": "TypeScript",
+          "authority": "Defines strict, target, lib, noEmitOnError, sourceMap and incremental.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "TSConfig — checkJs",
+          "url": "https://www.typescriptlang.org/tsconfig/checkJs.html",
+          "organization": "TypeScript",
+          "authority": "Lists the JavaScript checking behavior within an allowJs project.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "TSConfig — exactOptionalPropertyTypes",
+          "url": "https://www.typescriptlang.org/tsconfig/exactOptionalPropertyTypes.html",
+          "organization": "TypeScript",
+          "authority": "Clarifies omission compared with an explicit undefined value.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "TSConfig — noUncheckedIndexedAccess",
+          "url": "https://www.typescriptlang.org/tsconfig/noUncheckedIndexedAccess.html",
+          "organization": "TypeScript",
+          "authority": "Defines how unchecked index reads gain undefined.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Handbook — tsc CLI Options",
+          "url": "https://www.typescriptlang.org/docs/handbook/compiler-options.html",
+          "organization": "TypeScript",
+          "authority": "Documents project invocation and compiler diagnostics.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication with worked examples, four challenge tiers and a walkthrough.",
+      "questions": [
+        {
+          "id": "ts-js-migration-and-tsconfig-q1",
+          "difficulty": "beginner",
+          "prompt": "Which option admits JavaScript files into this tsconfig?",
+          "options": [
+            "sourceMap",
+            "allowJs",
+            "lib",
+            "exactOptionalPropertyTypes"
+          ],
+          "answer": 1,
+          "explanation": "allowJs includes JavaScript sources in the TypeScript project."
+        },
+        {
+          "id": "ts-js-migration-and-tsconfig-q2",
+          "difficulty": "beginner",
+          "prompt": "With exactOptionalPropertyTypes, what may satisfy region?: string?",
+          "options": [
+            "An omitted region key",
+            "A required undefined value",
+            "Every numeric field",
+            "A present null value"
+          ],
+          "answer": 0,
+          "explanation": "Omission is legal and a present region value must be a string."
+        },
+        {
+          "id": "ts-js-migration-and-tsconfig-q3",
+          "difficulty": "advanced",
+          "prompt": "What does sourceMap output help a debugger recover?",
+          "options": [
+            "Library versions installed in Node",
+            "Previous build secrets",
+            "Original source positions",
+            "Values of unread properties"
+          ],
+          "answer": 2,
+          "explanation": "The map links emitted JavaScript positions to source positions."
+        },
+        {
+          "id": "ts-js-migration-and-tsconfig-q4",
+          "difficulty": "advanced",
+          "prompt": "Why can a key still be absent when index values are declared string?",
+          "options": [
+            "The runtime object may lack the dynamic key",
+            "target converts strings into null",
+            "tsconfig excludes all source objects",
+            "A map file changes the object"
+          ],
+          "answer": 0,
+          "explanation": "Index signatures describe value types. noUncheckedIndexedAccess exposes absence for unchecked reads."
+        },
+        {
+          "id": "ts-js-migration-and-tsconfig-q5",
+          "difficulty": "interview",
+          "prompt": "How should a CI run interpret build files after a failed pass?",
+          "options": [
+            "It can ship any old output automatically",
+            "Use a clean output location so artifacts come from a successful build",
+            "sourceMap makes old JS impossible",
+            "A failure writes a new .js for each rejected file"
+          ],
+          "answer": 1,
+          "explanation": "noEmitOnError leaves existing artifacts untouched, so cleaning or isolating output prevents stale use."
+        },
+        {
+          "id": "ts-js-migration-and-tsconfig-q6",
+          "difficulty": "interview",
+          "prompt": "Which metric helps detect growth in type expansion?",
+          "options": [
+            "A random single wall-clock read",
+            "The order of console logs",
+            "Installed Git history",
+            "Compiler instantiation count and controlled check timing"
+          ],
+          "answer": 3,
+          "explanation": "Use comparable project inputs, the same toolchain and comparable cold or warm runs."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Predict config defaults",
+          "prompt": "What prints for an empty object and for a present empty REGION?",
+          "solution": "The absent key prints local; an empty present string fails the region check and prints invalid region."
+        },
+        {
+          "level": "intermediate",
+          "title": "Fix a JavaScript caller",
+          "prompt": "A JavaScript caller passes count: '3'. How do you check and fix the caller?",
+          "solution": "Use allowJs and checkJs, keep the numeric JSDoc parameter and parse or validate the external value before providing a number. A literal count: 3 satisfies the sample contract."
+        },
+        {
+          "level": "advanced",
+          "title": "Model an absent value",
+          "prompt": "What change is appropriate if the presence of an undefined region itself is a supported API contract?",
+          "solution": "Specify region?: string | undefined and test explicit presence with Object.hasOwn when the distinction matters. Otherwise keep region?: string and have callers omit it."
+        },
+        {
+          "level": "interview",
+          "title": "Design a CI gate",
+          "prompt": "Propose checks for the migration with incremental local builds and reliable release output.",
+          "solution": "Pin the toolchain, start CI with clean output, run tsc -p against the named config, run both compiled entry points and compare output. Track map presence and an agreed cold diagnostics baseline. Reuse .tsbuildinfo for local iteration."
+        }
+      ]
     },
     {
       "id": "ts-validated-events",
@@ -1191,379 +3424,33 @@
       "timing": {
         "study": 11,
         "practice": 16
-      }
-    },
-    {
-      "id": "ts-narrowing-control-flow",
-      "revision": 1,
-      "title": "Follow TypeScript narrowing across control flow",
-      "summary": "Use runtime guards to refine unknown input, trace discriminated unions, and separate compile-time checking from validation.",
-      "minutes": 21,
-      "skill": "TypeScript type narrowing",
-      "level": "intermediate",
-      "prerequisites": [
-        "ts-narrowing-state"
-      ],
-      "objectives": [
-        "Trace how a discriminant narrows a union in each branch.",
-        "Validate unknown data before using a property.",
-        "Explain why erased types cannot validate an API payload at runtime."
-      ],
-      "body": [
-        {
-          "title": "A union describes multiple possibilities",
-          "text": "A variable of type Reading may contain an ok result with a numeric value or an error result with a message. The literal kind property is the discriminant. Before checking kind, code must account for both alternatives. TypeScript narrows the apparent type on each branch using the condition and reachability."
-        },
-        {
-          "title": "Run a discriminated union",
-          "text": "Save as reading.ts. Run tsc --strict --noEmit --target ES2022 --target ES2022 reading.ts, then run node reading.ts on Node 24 or compile before executing. Line 1 declares two variants. Lines 2–4 branch on kind and access only the property present in that branch. The calls print the successful value and the error message. Try using reading.message in the ok branch and verify the compiler diagnostic.",
-          "code": "type Reading = { kind: 'ok'; value: number } | { kind: 'error'; message: string };\nfunction describe(reading: Reading): string {\n  if (reading.kind === 'ok') return `value=${reading.value}`;\n  return `error=${reading.message}`;\n}\nconsole.log(describe({ kind: 'ok', value: 4 }));\nconsole.log(describe({ kind: 'error', message: 'missing' }));",
-          "example": {
-            "runtime": "typescript",
-            "filename": "reading.ts",
-            "expected": "value=4\nerror=missing"
-          }
-        },
-        {
-          "title": "Follow the boundary from unknown",
-          "text": "unknown can hold any incoming value, but code cannot safely access arbitrary properties until checks refine it. typeof value === object still includes null, so check null separately. The in operator establishes the property exists on the checked object, including inherited properties. Then inspect the value’s actual runtime type before applying Number.isInteger."
-        },
-        {
-          "title": "Validate a runtime object before use",
-          "text": "Save as decode.ts, run the strict compiler and execute it. The first guard rejects primitives, null and absent count. The second guard rejects nonnumeric, fractional and negative values. Successful input yields 3. The string 3 yields null. Type annotations vanish when TypeScript is compiled, so the if statements supply the checks at runtime.",
-          "code": "function decode(value: unknown): number | null {\n  if (typeof value !== 'object' || value === null || !('count' in value)) return null;\n  const count = value.count;\n  if (typeof count !== 'number' || !Number.isInteger(count) || count < 0) return null;\n  return count;\n}\nconsole.log(decode({ count: 3 }));\nconsole.log(decode({ count: '3' }));",
-          "example": {
-            "runtime": "typescript",
-            "filename": "decode.ts",
-            "expected": "3\nnull"
-          }
-        },
-        {
-          "title": "Assignments and branches change what is known",
-          "text": "Narrowing applies at a specific program point. A reassignment can change the next inferred possibility. An early return excludes invalid branches in later code. A function returning number | null forces callers to handle the null case instead of pretending every payload succeeds. A custom type predicate can encapsulate a guard, but an incorrect predicate can mislead the compiler."
-        },
-        {
-          "title": "Use exhaustive checking carefully",
-          "text": "A switch on a discriminant can cover every known variant. Assign the remaining value to never in the default branch so adding a new variant produces a compile error until it is handled. This is a compile-time completeness check for the declared union, not proof that arbitrary JSON obeys that declaration. Parse and validate inputs first."
-        },
-        {
-          "title": "Debug and test the boundary",
-          "text": "Use strict mode and test valid, missing, null, negative and wrong-type inputs. Test unexpected keys according to your interface policy. Avoid value as Reading as a substitute for validation: a type assertion changes what the compiler assumes, not the supplied data. For security-sensitive uses check own properties and define size limits at the boundary."
-        },
-        {
-          "title": "Explain narrowing after a return and after assignment",
-          "text": "The decoder’s early return removes an invalid possibility from later reachable code. When the remaining branch can only see an object with a count field, another check narrows count itself to number. A later assignment can introduce a value with a different type, so do not assume an earlier test describes values after reassignment. If callbacks need a stable narrowed value, store the checked value in a local binding and pass that value explicitly. Guard inherited records separately when the contract requires own properties."
-        }
-      ],
-      "exercise": "1. Run reading.ts and decode.ts. Add unknown inputs null and { count: 0 }; forecast the output based on the existing checks before editing any guard.\n\n2. Add a check for finite integer counts after numeric narrowing and run inputs with Infinity, 1.5, and 4. Explain which rejection each extra test exercises.\n\nOptional extension after the timed practice\n\nExtend decode to require an own count property, reject non-finite values, and return a tagged error reason. Write tests for null, an inherited count, a fraction, a valid integer, and a string. Explain which checks run after compilation.",
-      "references": [
-        {
-          "title": "TypeScript Handbook · Narrowing",
-          "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
-          "organization": "TypeScript project",
-          "accessed": "2026-12-26",
-          "authority": "Primary platform documentation or specification for the concept taught."
-        },
-        {
-          "title": "TypeScript Handbook · Everyday types",
-          "url": "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html",
-          "organization": "TypeScript project",
-          "accessed": "2026-12-26",
-          "authority": "Primary platform documentation or specification for the concept taught."
-        }
-      ],
-      "questions": [
-        {
-          "id": "check-1",
-          "difficulty": "beginner",
-          "prompt": "What does the kind property do?",
-          "options": [
-            "Distinguishes union variants",
-            "Stores a compiled class",
-            "Automatically checks network data",
-            "Creates a database field"
-          ],
-          "answer": 0,
-          "explanation": "Literal kind values let control flow narrow the declared union."
-        },
-        {
-          "id": "check-2",
-          "difficulty": "beginner",
-          "prompt": "What is unknown used for?",
-          "options": [
-            "A value that needs refinement before operations",
-            "A guarantee of object shape",
-            "A runtime decoder",
-            "An always-empty value"
-          ],
-          "answer": 0,
-          "explanation": "unknown represents a value whose type is not yet established."
-        },
-        {
-          "id": "check-3",
-          "difficulty": "advanced",
-          "prompt": "Why test value !== null after typeof value === object?",
-          "options": [
-            "JavaScript classifies null as object for typeof",
-            "Every object is null",
-            "null is a numeric value",
-            "TypeScript rewrites null into an object"
-          ],
-          "answer": 0,
-          "explanation": "The explicit check removes null before accessing properties."
-        },
-        {
-          "id": "check-4",
-          "difficulty": "advanced",
-          "prompt": "What happens to a type assertion at runtime?",
-          "options": [
-            "It is erased and does not check data",
-            "It adds a validator",
-            "It converts strings into numbers",
-            "It opens an HTTP connection"
-          ],
-          "answer": 0,
-          "explanation": "Assertions influence the compiler and do not perform a runtime test."
-        },
-        {
-          "id": "check-5",
-          "difficulty": "interview",
-          "prompt": "Why is never useful after handling all union cases?",
-          "options": [
-            "A new unhandled variant causes a compile error",
-            "It validates a JSON payload",
-            "It catches an OS signal",
-            "It permits every property access"
-          ],
-          "answer": 0,
-          "explanation": "An exhaustive branch is only valid when no declared alternatives remain."
-        },
-        {
-          "id": "check-6",
-          "difficulty": "interview",
-          "prompt": "How should an API client handle a response typed unknown?",
-          "options": [
-            "Run guards and return a typed success or failure",
-            "Cast and trust all remote fields",
-            "Suppress all compiler errors",
-            "Call methods before checking input"
-          ],
-          "answer": 0,
-          "explanation": "Runtime checks establish a safe boundary for untrusted data."
-        }
-      ],
-      "flow": {
-        "title": "Follow the working model",
-        "steps": [
-          {
-            "label": "Receive",
-            "detail": "Treat input as unknown at a boundary."
-          },
-          {
-            "label": "Guard",
-            "detail": "Check object, null, property and primitive types."
-          },
-          {
-            "label": "Narrow",
-            "detail": "The compiler tracks the possible alternatives on each branch."
-          },
-          {
-            "label": "Use",
-            "detail": "Only the accepted branch returns a number; others return null."
-          }
-        ]
       },
-      "revisionNotes": "First publication. The visual model identifies the specified runtime and simplifies implementation details for learning.",
-      "timing": {
-        "study": 9,
-        "practice": 12
-      }
-    },
-    {
-      "id": "ts-mapped-conditional-types",
-      "revision": 1,
-      "title": "Build mapped and conditional TypeScript types",
-      "summary": "Transform an object shape and unwrap a promise type while tracing type-level behavior and runtime code.",
-      "minutes": 22,
-      "skill": "TypeScript type composition",
-      "level": "intermediate",
-      "prerequisites": [
-        "ts-generic-key-projections"
-      ],
-      "body": [
+      "challenges": [
         {
-          "title": "Transform a known set of keys",
-          "text": "A mapped type iterates over a key union at compile time. keyof T obtains known keys of T and T[K] retains the value type at each key. Optional and readonly modifiers change the static view. They do not alter runtime object properties or freeze an object."
+          "level": "beginner",
+          "title": "Predict a boolean event",
+          "prompt": "What prints for a valid link event with node 'edge-1' and up true?",
+          "solution": "It prints edge-1 up. The decoder checks that up is a boolean and render chooses up in the link branch."
         },
         {
-          "title": "Build a readonly partial patch",
-          "text": "Save as patch.ts, run tsc --strict --noEmit --target ES2022 --target ES2022 patch.ts and then node patch.ts on Node 24. Patch maps every key K of T to an optional readonly property with the original value type T[K]. Device has a string name and numeric ports. update supplies only ports. The first output is 4; the missing name triggers the nullish fallback. Try update.ports = 5 and observe a compile error.",
-          "code": "type Patch<T> = { readonly [K in keyof T]?: T[K] };\ntype Device = { name: string; ports: number };\nconst update: Patch<Device> = { ports: 4 };\nconsole.log(update.ports);\nconsole.log(update.name ?? 'unchanged');",
-          "example": {
-            "runtime": "typescript",
-            "filename": "patch.ts",
-            "expected": "4\nunchanged"
-          }
+          "level": "intermediate",
+          "title": "Test rejected numeric input",
+          "prompt": "Which outcomes should you get for milliseconds 0, '0' and 60001 with a valid node?",
+          "solution": "Zero prints edge-1 0 ms. The string and above-bound number each produce error: invalid event."
         },
         {
-          "title": "Select a type using a condition",
-          "text": "A conditional type takes the form T extends U ? X : Y. This is a type-level assignability check, not a JavaScript if statement. In a generic conditional, a naked type parameter checked against a type can distribute over a union. This can be useful, but it can surprise readers when they expect the union to be evaluated as a whole."
+          "level": "advanced",
+          "title": "Add a new status",
+          "prompt": "How do you support a third tagged event without allowing unchecked content into render?",
+          "solution": "Extend DeviceEvent, validate its fields in decode, and add a new switch arm in render. Include valid and invalid fixtures and let the existing never check detect a forgotten branch."
         },
         {
-          "title": "Infer a promise result type",
-          "text": "Save as unwrap.ts, compile in strict mode and run it. The conditional checks whether T fits Promise<infer V>. infer V captures the promise’s value type for the true branch, while the false branch leaves T alone. The function argument is therefore number when instantiated with Promise<number>. The runtime report function accepts a number and formats it; no type comparison runs at runtime.",
-          "code": "type UnwrapPromise<T> = T extends Promise<infer V> ? V : T;\nfunction report(value: UnwrapPromise<Promise<number>>): string {\n  return `count=${value}`;\n}\nconsole.log(report(3));",
-          "example": {
-            "runtime": "typescript",
-            "filename": "unwrap.ts",
-            "expected": "count=3"
-          }
-        },
-        {
-          "title": "Reason about distribution",
-          "text": "For UnwrapPromise<Promise<number> | string>, the conditional is applied to each union member and produces number | string. Wrapping both sides in tuples, as in [T] extends [Promise<infer V>], prevents that particular distributive behavior. Check inferred types with compiler diagnostics rather than printing a supposed runtime type."
-        },
-        {
-          "title": "Build contracts at boundaries",
-          "text": "Mapped and conditional types help express a typed internal API, but external JSON is still unknown. Decode its shape with runtime checks before assigning it to the mapped view. Readonly provides a constraint through that typed reference and does not perform a deep freeze. Document whether a patch permits a missing field and whether null represents clearing a field."
-        },
-        {
-          "title": "Debug excessive type machinery",
-          "text": "Start with a small test type and inspect the compiler’s inferred result. Check union distribution, optional modifiers and generic constraints one at a time. Avoid deeply recursive mapped conditional types when a simpler domain type expresses the actual contract, since maintainability and compiler performance matter too."
-        },
-        {
-          "title": "Compare distributive and whole-union checks",
-          "text": "A conditional with a naked type parameter on the left of extends distributes when given a union. Follow both branches by substituting one member at a time, then union the outputs. Wrapping both sides in a one-element tuple instead asks a single question about the whole union. For mapped types, select keys from the source object and decide which property modifiers change. The transformation is a source-level rule. Creating a readonly patch type does not freeze a JavaScript object."
+          "level": "interview",
+          "title": "Defend an API boundary",
+          "prompt": "A second handler only needs latency events. How should it consume inputs from the existing inspector?",
+          "solution": "Share decode, branch on result.ok, then narrow on result.value.kind === 'latency'. Give the non-latency path an explicit ignored or alternate outcome. Keep transport details separate."
         }
-      ],
-      "exercise": "1. Run patch.ts and unwrap.ts. Add UnwrapPromise<Promise<number> | string> to a compile-only assertion and verify that both a string and a number are accepted.\n\n2. Introduce a second alias whose condition uses [T] extends [Promise<infer U>]. Verify that the mixed union now takes the false branch as a whole. Write down the resulting type before checking it.\n\nOptional extension after the timed practice\n\nDefine Patch<T>, then use it for a service with name and timeout. Confirm a string timeout is rejected by tsc. Write UnwrapPromise<Promise<number> | string> and a function accepting its resulting type. Verify both a number and a string compile, then implement runtime input validation separately.",
-      "references": [
-        {
-          "title": "TypeScript Handbook · Mapped types",
-          "url": "https://www.typescriptlang.org/docs/handbook/2/mapped-types.html",
-          "organization": "TypeScript project",
-          "accessed": "2026-12-26",
-          "authority": "Primary specification or platform documentation for the behavior described."
-        },
-        {
-          "title": "TypeScript Handbook · Conditional types",
-          "url": "https://www.typescriptlang.org/docs/handbook/2/conditional-types.html",
-          "organization": "TypeScript project",
-          "accessed": "2026-12-26",
-          "authority": "Primary specification or platform documentation for the behavior described."
-        }
-      ],
-      "questions": [
-        {
-          "id": "check-1",
-          "difficulty": "beginner",
-          "prompt": "What does keyof T produce?",
-          "options": [
-            "A union of known property keys",
-            "Runtime object values",
-            "A string containing the source file",
-            "An HTTP response"
-          ],
-          "answer": 0,
-          "explanation": "keyof obtains a type representing an object’s keys."
-        },
-        {
-          "id": "check-2",
-          "difficulty": "beginner",
-          "prompt": "Does readonly freeze a JavaScript object?",
-          "options": [
-            "No, it constrains access through a TypeScript type",
-            "Yes, it recursively freezes all values",
-            "Yes, it changes JSON before parsing",
-            "It deletes writable properties"
-          ],
-          "answer": 0,
-          "explanation": "Readonly is a static constraint and is erased at runtime."
-        },
-        {
-          "id": "check-3",
-          "difficulty": "advanced",
-          "prompt": "What does T[K] express in a mapped type?",
-          "options": [
-            "The value type at key K",
-            "The number of keys",
-            "The property name as a runtime string",
-            "A database table"
-          ],
-          "answer": 0,
-          "explanation": "Indexed access retains the relationship between a key and its value type."
-        },
-        {
-          "id": "check-4",
-          "difficulty": "advanced",
-          "prompt": "What does infer V do in Promise<infer V>?",
-          "options": [
-            "Captures the matched promise value type",
-            "Executes the promise",
-            "Converts an error into a number",
-            "Creates a timer"
-          ],
-          "answer": 0,
-          "explanation": "infer introduces a type variable in a conditional match."
-        },
-        {
-          "id": "check-5",
-          "difficulty": "interview",
-          "prompt": "Why validate JSON even when a Patch type exists?",
-          "options": [
-            "Types do not verify incoming runtime data",
-            "JSON always becomes a Patch automatically",
-            "Readonly validates numbers",
-            "Generic types run as a database query"
-          ],
-          "answer": 0,
-          "explanation": "Runtime checks are needed at untyped input boundaries."
-        },
-        {
-          "id": "check-6",
-          "difficulty": "interview",
-          "prompt": "What can a naked generic conditional do to a union?",
-          "options": [
-            "Distribute over its union members",
-            "Force all values to strings",
-            "Always run asynchronously",
-            "Automatically freeze each value"
-          ],
-          "answer": 0,
-          "explanation": "A conditional with a naked type parameter can be applied to each union alternative."
-        }
-      ],
-      "objectives": [
-        "Map keys and preserve their value types.",
-        "Trace conditional type inference and distribution.",
-        "Explain why type transformations do not validate runtime data."
-      ],
-      "flow": {
-        "title": "Trace the behavior",
-        "steps": [
-          {
-            "label": "Obtain keys",
-            "detail": "keyof T gives the property key union."
-          },
-          {
-            "label": "Map each key",
-            "detail": "K in keyof T visits each key at compile time."
-          },
-          {
-            "label": "Choose a branch",
-            "detail": "A conditional type compares assignability."
-          },
-          {
-            "label": "Keep a runtime boundary",
-            "detail": "Separate runtime guards validate incoming values."
-          }
-        ]
-      },
-      "revisionNotes": "First publication. The diagram is a conceptual teaching model with explicit example assumptions.",
-      "timing": {
-        "study": 10,
-        "practice": 12
-      }
+      ]
     }
   ]
 }

@@ -1,0 +1,234 @@
+[
+  {
+    "id": "javascript-developer-stage4-incident-filter",
+    "trackId": "javascript-developer",
+    "level": "intermediate",
+    "title": "Build a keyboard-operated incident filter",
+    "summary": "Filter a small dataset without breaking form submission, leaving a stale result or moving keyboard focus.",
+    "setup": "Save incident-filter.html and open it in a current browser. Add a search field, a result list and a live count before attaching an event.",
+    "filename": "incident-filter.html",
+    "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<title>Incident filter</title>\n<main>\n  <h1>Incident filter</h1>\n  <form id=\"filter\">\n    <label for=\"query\">Search titles</label>\n    <input id=\"query\" type=\"search\">\n    <button>Filter</button>\n  </form>\n  <p id=\"count\" role=\"status\"></p>\n  <ul id=\"items\"></ul>\n</main>\n<script>\nconst incidents = ['DNS timeout', 'Disk capacity', 'DNS slow response'];\nconst form = document.querySelector('#filter');\nconst input = document.querySelector('#query');\nconst list = document.querySelector('#items');\nconst count = document.querySelector('#count');\n\nfunction render(query) {\n  const term = query.trim().toLowerCase();\n  const matches = incidents.filter(title => title.toLowerCase().includes(term));\n  const rows = matches.map(title => {\n    const row = document.createElement('li');\n    row.textContent = title;\n    return row;\n  });\n  list.replaceChildren(...rows);\n  count.textContent = matches.length === 1 ? '1 match' : matches.length + ' matches';\n}\n\nform.addEventListener('submit', event => {\n  event.preventDefault();\n  render(input.value);\n});\nrender('');\n</script>\n</html>\n",
+    "run": "Open incident-filter.html. Search DNS, unknown and a blank term using Enter.",
+    "expected": "DNS yields two matching incident titles. An unmatched search clears the list. A blank search restores all three.",
+    "steps": [
+      {
+        "title": "Write the filter contract",
+        "text": "Ignore case and surrounding spaces. A blank term matches every incident."
+      },
+      {
+        "title": "Render one coherent state",
+        "text": "Build list elements and replace the previous set. Derive the visible count from the same matches array."
+      },
+      {
+        "title": "Use browser form behavior",
+        "text": "Use a labeled search input and listen for submit. Cancel navigation and let either Enter or the button trigger the same logic."
+      },
+      {
+        "title": "Check replacement",
+        "text": "Press Enter three times with DNS, an unmatched value and whitespace. Compare both list contents and the announced count."
+      }
+    ],
+    "checks": [
+      "DNS in mixed case returns two incidents when submitted with Enter.",
+      "Unmatched input leaves an empty list and displays 0 matches.",
+      "A blank search restores all three incidents."
+    ],
+    "extensions": [
+      "Replace the in-memory dataset with a local API and persist the search in the page URL.",
+      "Add status tokens and verify that changing the filter does not steal focus."
+    ],
+    "references": [
+      {
+        "title": "HTML forms and submission",
+        "url": "https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#form-submission-algorithm",
+        "organization": "WHATWG",
+        "accessed": "2026-12-27",
+        "authority": "Defines how form submission is initiated and dispatched."
+      },
+      {
+        "title": "DOM replaceChildren",
+        "url": "https://dom.spec.whatwg.org/#dom-parentnode-replacechildren",
+        "organization": "WHATWG",
+        "accessed": "2026-12-27",
+        "authority": "Defines how replacement changes the list children."
+      }
+    ],
+    "verification": {
+      "runtime": "browser",
+      "viewport": {
+        "width": 390,
+        "height": 650
+      },
+      "checks": [
+        {
+          "name": "initial result count",
+          "selector": "#count",
+          "text": "3 matches"
+        },
+        {
+          "name": "mixed case term",
+          "selector": "#query",
+          "count": 1,
+          "action": {
+            "kind": "fill",
+            "selector": "#query",
+            "value": "  dNs "
+          }
+        },
+        {
+          "name": "Enter filters both DNS titles",
+          "selector": "#count",
+          "text": "2 matches",
+          "action": {
+            "kind": "press",
+            "selector": "#query",
+            "value": "Enter"
+          }
+        },
+        {
+          "name": "result titles",
+          "selector": "#items",
+          "text": "DNS timeout\nDNS slow response"
+        },
+        {
+          "name": "unmatched term",
+          "selector": "#query",
+          "count": 1,
+          "action": {
+            "kind": "fill",
+            "selector": "#query",
+            "value": "unknown"
+          }
+        },
+        {
+          "name": "old results are cleared",
+          "selector": "#items li",
+          "count": 0,
+          "action": {
+            "kind": "press",
+            "selector": "#query",
+            "value": "Enter"
+          }
+        },
+        {
+          "name": "empty result indicator",
+          "selector": "#count",
+          "text": "0 matches"
+        },
+        {
+          "name": "clear the term",
+          "selector": "#query",
+          "count": 1,
+          "action": {
+            "kind": "fill",
+            "selector": "#query",
+            "value": " "
+          }
+        },
+        {
+          "name": "blank resets all matches",
+          "selector": "#count",
+          "text": "3 matches",
+          "action": {
+            "kind": "press",
+            "selector": "#query",
+            "value": "Enter"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "typescript-developer-stage4-hour-totals",
+    "trackId": "typescript-developer",
+    "level": "beginner",
+    "title": "Group study time by category",
+    "summary": "Model a closed category set and use a complete accumulator to summarize verified input.",
+    "setup": "Save category_totals.ts. Use Node 24 and TypeScript 5.9.3. The type checker and the runtime have separate commands.",
+    "filename": "category_totals.ts",
+    "code": "declare const process: { argv: string[]; exitCode?: number };\n\ntype Category = 'reading' | 'practice';\ntype Entry = Readonly<{ category: Category; minutes: number }>;\n\nfunction summarize(entries: readonly Entry[]): Record<Category, number> {\n  const total: Record<Category, number> = { reading: 0, practice: 0 };\n  for (const entry of entries) {\n    if (!Number.isSafeInteger(entry.minutes) || entry.minutes < 0) {\n      throw new Error('minutes must be a nonnegative safe integer');\n    }\n    const updated = total[entry.category] + entry.minutes;\n    if (!Number.isSafeInteger(updated)) throw new Error('category total is too large');\n    total[entry.category] = updated;\n  }\n  return total;\n}\n\nconst fixture = process.argv[2];\nconst entries: Entry[] = fixture === 'empty' ? []\n  : fixture === 'invalid' ? [{ category: 'reading', minutes: -1 }]\n  : fixture === 'overflow' ? [{ category: 'reading', minutes: Number.MAX_SAFE_INTEGER }, { category: 'reading', minutes: 1 }]\n  : [{ category: 'reading', minutes: 10 }, { category: 'practice', minutes: 8 },\n     { category: 'reading', minutes: 4 }];\ntry {\n  console.log(JSON.stringify(summarize(entries)));\n} catch (error) {\n  console.error(error instanceof Error ? error.message : 'unexpected error');\n  process.exitCode = 2;\n}\n",
+    "run": "tsc --strict --noEmit --target ES2022 category_totals.ts\nnode category_totals.ts\nnode category_totals.ts empty\nnode category_totals.ts invalid\nnode category_totals.ts overflow",
+    "expected": "{\"reading\":14,\"practice\":8}",
+    "steps": [
+      {
+        "title": "Describe the input",
+        "text": "Use a string union so a typed entry cannot spell an unsupported category."
+      },
+      {
+        "title": "Initialize both totals",
+        "text": "Use Record to require both keys. An empty input still returns both categories."
+      },
+      {
+        "title": "Validate values",
+        "text": "Check each numeric value and each new sum. A number type also admits negative or fractional values."
+      },
+      {
+        "title": "Test the boundary",
+        "text": "Run the valid, empty, invalid and overflow cases. For the failures verify diagnostic text, exit status and empty stdout."
+      }
+    ],
+    "checks": [
+      "The standard dataset reports 14 reading minutes and 8 practice minutes.",
+      "Empty input reports two zero totals.",
+      "An invalid duration and a sum above the safe integer range fail with status 2."
+    ],
+    "extensions": [
+      "Add a category to the union and use the resulting type error to find the initialization to update.",
+      "Decode unknown JSON into typed entries before passing data to the summarizer."
+    ],
+    "references": [
+      {
+        "title": "TypeScript Record utility type",
+        "url": "https://www.typescriptlang.org/docs/handbook/utility-types.html#recordkeys-type",
+        "organization": "Microsoft",
+        "accessed": "2026-12-27",
+        "authority": "Defines the required keys and value type."
+      },
+      {
+        "title": "Node.js TypeScript support",
+        "url": "https://nodejs.org/api/typescript.html",
+        "organization": "Node.js",
+        "accessed": "2026-12-27",
+        "authority": "Documents runtime type stripping and its distinction from type checking."
+      }
+    ],
+    "verification": {
+      "runtime": "typescript",
+      "cases": [
+        {
+          "name": "standard",
+          "stdout": "{\"reading\":14,\"practice\":8}",
+          "stderr": "",
+          "status": 0
+        },
+        {
+          "name": "empty",
+          "args": [
+            "empty"
+          ],
+          "stdout": "{\"reading\":0,\"practice\":0}",
+          "stderr": "",
+          "status": 0
+        },
+        {
+          "name": "invalid",
+          "args": [
+            "invalid"
+          ],
+          "stdout": "",
+          "stderr": "minutes must be a nonnegative safe integer",
+          "status": 2
+        },
+        {
+          "name": "overflow",
+          "args": [
+            "overflow"
+          ],
+          "stdout": "",
+          "stderr": "category total is too large",
+          "status": 2
+        }
+      ]
+    }
+  }
+]

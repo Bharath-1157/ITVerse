@@ -62,6 +62,10 @@ export function prepareFixture(example, cwd) {
       return ['bash', file];
     case 'javascript': return [process.execPath, file];
     case 'typescript':
+      if (example.emit) {
+        build(['tsc', '--strict', '--target', 'ES2022', '--module', 'commonjs', '--outDir', 'compiled', file], cwd);
+        return [process.execPath, 'compiled/' + name + '.js'];
+      }
       build(['tsc', '--strict', '--noEmit', '--target', 'ES2022', file], cwd);
       return [process.execPath, file];
     case 'postgres': return ['psql', postgres, '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-f', file];

@@ -991,5 +991,735 @@
       "height": 760
     },
     "reducedMotion": "reduce"
+  },
+  {
+    "lessonId": "js-dom-delegation-and-defaults",
+    "title": "Click a nested label, append a control, and submit a form",
+    "checks": [
+      {
+        "name": "alpha nested click selects the enclosing control",
+        "selector": "#selected",
+        "text": "alpha selected",
+        "action": {
+          "kind": "click",
+          "selector": "#alpha-label"
+        }
+      },
+      {
+        "name": "capture target bubble reflect actual listener owners",
+        "selector": "#trace",
+        "text": "capture 1 | target 2 | bubble 3 | target=span owner=controls"
+      },
+      {
+        "name": "append a second control",
+        "selector": "#controls button",
+        "action": {
+          "kind": "click",
+          "selector": "#add"
+        },
+        "count": 2
+      },
+      {
+        "name": "new nested label uses delegated listener",
+        "selector": "#selected",
+        "text": "beta selected",
+        "action": {
+          "kind": "click",
+          "selector": "#beta-label"
+        }
+      },
+      {
+        "name": "new control needs no direct target listener",
+        "selector": "#trace",
+        "text": "capture 1 | bubble 3 | target=span owner=controls"
+      },
+      {
+        "name": "keyboard activation finds original button",
+        "selector": "#selected",
+        "text": "alpha selected",
+        "action": {
+          "kind": "press",
+          "selector": "#alpha",
+          "value": "Enter"
+        }
+      },
+      {
+        "name": "keyboard click targets the native button",
+        "selector": "#trace",
+        "text": "capture 1 | bubble 3 | target=button owner=controls"
+      },
+      {
+        "name": "enter literal note",
+        "selector": "#note",
+        "action": {
+          "kind": "fill",
+          "selector": "#note",
+          "value": "<sample>"
+        },
+        "count": 1
+      },
+      {
+        "name": "submit preserves text and prevents navigation",
+        "selector": "#saved",
+        "text": "Saved: <sample> | prevented=true",
+        "action": {
+          "kind": "press",
+          "selector": "#save",
+          "value": "Enter"
+        }
+      },
+      {
+        "name": "literal markup is not inserted as an element",
+        "selector": "#saved sample",
+        "count": 0
+      }
+    ]
+  },
+  {
+    "lessonId": "js-rendering-batches-and-history",
+    "title": "Render the latest update and restore a prior view",
+    "checks": [
+      {
+        "name": "baseline state and styled meter",
+        "selector": "#reading[data-writes=\"0\"]",
+        "text": "units=2 width=24px hash=#view-2"
+      },
+      {
+        "name": "baseline computed width",
+        "selector": "#meter",
+        "style": {
+          "width": "24px"
+        }
+      },
+      {
+        "name": "coalesce two updates into one write",
+        "selector": "#reading[data-writes=\"1\"]",
+        "text": "units=5 width=60px hash=#view-5",
+        "action": {
+          "kind": "click",
+          "selector": "#queue"
+        }
+      },
+      {
+        "name": "final computed width",
+        "selector": "#meter",
+        "style": {
+          "width": "60px"
+        }
+      },
+      {
+        "name": "restore prior state with back",
+        "selector": "#reading[data-writes=\"2\"]",
+        "text": "units=2 width=24px hash=#view-2",
+        "action": {
+          "kind": "click",
+          "selector": "#back"
+        }
+      },
+      {
+        "name": "restored computed width",
+        "selector": "#meter",
+        "style": {
+          "width": "24px"
+        }
+      }
+    ],
+    "origin": true
+  },
+  {
+    "lessonId": "js-origin-storage-contracts",
+    "title": "Round-trip a small versioned setting and exercise the failure path",
+    "checks": [
+      {
+        "name": "fresh origin starts with default",
+        "selector": "#density",
+        "text": "comfortable (default)"
+      },
+      {
+        "name": "fresh session has no visit",
+        "selector": "#visit",
+        "text": "no visit"
+      },
+      {
+        "name": "save one local preference",
+        "selector": "#density",
+        "text": "compact",
+        "action": {
+          "kind": "click",
+          "selector": "#store"
+        }
+      },
+      {
+        "name": "save a separate session marker",
+        "selector": "#visit",
+        "text": "session visited",
+        "action": {
+          "kind": "click",
+          "selector": "#visit-button"
+        }
+      },
+      {
+        "name": "local preference survives same-origin reload",
+        "selector": "#density",
+        "text": "compact",
+        "action": {
+          "kind": "reload"
+        }
+      },
+      {
+        "name": "session state survives reload in the same tab",
+        "selector": "#visit",
+        "text": "session visited"
+      },
+      {
+        "name": "write a valid JSON record with obsolete schema",
+        "selector": "#save-result",
+        "text": "wrote old version",
+        "action": {
+          "kind": "click",
+          "selector": "#bad"
+        }
+      },
+      {
+        "name": "reject stored record version after reload",
+        "selector": "#density",
+        "text": "comfortable (invalid stored value)",
+        "action": {
+          "kind": "reload"
+        }
+      },
+      {
+        "name": "a blocked storage getter leads to fallback",
+        "selector": "#density",
+        "text": "comfortable (storage unavailable or unreadable)",
+        "action": {
+          "kind": "click",
+          "selector": "#blocked"
+        }
+      }
+    ],
+    "origin": true
+  },
+  {
+    "lessonId": "js-workers-and-transfer-ownership",
+    "title": "Start a real dedicated browser worker",
+    "checks": [
+      {
+        "name": "run the first worker with a transferred buffer",
+        "selector": "#worked[data-complete=\"1\"]",
+        "text": "request=1 total=24",
+        "action": {
+          "kind": "click",
+          "selector": "#process"
+        }
+      },
+      {
+        "name": "sending view was detached immediately",
+        "selector": "#transfer",
+        "text": "sender bytes after transfer=0"
+      },
+      {
+        "name": "worker can be recreated for another request",
+        "selector": "#worked[data-complete=\"2\"]",
+        "text": "request=2 total=24",
+        "action": {
+          "kind": "click",
+          "selector": "#process"
+        }
+      },
+      {
+        "name": "new run also detaches its sending view",
+        "selector": "#transfer",
+        "text": "sender bytes after transfer=0"
+      }
+    ],
+    "origin": true
+  },
+  {
+    "lessonId": "js-workers-and-transfer-ownership",
+    "title": "Start a real dedicated browser worker",
+    "checks": [
+      {
+        "name": "complete job using real dedicated worker",
+        "selector": "#worked[data-complete=\"1\"]",
+        "text": "request=1 total=24",
+        "action": {
+          "kind": "click",
+          "selector": "#process"
+        }
+      },
+      {
+        "name": "sender loses transferred byte storage",
+        "selector": "#transfer",
+        "text": "sender bytes after transfer=0"
+      },
+      {
+        "name": "separate second worker finishes cleanly",
+        "selector": "#worked[data-complete=\"2\"]",
+        "text": "request=2 total=24",
+        "action": {
+          "kind": "click",
+          "selector": "#process"
+        }
+      },
+      {
+        "name": "second transfer also leaves detached buffer",
+        "selector": "#transfer",
+        "text": "sender bytes after transfer=0"
+      }
+    ],
+    "origin": true
+  },
+  {
+    "lessonId": "html-responsive-media",
+    "title": "Run media.html",
+    "checks": [
+      {
+        "name": "image alternative",
+        "selector": "picture img",
+        "count": 1
+      },
+      {
+        "name": "transcript explains placeholder",
+        "selector": "#transcript",
+        "text": "Transcript: This example has no video file."
+      },
+      {
+        "name": "caption track",
+        "selector": "video track[kind=captions][srclang=en]",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "lessonId": "html-metadata-previews",
+    "title": "Run metadata.html",
+    "checks": [
+      {
+        "name": "title",
+        "selector": "head title",
+        "text": "Field guide | Learning Lab"
+      },
+      {
+        "name": "canonical link",
+        "selector": "link[rel=canonical][href=\"https://example.com/guide\"]",
+        "count": 1
+      },
+      {
+        "name": "heading",
+        "selector": "main h1",
+        "text": "Field guide"
+      },
+      {
+        "name": "fragment link",
+        "selector": "a[href=\"#notes\"]",
+        "count": 1,
+        "action": {
+          "kind": "press",
+          "selector": "a[href=\"#notes\"]",
+          "value": "Enter"
+        }
+      }
+    ]
+  },
+  {
+    "lessonId": "html-canvas-svg-access",
+    "title": "Run graphics.html",
+    "checks": [
+      {
+        "name": "vector has two shapes",
+        "selector": "svg rect",
+        "count": 2
+      },
+      {
+        "name": "initial text",
+        "selector": "#summary",
+        "text": "Two of three tasks complete."
+      },
+      {
+        "name": "keyboard reset",
+        "selector": "#summary",
+        "text": "Progress reset.",
+        "action": {
+          "kind": "press",
+          "selector": "#reset",
+          "value": "Enter"
+        }
+      }
+    ]
+  },
+  {
+    "lessonId": "html-custom-elements",
+    "title": "Run component.html",
+    "checks": [
+      {
+        "name": "host content",
+        "selector": "study-note",
+        "text": "Review CSS"
+      },
+      {
+        "name": "registered",
+        "selector": "#status",
+        "text": "Component registered"
+      },
+      {
+        "name": "template inert",
+        "selector": "main > strong",
+        "count": 0
+      }
+    ]
+  },
+  {
+    "lessonId": "html-browser-capabilities",
+    "title": "Run capabilities.html",
+    "checks": [
+      {
+        "name": "keyboard moves note",
+        "selector": "#destination #card",
+        "text": "Review notes",
+        "action": {
+          "kind": "press",
+          "selector": "#move",
+          "value": "Enter"
+        }
+      },
+      {
+        "name": "move announced",
+        "selector": "#status",
+        "text": "Note moved."
+      },
+      {
+        "name": "location diagnostic",
+        "selector": "#status",
+        "count": 1,
+        "action": {
+          "kind": "click",
+          "selector": "#location"
+        }
+      }
+    ]
+  },
+  {
+    "lessonId": "html-parser-responsive-boundaries",
+    "title": "Run delivery.html",
+    "checks": [
+      {
+        "name": "parser closes paragraph",
+        "selector": "p > section",
+        "count": 0
+      },
+      {
+        "name": "section is in main",
+        "selector": "main > section#repaired h2",
+        "text": "Parsed section"
+      },
+      {
+        "name": "keyboard shows literal text",
+        "selector": "#result",
+        "text": "<b>Example</b>",
+        "action": {
+          "kind": "press",
+          "selector": "#show",
+          "value": "Enter"
+        }
+      },
+      {
+        "name": "input is not parsed",
+        "selector": "#result b",
+        "count": 0
+      }
+    ]
+  },
+  {
+    "lessonId": "css-selector-cascade-contracts",
+    "title": "Verify layered styles and a validity change",
+    "checks": [
+      {
+        "name": "later layer wins before ID weight",
+        "selector": "#contact-title",
+        "style": {
+          "color": "rgb(22, 64, 128)"
+        }
+      },
+      {
+        "name": "required empty input styles its group",
+        "selector": ".field",
+        "style": {
+          "border-top-color": "rgb(128, 32, 64)"
+        }
+      },
+      {
+        "name": "valid value restores normal declaration",
+        "selector": ".field",
+        "style": {
+          "border-top-color": "rgb(34, 104, 68)"
+        },
+        "action": {
+          "kind": "fill",
+          "selector": "#address",
+          "value": "reader@example.test"
+        }
+      }
+    ]
+  },
+  {
+    "lessonId": "css-fluid-tokens-and-relative-type",
+    "title": "Compute the minimum, preferred value and cap",
+    "checks": [
+      {
+        "name": "minimum at narrow width",
+        "selector": "h1",
+        "style": {
+          "font-size": "20px"
+        }
+      },
+      {
+        "name": "unitless line-height follows the minimum",
+        "selector": "h1",
+        "style": {
+          "line-height": "30px"
+        }
+      },
+      {
+        "name": "light paper token",
+        "selector": "body",
+        "style": {
+          "background-color": "rgb(242, 245, 252)"
+        }
+      }
+    ],
+    "viewport": {
+      "width": 360,
+      "height": 680
+    },
+    "colorScheme": "light"
+  },
+  {
+    "lessonId": "css-fluid-tokens-and-relative-type",
+    "title": "Compute the minimum, preferred value and cap",
+    "checks": [
+      {
+        "name": "fluid preferred size",
+        "selector": "h1",
+        "style": {
+          "font-size": "30px"
+        }
+      },
+      {
+        "name": "unitless line-height follows the fluid size",
+        "selector": "h1",
+        "style": {
+          "line-height": "45px"
+        }
+      }
+    ],
+    "viewport": {
+      "width": 600,
+      "height": 680
+    },
+    "colorScheme": "light"
+  },
+  {
+    "lessonId": "css-fluid-tokens-and-relative-type",
+    "title": "Compute the minimum, preferred value and cap",
+    "checks": [
+      {
+        "name": "maximum at wide width",
+        "selector": "h1",
+        "style": {
+          "font-size": "40px"
+        }
+      },
+      {
+        "name": "dark paper token",
+        "selector": "body",
+        "style": {
+          "background-color": "rgb(25, 43, 70)"
+        }
+      }
+    ],
+    "viewport": {
+      "width": 1000,
+      "height": 680
+    },
+    "colorScheme": "dark"
+  },
+  {
+    "lessonId": "css-paint-layers-and-visible-focus",
+    "title": "Compare paint rules and focused outlines",
+    "checks": [
+      {
+        "name": "background clips inside the border",
+        "selector": "article",
+        "style": {
+          "background-clip": "padding-box"
+        }
+      },
+      {
+        "name": "focus outline is independent from the shadow",
+        "selector": "a",
+        "style": {
+          "outline-style": "solid"
+        },
+        "action": {
+          "kind": "press",
+          "selector": "body",
+          "value": "Tab"
+        }
+      },
+      {
+        "name": "focus ring does not shift layout",
+        "selector": "a",
+        "style": {
+          "outline-offset": "4px"
+        }
+      }
+    ]
+  },
+  {
+    "lessonId": "css-paint-layers-and-visible-focus",
+    "title": "Compare paint rules and focused outlines",
+    "checks": [
+      {
+        "name": "forced colors removes the decorative shadow",
+        "selector": "article",
+        "style": {
+          "box-shadow": "none"
+        }
+      },
+      {
+        "name": "focus shape remains in forced colors",
+        "selector": "a",
+        "style": {
+          "outline-style": "solid"
+        },
+        "action": {
+          "kind": "press",
+          "selector": "body",
+          "value": "Tab"
+        }
+      }
+    ],
+    "forcedColors": "active"
+  },
+  {
+    "lessonId": "css-positioning-stacking-contexts",
+    "title": "Run positioning.html",
+    "checks": [
+      {
+        "name": "stage establishes positioned context",
+        "selector": ".stage",
+        "style": {
+          "position": "relative"
+        }
+      },
+      {
+        "name": "blue parent level",
+        "selector": ".low",
+        "style": {
+          "position": "absolute",
+          "z-index": "1"
+        }
+      },
+      {
+        "name": "yellow parent level",
+        "selector": ".high",
+        "style": {
+          "z-index": "2"
+        }
+      },
+      {
+        "name": "badge retains high local level",
+        "selector": ".low .badge",
+        "style": {
+          "position": "absolute",
+          "z-index": "999",
+          "right": "5px"
+        }
+      }
+    ]
+  },
+  {
+    "lessonId": "css-grid-implicit-subgrid",
+    "title": "Run grid-tracks.html",
+    "checks": [
+      {
+        "name": "board grid",
+        "selector": ".board",
+        "style": {
+          "display": "grid",
+          "grid-template-columns": "100px 100px",
+          "grid-template-rows": "40px 60px 50px"
+        }
+      },
+      {
+        "name": "implicit item height",
+        "selector": ".extra",
+        "style": {
+          "height": "50px"
+        }
+      },
+      {
+        "name": "nested grid",
+        "selector": ".first",
+        "style": {
+          "display": "grid"
+        }
+      },
+      {
+        "name": "nested first label",
+        "selector": ".first span:first-child",
+        "text": "Left"
+      }
+    ]
+  },
+  {
+    "lessonId": "css-transform-keyframes-reduced",
+    "title": "Run motion.html",
+    "reducedMotion": "reduce",
+    "checks": [
+      {
+        "name": "keyboard updates persistent status",
+        "selector": "#status",
+        "text": "Reviewed",
+        "action": {
+          "kind": "press",
+          "selector": "#start",
+          "value": "Enter"
+        }
+      },
+      {
+        "name": "reduced motion disables animation",
+        "selector": ".marker",
+        "style": {
+          "animation-name": "none",
+          "transform": "none"
+        }
+      }
+    ]
+  },
+  {
+    "lessonId": "css-transform-keyframes-reduced",
+    "title": "Run motion.html",
+    "reducedMotion": "no-preference",
+    "checks": [
+      {
+        "name": "keyboard updates status",
+        "selector": "#status",
+        "text": "Reviewed",
+        "action": {
+          "kind": "press",
+          "selector": "#start",
+          "value": "Enter"
+        }
+      },
+      {
+        "name": "normal preference applies named animation",
+        "selector": ".marker",
+        "style": {
+          "animation-name": "slide"
+        }
+      }
+    ]
   }
 ]

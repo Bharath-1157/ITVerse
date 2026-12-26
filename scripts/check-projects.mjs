@@ -52,22 +52,33 @@ async function checkBrowserExamples(examples) {
       const context = await browser.newContext({
         viewport: example.verification.viewport,
         reducedMotion: example.verification.reducedMotion,
+        colorScheme: example.verification.colorScheme,
+        forcedColors: example.verification.forcedColors,
         serviceWorkers: 'block',
       });
       try {
-        // Project files are standalone and may not load remote assets.
-        await context.route('**/*', route => route.abort());
+        const fixtureUrl = 'https://itverse-fixture.test/';
+        // A synthetic document origin supports storage and history without network access.
+        await context.route('**/*', route => {
+          const request = route.request();
+          if (example.verification.origin && request.isNavigationRequest() && request.url() === fixtureUrl) {
+            return route.fulfill({ contentType: 'text/html; charset=utf-8', body: example.code });
+          }
+          return route.abort();
+        });
         const page = await context.newPage();
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
         page.setDefaultTimeout(5_000);
-        await page.setContent(example.code);
+        if (example.verification.origin) await page.goto(fixtureUrl);
+        else await page.setContent(example.code);
         for (const check of example.verification.checks) {
           const label = example.id + ' / ' + check.name;
           const action = check.action;
           if (action?.kind === 'click') await page.locator(action.selector).click();
           if (action?.kind === 'fill') await page.locator(action.selector).fill(action.value);
           if (action?.kind === 'press') await page.locator(action.selector).press(action.value);
+          if (action?.kind === 'reload' && example.verification.origin) await page.reload();
           const element = page.locator(check.selector);
           if (check.count !== undefined) assert.equal(await element.count(), check.count, label);
           if (check.text !== undefined) assert.equal((await element.innerText()).trim(), check.text, label);

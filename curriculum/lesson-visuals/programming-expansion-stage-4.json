@@ -1,0 +1,4416 @@
+[
+  {
+    "id": "js-ecmascript-values-and-hosts-walkthrough",
+    "lessonId": "js-ecmascript-values-and-hosts",
+    "title": "Follow values across a type boundary",
+    "summary": "See how types select an operation, how aliases share identity, and how a parser protects its numeric domain.",
+    "frames": [
+      {
+        "title": "Choose plus behavior",
+        "caption": "The operation depends on types after primitive conversion.",
+        "line": "\"4\" + 2 vs Number(\"4\") + 2",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Operands",
+            "detail": "String and Number",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Conversion",
+            "detail": "Choose operation",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Results",
+            "detail": "42 versus 6",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Track object identity",
+        "caption": "Two bindings refer to the same object; a separate object stays independent.",
+        "line": "alias = sample",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "sample",
+            "detail": "Identity A",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "alias",
+            "detail": "Also identity A",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Write count",
+            "detail": "sample sees 2",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Preserve zero",
+        "caption": "Explicit input checks separate invalid from the accepted integer zero.",
+        "line": "result ?? \"invalid\"",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Raw text",
+            "detail": "Bounded digits",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Verify Number",
+            "detail": "Safe range only",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Render",
+            "detail": "Zero stays zero",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Host facilities and language semantics have separate specifications.",
+      "Prefer an explicit input contract before arithmetic."
+    ]
+  },
+  {
+    "id": "js-bindings-closures-and-this-walkthrough",
+    "lessonId": "js-bindings-closures-and-this",
+    "title": "Follow lexical bindings and method receivers",
+    "summary": "Distinguish an early read, a closure retaining an iteration, and an explicit receiver choice.",
+    "frames": [
+      {
+        "title": "Read before initialization",
+        "caption": "The lexical binding exists but has no value available to read.",
+        "line": "typeof label before let label",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Enter block",
+            "detail": "Prepare binding",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Access label",
+            "detail": "Uninitialized",
+            "kind": "warning",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Result",
+            "detail": "ReferenceError",
+            "kind": "warning",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Retain iteration bindings",
+        "caption": "Each let callback keeps access to a different binding.",
+        "line": "distinct.map(read => read())",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Iteration 0",
+            "detail": "Binding value 0",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Iteration 1",
+            "detail": "Binding value 1",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Call after loop",
+            "detail": "Returns 0,1",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Supply the receiver",
+        "caption": "Binding produces a callback that invokes read with the desired this.",
+        "line": "run(meter.read.bind(meter), 2)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Method value",
+            "detail": "No caller context",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Bind meter",
+            "detail": "count is 7",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Call with 2",
+            "detail": "Returns 9",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "A normal method can be used without losing its receiver if the call form preserves it.",
+      "A closure can retain mutable state."
+    ]
+  },
+  {
+    "id": "js-dom-delegation-and-defaults-walkthrough",
+    "lessonId": "js-dom-delegation-and-defaults",
+    "title": "Trace an event to a selected control",
+    "summary": "Compare initial markup, a newly appended button and a submission default.",
+    "frames": [
+      {
+        "title": "Capture before the target",
+        "caption": "The ancestor capture listener receives the event on its way to the targeted alpha span.",
+        "line": "capture → target",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "controls",
+            "detail": "Capture phase 1",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "alpha button",
+            "detail": "Control ancestor",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "alpha span",
+            "detail": "Target phase 2",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Delegate on the way back",
+        "caption": "The target can be a span, while the active handler sits on controls.",
+        "line": "closest(\"button[data-reading]\")",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Event target",
+            "detail": "Span inside beta",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Find control",
+            "detail": "Resolve beta button",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Listener owner",
+            "detail": "controls phase 3",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Cancel only the default",
+        "caption": "The form handler stays in place and displays the submitted value as text.",
+        "line": "event.preventDefault()",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Valid submit",
+            "detail": "Native control",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Prevent default",
+            "detail": "No navigation",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Feedback",
+            "detail": "Render literal text",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "event.target can differ from the appropriate control.",
+      "Use native buttons so keyboard activation reaches normal click handling."
+    ]
+  },
+  {
+    "id": "js-rendering-batches-and-history-walkthrough",
+    "lessonId": "js-rendering-batches-and-history",
+    "title": "From two requests to one visible state",
+    "summary": "Trace scheduled DOM changes separately from browser rendering and session history traversal.",
+    "frames": [
+      {
+        "title": "Collect pending inputs",
+        "caption": "Updating the pending record does not schedule a second callback during the same task.",
+        "line": "requestView(3); requestView(5)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "First request",
+            "detail": "Store 3",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Second request",
+            "detail": "Replace with 5",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Frame callback",
+            "detail": "One queued",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Write the latest state",
+        "caption": "The callback pushes one history entry and sets the width to 60px.",
+        "line": "latest × 12 = 60px",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Callback",
+            "detail": "Read 5",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "DOM write",
+            "detail": "Set 60px width",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Rendering",
+            "detail": "Resolve style/layout",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Restore the prior entry",
+        "caption": "Back provides two in popstate; the rendering callback updates without a new history entry.",
+        "line": "history.back()",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Session history",
+            "detail": "Return to view 2",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Restore state",
+            "detail": "No pushState",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Width",
+            "detail": "24px",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "A scheduled rendering callback is not proof of a completed paint.",
+      "The test observes source-level state updates and computed style, not elapsed frame time."
+    ]
+  },
+  {
+    "id": "js-fetch-json-replacement-walkthrough",
+    "lessonId": "js-fetch-json-replacement",
+    "title": "Follow response validation and ownership",
+    "summary": "Trace transport data through layered checks, then decide whether a completion can update the view.",
+    "frames": [
+      {
+        "title": "Check the HTTP result",
+        "caption": "Fetch returns a response even for a non-success status.",
+        "line": "response.ok",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Transport",
+            "detail": "Response received",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Status",
+            "detail": "200 or 404",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Outcome",
+            "detail": "Continue or HTTP error",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Decode in stages",
+        "caption": "Media, byte bound, JSON syntax and domain shape answer separate questions.",
+        "line": "bytes → JSON.parse → shape",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Body bytes",
+            "detail": "Bound and decode",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "JSON syntax",
+            "detail": "Parse into values",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Domain guard",
+            "detail": "Accept count and label",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Guard obsolete work",
+        "caption": "An older operation may finish or reject after a newer operation becomes current.",
+        "line": "current === generation",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Older task",
+            "detail": "Abort requested",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Owner check",
+            "detail": "Generation no longer matches",
+            "kind": "warning",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Visible view",
+            "detail": "Newest result stays",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "A Fetch response is not automatically a valid row.",
+      "Abort requests cooperation; ownership decides whether an outcome can be rendered."
+    ]
+  },
+  {
+    "id": "js-origin-storage-contracts-walkthrough",
+    "lessonId": "js-origin-storage-contracts",
+    "title": "Distinguish browser persistence from trust",
+    "summary": "Follow versioned input, page session state and an explicit unavailable-storage outcome.",
+    "frames": [
+      {
+        "title": "Read a versioned preference",
+        "caption": "The parser checks fields before trusting a value loaded as text.",
+        "line": "getItem → JSON.parse → version 1",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Stored string",
+            "detail": "Origin-local record",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Validate schema",
+            "detail": "Allow known tokens",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Display",
+            "detail": "Compact or default",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Reload within a session",
+        "caption": "The local and session areas have distinct keys and lifecycle rules.",
+        "line": "same-tab reload",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Origin storage",
+            "detail": "Saved compact",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Tab session",
+            "detail": "Visited marker",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "View",
+            "detail": "Shows both records",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Storage access can fail",
+        "caption": "The injected adapter throws and the page retains an explicit fallback.",
+        "line": "getStorage() throws",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Adapter access",
+            "detail": "Policy denies access",
+            "kind": "warning",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Application fallback",
+            "detail": "Comfortable value",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Visible feedback",
+            "detail": "Unavailable reason",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Use a local HTTP URL for a non-opaque fixture origin.",
+      "Do not treat values retrieved from storage as trusted input."
+    ]
+  },
+  {
+    "id": "js-workers-and-transfer-ownership-walkthrough",
+    "lessonId": "js-workers-and-transfer-ownership",
+    "title": "Trace ownership across a worker message",
+    "summary": "Follow the buffer transfer, the worker-only calculation, and the main-thread presentation.",
+    "frames": [
+      {
+        "title": "Prepare the request",
+        "caption": "The window owns four bytes and identifies the operation.",
+        "line": "postMessage({ id, bytes }, [bytes])",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Window",
+            "detail": "4 input bytes",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Transfer list",
+            "detail": "ArrayBuffer ownership",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Sender",
+            "detail": "Detached view",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Process on the worker",
+        "caption": "The worker checks type and size before adding the values.",
+        "line": "new Uint8Array(data.bytes)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Received buffer",
+            "detail": "4 bytes",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Worker logic",
+            "detail": "No DOM access",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Result",
+            "detail": "total=24",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Publish and close",
+        "caption": "The main thread checks the ID and updates DOM, then cleans up resources.",
+        "line": "message → result → cleanup",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Response ID",
+            "detail": "Matches this run",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Document",
+            "detail": "Visible result",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Release",
+            "detail": "Worker and URL",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "A Web Worker and Node Worker share a message concept but have distinct host APIs.",
+      "Transfer detaches the sender. Copying keeps independent data at both ends."
+    ]
+  },
+  {
+    "id": "js-node-utf8-stream-tests-walkthrough",
+    "lessonId": "js-node-utf8-stream-tests",
+    "title": "Decode bytes and test their boundaries",
+    "summary": "Trace a split UTF-8 sequence and verify shared-versus-copied buffer storage.",
+    "frames": [
+      {
+        "title": "Read partial code point",
+        "caption": "File or network chunks can cut UTF-8 anywhere.",
+        "line": "A + first emoji bytes",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Chunk 1",
+            "detail": "A and partial bytes",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Decoder state",
+            "detail": "Hold incomplete code point",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Text now",
+            "detail": "A only",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Finish the sequence",
+        "caption": "The following bytes complete the pending code point; end flushes any final state.",
+        "line": "decoder.write(next); end()",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Chunk 2",
+            "detail": "Finish emoji then B",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Decode",
+            "detail": "Reuse prior state",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Text",
+            "detail": "A then emoji then B",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Check view ownership",
+        "caption": "A shared view mutates original bytes. A copied view keeps its old values.",
+        "line": "subarray vs Buffer.from",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Original buffer",
+            "detail": "1,2,3",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Change view[0]",
+            "detail": "Shared: 1,9,3",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Independent copy",
+            "detail": "Still 2,3",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "StringDecoder replaces incomplete final input; strict validation can choose a fatal decoder.",
+      "Measured performance and byte-level test assertions use separate contracts."
+    ]
+  },
+  {
+    "id": "ts-structural-models-and-inference-walkthrough",
+    "lessonId": "ts-structural-models-and-inference",
+    "title": "Trace a checked shape and the live JavaScript object",
+    "summary": "Follow structural assignment, a fresh literal check, and a contextually typed render.",
+    "frames": [
+      {
+        "title": "Construct the source",
+        "caption": "The runtime object owns the three supplied fields, including an extra local field.",
+        "line": "const source = {node: \"edge-1\", milliseconds: 7, area: \"west\"};",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Source value",
+            "detail": "Has three fields",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Capped view",
+            "detail": "Uses compatible fields",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Original alias",
+            "detail": "Still has area",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Check the fresh literal",
+        "caption": "The excess-property check diagnoses the unknown area in this parameter context.",
+        "line": "describe({node, milliseconds, area});",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Fresh literal",
+            "detail": "Includes area",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Expected Capped",
+            "detail": "No area property",
+            "kind": "warning",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Checker",
+            "detail": "Reports the mismatch",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Observe an alias change",
+        "caption": "Read-only access through the view shares the JavaScript object with its mutable owner.",
+        "line": "source.node = \"edge-2\";",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Owner alias",
+            "detail": "Writes edge-2",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Shared object",
+            "detail": "One property changes",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Capped view",
+            "detail": "Reads edge-2",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Preserve the constructor tag",
+        "caption": "A checked ready value carries its literal discriminant into the renderer.",
+        "line": "{kind: \"ready\", count: 4} satisfies Snapshot",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Initializer",
+            "detail": "ready and count",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Context check",
+            "detail": "Matches Snapshot",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Renderer branch",
+            "detail": "ready: 4",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Boxes marked checker describe static evidence. Owner and object boxes describe runtime values."
+    ]
+  },
+  {
+    "id": "ts-overloads-and-constrained-registries-walkthrough",
+    "lessonId": "ts-overloads-and-constrained-registries",
+    "title": "Follow overload candidates and retained key evidence",
+    "summary": "See the steps that turn an input type into a narrower usable result.",
+    "frames": [
+      {
+        "title": "List the supported calls",
+        "caption": "The public overloads preserve different result shapes for strings and numbers.",
+        "line": "format(input: string): Label",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Argument",
+            "detail": "string",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Public signature",
+            "detail": "Select by input",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Result",
+            "detail": "Label",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Narrow a caller's union",
+        "caption": "An explicit typeof branch finds one accepted overload and one result shape.",
+        "line": "typeof input === \"string\"",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Caller input",
+            "detail": "string | number",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Check type",
+            "detail": "string branch",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Available field",
+            "detail": "text",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Keep a specialized value",
+        "caption": "The generic constraint ensures id while lookup retains the Reading result when present.",
+        "line": "Registry<Reading>.read(\"edge\")",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Constraint",
+            "detail": "has id",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Record lookup",
+            "detail": "Reading | undefined",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Validated hit",
+            "detail": "Reading",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Check a callback's input requirements",
+        "caption": "A callback that needs extra fields fails when a caller can pass the base shape only.",
+        "line": "(item: Identified) => string",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Caller input",
+            "detail": "id alone valid",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Proposed callback",
+            "detail": "Needs milliseconds",
+            "kind": "warning",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Checker",
+            "detail": "Reject substitution",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "A type guard supplies static evidence for a branch only after the associated JavaScript check runs."
+    ]
+  },
+  {
+    "id": "ts-derived-event-contracts-walkthrough",
+    "lessonId": "ts-derived-event-contracts",
+    "title": "Follow a source key through two type transformations",
+    "summary": "See how event keys remain correlated and why a wrapped conditional tests the entire union.",
+    "frames": [
+      {
+        "title": "Choose public fields",
+        "caption": "Pick removes the implementation flag from the event model.",
+        "line": "Pick<Settings, ...>",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Source fields",
+            "detail": "label, seconds, internal",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Public subset",
+            "detail": "label and seconds",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Internal flag",
+            "detail": "out of the contract",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Build the label event",
+        "caption": "The source key determines the new name and original value type.",
+        "line": "label → labelChanged",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Source key",
+            "detail": "label",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Remapped key",
+            "detail": "labelChanged",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Payload",
+            "detail": "string",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Distribute",
+        "caption": "The bare checked type parameter visits one branch at a time.",
+        "line": "Payload<SearchResult>",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Success variants",
+            "detail": "string and number",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Failed branch",
+            "detail": "never",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Combined result",
+            "detail": "string | number",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Test the union",
+        "caption": "Tuple wrappers group the alternatives and a failure makes the predicate false.",
+        "line": "[T] extends [Success<unknown>]",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Original union",
+            "detail": "includes failure",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "One comparison",
+            "detail": "requires all success",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Static result",
+            "detail": "false",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Template-driven type names are erased. Publish or parse corresponding strings with ordinary JavaScript."
+    ]
+  },
+  {
+    "id": "ts-class-enum-lowering-walkthrough",
+    "lessonId": "ts-class-enum-lowering",
+    "title": "Trace member access and enum lowering",
+    "summary": "Compare how the source contract affects runtime data.",
+    "frames": [
+      {
+        "title": "Use the public shape",
+        "caption": "Both the stub and subclass supply the same next method.",
+        "line": "exercise(sampler: Sampler)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Caller",
+            "detail": "needs next()",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Candidate",
+            "detail": "matching shape",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Accepted",
+            "detail": "class or object",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Enter the lifecycle",
+        "caption": "The base updates private state before calling the subclass hook.",
+        "line": "this.#sequence += 1",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Counter",
+            "detail": "instance slot",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Subclass hook",
+            "detail": "protected value()",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Result",
+            "detail": "formatted row",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Inspect one instance",
+        "caption": "Static private marks access for the checker. JavaScript private fields are stored separately.",
+        "line": "Object.keys(ramp)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "source",
+            "detail": "regular property",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "#sequence",
+            "detail": "private slot",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Enumerable output",
+            "detail": "source",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Build two enum objects",
+        "caption": "The numeric enum has a reverse mapping.",
+        "line": "QueueState[2]",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Numeric key",
+            "detail": "2",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Runtime map",
+            "detail": "2 maps to Ready",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "String enum",
+            "detail": "forward keys",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Input decoders should validate external JSON independently of static class and enum declarations."
+    ]
+  },
+  {
+    "id": "ts-module-package-and-declarations-walkthrough",
+    "lessonId": "ts-module-package-and-declarations",
+    "title": "Follow a published package into the compiler and runtime",
+    "summary": "Watch one source import intersect the static and runtime paths.",
+    "frames": [
+      {
+        "title": "Declare the public name",
+        "caption": "Controlled exports make the root entry predictable.",
+        "line": "itverse-reading-sdk",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Package name",
+            "detail": "one public root",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "exports",
+            "detail": "types and import",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Consumer",
+            "detail": "resolve by name",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Resolve the types",
+        "caption": "The checker reads emitted declarations from the archive.",
+        "line": "dist/index.d.ts",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Reading import",
+            "detail": "type-only",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Type entry",
+            "detail": "index.d.ts",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Type resolved",
+            "detail": "counter interface",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Resolve the value",
+        "caption": "Node loads JavaScript using the retained .js specifier.",
+        "line": "dist/index.js",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "reading import",
+            "detail": "runtime value",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Import entry",
+            "detail": "index.js",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Loaded export",
+            "detail": "reading function",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Verify installation",
+        "caption": "An independent consumer exercises the published entry and output.",
+        "line": "node build/consumer.js",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Archive",
+            "detail": "package files",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Consumer build",
+            "detail": "contracts checked",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Run",
+            "detail": "edge 4",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Inspect the declarations and the runtime JavaScript as separate artifacts from the same package build."
+    ]
+  },
+  {
+    "id": "ts-js-migration-and-tsconfig-walkthrough",
+    "lessonId": "ts-js-migration-and-tsconfig",
+    "title": "Follow a migration from source to build evidence",
+    "summary": "See which compiler and runtime facts are observable at each step.",
+    "frames": [
+      {
+        "title": "Include two languages",
+        "caption": "A single configuration accepts JavaScript and TypeScript sources.",
+        "line": "allowJs + checkJs",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "JavaScript",
+            "detail": "JSDoc contracts",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "TypeScript",
+            "detail": "checked definitions",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "One project",
+            "detail": "named inputs",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Handle a missing key",
+        "caption": "The write model for optional properties and the read model for indexes are separate.",
+        "line": "env.REGION",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Dynamic input",
+            "detail": "present or absent",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Check",
+            "detail": "value or undefined",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Result",
+            "detail": "normalized region",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Compile files with metadata",
+        "caption": "JavaScript supports execution; the maps preserve original source positions.",
+        "line": "tsc -p tsconfig.json",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Project files",
+            "detail": "strict checks",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Output",
+            "detail": "JS and maps",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Local cache",
+            "detail": ".tsbuildinfo",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Verify a release",
+        "caption": "Compare outputs and measure changes with the same toolchain.",
+        "line": "node build/legacy_summary.js",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Clean build",
+            "detail": "fresh artifacts",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Runtime test",
+            "detail": "expected two lines",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Diagnostics",
+            "detail": "same inputs and baseline",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The source map supports debugging. Normalization and runtime package APIs still need runtime tests."
+    ]
+  },
+  {
+    "id": "ts-versioned-decoder-and-promises-walkthrough",
+    "lessonId": "ts-versioned-decoder-and-promises",
+    "title": "Trace a DTO across validation and a promise boundary",
+    "summary": "Observe the exact step at which the service classifies each outcome.",
+    "frames": [
+      {
+        "title": "Open the runtime boundary",
+        "caption": "An external value starts unknown and must supply fields on its own object.",
+        "line": "Object.hasOwn(record, key)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Wire data",
+            "detail": "unknown shape",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Object check",
+            "detail": "own fields",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Version",
+            "detail": "1 or 2",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Normalize the selected unit",
+        "caption": "Old seconds and new milliseconds share one model.",
+        "line": "seconds * 1000",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Version 1",
+            "detail": "2 seconds",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Range and unit",
+            "detail": "whole and bounded",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Internal value",
+            "detail": "2000 ms",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Await the provider",
+        "caption": "Rejections are localized to the operation that acquired the source.",
+        "line": "await read()",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Input source",
+            "detail": "Promise<string>",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Outcome",
+            "detail": "resolved or rejected",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Rejection",
+            "detail": "transport",
+            "kind": "warning",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Check syntax and shape",
+        "caption": "Successful transport can carry either invalid JSON or invalid fields.",
+        "line": "JSON.parse(text)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Resolved text",
+            "detail": "JSON input",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Validation",
+            "detail": "syntax and schema",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Outcome",
+            "detail": "model or typed error",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The tests inject source functions so failure modes are reproducible. A real transport can use the same promised-text contract."
+    ]
+  },
+  {
+    "id": "html-responsive-media-walkthrough",
+    "lessonId": "html-responsive-media",
+    "title": "Responsive media and captions walkthrough",
+    "summary": "Select responsive image sources and provide alternatives for time-based media.",
+    "frames": [
+      {
+        "title": "Choose",
+        "caption": "Picture selects the first matching source.",
+        "nodes": [
+          {
+            "id": "source",
+            "label": "Choose",
+            "detail": "Start here",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 210,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Choose",
+            "detail": "Picture selects the first matching source.",
+            "kind": "active",
+            "x": 285,
+            "y": 105,
+            "w": 225,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Describe",
+            "detail": "Next step",
+            "kind": "success",
+            "x": 565,
+            "y": 105,
+            "w": 215,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "source",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      },
+      {
+        "title": "Describe",
+        "caption": "The img alternative communicates the image purpose.",
+        "nodes": [
+          {
+            "id": "source",
+            "label": "Choose",
+            "detail": "Previous step",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 210,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Describe",
+            "detail": "The img alternative communicates the image purpose.",
+            "kind": "active",
+            "x": 285,
+            "y": 105,
+            "w": 225,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Caption",
+            "detail": "Next step",
+            "kind": "success",
+            "x": 565,
+            "y": 105,
+            "w": 215,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "source",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      },
+      {
+        "title": "Caption",
+        "caption": "Timed captions and transcript convey the media content.",
+        "nodes": [
+          {
+            "id": "source",
+            "label": "Describe",
+            "detail": "Previous step",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 210,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Caption",
+            "detail": "Timed captions and transcript convey the media content.",
+            "kind": "active",
+            "x": 285,
+            "y": 105,
+            "w": 225,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Caption",
+            "detail": "Inspect result",
+            "kind": "success",
+            "x": 565,
+            "y": 105,
+            "w": 215,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "source",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Follow the arrows, then compare the fixture and the browser DOM."
+    ]
+  },
+  {
+    "id": "html-metadata-previews-walkthrough",
+    "lessonId": "html-metadata-previews",
+    "title": "Metadata, headings, and link previews walkthrough",
+    "summary": "Connect document metadata, visible headings, canonical links, and social previews.",
+    "frames": [
+      {
+        "title": "Identify",
+        "caption": "Title and description describe the document.",
+        "nodes": [
+          {
+            "id": "source",
+            "label": "Identify",
+            "detail": "Start here",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 210,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Identify",
+            "detail": "Title and description describe the document.",
+            "kind": "active",
+            "x": 285,
+            "y": 105,
+            "w": 225,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Link",
+            "detail": "Next step",
+            "kind": "success",
+            "x": 565,
+            "y": 105,
+            "w": 215,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "source",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      },
+      {
+        "title": "Link",
+        "caption": "Canonical URL identifies the preferred page.",
+        "nodes": [
+          {
+            "id": "source",
+            "label": "Identify",
+            "detail": "Previous step",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 210,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Link",
+            "detail": "Canonical URL identifies the preferred page.",
+            "kind": "active",
+            "x": 285,
+            "y": 105,
+            "w": 225,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Preview",
+            "detail": "Next step",
+            "kind": "success",
+            "x": 565,
+            "y": 105,
+            "w": 215,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "source",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      },
+      {
+        "title": "Preview",
+        "caption": "Social properties are hints consumed by external services.",
+        "nodes": [
+          {
+            "id": "source",
+            "label": "Link",
+            "detail": "Previous step",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 210,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Preview",
+            "detail": "Social properties are hints consumed by external services.",
+            "kind": "active",
+            "x": 285,
+            "y": 105,
+            "w": 225,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Preview",
+            "detail": "Inspect result",
+            "kind": "success",
+            "x": 565,
+            "y": 105,
+            "w": 215,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "source",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Follow the arrows, then compare the fixture and the browser DOM."
+    ]
+  },
+  {
+    "id": "html-canvas-svg-access-walkthrough",
+    "lessonId": "html-canvas-svg-access",
+    "title": "Canvas, SVG, and accessible interaction walkthrough",
+    "summary": "Compare bitmap and vector rendering while providing text and keyboard interaction.",
+    "frames": [
+      {
+        "title": "Draw",
+        "caption": "Canvas paints pixels into a bitmap.",
+        "nodes": [
+          {
+            "id": "source",
+            "label": "Draw",
+            "detail": "Start here",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 210,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Draw",
+            "detail": "Canvas paints pixels into a bitmap.",
+            "kind": "active",
+            "x": 285,
+            "y": 105,
+            "w": 225,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Represent",
+            "detail": "Next step",
+            "kind": "success",
+            "x": 565,
+            "y": 105,
+            "w": 215,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "source",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      },
+      {
+        "title": "Represent",
+        "caption": "SVG keeps named shapes in the DOM.",
+        "nodes": [
+          {
+            "id": "source",
+            "label": "Draw",
+            "detail": "Previous step",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 210,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Represent",
+            "detail": "SVG keeps named shapes in the DOM.",
+            "kind": "active",
+            "x": 285,
+            "y": 105,
+            "w": 225,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Operate",
+            "detail": "Next step",
+            "kind": "success",
+            "x": 565,
+            "y": 105,
+            "w": 215,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "source",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      },
+      {
+        "title": "Operate",
+        "caption": "Native controls and text convey an equivalent action and result.",
+        "nodes": [
+          {
+            "id": "source",
+            "label": "Represent",
+            "detail": "Previous step",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 210,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Operate",
+            "detail": "Native controls and text convey an equivalent action and res",
+            "kind": "active",
+            "x": 285,
+            "y": 105,
+            "w": 225,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Operate",
+            "detail": "Inspect result",
+            "kind": "success",
+            "x": 565,
+            "y": 105,
+            "w": 215,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "source",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Follow the arrows, then compare the fixture and the browser DOM."
+    ]
+  },
+  {
+    "id": "html-custom-elements-walkthrough",
+    "lessonId": "html-custom-elements",
+    "title": "Templates, slots, and custom elements walkthrough",
+    "summary": "Compose reusable UI with inert templates and a shadow tree.",
+    "frames": [
+      {
+        "title": "Define",
+        "caption": "Register a hyphenated custom-element name.",
+        "nodes": [
+          {
+            "id": "source",
+            "label": "Define",
+            "detail": "Start here",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 210,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Define",
+            "detail": "Register a hyphenated custom-element name.",
+            "kind": "active",
+            "x": 285,
+            "y": 105,
+            "w": 225,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Clone",
+            "detail": "Next step",
+            "kind": "success",
+            "x": 565,
+            "y": 105,
+            "w": 215,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "source",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      },
+      {
+        "title": "Clone",
+        "caption": "Import inert template content into the shadow root.",
+        "nodes": [
+          {
+            "id": "source",
+            "label": "Define",
+            "detail": "Previous step",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 210,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Clone",
+            "detail": "Import inert template content into the shadow root.",
+            "kind": "active",
+            "x": 285,
+            "y": 105,
+            "w": 225,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Compose",
+            "detail": "Next step",
+            "kind": "success",
+            "x": 565,
+            "y": 105,
+            "w": 215,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "source",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      },
+      {
+        "title": "Compose",
+        "caption": "A slot presents caller-supplied light DOM content.",
+        "nodes": [
+          {
+            "id": "source",
+            "label": "Clone",
+            "detail": "Previous step",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 210,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Compose",
+            "detail": "A slot presents caller-supplied light DOM content.",
+            "kind": "active",
+            "x": 285,
+            "y": 105,
+            "w": 225,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Compose",
+            "detail": "Inspect result",
+            "kind": "success",
+            "x": 565,
+            "y": 105,
+            "w": 215,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "source",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Follow the arrows, then compare the fixture and the browser DOM."
+    ]
+  },
+  {
+    "id": "html-browser-capabilities-walkthrough",
+    "lessonId": "html-browser-capabilities",
+    "title": "Drag, storage, and location fallbacks walkthrough",
+    "summary": "Build accessible alternatives and handle optional browser capabilities.",
+    "frames": [
+      {
+        "title": "Offer",
+        "caption": "A button supplies a keyboard alternative to dragging.",
+        "nodes": [
+          {
+            "id": "source",
+            "label": "Offer",
+            "detail": "Start here",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 210,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Offer",
+            "detail": "A button supplies a keyboard alternative to dragging.",
+            "kind": "active",
+            "x": 285,
+            "y": 105,
+            "w": 225,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Store",
+            "detail": "Next step",
+            "kind": "success",
+            "x": 565,
+            "y": 105,
+            "w": 215,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "source",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      },
+      {
+        "title": "Store",
+        "caption": "Storage may fail and is guarded.",
+        "nodes": [
+          {
+            "id": "source",
+            "label": "Offer",
+            "detail": "Previous step",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 210,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Store",
+            "detail": "Storage may fail and is guarded.",
+            "kind": "active",
+            "x": 285,
+            "y": 105,
+            "w": 225,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Locate",
+            "detail": "Next step",
+            "kind": "success",
+            "x": 565,
+            "y": 105,
+            "w": 215,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "source",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      },
+      {
+        "title": "Locate",
+        "caption": "Geolocation requires permission and a suitable context.",
+        "nodes": [
+          {
+            "id": "source",
+            "label": "Store",
+            "detail": "Previous step",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 210,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Locate",
+            "detail": "Geolocation requires permission and a suitable context.",
+            "kind": "active",
+            "x": 285,
+            "y": 105,
+            "w": 225,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Locate",
+            "detail": "Inspect result",
+            "kind": "success",
+            "x": 565,
+            "y": 105,
+            "w": 215,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "source",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Follow the arrows, then compare the fixture and the browser DOM."
+    ]
+  },
+  {
+    "id": "html-parser-responsive-boundaries-walkthrough",
+    "lessonId": "html-parser-responsive-boundaries",
+    "title": "Parsing, responsive layout, and trust boundaries walkthrough",
+    "summary": "Inspect parser recovery, narrow layouts, and safe text insertion.",
+    "frames": [
+      {
+        "title": "Parse",
+        "caption": "The parser constructs and may repair the DOM.",
+        "nodes": [
+          {
+            "id": "source",
+            "label": "Parse",
+            "detail": "Start here",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 210,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Parse",
+            "detail": "The parser constructs and may repair the DOM.",
+            "kind": "active",
+            "x": 285,
+            "y": 105,
+            "w": 225,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Lay out",
+            "detail": "Next step",
+            "kind": "success",
+            "x": 565,
+            "y": 105,
+            "w": 215,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "source",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      },
+      {
+        "title": "Lay out",
+        "caption": "Viewport and CSS determine the rendered layout.",
+        "nodes": [
+          {
+            "id": "source",
+            "label": "Parse",
+            "detail": "Previous step",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 210,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Lay out",
+            "detail": "Viewport and CSS determine the rendered layout.",
+            "kind": "active",
+            "x": 285,
+            "y": 105,
+            "w": 225,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Protect",
+            "detail": "Next step",
+            "kind": "success",
+            "x": 565,
+            "y": 105,
+            "w": 215,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "source",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      },
+      {
+        "title": "Protect",
+        "caption": "Text insertion and server checks preserve trust boundaries.",
+        "nodes": [
+          {
+            "id": "source",
+            "label": "Lay out",
+            "detail": "Previous step",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 210,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Protect",
+            "detail": "Text insertion and server checks preserve trust boundaries.",
+            "kind": "active",
+            "x": 285,
+            "y": 105,
+            "w": 225,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Protect",
+            "detail": "Inspect result",
+            "kind": "success",
+            "x": 565,
+            "y": 105,
+            "w": 215,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "source",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Follow the arrows, then compare the fixture and the browser DOM."
+    ]
+  },
+  {
+    "id": "css-selector-cascade-contracts-trace",
+    "lessonId": "css-selector-cascade-contracts",
+    "title": "Trace a selector through two decisions",
+    "summary": "The same heading follows different priority decisions when a layer changes.",
+    "frames": [
+      {
+        "title": "Match two declarations",
+        "caption": "Both selectors match the heading.",
+        "line": ":where(.notice)",
+        "nodes": [
+          {
+            "id": "state-0",
+            "label": "Heading",
+            "detail": "id and class match",
+            "kind": "active",
+            "x": 24,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          },
+          {
+            "id": "state-1",
+            "label": "Base layer",
+            "detail": "ID specifies maroon",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          },
+          {
+            "id": "state-2",
+            "label": "Controls layer",
+            "detail": "Zero-weight selector blue",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "state-0",
+            "to": "state-1"
+          },
+          {
+            "from": "state-1",
+            "to": "state-2"
+          }
+        ]
+      },
+      {
+        "title": "Resolve the layers",
+        "caption": "The later named controls layer wins for the sample normal declarations.",
+        "line": "@layer base, controls",
+        "nodes": [
+          {
+            "id": "state-0",
+            "label": "Matched rules",
+            "detail": "Both normal author rules",
+            "kind": "active",
+            "x": 24,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          },
+          {
+            "id": "state-1",
+            "label": "Pick higher layer",
+            "detail": "controls",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          },
+          {
+            "id": "state-2",
+            "label": "Computed color",
+            "detail": "blue",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "state-0",
+            "to": "state-1"
+          },
+          {
+            "from": "state-1",
+            "to": "state-2"
+          }
+        ]
+      },
+      {
+        "title": "Observe state",
+        "caption": "When a valid email is entered, the invalid-state rule stops matching.",
+        "line": ".field:has(input:invalid)",
+        "nodes": [
+          {
+            "id": "state-0",
+            "label": "Email field",
+            "detail": "State changes",
+            "kind": "active",
+            "x": 24,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          },
+          {
+            "id": "state-1",
+            "label": "Rule stops matching",
+            "detail": "No invalid descendant",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          },
+          {
+            "id": "state-2",
+            "label": "Border",
+            "detail": "Green base value",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "state-0",
+            "to": "state-1"
+          },
+          {
+            "from": "state-1",
+            "to": "state-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The same heading follows different priority decisions when a layer changes."
+    ]
+  },
+  {
+    "id": "css-fluid-tokens-and-relative-type-trace",
+    "lessonId": "css-fluid-tokens-and-relative-type",
+    "title": "Follow a fluid value through clamp",
+    "summary": "The heading follows the preferred value between two bounds.",
+    "frames": [
+      {
+        "title": "Narrow viewport",
+        "caption": "18px preferred cannot fall below the 20px floor.",
+        "line": "clamp(20px, 18px, 40px)",
+        "nodes": [
+          {
+            "id": "state-0",
+            "label": "Viewport",
+            "detail": "360 CSS px",
+            "kind": "active",
+            "x": 24,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          },
+          {
+            "id": "state-1",
+            "label": "Preferred",
+            "detail": "5vw = 18px",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          },
+          {
+            "id": "state-2",
+            "label": "Used font size",
+            "detail": "20px floor",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "state-0",
+            "to": "state-1"
+          },
+          {
+            "from": "state-1",
+            "to": "state-2"
+          }
+        ]
+      },
+      {
+        "title": "Middle viewport",
+        "caption": "30px is between the limits.",
+        "line": "clamp(20px, 30px, 40px)",
+        "nodes": [
+          {
+            "id": "state-0",
+            "label": "Viewport",
+            "detail": "600 CSS px",
+            "kind": "active",
+            "x": 24,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          },
+          {
+            "id": "state-1",
+            "label": "Preferred",
+            "detail": "5vw = 30px",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          },
+          {
+            "id": "state-2",
+            "label": "Used font size",
+            "detail": "30px",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "state-0",
+            "to": "state-1"
+          },
+          {
+            "from": "state-1",
+            "to": "state-2"
+          }
+        ]
+      },
+      {
+        "title": "Wide viewport",
+        "caption": "50px preferred exceeds the 40px maximum.",
+        "line": "clamp(20px, 50px, 40px)",
+        "nodes": [
+          {
+            "id": "state-0",
+            "label": "Viewport",
+            "detail": "1000 CSS px",
+            "kind": "active",
+            "x": 24,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          },
+          {
+            "id": "state-1",
+            "label": "Preferred",
+            "detail": "5vw = 50px",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          },
+          {
+            "id": "state-2",
+            "label": "Used font size",
+            "detail": "40px cap",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "state-0",
+            "to": "state-1"
+          },
+          {
+            "from": "state-1",
+            "to": "state-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The heading follows the preferred value between two bounds."
+    ]
+  },
+  {
+    "id": "css-paint-layers-and-visible-focus-trace",
+    "lessonId": "css-paint-layers-and-visible-focus",
+    "title": "Separate geometry, paint and focus",
+    "summary": "Background regions, layers and the focus outline solve different rendering problems.",
+    "frames": [
+      {
+        "title": "Choose a background region",
+        "caption": "The padding box excludes the border.",
+        "line": "background-clip: padding-box",
+        "nodes": [
+          {
+            "id": "state-0",
+            "label": "Content",
+            "detail": "Text and controls",
+            "kind": "active",
+            "x": 24,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          },
+          {
+            "id": "state-1",
+            "label": "Padding box",
+            "detail": "Paint ends inside border",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          },
+          {
+            "id": "state-2",
+            "label": "Border",
+            "detail": "Own boundary paint",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "state-0",
+            "to": "state-1"
+          },
+          {
+            "from": "state-1",
+            "to": "state-2"
+          }
+        ]
+      },
+      {
+        "title": "Composite the layers",
+        "caption": "The first image is above the second image and color.",
+        "line": "background-image: first, second",
+        "nodes": [
+          {
+            "id": "state-0",
+            "label": "Fallback color",
+            "detail": "Bottom layer",
+            "kind": "muted",
+            "x": 24,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          },
+          {
+            "id": "state-1",
+            "label": "Second gradient",
+            "detail": "Lower image",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          },
+          {
+            "id": "state-2",
+            "label": "First gradient",
+            "detail": "Top image",
+            "kind": "active",
+            "x": 562,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "state-0",
+            "to": "state-1"
+          },
+          {
+            "from": "state-1",
+            "to": "state-2"
+          }
+        ]
+      },
+      {
+        "title": "Keep the focus shape",
+        "caption": "The ring appears independently of the decorative shadow.",
+        "line": "a:focus-visible",
+        "nodes": [
+          {
+            "id": "state-0",
+            "label": "Keyboard enters",
+            "detail": "Link receives focus",
+            "kind": "active",
+            "x": 24,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          },
+          {
+            "id": "state-1",
+            "label": "Forced colors",
+            "detail": "Shadow removed",
+            "kind": "warning",
+            "x": 293,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          },
+          {
+            "id": "state-2",
+            "label": "Outline",
+            "detail": "Shape remains visible",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 216,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "state-0",
+            "to": "state-1"
+          },
+          {
+            "from": "state-1",
+            "to": "state-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Background regions, layers and the focus outline solve different rendering problems."
+    ]
+  },
+  {
+    "id": "css-positioning-stacking-contexts-walkthrough",
+    "lessonId": "css-positioning-stacking-contexts",
+    "title": "Positioning, containing blocks, and stacking walkthrough",
+    "summary": "Trace offsets and compare nested stacking contexts.",
+    "frames": [
+      {
+        "title": "Place",
+        "caption": "A positioned panel establishes the badge containing block.",
+        "nodes": [
+          {
+            "id": "previous",
+            "label": "Place",
+            "detail": "Start",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Place",
+            "detail": "A positioned panel establishes the badge containing block.",
+            "kind": "active",
+            "x": 290,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Group",
+            "detail": "Next step",
+            "kind": "success",
+            "x": 560,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "previous",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      },
+      {
+        "title": "Group",
+        "caption": "Each z-indexed panel forms its own stacking context.",
+        "nodes": [
+          {
+            "id": "previous",
+            "label": "Place",
+            "detail": "Previous step",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Group",
+            "detail": "Each z-indexed panel forms its own stacking context.",
+            "kind": "active",
+            "x": 290,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Compare",
+            "detail": "Next step",
+            "kind": "success",
+            "x": 560,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "previous",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      },
+      {
+        "title": "Compare",
+        "caption": "The panel at z-index 2 paints above the panel at z-index 1.",
+        "nodes": [
+          {
+            "id": "previous",
+            "label": "Group",
+            "detail": "Previous step",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Compare",
+            "detail": "The panel at z-index 2 paints above the panel at z-index 1.",
+            "kind": "active",
+            "x": 290,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Compare",
+            "detail": "Inspect result",
+            "kind": "success",
+            "x": 560,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "previous",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Compare the indicated CSS with the rendered result and computed styles."
+    ]
+  },
+  {
+    "id": "css-grid-implicit-subgrid-walkthrough",
+    "lessonId": "css-grid-implicit-subgrid",
+    "title": "Implicit grid, named areas, and subgrid walkthrough",
+    "summary": "Distinguish explicit and implicit tracks and align nested content with a fallback.",
+    "frames": [
+      {
+        "title": "Declare",
+        "caption": "Named areas place the header and first card in explicit tracks.",
+        "nodes": [
+          {
+            "id": "previous",
+            "label": "Declare",
+            "detail": "Start",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Declare",
+            "detail": "Named areas place the header and first card in explicit tracks.",
+            "kind": "active",
+            "x": 290,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Extend",
+            "detail": "Next step",
+            "kind": "success",
+            "x": 560,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "previous",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      },
+      {
+        "title": "Extend",
+        "caption": "An extra card creates an implicit row with a fixed size.",
+        "nodes": [
+          {
+            "id": "previous",
+            "label": "Declare",
+            "detail": "Previous step",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Extend",
+            "detail": "An extra card creates an implicit row with a fixed size.",
+            "kind": "active",
+            "x": 290,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Align",
+            "detail": "Next step",
+            "kind": "success",
+            "x": 560,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "previous",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      },
+      {
+        "title": "Align",
+        "caption": "Subgrid shares parent columns; a feature query retains a fallback.",
+        "nodes": [
+          {
+            "id": "previous",
+            "label": "Extend",
+            "detail": "Previous step",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Align",
+            "detail": "Subgrid shares parent columns; a feature query retains a fallback",
+            "kind": "active",
+            "x": 290,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Align",
+            "detail": "Inspect result",
+            "kind": "success",
+            "x": 560,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "previous",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Compare the indicated CSS with the rendered result and computed styles."
+    ]
+  },
+  {
+    "id": "css-transform-keyframes-reduced-walkthrough",
+    "lessonId": "css-transform-keyframes-reduced",
+    "title": "Transforms, keyframes, and reduced motion walkthrough",
+    "summary": "Use decorative animation without making feedback depend on motion.",
+    "frames": [
+      {
+        "title": "Activate",
+        "caption": "A keyboard-operable button updates a persistent status.",
+        "nodes": [
+          {
+            "id": "previous",
+            "label": "Activate",
+            "detail": "Start",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Activate",
+            "detail": "A keyboard-operable button updates a persistent status.",
+            "kind": "active",
+            "x": 290,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Animate",
+            "detail": "Next step",
+            "kind": "success",
+            "x": 560,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "previous",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      },
+      {
+        "title": "Animate",
+        "caption": "Keyframes transform a decorative marker in no-preference mode.",
+        "nodes": [
+          {
+            "id": "previous",
+            "label": "Activate",
+            "detail": "Previous step",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Animate",
+            "detail": "Keyframes transform a decorative marker in no-preference mode.",
+            "kind": "active",
+            "x": 290,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Reduce",
+            "detail": "Next step",
+            "kind": "success",
+            "x": 560,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "previous",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      },
+      {
+        "title": "Reduce",
+        "caption": "The media query disables motion while retaining the same status.",
+        "nodes": [
+          {
+            "id": "previous",
+            "label": "Animate",
+            "detail": "Previous step",
+            "kind": "muted",
+            "x": 20,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          },
+          {
+            "id": "current",
+            "label": "Reduce",
+            "detail": "The media query disables motion while retaining the same status.",
+            "kind": "active",
+            "x": 290,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          },
+          {
+            "id": "next",
+            "label": "Reduce",
+            "detail": "Inspect result",
+            "kind": "success",
+            "x": 560,
+            "y": 105,
+            "w": 220,
+            "h": 95
+          }
+        ],
+        "edges": [
+          {
+            "from": "previous",
+            "to": "current"
+          },
+          {
+            "from": "current",
+            "to": "next"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Compare the indicated CSS with the rendered result and computed styles."
+    ]
+  }
+]
