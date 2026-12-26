@@ -1,0 +1,36 @@
+name: Inter-VLAN routing lab
+
+'on':
+  push:
+    paths:
+      - 'networking-labs/inter-vlan-routing/**'
+      - '.github/workflows/routing-lab.yml'
+  pull_request:
+    paths:
+      - 'networking-labs/inter-vlan-routing/**'
+      - '.github/workflows/routing-lab.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install lab dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y iproute2 iputils-ping tcpdump tshark python3
+      - name: Route, isolate, recover and capture
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/routing-evidence"
+          sudo bash networking-labs/inter-vlan-routing/lab.sh "$RUNNER_TEMP/routing-evidence/inter-vlan.pcap" | tee "$RUNNER_TEMP/routing-evidence/validation.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: itverse-inter-vlan-routing
+          path: ${{ runner.temp }}/routing-evidence/
+          if-no-files-found: error
