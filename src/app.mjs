@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { isIP } from 'node:net';
 import { tracks, getTrack, getLesson } from './curriculum.mjs';
 import { catalogView } from './catalog.mjs';
+import { getProject, getProtocol } from './field-guides.mjs';
 import { SESSION_MAX_AGE_SECONDS } from './store.mjs';
 import { renderPage } from './views.mjs';
 
@@ -15,6 +16,8 @@ const staticFiles = new Map([
   ['/app.css', ['text/css; charset=utf-8', '../public/app.css']],
   ['/theme.js', ['text/javascript; charset=utf-8', '../public/theme.js']],
   ['/switch-lab.js', ['text/javascript; charset=utf-8', '../public/switch-lab.js']],
+  ['/copy-code.js', ['text/javascript; charset=utf-8', '../public/copy-code.js']],
+  ['/frame-size.js', ['text/javascript; charset=utf-8', '../public/frame-size.js']],
   ['/labs/ospf/hello-sample.pcap', ['application/vnd.tcpdump.pcap', '../networking-labs/ospf-basics/hello-sample.pcap', 'hello-sample.pcap']],
 ]);
 const messages = {
@@ -275,6 +278,28 @@ export function createApp({ store, origin, railwayIngress = false, now = Date.no
       if (req.method !== 'POST') {
         if (path === '/') return page('home');
         if (path === '/learn') return page('learn', { catalog: catalogView(url.searchParams), learning: user ? store.getLearning(user.id) : null });
+        if (path === '/protocols') return page('protocols', {
+          search: (url.searchParams.get('q') ?? '').trim().slice(0, 80),
+          stage: url.searchParams.get('stage'),
+        });
+        if (path === '/standards') return page('standards', { search: (url.searchParams.get('q') ?? '').trim().slice(0, 80) });
+        if (path === '/practice') return page('practice');
+        const guideMatch = /^\/protocols\/([a-z0-9-]+)$/.exec(path);
+        if (guideMatch) {
+          const guide = getProtocol(guideMatch[1]);
+          return guide ? page('protocol', { guide }) : page('not-found', {}, 404);
+        }
+        const projectMatch = /^\/practice\/([a-z0-9-]+)(\/download)?$/.exec(path);
+        if (projectMatch) {
+          const project = getProject(projectMatch[1]);
+          if (!project) return page('not-found', {}, 404);
+          if (!projectMatch[2]) return page('project', { project, track: getTrack(project.trackId) });
+          res.writeHead(200, {
+            'Content-Type': 'text/plain; charset=utf-8',
+            'Content-Disposition': 'attachment; filename="' + project.filename + '"',
+          });
+          return res.end(req.method === 'HEAD' ? undefined : project.code);
+        }
         if (path === '/privacy') return page('privacy');
         if (path === '/login' || path === '/register') return user ? redirect('/dashboard') : page(path.slice(1));
         if (path === '/dashboard' || path === '/profile') {

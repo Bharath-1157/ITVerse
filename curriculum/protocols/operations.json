@@ -1,0 +1,600 @@
+[
+  {
+    "id": "dhcpv6",
+    "title": "DHCPv6",
+    "layer": "Layer 7",
+    "stage": "Intermediate",
+    "summary": "Distinguish IPv6 address assignment, prefix delegation, and router discovery. Then read a DHCPv6 acquisition and test it on a private link.",
+    "sections": [
+      {
+        "title": "Three IPv6 jobs with different messages",
+        "text": "A DHCPv6 client can request a network address with IA_NA, a downstream prefix with IA_PD, or other settings with Information-request. An IPv6 Router Advertisement still supplies default router information. Hosts can also construct an address using Stateless Address Autoconfiguration if a Router Advertisement provides a suitable autonomous prefix. DHCPv6 and SLAAC can operate together. An address on an interface does not tell you which mechanism supplied it, so inspect the control messages and how the client recorded the address.\n\nRFC 9915 obsoletes RFC 8415. It removes mechanisms such as the temporary-address IA_TA and Server Unicast options from the current specification. Legacy equipment may still expose those names. Do not mistake the removal of IA_TA for removal of IPv6 privacy addresses created by SLAAC, which has separate specifications."
+      },
+      {
+        "title": "Walk a stateful acquisition",
+        "text": "On an isolated link, a client can send Solicit from UDP port 546 to port 547 at the link-local All_DHCP_Relay_Agents_and_Servers multicast address, ff02::1:2. A server can advertise available addresses or prefixes. The client selects a server and sends Request identifying it. The chosen server sends Reply with the assigned resources and lifetimes. With Rapid Commit requested and accepted, Solicit can be followed directly by Reply. If a client only needs configuration settings, Information-request and Reply can carry those options without an address assignment.\n\nThe 24-bit transaction ID ties responses to a client message exchange. Do not assume the IDs in Solicit/Advertise and in the subsequent Request/Reply pair must all be identical. Match each pair by its transaction ID and follow Client Identifier, Server Identifier and IAID across the acquisition. The binding uses a DUID and IAID in its identity context. A hardware address you see in Ethernet is not necessarily the DHCP Unique Identifier.",
+        "code": "Client → ff02::1:2   Solicit     Client DUID, IA_NA request\nServer → Client      Advertise   Server DUID, offered association\nClient → ff02::1:2   Request     Chosen server DUID and requested association\nServer → Client      Reply       IA_NA and IA Address with lifetimes"
+      },
+      {
+        "title": "Read renewal timers and delegated prefixes",
+        "text": "An IA_NA can hold one or more addresses and has T1/T2 timers. T1 indicates when to start Renew with the selected server. T2 indicates when to start Rebind if renewal has not succeeded. The individual assigned addresses also have preferred and valid lifetimes. An address can be valid yet deprecated for new uses after its preferred lifetime expires. The valid lifetime limits how long the allocation may be used. Do not treat the IA-level T1 as the address expiration timestamp.\n\nDelegation supplies a block to a router. For example, a router receiving 2001:db8:1200:3400::/56 can choose distinct downstream /64s such as 2001:db8:1200:3401::/64 and 2001:db8:1200:3402::/64 and advertise them on separate interfaces. A delegated /56 can be split into 256 /64s because the difference in prefix lengths is eight bits. Treat the delegated prefix as downstream routing information, not an ordinary host address assigned to the requesting router's upstream interface."
+      },
+      {
+        "title": "Compare client and relay envelopes",
+        "text": "A client/server DHCPv6 message begins with a four-byte header. A Relay-forward or Relay-reply instead uses a 34-byte fixed header containing hop count, link address and peer address. A Relay Message option carries the encapsulated DHCP message. For example, wrapping a 64-byte client message with only one four-byte option header adds 38 bytes, producing a 102-byte DHCPv6 relay message before UDP. A real relay often adds options, such as Interface-ID, so do not assume 102 is a standard total size.\n\nIf Solicit appears at the client but never appears in a server-facing relay, look at the client link, relay ingress and address scope. If the server receives Relay-forward but can't choose a pool, compare the relay's reported link and interface with the server's subnet definitions. If the client gets a Reply but has no IPv6 default route, inspect Router Advertisements separately. That last symptom can be expected in a private exercise with no router.",
+        "code": "{\n  \"Dhcp6\": {\n    \"interfaces-config\": { \"interfaces\": [ \"enp1s0\" ] },\n    \"lease-database\": { \"type\": \"memfile\", \"persist\": false },\n    \"preferred-lifetime\": 300,\n    \"valid-lifetime\": 600,\n    \"renew-timer\": 120,\n    \"rebind-timer\": 240,\n    \"subnet6\": [\n      { \"id\": 1, \"subnet\": \"2001:db8:6:1::/64\",\n        \"pools\": [ { \"pool\": \"2001:db8:6:1::100 - 2001:db8:6:1::11f\" } ] }\n    ]\n  }\n}"
+      }
+    ],
+    "wire": [
+      {
+        "title": "Client and server message format",
+        "note": "Four fixed bytes, then serial options without alignment padding. UDP, IPv6 and link headers are outside this envelope.",
+        "fields": [
+          {
+            "name": "Message type",
+            "size": "1 byte",
+            "meaning": "Solicit, Advertise, Request, Reply or another assigned message type."
+          },
+          {
+            "name": "Transaction ID",
+            "size": "3 bytes",
+            "meaning": "Correlates a message exchange."
+          },
+          {
+            "name": "Option code; option length",
+            "size": "2 + 2 bytes per option",
+            "meaning": "The option length counts only the following option data."
+          },
+          {
+            "name": "Option data",
+            "size": "Variable",
+            "meaning": "May contain identifiers, lifetimes, resource assignments or nested options. IA_NA starts with 12 bytes for IAID, T1 and T2."
+          }
+        ]
+      },
+      {
+        "title": "Relay-forward and Relay-reply envelope",
+        "note": "34 fixed bytes. The Relay Message option carries the encapsulated message and can be accompanied by other options.",
+        "fields": [
+          {
+            "name": "Message type; hop count",
+            "size": "1 + 1 bytes",
+            "meaning": "Types 12 and 13 identify Relay-forward and Relay-reply. Hop count supports processing across relays."
+          },
+          {
+            "name": "Link address",
+            "size": "16 bytes",
+            "meaning": "Supplies information about the client link to support pool selection."
+          },
+          {
+            "name": "Peer address",
+            "size": "16 bytes",
+            "meaning": "Identifies the peer on the preceding hop."
+          },
+          {
+            "name": "Options",
+            "size": "Variable",
+            "meaning": "Include the four-byte Relay Message option header and its variable-length embedded message."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Linux private VM network · Kea and a DHCPv6 client",
+        "context": "Attach two VMs to a private virtual link with no uplink. Give the server interface a static 2001:db8:6:1::1/64 address with link-local IPv6 enabled. Save the displayed Kea config as kea6-lab.conf and substitute the actual lab interface. The example client command uses ISC dhclient if installed in the client VM.",
+        "steps": [
+          {
+            "command": "sudo kea-dhcp6 -t kea6-lab.conf",
+            "purpose": "Validate the Kea configuration without starting the service.",
+            "expected": "The validation succeeds for an available lab interface and valid configuration."
+          },
+          {
+            "command": "sudo tcpdump -ni enp1s0 -s 0 -vv 'ip6 and (udp port 546 or udp port 547)'",
+            "purpose": "Capture on the lab link in a separate terminal.",
+            "expected": "Client multicast and server unicast responses appear with DHCPv6 message types."
+          },
+          {
+            "command": "sudo kea-dhcp6 -c kea6-lab.conf",
+            "purpose": "Start the configured DHCPv6 server on the isolated server VM.",
+            "expected": "The server starts and listens for DHCPv6 on the designated link."
+          },
+          {
+            "command": "sudo dhclient -6 -1 -v enp1s0",
+            "purpose": "Solicit an IPv6 address on the private client interface and stop attempting if acquisition fails.",
+            "expected": "The client acquires an address from the lab pool when its interface and server are configured correctly."
+          },
+          {
+            "command": "ip -6 address show dev enp1s0",
+            "purpose": "Compare the interface state with the IA Address from the Reply.",
+            "expected": "A configured address is in the 2001:db8:6:1::100 through ::11f range."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Verify which IPv6 mechanism supplied each setting",
+      "setup": "Use the private server and client above with no Router Advertisement source.",
+      "tasks": [
+        "Pair Solicit with Advertise and Request with Reply using transaction IDs and client/server identifiers.",
+        "Read the IA_NA T1/T2 and IA Address fields, then compare the allocated address with the interface.",
+        "Check for a default IPv6 route. Explain why a useful Reply does not imply that a router exists."
+      ],
+      "expected": [
+        "Each response matches the relevant exchange. The DUID/IA context relates the offers and requested binding.",
+        "The accepted address and lifetimes appear in the Reply. T1 and T2 are renewal timers.",
+        "There is no DHCPv6-provided default gateway. IPv6 Router Advertisements are a separate control-plane input."
+      ]
+    },
+    "references": [
+      {
+        "title": "RFC 9915 §8 · DHCPv6 client and server messages",
+        "url": "https://www.rfc-editor.org/rfc/rfc9915.html#section-8"
+      },
+      {
+        "title": "RFC 9915 §9 · DHCPv6 relay format",
+        "url": "https://www.rfc-editor.org/rfc/rfc9915.html#section-9"
+      },
+      {
+        "title": "RFC 9915 Appendix A · Changes from RFC 8415",
+        "url": "https://www.rfc-editor.org/rfc/rfc9915.html#appendix-A"
+      },
+      {
+        "title": "RFC 4861 · Neighbor Discovery and router discovery",
+        "url": "https://www.rfc-editor.org/rfc/rfc4861.html"
+      },
+      {
+        "title": "ISC Kea Administrator Reference · DHCPv6 server",
+        "url": "https://kea.readthedocs.io/en/stable/arm/dhcp6-srv.html"
+      },
+      {
+        "title": "Debian dhclient(8) manual",
+        "url": "https://manpages.debian.org/bookworm/isc-dhcp-client/dhclient.8.en.html"
+      }
+    ],
+    "lessonIds": [
+      "network-services"
+    ]
+  },
+  {
+    "id": "netconf",
+    "title": "NETCONF over SSH",
+    "layer": "Layer 7",
+    "stage": "Advanced",
+    "summary": "Open a NETCONF session, read capabilities and the running datastore, and count bytes correctly in NETCONF 1.1 chunked framing.",
+    "sections": [
+      {
+        "title": "Separate secure transport, operations and models",
+        "text": "NETCONF defines XML RPC messages for reading and changing network configuration. SSH is a common secure transport for those messages. The client opens the named netconf subsystem, ordinarily on TCP 830, and authenticates using the transport and server policy. An interactive command shell that accepts vendor show commands is a different SSH subsystem and does not establish NETCONF.\n\nNETCONF defines operations and datastores. Data models, often expressed in YANG, define valid configuration and operational data. Both determine what a client can do. A successful SSH login does not guarantee that a model or NETCONF capability is present. Read the server's hello and supported models before constructing a change."
+      },
+      {
+        "title": "Read capabilities and correlate the reply",
+        "text": "Both peers send an XML hello. The server's hello includes its session ID. The peers advertise NETCONF base protocol versions and optional capabilities. Candidate configuration, confirmed commit and writable-running are examples of capabilities that an implementation may offer. Locks and rollback behavior depend on the datastore, negotiated capability, and the operation the client requested. Never send a commit assuming that a candidate datastore exists.\n\nThe read-only get-config example asks for the running configuration, whereas get can request configuration and state. The client chooses an RPC message-id and the server echoes it on the matching rpc-reply. Check for data or rpc-error rather than treating a successfully transmitted RPC as evidence that the operation succeeded. If a selector is wrong, a reply can legitimately contain an empty data element.",
+        "code": "<rpc xmlns=\"urn:ietf:params:xml:ns:netconf:base:1.0\" message-id=\"101\">\n  <get-config><source><running/></source></get-config>\n</rpc>"
+      },
+      {
+        "title": "Count frame bytes before parsing XML",
+        "text": "Both hello messages always terminate with the same six-byte end-of-message marker. After that exchange, if both peers advertise base:1.1 then subsequent messages use chunked framing. If either advertises only base:1.0, subsequent messages keep using the six-byte marker. TCP and SSH record boundaries do not define NETCONF message boundaries. A reader must handle the chosen framing first.\n\nWith chunked framing, each chunk starts with LF, then a number sign, then the decimal octet count and another LF. The declared size counts XML payload bytes only. One or more chunks assemble the message and a four-byte terminator ends it. In the framing-only example below, two bytes of UTF-8 encode é. The prefix LF # 2 LF is four bytes, and the final LF # # LF is also four bytes, so that illustrative frame is 10 bytes. A real message must contain valid XML. A header that counts one displayed character instead of two octets exposes why byte-accurate framing matters.",
+        "code": "Framing illustration as hexadecimal:\n0a 23 32 0a c3 a9 0a 23 23 0a\nPrefix       data  end-of-chunks"
+      },
+      {
+        "title": "Diagnose setup without modifying state",
+        "text": "If the SSH connection fails, check the authorized management endpoint and its transport policy. If the SSH subsystem opens but a client hangs after the first RPC, examine the hello capabilities, actual framing, and whether both sides use the expected newline and chunk-size encoding. If a server replies with rpc-error, inspect the error tag, path and message. A successful get-config with a partial view can reflect access policy, filters, or server support.\n\nUse a read-only account for the lab. For a production change, begin with the relevant configuration and schema, then verify the supported model, candidate/locking behavior, validation choices and rollback mechanism. Test those steps on a lab instance first."
+      }
+    ],
+    "wire": [
+      {
+        "title": "NETCONF hello and version 1.0 framing",
+        "note": "Hello always uses this framing. Later RPCs also use it when both peers do not negotiate base:1.1.",
+        "fields": [
+          {
+            "name": "XML document",
+            "size": "Variable bytes",
+            "meaning": "UTF-8 NETCONF XML message before the framing marker."
+          },
+          {
+            "name": "End-of-message marker",
+            "size": "6 bytes",
+            "meaning": "The ASCII string ]]>]]> separates messages."
+          },
+          {
+            "name": "RPC message-id",
+            "size": "Variable XML attribute",
+            "meaning": "Supplied by the client, echoed in rpc-reply. It is not a fixed-width transport sequence number."
+          }
+        ]
+      },
+      {
+        "title": "NETCONF 1.1 chunked framing",
+        "note": "There is at least one chunk before the end marker. Chunk sizes are positive decimal byte counts without leading zeroes, at most 4294967295.",
+        "fields": [
+          {
+            "name": "Chunk prefix",
+            "size": "2 bytes",
+            "meaning": "LF followed by the ASCII number sign."
+          },
+          {
+            "name": "Chunk size; LF",
+            "size": "1–10 decimal bytes + 1 byte",
+            "meaning": "Number of octets that follow as chunk data, terminated by LF."
+          },
+          {
+            "name": "Chunk data",
+            "size": "Variable",
+            "meaning": "Exactly the declared count of bytes, which can be part of an XML document."
+          },
+          {
+            "name": "End-of-chunks",
+            "size": "4 bytes",
+            "meaning": "LF, two ASCII number signs, then LF."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "OpenSSH and Python 3 on an authorized NETCONF lab host",
+        "context": "Use an already-operational NETCONF server on a private lab VM or approved management address and a read-only learner account. Verify its SSH host key out of band. Substitute the real host, port, and username. The sample deliberately advertises only base:1.0 so its RPCs use delimiter framing.",
+        "steps": [
+          {
+            "command": "cat > itverse-netconf.xml <<'EOF'\n<hello xmlns=\"urn:ietf:params:xml:ns:netconf:base:1.0\"><capabilities><capability>urn:ietf:params:netconf:base:1.0</capability></capabilities></hello>]]>]]>\n<rpc xmlns=\"urn:ietf:params:xml:ns:netconf:base:1.0\" message-id=\"101\"><get-config><source><running/></source></get-config></rpc>]]>]]>\n<rpc xmlns=\"urn:ietf:params:xml:ns:netconf:base:1.0\" message-id=\"102\"><close-session/></rpc>]]>]]>\nEOF",
+            "purpose": "Prepare an explicit hello, a read of the running datastore, and a clean session close.",
+            "expected": "The request file contains three XML messages framed by the delimiter."
+          },
+          {
+            "command": "ssh -T -p 830 -s learner@127.0.0.1 netconf < itverse-netconf.xml > itverse-netconf-reply.xml",
+            "purpose": "Send the messages through the NETCONF subsystem without a terminal.",
+            "expected": "The reply file contains a server hello and replies with IDs 101 and 102 if both operations succeed."
+          },
+          {
+            "command": "python3 -c 'from pathlib import Path; import xml.etree.ElementTree as X; p=Path(\"itverse-netconf-reply.xml\"); print([(X.fromstring(b).tag.split(\"}\")[-1], X.fromstring(b).get(\"message-id\")) for b in p.read_bytes().split(b\"]]>]]>\") if b.strip()])'",
+            "purpose": "Split by the negotiated delimiter before XML parsing and show the reply IDs.",
+            "expected": "Expected message tags are hello and rpc-reply. Reply IDs are 101 and 102."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Read a datastore and verify the framing choice",
+      "setup": "Use the private SSH subsystem with the read-only account as above. Store temporary VM config replies in a private scratch directory.",
+      "tasks": [
+        "Capture the server hello from the reply and record whether it offers base:1.0, base:1.1, or both.",
+        "Explain why this client deliberately uses the delimiter after the hello even if the server also advertises base:1.1.",
+        "Find reply 101 and check for data or rpc-error. Find reply 102 and verify the session closed cleanly.",
+        "Count the bytes in the hex chunk illustration, then explain how a change to the UTF-8 payload must change the header."
+      ],
+      "expected": [
+        "The capability list describes features available on that server.",
+        "Both peers must advertise base:1.1 to switch to chunked framing. This fixture advertises only base:1.0.",
+        "The IDs correlate the read and close requests. Read-only permissions can limit which configuration data appears.",
+        "The example totals 10 bytes. The chunk-size field counts payload octets only."
+      ]
+    },
+    "references": [
+      {
+        "title": "RFC 6241 §5 · Datastores and capabilities",
+        "url": "https://www.rfc-editor.org/rfc/rfc6241.html#section-5"
+      },
+      {
+        "title": "RFC 6241 §7.1 · get-config operation",
+        "url": "https://www.rfc-editor.org/rfc/rfc6241.html#section-7.1"
+      },
+      {
+        "title": "RFC 6242 §3 · Starting NETCONF over SSH",
+        "url": "https://www.rfc-editor.org/rfc/rfc6242.html#section-3"
+      },
+      {
+        "title": "RFC 6242 §4 · NETCONF message framing",
+        "url": "https://www.rfc-editor.org/rfc/rfc6242.html#section-4"
+      },
+      {
+        "title": "OpenSSH ssh(1) subsystem option",
+        "url": "https://man.openbsd.org/ssh"
+      }
+    ],
+    "lessonIds": [
+      "network-sonic"
+    ]
+  },
+  {
+    "id": "snmp",
+    "title": "SNMPv3 polling",
+    "layer": "Layer 7",
+    "stage": "Intermediate",
+    "summary": "Read an SNMPv3 message envelope and use a least-privilege, authenticated and encrypted poll to retrieve a real device counter or system value.",
+    "sections": [
+      {
+        "title": "Observe a device with a manager, agent and MIB",
+        "text": "An SNMP manager sends a request to an agent that exposes management objects. A MIB defines objects, types and access. Each object has an Object Identifier, and requests usually target an instance rather than an object definition. For instance, the trailing .0 in sysUpTime.0 denotes the instance of that scalar. Using numeric OIDs avoids relying on locally installed MIB text on the manager.\n\nGET asks for specific instances. GETNEXT walks to the next object in lexical OID order that the manager can access. GETBULK can request multiple successive values with fewer round trips. Polling requests commonly reach UDP/161. Notifications often go to UDP/162; a Trap does not request an application response, while an Inform does. For a monitoring account, keep access read-only and scope its MIB view to what it actually needs."
+      },
+      {
+        "title": "Walk secure discovery and polling",
+        "text": "In a typical USM exchange the manager learns authoritative engine information before polling. The authoritative engine ID identifies the SNMP engine, with engine boots and engine time contributing to message timeliness. Engine time is not ordinary UTC or the sysUpTime object. A manager may see a Report during synchronization. An authenticated privacy-enabled request carries an encrypted scoped PDU. The recipient applies access control to the authenticated user and context before returning data.\n\nSNMP's message ID helps process the v3 message, while the request-id is inside the scoped request/response operation. They have different responsibilities. In the worked local example, an authorized GET of .1.3.6.1.2.1.1.3.0 returns TimeTicks for sysUpTime. The same read-only username cannot write objects and cannot see instances outside the configured system view.",
+        "code": "Manager → Agent                 Discovery when engine information is not cached\nAgent → Manager                 Report with authoritative engine parameters\nManager → Agent                 authPriv GetRequest for sysUpTime.0\nAgent → Manager                 authPriv Response containing a TimeTicks value"
+      },
+      {
+        "title": "Read BER lengths, not fixed offsets",
+        "text": "SNMP defines ASN.1 structures encoded with Basic Encoding Rules. A BER element has tag bytes, length bytes and content. Short element lengths use one length byte; longer contents use additional length bytes. A numeric field in the schema often occupies a variable number of bytes on the wire. The version is INTEGER value 3, commonly encoded as 02 01 03, rather than a fixed version field at a permanent packet offset.\n\nA simplified plaintext GET varbind for sysUpTime.0 has an OBJECT IDENTIFIER element 06 08 2b 06 01 02 01 01 03 00, followed by a NULL value 05 00. The OID element consumes 10 bytes, NULL consumes two, and the enclosing SEQUENCE header 30 0c needs another two. This varbind is 14 bytes, separate from its varbind list, request PDU, SNMPv3 message and transport bytes. In normal authPriv operation that scoped content is encrypted; the illustration explains encoding, not what every capture can decode.",
+        "code": "30 0c                  Varbind SEQUENCE, 12 content bytes\n  06 08 2b 06 01 02 01 01 03 00\n  05 00                NULL in a GET request"
+      },
+      {
+        "title": "Make a reproducible read-only policy",
+        "text": "Configure authPriv, which combines message authentication with privacy, using algorithms both endpoint builds support. Current Net-SNMP packages can support SHA-256 authentication and AES privacy. A user credential alone does not grant an OID view. The VACM view and access rule in this example restrict the username to the system subtree at the privacy level. Retain appropriate access controls for the management network, and use different credentials from any account that can modify configuration.\n\nUse protected configuration files for lab passphrases. Do not paste production credentials into examples or pass them as shell arguments. The USM user creation directive belongs in the agent's protected persistent configuration. On start, Net-SNMP replaces the creation directive with stored user material. That persistent state should remain private and stable across restarts.",
+        "code": "# Agent's ordinary snmpd.conf in a disposable lab VM\nagentAddress udp:127.0.0.1:1161\nview itverse-system included .1.3.6.1.2.1.1\nrouser itverse-read priv -V itverse-system\n\n# Agent persistent snmpd.conf, added while the agent is stopped\ncreateUser itverse-read SHA-256 \"REPLACE_AUTH_SECRET\" AES \"REPLACE_SEPARATE_PRIVACY_SECRET\"\n\n# Client snmp.conf in your private lab directory\ndefSecurityName itverse-read\ndefSecurityLevel authPriv\ndefAuthType SHA-256\ndefPrivType AES\ndefAuthPassphrase REPLACE_AUTH_SECRET\ndefPrivPassphrase REPLACE_SEPARATE_PRIVACY_SECRET"
+      },
+      {
+        "title": "Distinguish timeouts, read permissions and counter changes",
+        "text": "Start with the local listening port and agent logs. A timeout can be a socket, transport, filtering, authentication or policy problem. If one OID succeeds and another does not, look at the MIB view and object instance before changing credentials. A reported out-of-view or unavailable object differs from loss of all agent traffic.\n\nPolling measures counters at two times. For an interface counter that increments by 3000 octets in a 30-second interval, the average is 800 bits/s, assuming no wrap or discontinuity. Prefer the 64-bit IF-MIB high-capacity counters where available and check interface counter discontinuity time or an agent restart before treating a large difference as traffic."
+      }
+    ],
+    "wire": [
+      {
+        "title": "SNMPv3 message envelope in BER",
+        "note": "Field sizes are decoded ASN.1 sizes or encoded widths when stated. The full SNMP message has no single fixed header length.",
+        "fields": [
+          {
+            "name": "Message version",
+            "size": "BER INTEGER; often 3 encoded bytes",
+            "meaning": "SNMPv3 uses version value 3."
+          },
+          {
+            "name": "Message ID; maximum message size",
+            "size": "Variable-width BER INTEGERs",
+            "meaning": "Correlates v3 message processing and advertises the supported message size."
+          },
+          {
+            "name": "Message flags",
+            "size": "1 content byte plus BER overhead",
+            "meaning": "Contains reportable, privacy and authentication flags."
+          },
+          {
+            "name": "Security model identifier",
+            "size": "Variable-width BER INTEGER",
+            "meaning": "Identifies the security processing model; USM uses model 3."
+          },
+          {
+            "name": "Security parameters",
+            "size": "Variable BER OCTET STRING",
+            "meaning": "For USM, contains the encoded engine, username, authentication and privacy parameters."
+          },
+          {
+            "name": "Scoped PDU data",
+            "size": "Variable",
+            "meaning": "Holds context and PDU details when clear; it is encrypted within an octet string when privacy is active."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Debian private VM · Net-SNMP snmpd and client utilities",
+        "context": "Use a disposable Debian VM with OpenSSL-enabled current Net-SNMP packages. Put the agent and client directives above in their respective config files. The ordinary agent file is /etc/snmp/snmpd.conf. Check the package persistent directory, typically /var/lib/snmp, and protect both it and the client config before inserting separate temporary passphrases. Remove any unrelated community-based access rules from the disposable lab agent config.",
+        "steps": [
+          {
+            "command": "sudo systemctl stop snmpd",
+            "purpose": "Stop only the disposable VM agent before editing its ordinary and persistent configuration files.",
+            "expected": "The local service is inactive during user creation."
+          },
+          {
+            "command": "sudoedit /etc/snmp/snmpd.conf",
+            "purpose": "Set the loopback agent address and restricted read-only view. Add createUser separately in the protected persistent config file while stopped.",
+            "expected": "The lab agent will bind only to 127.0.0.1:1161 and restrict the authenticated account to the system subtree."
+          },
+          {
+            "command": "sudo systemctl start snmpd",
+            "purpose": "Load the configured view and initialize the temporary USM account.",
+            "expected": "The service starts; the persistent user record replaces the plaintext createUser directive."
+          },
+          {
+            "command": "SNMPCONFPATH=\"$PWD/itverse-snmp-client\" snmpget -v3 udp:127.0.0.1:1161 .1.3.6.1.2.1.1.3.0",
+            "purpose": "Read sysUpTime.0 using the private snmp.conf in the specified directory.",
+            "expected": "A TimeTicks result is returned for the allowed OID."
+          },
+          {
+            "command": "SNMPCONFPATH=\"$PWD/itverse-snmp-client\" snmpget -v3 udp:127.0.0.1:1161 .1.3.6.1.2.1.2.1.0",
+            "purpose": "Read ifNumber.0 as a check that the lab view excludes interface objects.",
+            "expected": "The instance is unavailable to this user. There is no numeric ifNumber value in the reply for this restricted view."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Prove the SNMPv3 monitoring account is scoped",
+      "setup": "On the disposable Linux VM, complete the loopback agent and client setup above. Do not expose the port to another interface.",
+      "tasks": [
+        "Poll sysUpTime.0 twice with a few seconds between requests and compare TimeTicks.",
+        "Poll ifNumber.0 using the identical credentials. Explain why its result differs from the allowed OID.",
+        "Capture your own UDP/1161 traffic and identify the SNMPv3 version and auth/privacy flags. Compare those outer fields to protected variable bindings."
+      ],
+      "expected": [
+        "An uninterrupted agent returns an increasing uptime value in hundredths of a second.",
+        "The restricted view returns no usable ifNumber value; successful authentication does not grant access to the excluded branch.",
+        "The envelope is partly visible, but the operation and values are protected by authPriv. The packet length is variable."
+      ]
+    },
+    "references": [
+      {
+        "title": "RFC 3412 §6 · SNMPv3 message envelope",
+        "url": "https://www.rfc-editor.org/rfc/rfc3412.html#section-6"
+      },
+      {
+        "title": "RFC 3414 · User-based Security Model",
+        "url": "https://www.rfc-editor.org/rfc/rfc3414.html"
+      },
+      {
+        "title": "RFC 3415 · View-based access control",
+        "url": "https://www.rfc-editor.org/rfc/rfc3415.html"
+      },
+      {
+        "title": "RFC 7860 · SHA-2 authentication protocols for USM",
+        "url": "https://www.rfc-editor.org/rfc/rfc7860.html"
+      },
+      {
+        "title": "RFC 2863 · Interface counters and discontinuities",
+        "url": "https://www.rfc-editor.org/rfc/rfc2863.html"
+      },
+      {
+        "title": "Debian Net-SNMP agent configuration",
+        "url": "https://manpages.debian.org/bookworm/snmpd/snmpd.conf.5.en.html"
+      },
+      {
+        "title": "Debian Net-SNMP client configuration",
+        "url": "https://manpages.debian.org/bookworm/snmp/snmp.conf.5.en.html"
+      }
+    ],
+    "lessonIds": [
+      "network-services"
+    ]
+  },
+  {
+    "id": "ipfix",
+    "title": "IPFIX flow export",
+    "layer": "Layer 7",
+    "stage": "Advanced",
+    "summary": "Interpret flow exports from the IPFIX header, a template, and a data set, then prove which bytes contain an address or counter in an offline capture.",
+    "sections": [
+      {
+        "title": "Know what the exporter measured",
+        "text": "An IPFIX Metering Process observes traffic at an observation point and aggregates records using configured flow keys. The Exporting Process emits records toward a Collecting Process. A flow record describes an observed set of packets based on that configuration, often with endpoints, counters and timestamps. It does not contain the original packets by default, and it is not proof of an end-to-end application transaction.\n\nFlow keys can differ between exporters and observation points. An address translation boundary or sampling configuration changes what a flow report means. Check the observation domain, active and idle export behavior, template and sampling metadata before treating the counters as a global traffic total."
+      },
+      {
+        "title": "Match the template before decoding the data",
+        "text": "A message can have one or more sets. Set ID 2 carries ordinary Template Records, ID 3 carries Options Template Records, and a Data Set uses the applicable Template ID as its Set ID, at least 256. A Template Record gives a field count and an ordered list of information element identifiers and lengths. Options Templates additionally describe scope fields, which can be used to report metadata such as sampling settings. A collector must match the template to the correct transport session and observation domain.\n\nStandard information element identifiers point into the IANA registry. A field specifier with the enterprise bit set adds a Private Enterprise Number so the ID is interpreted in the correct enterprise namespace. A field length of 65535 in a template signals variable-length data. Each such value in a Data Record is prefixed by a one-byte length for values below 255 bytes or a marker 255 followed by a two-byte length. Some fixed-size data types support reduced-size encoding. Read the template lengths actually present."
+      },
+      {
+        "title": "Decode a 56-byte export",
+        "text": "This synthetic message has 16 header bytes, a 20-byte Template Set and a 20-byte Data Set. Observation Domain ID is 42. The template ID is 256 and declares sourceIPv4Address (ID 8, four bytes), destinationIPv4Address (ID 12, four bytes), and packetDeltaCount (ID 2, eight bytes). The one Data Record supplies 192.0.2.1, 198.51.100.2 and a counter value of 42 packets. The final eight data bytes hold the counter, and its value of 42 is independent of the same numeric observation domain.\n\nThe Set length includes the four-byte Set header and any padding. For the Data Set here, 20 − 4 = 16 bytes, exactly the 4 + 4 + 8 bytes in one record. The Message length field is 0x0038 or 56 bytes, which includes the IPFIX header but excludes UDP. Turning the same bytes into a synthetic UDP capture gives a UDP length of 64 including its eight-byte header.",
+        "code": "000000  00 0a 00 38 65 53 f1 00 00 00 00 00 00 00 00 2a\n000010  00 02 00 14 01 00 00 03 00 08 00 04 00 0c 00 04\n000020  00 02 00 08 01 00 00 14 c0 00 02 01 c6 33 64 02\n000030  00 00 00 00 00 00 00 2a"
+      },
+      {
+        "title": "Diagnose stream gaps and missing templates",
+        "text": "The Sequence Number counts Data Records, not messages. Template and Options Template Records do not increment it. The v10 Message Header gives the sequence position just before the Data Records in that message. In the sample, the field is zero and one Data Record follows, so a next message in the same uninterrupted stream would start at one. Compare within the appropriate transport and observation domain. A collector seeing a gap should also consider duplicate, out-of-order, or reset conditions before assigning it to exporter packet loss.\n\nUDP export can lose a template even when later data arrives. A fresh collector cannot infer the meaning of opaque record bytes without a matching template. Look for recent template refreshes, correct template and domain identifiers, exporter restarts, and collector parsing errors. A 4739 listener receiving datagrams does not prove that it is decoding them correctly."
+      }
+    ],
+    "wire": [
+      {
+        "title": "IPFIX message header",
+        "note": "Fixed 16 bytes. The Length field includes this header and all Sets.",
+        "fields": [
+          {
+            "name": "Version; length",
+            "size": "2 + 2 bytes",
+            "meaning": "Version 10, plus total IPFIX message length in bytes."
+          },
+          {
+            "name": "Export time",
+            "size": "4 bytes",
+            "meaning": "Exporter timestamp in seconds since the Unix epoch."
+          },
+          {
+            "name": "Sequence number",
+            "size": "4 bytes",
+            "meaning": "Count of preceding Data Records in the relevant stream, modulo 2^32."
+          },
+          {
+            "name": "Observation Domain ID",
+            "size": "4 bytes",
+            "meaning": "Identifies the observation domain within the exporter context."
+          }
+        ]
+      },
+      {
+        "title": "Set header and ordinary template fields",
+        "note": "A Message may carry multiple Sets. Options Template Records also specify a scope field count.",
+        "fields": [
+          {
+            "name": "Set ID; Set length",
+            "size": "2 + 2 bytes",
+            "meaning": "Type or Template ID association, plus total Set length including this header and optional padding."
+          },
+          {
+            "name": "Template ID; field count",
+            "size": "2 + 2 bytes per ordinary Template Record",
+            "meaning": "Identifies a template and the number of field specifiers that follow."
+          },
+          {
+            "name": "Information element and E bit",
+            "size": "15 + 1 bits",
+            "meaning": "An identifier and an enterprise bit that controls presence of a PEN."
+          },
+          {
+            "name": "Field length",
+            "size": "2 bytes per field",
+            "meaning": "Records the field size or signals variable-length encoding."
+          },
+          {
+            "name": "Enterprise number",
+            "size": "4 bytes if E is set",
+            "meaning": "Identifies the enterprise that defines the information element."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Offline · Wireshark text2pcap and TShark",
+        "context": "Copy the four displayed hexadecimal lines into a scratch file named ipfix.hex. Include the leading offsets, and do not include the explanatory headings. This creates a synthetic capture with documentation addresses, not traffic sent on a network.",
+        "steps": [
+          {
+            "command": "text2pcap -u 49152,4739 -4 192.0.2.10,192.0.2.20 ipfix.hex ipfix-lab.pcapng",
+            "purpose": "Wrap the raw message in synthetic IPv4 and UDP headers and write a local capture.",
+            "expected": "The output capture has one packet from the illustrative exporter to collector."
+          },
+          {
+            "command": "tshark -r ipfix-lab.pcapng -d udp.port==4739,cflow -Y cflow -V",
+            "purpose": "Decode the example as Flow Monitoring/IPFIX and inspect the template and Data Record.",
+            "expected": "Output identifies v10, domain 42, template 256, source 192.0.2.1, destination 198.51.100.2, and packet count 42."
+          },
+          {
+            "command": "tshark -r ipfix-lab.pcapng -T fields -e udp.length",
+            "purpose": "Measure the transport length separately from IPFIX Length.",
+            "expected": "The UDP Length field is 64; the IPFIX Length field is 56."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Decode a template and count records without live traffic",
+      "setup": "Create the capture from the displayed dump and compare the analyzer to the hex bytes.",
+      "tasks": [
+        "Locate the Message Length and the two Set lengths. Show that the byte counts agree.",
+        "Use the template to decide where the source, destination and counter begin. Compare with the TShark output.",
+        "In a copy of the hex file, omit the 20-byte Template Set and change Message Length to 0x0024. Reformat offsets, rebuild the capture and open it in a fresh analyzer. Observe what is visible with no template context.",
+        "Predict the next sequence number if the complete original export is followed by another export in the same stream."
+      ],
+      "expected": [
+        "16 + 20 + 20 matches the declared IPFIX length of 56. UDP adds eight bytes.",
+        "Template field widths 4, 4 and 8 partition the Data Record into two IPv4 addresses and a 64-bit counter.",
+        "With only the Data Set, message and Set headers are readable but the analyzer has no matching template for the data values.",
+        "The next sequence number is 1, because the original message contains one Data Record. The template itself adds none."
+      ]
+    },
+    "references": [
+      {
+        "title": "RFC 7011 §3.1 · IPFIX message header",
+        "url": "https://www.rfc-editor.org/rfc/rfc7011.html#section-3.1"
+      },
+      {
+        "title": "RFC 7011 §3.4 · IPFIX record formats",
+        "url": "https://www.rfc-editor.org/rfc/rfc7011.html#section-3.4"
+      },
+      {
+        "title": "RFC 7012 · IPFIX information model",
+        "url": "https://www.rfc-editor.org/rfc/rfc7012.html"
+      },
+      {
+        "title": "IANA IPFIX information element registry",
+        "url": "https://www.iana.org/assignments/ipfix/ipfix.xhtml"
+      },
+      {
+        "title": "Wireshark text2pcap manual",
+        "url": "https://www.wireshark.org/docs/man-pages/text2pcap"
+      },
+      {
+        "title": "Wireshark NetFlow/IPFIX dissector reference",
+        "url": "https://www.wireshark.org/docs/dfref/c/cflow.html"
+      }
+    ],
+    "lessonIds": []
+  }
+]

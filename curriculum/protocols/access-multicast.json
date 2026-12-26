@@ -1,0 +1,510 @@
+[
+  {
+    "id": "dot1x",
+    "title": "802.1X and EAPOL port admission",
+    "layer": "Layer 2",
+    "stage": "Advanced",
+    "summary": "Follow endpoint authentication from the Ethernet access link to a RADIUS server, then verify the authorized port state without exposing credentials.",
+    "sections": [
+      {
+        "title": "Keep the supplicant, authenticator, and server separate",
+        "text": "The supplicant is the endpoint requesting network access. The authenticator is the device controlling entry, typically a switch on a wired link. The authentication server evaluates the chosen identity method and provides the result used by the authenticator. These are protocol roles. A local lab may combine some functions, but an enterprise deployment often uses a separate EAP-capable RADIUS server.\n\nThe controlled and uncontrolled ports are logical views of the same physical connection. The uncontrolled path carries the admission exchange, including EAP over LAN (EAPOL). In a basic enforcement policy, ordinary client traffic through the controlled path is blocked until the endpoint meets policy. Seeing Ethernet carrier and EAPOL frames before usable IP is therefore normal. Seeing an IP address cached on the endpoint is not evidence that the switch currently authorizes the session.\n\nEAP is an exchange framework, not the identity method by itself. EAP-TLS is one method that can authenticate with certificates when both sides are provisioned and validation is correct. The deployment relies on a supplicant, server, and certificate lifecycle configured for that method. A basic 802.1X authorization event does not by itself encrypt subsequent Ethernet payloads."
+      },
+      {
+        "title": "Trace EAPOL on the access link and RADIUS on the uplink",
+        "text": "Place an endpoint on switch access port Gi1/0/12 and put the lab RADIUS server on a separately reachable management path. When authentication starts, the endpoint can send EAPOL-Start, and the authenticator can also begin without waiting for a start message. The authenticator sends an EAP Request such as Identity. The endpoint returns an EAP Response. On the Ethernet segment, the EAP packets are carried in EtherType 0x888e EAPOL frames.\n\nAn authenticator relaying EAP to a RADIUS server places the EAP packet into RADIUS EAP-Message attributes. The server can reply with a challenge containing another EAP Request. The switch exchanges a new EAPOL packet on the client link using the EAP conversation's identifier for the round. A method can need several rounds, especially when negotiating a certificate-based exchange. The LAN-side capture will not show the switch's UDP RADIUS conversation unless the capture is also taken on the relevant routed management path.\n\nAfter a successful method and an accepting authorization result, the switch permits the controlled path according to policy. Confirm the endpoint's interface status and assigned policy rather than assuming all services become available. On an explicit rejection, the default enforced test port in this lab remains unauthorized. A server timeout and a reasoned rejection are different diagnostic events."
+      },
+      {
+        "title": "Decode the outer and inner length fields",
+        "text": "The EAPOL header is four octets. Its body length counts what follows that header and excludes Ethernet padding and FCS. If the EAPOL packet type is 0 (EAP-Packet), the body starts with an EAP header. The EAP Length field includes its own EAP Code, Identifier, and Length along with any method data. Request and Response have a Type field. Success and Failure do not have that Type field and their ordinary EAP packet size is four octets.\n\nRead the first worked header below as version 2, EAPOL-Start, body length zero. In the second, an EAPOL body length of five contains an EAP Request with identifier 7, EAP length five, and Identity type 1. The third is a minimal EAP Success for some later round. Some capture interfaces show host-side length without transmitted padding. That can make a short EAPOL message appear shorter than an Ethernet frame would physically occupy.",
+        "code": "02 01 00 00                    EAPOL-Start with no body\n02 00 00 05  01 07 00 05 01    EAPOL carrying a minimal EAP Request/Identity\n02 00 00 04  03 0c 00 04       EAPOL carrying EAP Success in a later round"
+      },
+      {
+        "title": "Use evidence to isolate a failed admission",
+        "text": "If the client link is up but neither a start message nor an authenticator request is observed, confirm that the endpoint's wired supplicant is actually enabled and the intended switch interface is in the lab authentication policy. If EAPOL requests reach the client but nothing is returned, look at the endpoint's supplicant status and configured network profile. A log saying the endpoint refuses the server certificate is an instruction to repair trust, names, or time settings in the lab, not to disable validation.\n\nIf both directions of EAPOL are visible but the switch reports backend timeouts, check the switch's source interface or VRF, reachability to its configured RADIUS service, and whether the server recognizes that switch. Compare the timestamps of the switch session log and the server accounting or authentication event. If the server returns a reject, check the reason and fix the authorized configuration or credential through the lab administrator.\n\nIf the session is authorized but applications fail, the next checkpoint is the installed port or per-session policy and ordinary network services on the selected VLAN. Verify DHCP or static addressing, the next hop, and firewall policy independently. Use disposable identities and credentials in private lab captures. Do not collect production authentication traffic to complete the exercise."
+      }
+    ],
+    "wire": [
+      {
+        "title": "Basic Ethernet EAPOL header",
+        "note": "EtherType 0x888e identifies EAPOL. The common 802.1X PAE group address is 01:80:c2:00:00:03. The four-octet header excludes the Ethernet envelope.",
+        "fields": [
+          {
+            "name": "Protocol version",
+            "size": "1 octet",
+            "meaning": "Version of the EAPOL format. The worked sample uses 2."
+          },
+          {
+            "name": "Packet type",
+            "size": "1 octet",
+            "meaning": "Examples include EAP-Packet (0), EAPOL-Start (1), and EAPOL-Logoff (2)."
+          },
+          {
+            "name": "Packet body length",
+            "size": "2 octets",
+            "meaning": "Counts the bytes after this EAPOL header, not Ethernet padding."
+          },
+          {
+            "name": "Packet body",
+            "size": "Variable",
+            "meaning": "Start can have an empty body. An EAP-Packet contains the nested EAP message."
+          }
+        ]
+      },
+      {
+        "title": "EAP carried inside EAPOL",
+        "note": "These fields start at the beginning of the EAPOL body for packet type 0.",
+        "fields": [
+          {
+            "name": "Code",
+            "size": "1 octet",
+            "meaning": "Request 1, Response 2, Success 3, Failure 4."
+          },
+          {
+            "name": "Identifier",
+            "size": "1 octet",
+            "meaning": "Matches a response to the request for its exchange round."
+          },
+          {
+            "name": "Length",
+            "size": "2 octets",
+            "meaning": "Counts the whole EAP message including the Code, Identifier, and Length."
+          },
+          {
+            "name": "Type and method-specific data",
+            "size": "Variable",
+            "meaning": "Request and Response include a Type. Success and Failure base packets are 4 octets total."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Cisco Catalyst 9000 IOS XE · legacy interface command style",
+        "context": "Use a dedicated lab access port with working switch management and a preconfigured test RADIUS service, EAP method, certificates, and the proper switch-side RADIUS client settings. Do not apply new global AAA policy to a production switch for this exercise. On an IBNS 2.0 switch use its existing subscriber policy and corresponding access-session commands.",
+        "steps": [
+          {
+            "command": "configure terminal\naaa new-model\naaa authentication dot1x default group radius\ndot1x system-auth-control",
+            "purpose": "Enable the documented legacy-style AAA method list and 802.1X control on the private test switch after securing management access.",
+            "expected": "The switch uses the configured RADIUS service for the default dot1x method list."
+          },
+          {
+            "command": "interface GigabitEthernet1/0/12\nswitchport mode access\nswitchport access vlan 10\nauthentication port-control auto\ndot1x pae authenticator\nend",
+            "purpose": "Place a dedicated VLAN 10 endpoint port under automatic authentication control. Create the test VLAN first; keep uplink and management interfaces outside this change.",
+            "expected": "The port waits for successful dot1x authorization according to the test policy."
+          },
+          {
+            "command": "show authentication sessions interface GigabitEthernet1/0/12 details",
+            "purpose": "Read the dedicated lab session and effective authorization. On supported new-style releases use show access-session interface GigabitEthernet1/0/12 details.",
+            "expected": "The output identifies the tested interface, method status, and whether the controlled session is authorized."
+          }
+        ]
+      },
+      {
+        "platform": "Linux or authorized mirror · passive EAPOL capture",
+        "context": "Run only on your endpoint link or mirror in a private lab using disposable identities. Inspect control-message codes and lengths. Keep real credentials, identities, and authentication traces out of shared notes.",
+        "steps": [
+          {
+            "command": "sudo tcpdump -nn -e -i eth1 -s 0 -c 12 ether proto 0x888e",
+            "purpose": "Capture a bounded number of EAPOL frames without filtering on IP or a transport port.",
+            "expected": "A test attempt shows the Layer 2 admission exchange independently of whether DHCP or application traffic becomes usable."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Prove the difference between link state and an authorized session",
+      "setup": "Use one private supplicant host, a test Catalyst switch, a lab RADIUS server reachable through a separate authorized management interface, and two administrator-issued test credentials or certificate profiles. One profile is accepted and the other is deliberately denied by the lab policy. The endpoint port should use ordinary enforced dot1x without fallback methods.",
+      "tasks": [
+        "Record the physical link and switch access-session state before running the supplicant.",
+        "Begin a bounded capture on the client link and start the supplicant with the accepted test profile. Label the first Request and matched Response, and if visible, the final EAP Success.",
+        "Compare the access-session state and permitted test VLAN connectivity. Check the RADIUS server event at the same timestamp without recording its secret values.",
+        "Reconnect the same owned endpoint with the intentionally denied lab profile. Record the denial and verify the controlled port does not authorize ordinary test traffic. Restore the accepted profile afterwards."
+      ],
+      "expected": [
+        "Ethernet link can be up before the session is authorized. EAPOL frames still carry the admission conversation while the ordinary data path is not permitted.",
+        "A successful test should have a consistent endpoint result, switch session state, and successful server log. Ordinary test traffic is usable according to the assigned policy.",
+        "A denied test has no authorized session even though the physical interface comes up. A rejection has different evidence from an unreachable authentication server."
+      ]
+    },
+    "references": [
+      {
+        "title": "IEEE 802.1X-2020 · Port-Based Network Access Control",
+        "url": "https://standards.ieee.org/ieee/802.1X/7345/"
+      },
+      {
+        "title": "RFC 3748 · Extensible Authentication Protocol message format",
+        "url": "https://www.rfc-editor.org/rfc/rfc3748.html#section-4"
+      },
+      {
+        "title": "RFC 3579 · RADIUS support for EAP",
+        "url": "https://www.rfc-editor.org/rfc/rfc3579.html#section-2"
+      },
+      {
+        "title": "RFC 9190 · EAP-TLS with TLS 1.3",
+        "url": "https://www.rfc-editor.org/rfc/rfc9190.html"
+      },
+      {
+        "title": "Cisco · Catalyst 9000 dot1x configuration and troubleshooting",
+        "url": "https://www.cisco.com/c/en/us/support/docs/lan-switching/8021x/220919-troubleshoot-dot1x-on-catalyst-9000-seri.html"
+      }
+    ],
+    "lessonIds": [
+      "network-l2-troubleshooting",
+      "network-osi-troubleshooting"
+    ]
+  },
+  {
+    "id": "pppoe",
+    "title": "PPP over Ethernet discovery and sessions",
+    "layer": "Layer 2",
+    "stage": "Intermediate",
+    "summary": "Read the discovery exchange, identify which phase failed, and calculate the usable packet size from PPPoE and Ethernet overhead.",
+    "sections": [
+      {
+        "title": "Why PPPoE separates discovery from the data session",
+        "text": "PPP provides a logical point-to-point connection with link negotiation, optional authentication, and network-layer parameter negotiation. Ethernet is commonly a shared or switched link. PPPoE allows one client to discover an access concentrator and bind a PPP session to that Ethernet peer. A normal session is identified by the assigned session ID together with the two Ethernet MAC addresses. The same numeric session ID is not a global identity across unrelated concentrators or links.\n\nDiscovery uses Ethernet Type 0x8863. Its payload holds Type-Length-Value tags that identify such parameters as the requested service and responding concentrator. Session traffic uses EtherType 0x8864 and the established session identifier. An application datagram is not represented by a Discovery TLV. After session establishment, the PPP protocol field indicates what comes next, for example PPP link control or an IPv4 packet."
+      },
+      {
+        "title": "Trace PADI, PADO, PADR, and PADS",
+        "text": "Let a client at 02:00:00:00:00:0a start on its Ethernet access segment. It broadcasts a PADI (Initiation) to discover a matching service. The Session ID is zero. Each access concentrator that can serve the request may respond to the client's MAC with PADO (Offer), including a service name and its concentrator name. Discovery can therefore return several offers. Choose one appropriate offer before treating any concentrator as the PPP peer.\n\nThe client unicasts a PADR (Request) to the selected concentrator, also with Session ID zero. That concentrator returns PADS (Session-confirmation). In the successful case there is a usable assigned Session ID, such as 0x0042. An error confirmation can instead carry an error tag and zero session ID. After the success, the client and concentrator use EtherType 0x8864 with code zero and the assigned ID for PPP traffic. A PADT (Terminate) uses Discovery EtherType and identifies the established session being closed.\n\nThe example below is the 6-octet PPPoE header of a PADI plus an empty Service-Name tag. Version and type are both 1, code 0x09 indicates PADI, session ID is zero, and length 4 counts the tag header only. The tag’s own declared length is zero because its value is empty. An empty Service-Name asks for any available service.",
+        "code": "11 09 00 00 00 04   01 01 00 00\nPPPoE header        Service-Name tag with zero value bytes"
+      },
+      {
+        "title": "Account for PPPoE and PPP overhead at every layer",
+        "text": "For base PPPoE RFC 2516, assume a 1500-octet Ethernet payload ceiling and the conventional two-octet PPP Protocol field. The 6-octet PPPoE header and 2-octet PPP Protocol field leave 1492 octets for the IP packet. A 1492-octet IPv4 packet then fits inside an untagged MAC frame of 1518 octets through the FCS: 14 Ethernet header + 6 PPPoE + 2 PPP + 1492 IPv4 + 4 FCS. If 802.1Q adds one tag on the path, count 4 more MAC-frame octets. Neither figure includes preamble or interframe gap.\n\nPPPoE Length excludes the six PPPoE header octets and the Ethernet envelope. In the IP example above it is 1494 (2 PPP Protocol + 1492 IP). Do not confuse that value with the interface's IP MTU. A no-IP-options IPv4 ICMP Echo Request can carry 1464 octets of probe data at IP MTU 1492 because IPv4 and ICMP contribute 20 and 8 octets. A common Ethernet interface's MTU readout and a dialer interface's IP MTU readout can therefore differ intentionally.\n\nRFC 4638 describes negotiating an increased PPP maximum payload with the PPP-Max-Payload tag. This does not make a 1500-octet IP packet fit into a 1500-octet Ethernet payload. With the same 8 octets of overhead it needs a parent Ethernet payload of 1508 and an untagged MAC frame of 1526 through the FCS. Both peers and all Layer 2 hops must support the negotiated size and additional tags. Treat a larger parent frame budget as one prerequisite, not a universal capability of PPPoE."
+      },
+      {
+        "title": "Distinguish discovery, PPP negotiation, and data loss",
+        "text": "No PADO after an emitted PADI points to basic access path reachability, service name matching, or access-concentrator availability. Check client VLAN, physical link, the expected attachment, and what discovery is visible on each side. PADO but no usable PADS takes you to the selected concentrator, request tags, and session result. If a session ID exists and you then see LCP or authentication failing, Ethernet discovery has already worked. Check the intended PPP policy and provisioned test credentials without exposing their values.\n\nAfter link control and any authentication complete, PPP network-layer protocols can configure IPv4 or IPv6. An established PPPoE session alone does not prove a peer address or usable route. Check the negotiated dialer address and next hop independently. When a small IP probe works but a no-fragment full-size probe fails, compare the dialer MTU, any peer-reported limit, and the far-end capture. Do not infer an MTU issue based only on an application timeout. A source binding, policy, or route could fail without any frame-size problem."
+      }
+    ],
+    "wire": [
+      {
+        "title": "PPPoE header for Discovery and Session",
+        "note": "Six octets after the Ethernet header or any VLAN tags. Discovery uses EtherType 0x8863; established PPP traffic uses 0x8864.",
+        "fields": [
+          {
+            "name": "Version and type",
+            "size": "4 bits each",
+            "meaning": "The basic defined format has version 1 and type 1."
+          },
+          {
+            "name": "Code",
+            "size": "1 octet",
+            "meaning": "PADI 0x09, PADO 0x07, PADR 0x19, PADS 0x65, PADT 0xa7; session payload uses 0x00."
+          },
+          {
+            "name": "Session ID",
+            "size": "2 octets",
+            "meaning": "Zero during initiation and request; a success confirmation supplies an assigned ID."
+          },
+          {
+            "name": "Length",
+            "size": "2 octets",
+            "meaning": "Counts PPPoE payload octets after this six-octet header."
+          }
+        ]
+      },
+      {
+        "title": "Two payload layouts",
+        "note": "Read the Ethernet type and PPPoE code before choosing the interpretation.",
+        "fields": [
+          {
+            "name": "Discovery tag type and tag length",
+            "size": "2 octets each",
+            "meaning": "Tag Length counts the value only. A Service-Name tag type is 0x0101."
+          },
+          {
+            "name": "Discovery tag value",
+            "size": "Variable",
+            "meaning": "An example is a service-name string. RFC 4638’s PPP-Max-Payload tag type 0x0120 uses a two-octet value."
+          },
+          {
+            "name": "Session PPP Protocol field",
+            "size": "Typically 2 octets",
+            "meaning": "Examples include IPv4 (0x0021), IPv6 (0x0057), and PPP LCP (0xc021)."
+          },
+          {
+            "name": "Session PPP information",
+            "size": "Variable",
+            "meaning": "The network-layer or link-control payload identified by the protocol field."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Cisco IOS XE 17 · routed PPPoE client sample",
+        "context": "The access concentrator must already be configured in an isolated network for the lab service with matching negotiated settings and any administrator-provisioned authentication. These client commands show the physical-to-logical binding and omit credential values. Use a spare unnumbered physical interface.",
+        "steps": [
+          {
+            "command": "configure terminal\ninterface GigabitEthernet0/0/0\nno ip address\npppoe enable group global\npppoe-client dial-pool-number 1\nno shutdown\nexit\ninterface Dialer1\nencapsulation ppp\ndialer pool 1\nip address negotiated\nmtu 1492\nend",
+            "purpose": "Bind the physical Ethernet client to a PPP dialer with the baseline IP MTU. Apply the approved lab authentication profile if the concentrator requires it.",
+            "expected": "A successful test brings up the dialer with matching PPP settings and an IPv4 address provided by the peer."
+          },
+          {
+            "command": "show pppoe session\nshow interfaces Dialer1",
+            "purpose": "Inspect the live PPPoE session and effective PPP/IP-facing interface properties.",
+            "expected": "The session is tied to the intended physical interface and peer, and the dialer shows the configured MTU and negotiated state."
+          }
+        ]
+      },
+      {
+        "platform": "Linux · mirror capture and client verification",
+        "context": "Capture your own private PPPoE link at an Ethernet interface, or read existing state on the authorized Linux PPPoE endpoint. Do not save real subscriber credentials or authentication traffic.",
+        "steps": [
+          {
+            "command": "sudo tcpdump -nn -e -i eth1 -c 20 -s 0 ether proto 0x8863",
+            "purpose": "Collect only discovery frames on an untagged mirror of the test link.",
+            "expected": "Look for PADI, PADO, PADR, and PADS. For a known VLAN capture, use Wireshark pppoed or a link-aware filter instead of assuming untagged offsets."
+          },
+          {
+            "command": "ip -d link show dev ppp0\nip address show dev ppp0\nip route show dev ppp0",
+            "purpose": "Verify the authorized endpoint’s PPP-facing state once the test session is established.",
+            "expected": "On a Linux client using this interface name, match the negotiated IP and effective MTU to the session and route."
+          },
+          {
+            "command": "ping -I ppp0 -M do -s 1464 -c 3 192.0.2.1",
+            "purpose": "Check a 1492-octet IPv4 Echo Request against an owned peer with a lab IP MTU of 1492.",
+            "expected": "Replies show that this tested probe size passed. If a smaller probe passes but this one fails, compare MTU and captures before changing configuration."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Follow discovery, then test the IP size budget",
+      "setup": "Connect an owned PPPoE client and a preconfigured lab access concentrator through one isolated Ethernet segment with a frame capture point; no ISP or public network connection. Use a test credentials fixture and a baseline PPP IP MTU of 1492. The lab peer supplies the planned 192.0.2.0/24 documentation-range addresses.",
+      "tasks": [
+        "Start a capture of just discovery traffic, then bring up the authorized client. Write the source and destination MACs and PPPoE code for each discovery direction.",
+        "Check the session ID in the successful PADS and compare it to the live session display. On a session capture that excludes authentication contents, compare code and session ID with discovery.",
+        "Check the IP-facing interface MTU. Run a small no-fragment IPv4 probe and a 1464-byte-data probe to the owned peer.",
+        "Record the PPPoE Length and calculated Ethernet frame length at the maximum baseline IP size. Stop the test session when done."
+      ],
+      "expected": [
+        "Normal Discovery shows PADI broadcast, PADO reply, PADR directed at the selected concentrator, and successful PADS with a nonzero ID.",
+        "The established session uses EtherType 0x8864 and code zero. The PPPoE ID alone does not prove that IP configuration succeeded.",
+        "With no IPv4 options, 1464 probe-data octets make a 1492-octet IP packet. PPPoE length is 1494 with a two-octet PPP Protocol field, producing 1518 Ethernet MAC-frame octets through FCS when untagged."
+      ]
+    },
+    "references": [
+      {
+        "title": "RFC 2516 · PPP over Ethernet Discovery and Session stages",
+        "url": "https://www.rfc-editor.org/rfc/rfc2516.html#section-5"
+      },
+      {
+        "title": "RFC 4638 · Accommodating an MTU/MRU above 1492 on PPPoE",
+        "url": "https://www.rfc-editor.org/rfc/rfc4638.html"
+      },
+      {
+        "title": "RFC 4937 · IANA considerations and PPPoE assignments",
+        "url": "https://www.rfc-editor.org/rfc/rfc4937.html"
+      },
+      {
+        "title": "Cisco IOS XE 17 · PPP over Ethernet Client",
+        "url": "https://www.cisco.com/c/en/us/td/docs/routers/ios/config/17-x/application-services/b-application-services/m_bba-pppoe-client-xe.html"
+      }
+    ],
+    "lessonIds": [
+      "network-ethernet-wire",
+      "network-l2-mtu-qinq",
+      "network-osi-troubleshooting"
+    ]
+  },
+  {
+    "id": "igmpv3",
+    "title": "IGMPv3 and source-specific multicast membership",
+    "layer": "Layer 3",
+    "stage": "Advanced",
+    "summary": "Read IPv4 multicast membership queries and reports, predict source-filter behavior, and check multicast membership independently of data forwarding.",
+    "sections": [
+      {
+        "title": "Understand what membership establishes",
+        "text": "IGMP is the IPv4 control conversation between multicast-capable routers and hosts on a connected network. An application expresses interest in receiving packets sent to a multicast group. IGMPv3 also lets the host express which remote source addresses it wants or does not want. The host's IP stack combines the interests of local sockets into reception state on an interface. A multicast router uses reports and timed queries to determine which groups or sources still have downstream listeners.\n\nThe current IGMPv3 specification is RFC 9776, which obsoletes RFC 3376. A switch with IGMP snooping can observe the control exchange and constrain Layer 2 multicast forwarding to ports with listeners and multicast-router connectivity. That is a separate decision from the router’s interface and source membership state. RPF checks and protocols such as PIM build the routed traffic path beyond the local link. A successful IGMP membership report does not establish a remote multicast route or prove that a source is sending."
+      },
+      {
+        "title": "Work the source-specific membership sequence",
+        "text": "Suppose a host on 192.0.2.30 wants traffic sent to group 232.1.1.1 from 192.0.2.10. Write that subscription as (S,G) = (192.0.2.10, 232.1.1.1). IPv4 groups in 232.0.0.0/8 are designated for Source-Specific Multicast (SSM). In an INCLUDE filter, traffic is requested only from sources in the list. For the running example, traffic sent to the same group by 192.0.2.11 should not be delivered to an application listening only for source .10. In broader Any-Source Multicast, EXCLUDE filters request all sources except the ones listed. An empty EXCLUDE list means any source at that filter level. It is not an appropriate replacement for an explicit SSM subscription.\n\nA host initially adding source .10 to an existing INCLUDE-mode interface can announce it in an ALLOW_NEW_SOURCES state-change record. Later, in response to a General Query, a current-state MODE_IS_INCLUDE record can report the same source. Removing the source can produce a BLOCK_OLD_SOURCES record. If the mode itself changes, a CHANGE_TO_INCLUDE_MODE or CHANGE_TO_EXCLUDE_MODE record reports the new mode and current list. The exact observed state-change record depends on prior interface state and other local listeners. Identify the record type and source list before interpreting a report as a join or leave."
+      },
+      {
+        "title": "Distinguish query scope and decode the size",
+        "text": "IGMP is IP protocol number 2. IGMPv3 sends the described IPv4 messages with TTL 1 and an IPv4 Router Alert option. A General Query is normally sent to 224.0.0.1 with group address zero and an empty source list. A Group-Specific Query addresses one group and carries no sources. A Group-and-Source-Specific Query carries one group and one or more specific sources. The two specific queries are normally addressed to the target group. A version 3 Membership Report is sent to 224.0.0.22, while each group record carries the group it describes. The destination of the control packet and destination of future application data need not match.\n\nA two-source Query carries 12 fixed IGMP bytes plus 8 source bytes, for 20. If IPv4 carries just the normal 20-byte header and four-byte Router Alert option, the IP Total Length is 44. An untagged MAC needs 46 bytes of Ethernet data and padding at minimum, so it can put two bytes of pad after that IP packet to reach a 64-octet MAC frame through FCS. A report with one record and two sources is instead 8 + 8 + 8 = 24 IGMP octets. In the same IPv4 envelope its total length is 48, which makes a 66-octet untagged MAC frame through FCS. Ethernet padding never changes the IP Total Length or IGMP source count.\n\nFor an interface with IP MTU 1500, a 24-octet IPv4 header leaves 1464 octets for a Query's source addresses after the 12-octet IGMP header. That fits at most 366 addresses under these assumptions. Large sets of report records are conveyed in more than one Report when needed to fit the local MTU; the receiver must not assume that one packet represents the host's entire set of groups."
+      },
+      {
+        "title": "Read timers against the correct revision",
+        "text": "On a subnet with multiple active multicast routers, a router that receives a General Query from a lower IPv4 address defers its own General Queries while that querier remains present. The Querier sends periodic General Queries to refresh membership, and hosts spread replies across the response window. The Max Resp Code represents tenths of a second for values below 128. QQIC represents seconds for values below 128. For values 128 and higher both use an exponent and mantissa encoding in their respective units. Reading Max Resp Code 100 as 100 seconds instead of 10 changes your interpretation of a trace.\n\nThe RFC 9776 defaults for Robustness Variable, Query Interval, and Query Response Interval are 2, 125 seconds, and 10 seconds. Its Group Membership Interval formula uses twice the Query Response Interval, giving 270 seconds with those defaults. Older specifications and deployed implementations can use other formulas or configured timer values. Read the target device rather than promising that every network ages at 270 seconds. A last-member check uses shorter group or source queries where applicable, so a normal managed departure can be processed before that full interval."
+      },
+      {
+        "title": "Distinguish MLD and diagnose the missing stream",
+        "text": "Multicast Listener Discovery version 2 (MLDv2), now specified in RFC 9777, serves a similar listener and source-filter function for IPv6. It is carried using ICMPv6, with query type 130 and version 2 report type 143. A version 2 report normally goes to ff02::16 on the local link. IGMPv3's 224.0.0.22, IPv4 protocol 2, and four-octet source-address fields do not apply to MLDv2. A dual-stack client can have independent IPv4 and IPv6 multicast state. Match the capture filter, interface, and group to the address family the application uses.\n\nTo diagnose a missing IPv4 stream, start with the application’s expected (S,G), verify that a version 3 Membership Report shows the correct source and group on the correct access VLAN, then look at the router’s membership view and the switch’s snooping state separately. A version 2-only querier or host compatibility state can explain why the packet lacks the intended source list. If the desired membership exists and no data arrives, check whether the source actually sends, whether the routing path accepts the source under RPF, and whether firewall, TTL, or outgoing interface rules affect deliveries. In a single-segment lab, packet observations at the sender, access segment, and receiver can distinguish those failures without global debugging."
+      }
+    ],
+    "wire": [
+      {
+        "title": "IGMPv3 Membership Query",
+        "note": "IPv4 protocol 2 and IGMP message type 0x11. Count only IGMP bytes, not the IPv4 header, Ethernet envelope, or any pad.",
+        "fields": [
+          {
+            "name": "Type and Max Resp Code",
+            "size": "2 octets total",
+            "meaning": "One octet each for the message type and encoded response window."
+          },
+          {
+            "name": "Checksum",
+            "size": "2 octets",
+            "meaning": "Integrity check of the IGMP message."
+          },
+          {
+            "name": "Group address",
+            "size": "4 octets",
+            "meaning": "Zero for a General Query, otherwise the queried IPv4 multicast group."
+          },
+          {
+            "name": "Flags, S and QRV",
+            "size": "1 octet",
+            "meaning": "Four flag bits, one suppression bit for router-side timer processing, and three robustness bits."
+          },
+          {
+            "name": "QQIC",
+            "size": "1 octet",
+            "meaning": "Encoded query interval, in seconds for values below 128."
+          },
+          {
+            "name": "Number of sources",
+            "size": "2 octets",
+            "meaning": "N. A General Query and a Group-Specific Query use zero."
+          },
+          {
+            "name": "Source address list",
+            "size": "4 × N octets",
+            "meaning": "One IPv4 unicast source per entry. Total query length is 12 + 4 × N."
+          }
+        ]
+      },
+      {
+        "title": "IGMPv3 Membership Report header",
+        "note": "Report type 0x22. This header is followed by the specified number of Group Records.",
+        "fields": [
+          {
+            "name": "Type, reserved, checksum",
+            "size": "4 octets total",
+            "meaning": "One type octet, one reserved octet, and two checksum octets."
+          },
+          {
+            "name": "Flags",
+            "size": "2 octets",
+            "meaning": "Registry-controlled flags. Do not infer a meaning from an unassigned flag bit."
+          },
+          {
+            "name": "Number of Group Records",
+            "size": "2 octets",
+            "meaning": "M. The following records can contain different numbers of sources."
+          }
+        ]
+      },
+      {
+        "title": "One Group Record",
+        "note": "The record describes reception state or a change for one group. RFC 9776 does not define application auxiliary data, so its senders use an auxiliary length of zero.",
+        "fields": [
+          {
+            "name": "Record type and auxiliary data length",
+            "size": "2 octets total",
+            "meaning": "One record-type octet and one length octet measured in 32-bit words."
+          },
+          {
+            "name": "Number of sources",
+            "size": "2 octets",
+            "meaning": "N, the number of addresses associated with this record."
+          },
+          {
+            "name": "Multicast group address",
+            "size": "4 octets",
+            "meaning": "IPv4 address of the group described by the record."
+          },
+          {
+            "name": "Source list and optional auxiliary area",
+            "size": "4 × N + 4 × aux-length octets",
+            "meaning": "A list of IPv4 unicast sources followed by an auxiliary area if indicated. A normal record without auxiliary data totals 8 + 4 × N."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Cisco IOS XE 17 · IGMPv3 host stack",
+        "context": "Use an already numbered, isolated IPv4 interface on a lab router with IGMPv3 host-stack support and the appropriate multicast/SSM lab configuration. The router acts as a listener for this exercise. A separate lab querier on the same VLAN supplies Queries.",
+        "steps": [
+          {
+            "command": "configure terminal\ninterface GigabitEthernet0/0/0\nip igmp version 3\nip igmp join-group 232.1.1.1 source 192.0.2.10\nend",
+            "purpose": "Request reception for a single remote source and group on the lab interface.",
+            "expected": "The lab router sends a version 3 Membership Report containing group 232.1.1.1 and source 192.0.2.10."
+          },
+          {
+            "command": "show ip igmp groups detail\nshow ip igmp interface GigabitEthernet0/0/0",
+            "purpose": "Verify the configured listener, interface version, and querier-related state.",
+            "expected": "The configured group appears on the intended interface with expected INCLUDE/source state on supported platforms."
+          },
+          {
+            "command": "configure terminal\ninterface GigabitEthernet0/0/0\nno ip igmp join-group 232.1.1.1 source 192.0.2.10\nend",
+            "purpose": "Remove the temporary local listener from the owned router.",
+            "expected": "The local membership is withdrawn. The link-level trace and remote state may show timed last-member checks rather than a synchronous disappearance everywhere."
+          }
+        ]
+      },
+      {
+        "platform": "Linux · capture on a private multicast test segment",
+        "context": "Use an authorized untagged access link or a mirror in your own isolated lab. Start capture before adding the membership. Capturing only a few packets can take a while at default query intervals.",
+        "steps": [
+          {
+            "command": "sudo tcpdump -nn -vv -i eth1 -s 0 -c 8 ip proto 2",
+            "purpose": "Collect IPv4 protocol 2 packets and see query/report types and IPv4 metadata.",
+            "expected": "Version 3 reports target 224.0.0.22 and carry group/source records. Use Wireshark’s igmp display filter and expand Group Record to verify source list and flags."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Follow one source-specific listener from join to removal",
+      "setup": "Use an isolated Ethernet VLAN, one IGMPv3-capable listener (or a supported IOS XE lab router in listener role), one multicast router/querier, and an authorized capture point. Use the documentation-range IPv4 addresses above. For an optional data-plane check, use an owned sender for 192.0.2.10. No public network attachment is required.",
+      "tasks": [
+        "Observe a General Query. Record its IP destination, TTL, response time code, QQIC, group field, and source count.",
+        "Add the INCLUDE membership for source 192.0.2.10 and group 232.1.1.1. Decode a state-change Report and identify its IP destination separately from its group record.",
+        "Wait for a later Query and distinguish a current-state Report from the earlier join notification. Compare both to the router’s interface membership output.",
+        "Remove the temporary membership and look for a state-change and any follow-up source queries. Explain how results would differ for an IPv6 listener running MLDv2."
+      ],
+      "expected": [
+        "A General Query to 224.0.0.1 reports group zero and source count zero. An IGMPv3 Report normally has IPv4 destination 224.0.0.22 and identifies 232.1.1.1 inside its Group Record.",
+        "The source list shows 192.0.2.10 for the intended SSM listener. Current-state and state-change reports can represent the same subscription with different record types.",
+        "The querier can verify departure through short checks before removing forwarding state; timing depends on what is configured and whether other listeners exist.",
+        "An MLDv2 equivalent uses IPv6 and ICMPv6 messages, not an IPv4 IGMP frame."
+      ]
+    },
+    "references": [
+      {
+        "title": "RFC 9776 · IGMPv3 message formats and timers",
+        "url": "https://www.rfc-editor.org/rfc/rfc9776.html#section-4"
+      },
+      {
+        "title": "RFC 9777 · Multicast Listener Discovery Version 2 for IPv6",
+        "url": "https://www.rfc-editor.org/rfc/rfc9777.html"
+      },
+      {
+        "title": "RFC 4604 · IGMPv3 and MLDv2 for Source-Specific Multicast",
+        "url": "https://www.rfc-editor.org/rfc/rfc4604.html"
+      },
+      {
+        "title": "RFC 4541 · Considerations for IGMP and MLD snooping switches",
+        "url": "https://www.rfc-editor.org/rfc/rfc4541.html"
+      },
+      {
+        "title": "Cisco IOS XE 17 · IGMPv3 Host Stack",
+        "url": "https://www.cisco.com/c/en/us/td/docs/routers/ios/config/17-x/ip-multicast/b-ip-multicast/m_imc_igmpv3_hoststack.html"
+      }
+    ],
+    "lessonIds": [
+      "network-ipv4",
+      "network-switch-forwarding",
+      "network-osi-troubleshooting"
+    ]
+  }
+]

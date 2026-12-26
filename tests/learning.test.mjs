@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { createApp } from '../src/app.mjs';
 import { getLesson, getSyllabus, tracks } from '../src/curriculum.mjs';
+import { protocols, projects } from '../src/field-guides.mjs';
 import { openStore } from '../src/store.mjs';
 
 function browser(origin) {
@@ -82,6 +83,32 @@ test('learner can study, save progress, take a quiz and manage their account', a
   assert.match(cCourse.body, /\/lessons\/c-project-study-log/);
   assert.match((await learner.get('/lessons/network-switch-forwarding')).body, /data-switch-lab/);
   assert.equal((await learner.get('/switch-lab.js')).status, 200);
+  const protocolIndex = await learner.get('/protocols?q=LACP');
+  assert.match(protocolIndex.body, /href="\/protocols\/lacp"/);
+  const ethernet = await learner.get('/protocols/ethernet');
+  assert.equal(ethernet.status, 200);
+  assert.match(ethernet.body, /Wire format/);
+  assert.match(ethernet.body, /Commands and configuration/);
+  assert.match(ethernet.body, /Calculate Ethernet frame size/);
+  assert.equal((await learner.get('/frame-size.js')).status, 200);
+  const rfc = await learner.get('/standards?q=RFC+9293');
+  assert.equal(rfc.status, 200);
+  assert.match(rfc.body, /rfc-editor.org\/info\/rfc9293\//);
+  assert.match(rfc.body, /href="\/protocols\/tcp"/);
+  assert.match((await learner.get('/practice')).body, /\/practice\/rust-developer/);
+  const project = await learner.get('/practice/c-developer/download');
+  assert.equal(project.headers.get('content-disposition'), 'attachment; filename="measure.c"');
+  assert.match(project.body, /parse_measurement/);
+  for (const guide of protocols) {
+    const response = await learner.get('/protocols/' + guide.id);
+    assert.equal(response.status, 200, guide.title);
+    assert.match(response.body, /Check your result/);
+  }
+  for (const sample of projects) {
+    const response = await learner.get('/practice/' + sample.id + '/download');
+    assert.equal(response.status, 200, sample.title);
+    assert.equal(response.body, sample.code);
+  }
   assert.equal((await learner.get('/privacy')).status, 200);
   assert.equal((await learner.get('/tracks/' + python.id)).status, 200);
   assert.equal((await learner.get('/lessons/missing')).status, 404);

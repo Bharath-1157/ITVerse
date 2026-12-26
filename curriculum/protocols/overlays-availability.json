@@ -1,0 +1,651 @@
+[
+  {
+    "id": "vxlan",
+    "title": "VXLAN encapsulation and VTEP forwarding",
+    "layer": "Layer 3",
+    "stage": "Advanced",
+    "summary": "Carry an Ethernet frame between two Linux VTEPs, inspect both sets of addresses, and account for the tunnel’s MTU cost.",
+    "sections": [
+      {
+        "title": "Separate underlay and overlay",
+        "text": "The underlay is an IP network that routes packets between tunnel endpoints. The overlay provides an Ethernet segment that can span that IP network. A VXLAN Tunnel Endpoint (VTEP) wraps the inner Ethernet frame in VXLAN, UDP, and an outer IP header. Intermediate routers only need routes to the outer VTEP IPs. The receiver checks the VNI, decapsulates the packet, and handles the inner frame on the matching overlay. Addresses can overlap across separate VNIs because they represent separate overlay segments. A VNI is an identifier for segment separation, not a cryptographic security boundary."
+      },
+      {
+        "title": "Follow the first exchange",
+        "text": "VTEP A gets outer address 192.0.2.1 and overlay address 10.101.0.1. VTEP B uses 192.0.2.2 and 10.101.0.2. Configure both ends with VNI 1010 and each other’s underlay address as a static remote. When A sends its first overlay ping, it needs B’s overlay Ethernet address. The resulting inner ARP broadcast is wrapped using the configured remote. On the wire from A to B, the outer destination is 192.0.2.2, UDP destination port is 4789, VNI is 1010, and the inner destination of this ARP request is the Ethernet broadcast address. B replies on the overlay, and the same two VTEPs subsequently carry ordinary unicast frames. A static two-peer tunnel is a useful diagnostic baseline for a larger control-plane-driven fabric."
+      },
+      {
+        "title": "Read the two headers",
+        "text": "After the outer UDP header, the basic VXLAN header takes eight bytes. The 24-bit VNI is meaningful when the I flag is set. The remaining header fields shown as reserved by RFC 7348 should not be treated as ordinary segmentation fields. A typical flow gets an outer UDP source port chosen to provide entropy for underlay ECMP. The outer peers still use UDP destination port 4789 in this lab. Linux’s VXLAN implementation predates that port assignment; specifying dstport explicitly avoids a default mismatch with another host or hardware VTEP."
+      },
+      {
+        "title": "Calculate tunnel headroom explicitly",
+        "text": "For an untagged inner Ethernet frame inside an ordinary IPv4 underlay, the overhead relative to the inner IP packet is 14 bytes of inner Ethernet header, 8 bytes of VXLAN, 8 bytes of UDP and 20 bytes of outer IPv4. That is 50 bytes within the underlay IP packet. An underlay IP MTU of 1500 therefore leaves an inner IPv4 packet of at most 1450 bytes in this calculation. The outer Ethernet header and FCS sit outside the outer IP MTU. An outer IPv6 header instead of IPv4 adds another 20 bytes before any extensions; retained inner VLAN tags also consume extra space. The original inner FCS is not carried in the encapsulated frame."
+      },
+      {
+        "title": "Diagnose from outer reachability to inner forwarding",
+        "text": "First prove that the VTEP underlay IPs are reachable. Capture on the underlay and check outer addressing, UDP port and VNI together. If packets arrive but never reach the overlay endpoint, compare tunnel configuration and the receiving VNI. If small packets pass but larger frames fail, measure underlay IP MTU and recompute the actual encapsulation headroom, including any tags or IPv6 extension headers. On larger overlays, identify how broadcast, unknown unicast and multicast are delivered. RFC 7348 describes multicast-based handling; a static remote or EVPN ingress replication provides other practical mechanisms."
+      }
+    ],
+    "wire": [
+      {
+        "title": "Basic VXLAN header",
+        "note": "Eight bytes between outer UDP and the inner destination MAC. The I flag is 0x08 in the first byte for the baseline RFC 7348 header.",
+        "fields": [
+          {
+            "name": "Flags",
+            "size": "8 bits",
+            "meaning": "I indicates that a valid VNI is present."
+          },
+          {
+            "name": "Reserved",
+            "size": "24 bits",
+            "meaning": "Reserved in the basic header."
+          },
+          {
+            "name": "VNI",
+            "size": "24 bits",
+            "meaning": "Separates overlay segments; VNI 1010 is represented as 0x0003f2."
+          },
+          {
+            "name": "Reserved",
+            "size": "8 bits",
+            "meaning": "Final reserved byte."
+          }
+        ]
+      },
+      {
+        "title": "Size of the simple IPv4 tunnel",
+        "note": "Comparison is to an untagged inner 1450-byte IP packet. Outer Ethernet framing and the removed original inner FCS are outside this accounting.",
+        "fields": [
+          {
+            "name": "Outer IPv4 header",
+            "size": "20 bytes",
+            "meaning": "Assumes no IPv4 options."
+          },
+          {
+            "name": "Outer UDP header",
+            "size": "8 bytes",
+            "meaning": "Destination port 4789 in this lab."
+          },
+          {
+            "name": "VXLAN header",
+            "size": "8 bytes",
+            "meaning": "Carries VNI."
+          },
+          {
+            "name": "Inner Ethernet header",
+            "size": "14 bytes",
+            "meaning": "Assumes Ethernet II with no VLAN tags."
+          },
+          {
+            "name": "Inner IPv4 packet",
+            "size": "1450 bytes",
+            "meaning": "20-byte inner header plus its upper-layer payload."
+          },
+          {
+            "name": "Outer IP total",
+            "size": "1500 bytes",
+            "meaning": "The resulting underlay IP packet fills the assumed IP MTU."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Linux iproute2 and tcpdump",
+        "context": "Use two isolated Linux VMs or network namespaces with an Ethernet eth1 between them and kernel VXLAN support. Configure eth1 as 192.0.2.1/30 on A and 192.0.2.2/30 on B, both with MTU 1500 and link up. Run the indicated commands in each VTEP, not on its management interface.",
+        "steps": [
+          {
+            "command": "sudo ip link add vx1010 type vxlan id 1010 local 192.0.2.1 remote 192.0.2.2 dev eth1 dstport 4789\nsudo ip link set dev vx1010 mtu 1450 up\nsudo ip address add 10.101.0.1/24 dev vx1010",
+            "purpose": "Configure VTEP A to send overlay VNI 1010 to B.",
+            "expected": "A has a connected 10.101.0.0/24 route on vx1010."
+          },
+          {
+            "command": "sudo ip link add vx1010 type vxlan id 1010 local 192.0.2.2 remote 192.0.2.1 dev eth1 dstport 4789\nsudo ip link set dev vx1010 mtu 1450 up\nsudo ip address add 10.101.0.2/24 dev vx1010",
+            "purpose": "Configure VTEP B with the reciprocal peer and matching VNI.",
+            "expected": "B has its own overlay address and the same VNI and UDP port."
+          },
+          {
+            "command": "sudo tcpdump -n -vv -s 0 -i eth1 'udp dst port 4789'",
+            "purpose": "Capture the tunnel on eth1 on either node while starting the ping in another terminal.",
+            "expected": "The capture distinguishes the outer VTEP IP pair from the tunneled ARP or IP packet."
+          },
+          {
+            "command": "ip -d link show dev vx1010\nping -I vx1010 -c 2 10.101.0.2\nping -I vx1010 -M do -s 1422 -c 1 10.101.0.2",
+            "purpose": "Check local interface settings, then test a small ping and the calculated payload boundary from A.",
+            "expected": "1422 bytes of Echo data plus 28 bytes of ICMP and IPv4 headers forms a 1450-byte inner packet. Both probes fit."
+          },
+          {
+            "command": "sudo ip link del vx1010",
+            "purpose": "Remove the temporary overlay interface on each VTEP when finished.",
+            "expected": "The private underlay remains up and the VNI interface and its connected route disappear."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Match inner traffic to its underlay envelope",
+      "setup": "Use the two-VTEP static configuration above. Start an underlay capture on eth1 and optionally another capture on vx1010.",
+      "tasks": [
+        "Send an overlay ping. For the first ARP request, write down both the outer destination IPv4 and inner destination MAC.",
+        "Observe the VXLAN VNI and predicted 1500-byte outer IPv4 packet when sending the 1422-byte Echo data probe.",
+        "Try 1423 bytes after the successful boundary test and explain the local size result before changing the interface MTU."
+      ],
+      "expected": [
+        "The outer destination is 192.0.2.2, while the inner ARP destination is Ethernet broadcast.",
+        "The 1422-byte Echo payload fits 1450 bytes inside the inner Ethernet frame and 1500 bytes inside the outer IPv4 packet.",
+        "The local overlay MTU rejects a 1423-byte DF probe in this configuration."
+      ]
+    },
+    "references": [
+      {
+        "title": "RFC 7348 §§4–5, frame forwarding and encapsulation",
+        "url": "https://datatracker.ietf.org/doc/html/rfc7348#section-4"
+      },
+      {
+        "title": "Linux kernel VXLAN documentation and destination port behavior",
+        "url": "https://docs.kernel.org/networking/vxlan.html"
+      },
+      {
+        "title": "ip-link(8), VXLAN device and MTU commands",
+        "url": "https://man7.org/linux/man-pages/man8/ip-link.8.html"
+      },
+      {
+        "title": "tcpdump project manual",
+        "url": "https://www.tcpdump.org/manpages/tcpdump.1.html"
+      }
+    ],
+    "lessonIds": []
+  },
+  {
+    "id": "evpn",
+    "title": "BGP EVPN over VXLAN",
+    "layer": "Layer 3",
+    "stage": "Advanced",
+    "summary": "Understand how EVPN advertises MAC reachability and builds the tunnel replication list while the IP underlay carries outer VXLAN packets.",
+    "sections": [
+      {
+        "title": "Identify the three separate tables",
+        "text": "The underlay routing table resolves VTEP IP addresses. The BGP EVPN table carries fabric reachability such as Ethernet segments, endpoint MACs, optional IP bindings, and multi-destination membership. The bridge forwarding database records local and remote MAC destinations used for Ethernet forwarding. In a VXLAN data plane, EVPN can program a remote MAC entry pointing toward the correct VTEP. EVPN control traffic travels over the BGP TCP session, while Ethernet frames use VXLAN UDP. Proving an Established BGP session alone does not verify all three tables."
+      },
+      {
+        "title": "Follow MAC learning and multi-destination traffic",
+        "text": "Two VTEPs share L2 VNI 1010 with one host on each of their local bridges. H1 first issues an ARP broadcast. The VTEP can use an Inclusive Multicast Ethernet Tag advertisement (Type 3, IMET) to learn which other endpoints participate when ingress replication is configured. VTEP A replicates to B. H2’s return frame arrives on B’s local access port, and that bridge learns H2’s source MAC. B can advertise a Type 2 MAC/IP Advertisement carrying H2’s MAC. For this bridge-only example, a MAC-only route can be sufficient. When A imports the Type 2 and programs its FDB, later known-unicast frames for that MAC can be sent to B without treating them as unknown traffic."
+      },
+      {
+        "title": "Read route identity and policy",
+        "text": "A Route Distinguisher (RD) makes routes distinct when similar MAC addresses or prefixes are advertised in different instances or by different originators. Route Targets (RTs) determine which instances import or export a route. The EVPN Ethernet Segment Identifier identifies a multihomed Ethernet segment where applicable; this lab uses single-homed access links with the zero ESI. Distinguish the overlay’s VNI and the optional Ethernet Tag ID fields from the physical VLAN tag in an inner frame. For VXLAN the RFC 8365 interpretation of the RFC 7432 label field uses all 24 bits for the VNI rather than 20 bits for an MPLS label."
+      },
+      {
+        "title": "Distinguish Type 2, Type 3 and Type 5",
+        "text": "Type 2 identifies MAC reachability, with an optional IP address binding. Type 3 identifies multi-destination participation and works with an associated tunnel attribute. Type 5 IP Prefix Routes are an EVPN extension for IP prefix advertisements and are not necessary for this bridged L2VNI example. A routed overlay with EVPN integrated routing and bridging adds an IP VRF, route-policy design and potentially a Layer 3 VNI. Do not assume a build supports symmetric IRB merely because the bridge and Type 2 MAC routes work."
+      },
+      {
+        "title": "Design a verification chain",
+        "text": "A correct design establishes BGP for the l2vpn evpn address family and ensures both tunnel endpoints can be reached by the underlay. Each local bridge and its VXLAN interface must be bound to the intended VNI. If Type 3 is present but MACs do not exchange, check that a host actually sent a frame and that each bridge learned its access-port MAC. If RDs and RTs are visible but the local FDB has no relevant remote MAC entry, confirm import policy, next hop and VNI state before testing packets again. If small traffic passes but a large test fails, inspect the data-plane underlay MTU rather than changing RD or RT."
+      }
+    ],
+    "wire": [
+      {
+        "title": "EVPN Type 2 NLRI, basic single VNI example",
+        "note": "The Type 2 body for a MAC without an IP binding and one label/VNI field is 33 bytes, or 35 including the one-byte route type and one-byte body length. BGP attributes including import/export RTs sit outside this body.",
+        "fields": [
+          {
+            "name": "Route Type / Length",
+            "size": "1 byte each",
+            "meaning": "Type 2, followed by the number of bytes in its route-specific body."
+          },
+          {
+            "name": "Route Distinguisher",
+            "size": "8 bytes",
+            "meaning": "Part of the route’s unique identity."
+          },
+          {
+            "name": "Ethernet Segment Identifier",
+            "size": "10 bytes",
+            "meaning": "Zero in the single-homed example."
+          },
+          {
+            "name": "Ethernet Tag ID",
+            "size": "4 bytes",
+            "meaning": "Depends on the EVPN service model."
+          },
+          {
+            "name": "MAC Address Length / MAC",
+            "size": "1 byte / 6 bytes",
+            "meaning": "Length is in bits; 48 in the Ethernet example."
+          },
+          {
+            "name": "IP Address Length / IP",
+            "size": "1 byte / 0, 4, or 16 bytes",
+            "meaning": "Length is zero with no IP binding, 32 for IPv4, or 128 for IPv6."
+          },
+          {
+            "name": "Label or VNI field",
+            "size": "3 bytes each",
+            "meaning": "At least the first field. RFC 8365 uses its full 24 bits for a VXLAN VNI in the specified case."
+          }
+        ]
+      },
+      {
+        "title": "EVPN Type 3 NLRI with an IPv4 originator",
+        "note": "Examples with IPv4 use 17 bytes for the Type 3 body. The PMSI Tunnel Attribute is a distinct BGP attribute, outside this length.",
+        "fields": [
+          {
+            "name": "Route Type / Length",
+            "size": "1 byte each",
+            "meaning": "Type 3 and the route body length."
+          },
+          {
+            "name": "Route Distinguisher",
+            "size": "8 bytes",
+            "meaning": "Distinguishes instances or originators advertising this membership."
+          },
+          {
+            "name": "Ethernet Tag ID",
+            "size": "4 bytes",
+            "meaning": "Identifies the appropriate broadcast domain in the service model."
+          },
+          {
+            "name": "IP Address Length",
+            "size": "1 byte",
+            "meaning": "32 for IPv4 and 128 for IPv6."
+          },
+          {
+            "name": "Originating Router IP",
+            "size": "4 or 16 bytes",
+            "meaning": "Address associated with the originator of this route."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Linux iproute2 and FRRouting vtysh",
+        "context": "Use two isolated Linux FRR VTEPs with zebra, bgpd and kernel VXLAN support. Transit eth1 is up at 192.0.2.1/30 on R1 and 192.0.2.2/30 on R2. Each VTEP has a private access0 interface to a separate test host. H1 uses 10.101.0.1/24 and H2 uses 10.101.0.2/24. Do not assign those host IPs to the VTEPs. Run the Linux sequence on both VTEPs, changing local to the transit IP for that side. Do not configure a static remote for the VXLAN interface in this exercise.",
+        "steps": [
+          {
+            "command": "sudo ip link add br1010 type bridge\nsudo ip link add vx1010 type vxlan id 1010 local 192.0.2.1 dev eth1 dstport 4789 nolearning\nsudo ip link set dev vx1010 master br1010\nsudo bridge link set dev vx1010 learning off\nsudo ip link set dev access0 master br1010\nsudo ip link set dev br1010 up\nsudo ip link set dev access0 up\nsudo ip link set dev vx1010 up",
+            "purpose": "Create a standalone bridge for this VNI and let the EVPN control plane program remote forwarding rather than dynamically learning remote tunnel MACs.",
+            "expected": "The local host can send Ethernet frames to its bridge. No static remote VTEP flood list is configured."
+          },
+          {
+            "command": "configure terminal\nrouter bgp 65000\n bgp router-id 192.0.2.1\n no bgp default ipv4-unicast\n neighbor 192.0.2.2 remote-as 65000\n address-family l2vpn evpn\n  neighbor 192.0.2.2 activate\n  advertise-all-vni\n exit-address-family\nend",
+            "purpose": "On R1 activate iBGP EVPN only. Mirror on R2 with router ID 192.0.2.2 and neighbor 192.0.2.1.",
+            "expected": "BGP can establish over the connected underlay and exchange EVPN routes. The bridge-only topology does not require IP prefix advertisement."
+          },
+          {
+            "command": "show bgp l2vpn evpn summary\nshow bgp l2vpn evpn route\nshow evpn vni",
+            "purpose": "Use FRR to confirm the EVPN address family is up and the Layer 2 VNI exists.",
+            "expected": "Type 3 routes appear for active, imported VNI membership. Type 2 MAC routes appear after local endpoint traffic is learned."
+          },
+          {
+            "command": "bridge fdb show dev vx1010\nbridge fdb show dev access0",
+            "purpose": "On each VTEP compare tunnel-programmed destinations with locally learned MAC entries after H1 and H2 communicate.",
+            "expected": "The VXLAN FDB can show the remote mapping with the other VTEP as tunnel destination; the local host’s MAC is learned on access0."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Prove why the control plane and data plane both matter",
+      "setup": "Use the two private VTEPs above with one host attached to each bridge. Give both host-side interfaces an MTU of 1450 for the 1500-byte IPv4 underlay.",
+      "tasks": [
+        "Before generating host traffic, inspect the EVPN Type 3 routes and verify both underlay VTEPs are mutually reachable.",
+        "Ping H2 from H1. Inspect the EVPN Type 2 route for the remote MAC, the VXLAN FDB entry, and a private eth1 capture of UDP destination port 4789.",
+        "In this lab disable the R2 EVPN neighbor briefly and observe the route and FDB withdrawal, then restore it and recheck the ping."
+      ],
+      "expected": [
+        "The first broadcast can use head-end replication when the remote VTEP’s Type 3 is installed; known unicast follows the programmed Type 2 information.",
+        "Outer frames travel between 192.0.2.1 and 192.0.2.2 while the inner data belongs to VNI 1010.",
+        "Removing the EVPN session removes the dynamic remote reachability even though the directly connected VTEP underlay still works."
+      ]
+    },
+    "references": [
+      {
+        "title": "RFC 7432 §7, EVPN route type formats",
+        "url": "https://datatracker.ietf.org/doc/html/rfc7432#section-7"
+      },
+      {
+        "title": "RFC 8365 §5, EVPN for network virtualization overlays",
+        "url": "https://datatracker.ietf.org/doc/html/rfc8365#section-5"
+      },
+      {
+        "title": "RFC 9136 §3, IP Prefix Advertisement in EVPN",
+        "url": "https://datatracker.ietf.org/doc/html/rfc9136#section-3"
+      },
+      {
+        "title": "FRRouting EVPN configuration and Linux bridge behavior",
+        "url": "https://docs.frrouting.org/en/latest/evpn.html"
+      },
+      {
+        "title": "FRRouting BGP EVPN show commands",
+        "url": "https://docs.frrouting.org/en/latest/bgp.html"
+      },
+      {
+        "title": "Linux kernel VXLAN documentation",
+        "url": "https://docs.kernel.org/networking/vxlan.html"
+      }
+    ],
+    "lessonIds": []
+  },
+  {
+    "id": "mpls",
+    "title": "MPLS labels and LDP forwarding",
+    "layer": "Layer 3",
+    "stage": "Advanced",
+    "summary": "Follow label push, swap, and pop across an FRRouting backbone and distinguish the IP route from its label binding and forwarding entry.",
+    "sections": [
+      {
+        "title": "Forwarding equivalence and label significance",
+        "text": "Multiprotocol Label Switching groups traffic into forwarding equivalence classes (FECs). A forwarding decision can classify an incoming packet by its IP prefix and apply a label for the next hop. Labels have meaning in the receiving router’s label space; the same number can mean different things elsewhere. The Label Forwarding Information Base identifies what a router should do with the top label. The ordinary IP route still matters at ingress and for resolving next hops throughout the control plane. MPLS is not a replacement for routing reachability."
+      },
+      {
+        "title": "Follow a push, swap, and pop",
+        "text": "In a three-router path R1–R2–R3, R1 classifies traffic for R3’s loopback into a destination FEC and pushes the label that R2 advertised for it. R2 receives its own local label value, looks up the corresponding action, and may swap the label for the value R3 advertised. If R3 advertised Implicit Null, R2 instead removes the top label before sending the packet to R3, a behavior called penultimate-hop popping. Label value 3 indicates Implicit Null in the control plane and does not appear as an ordinary forwarded label on the wire. Do not expect the same label value to be present at successive captures."
+      },
+      {
+        "title": "LDP and the IGP solve different problems",
+        "text": "The link discovery example uses LDP Hellos with UDP destination port 646. LDP peers subsequently establish a TCP session to exchange mappings, using the advertised transport addresses. The lab uses the routers’ loopbacks as transport addresses, so each router first needs IP reachability to those loopbacks through the IGP. LDP supplies a binding and the normal forwarding path provides the corresponding next hop. A live LDP adjacency alone cannot repair a missing connected link or a failed IGP route. RSVP-TE and Segment Routing supply other label distribution and path selection models, which are outside this ordinary LDP example."
+      },
+      {
+        "title": "Read each 4-byte label entry",
+        "text": "Each stack entry is 32 bits and sits between the data-link header and the enclosed packet. The top entry is processed first; the bottom-of-stack bit identifies the last label before the enclosed protocol data. A one-label packet adds four bytes before the original IP packet, while two labels add eight. For an inner 1500-byte IP packet, the Ethernet payload must allow 1504 bytes with one label or 1508 with two, excluding the Ethernet header, tags, and FCS. Additional encapsulations or pseudowire control words can cost more. Check what a given platform counts as the port MTU before treating a nominal value as Ethernet payload capacity."
+      },
+      {
+        "title": "Diagnose label and IP evidence together",
+        "text": "Read the IGP route, LDP discovery and neighbor state, LDP bindings, and MPLS forwarding table in that order. If LDP discovers a neighbor but cannot establish, verify the route to the peer’s transport address and TCP port 646 reachability. If a binding exists but the kernel has no corresponding label operation, check the selected next hop and Linux MPLS input and label-table settings. Capture on adjacent links and correlate the incoming label with its LFIB swap or pop action. Where TTL behavior matters, inspect the domain’s MPLS TTL propagation policy instead of assuming that all paths expose the same hops to traceroute."
+      }
+    ],
+    "wire": [
+      {
+        "title": "MPLS label stack entry",
+        "note": "A 32-bit entry. On Ethernet, unicast MPLS in this lab uses EtherType 0x8847. RFC 5332 clarifies the historical MPLS EtherType assignments.",
+        "fields": [
+          {
+            "name": "Label",
+            "size": "20 bits",
+            "meaning": "Forwarding lookup key in the local label space; some values are reserved."
+          },
+          {
+            "name": "Traffic Class",
+            "size": "3 bits",
+            "meaning": "Traffic class field, historically called EXP."
+          },
+          {
+            "name": "Bottom of Stack (S)",
+            "size": "1 bit",
+            "meaning": "Set to one on the final label before the enclosed packet."
+          },
+          {
+            "name": "TTL",
+            "size": "8 bits",
+            "meaning": "Label forwarding lifetime, with propagation policy affecting its relationship to IP TTL."
+          }
+        ]
+      },
+      {
+        "title": "LDP PDU header over TCP",
+        "note": "The ten-byte header identifies the version and label space and is followed by one or more LDP messages. In common link discovery, the Hello is instead transported over UDP.",
+        "fields": [
+          {
+            "name": "Version",
+            "size": "2 bytes",
+            "meaning": "Version 1 for RFC 5036."
+          },
+          {
+            "name": "PDU Length",
+            "size": "2 bytes",
+            "meaning": "Counts bytes after the version and length fields."
+          },
+          {
+            "name": "LDP Identifier",
+            "size": "6 bytes",
+            "meaning": "Four-byte LSR identifier plus two-byte label-space identifier."
+          },
+          {
+            "name": "Messages",
+            "size": "Variable",
+            "meaning": "Each message has its own type, length and identifier followed by the parameters it carries."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Linux kernel and FRRouting vtysh",
+        "context": "Use three private Linux FRR routers with zebra, ospfd and ldpd enabled. R1 eth1 192.0.2.1/30 faces R2 eth1 192.0.2.2/30. R2 eth2 192.0.2.5/30 faces R3 eth1 192.0.2.6/30. Add loopbacks 10.255.0.1/32, 10.255.0.2/32 and 10.255.0.3/32 respectively. Apply the OSPFv2 chapter’s point-to-point configuration to each transit interface and advertise each passive loopback in area 0. Verify this underlay before adding LDP.",
+        "steps": [
+          {
+            "command": "sudo modprobe mpls_router\nsudo modprobe mpls_iptunnel\nsudo sysctl -w net.mpls.platform_labels=65536\nsudo sysctl -w net.mpls.conf.eth1.input=1",
+            "purpose": "Load MPLS support on each lab VM and enable a label table and MPLS input on the private link. In namespace labs, load modules on the VM and apply settings inside the lab namespaces.",
+            "expected": "Each lab node can maintain a local label table and accept MPLS on eth1. Run the input sysctl for eth2 as well on R2."
+          },
+          {
+            "command": "configure terminal\nmpls ldp\n router-id 10.255.0.1\n address-family ipv4\n  discovery transport-address 10.255.0.1\n  interface eth1\n  exit\n exit-address-family\nend",
+            "purpose": "Configure R1’s LDP process. Mirror on R2 and R3 using their own loopback addresses. Under the IPv4 address family on R2 configure both eth1 and eth2.",
+            "expected": "R1 and R3 each see their adjacent LDP router. R2 sees two neighbors after the transport addresses become reachable and session setup succeeds."
+          },
+          {
+            "command": "show mpls ldp neighbor\nshow mpls ldp ipv4 binding\nshow mpls table\nshow ip route 10.255.0.3/32",
+            "purpose": "Verify the LDP sessions, bindings, MPLS forwarding table and the IP route toward the egress.",
+            "expected": "The prefix can have a downstream label at R1. R2 can pop the top label if R3 advertised Implicit Null for this FEC. Compare actual entries rather than assuming dynamically assigned numbers."
+          }
+        ]
+      },
+      {
+        "platform": "Linux tcpdump and iputils",
+        "context": "Run a capture on the private transit interface of each side of R2 before generating a small R1-to-R3 ping. Start the capture with a count only if the lab is busy enough; otherwise stop with Ctrl-C after the test.",
+        "steps": [
+          {
+            "command": "sudo tcpdump -n -e -vv -i eth1 'ether proto 0x8847 or icmp'",
+            "purpose": "On R2’s R1-facing eth1, look for the incoming MPLS frame or any ordinary ICMP. Repeat using eth2 facing R3.",
+            "expected": "The same flow can appear with an MPLS label on the ingress side and an ordinary IPv4 packet on the egress side if R2 performs penultimate-hop popping."
+          },
+          {
+            "command": "ping -I 10.255.0.1 -c 2 10.255.0.3",
+            "purpose": "On R1, generate a small private flow to R3’s advertised loopback.",
+            "expected": "The ping completes if both directions are correctly routed and label forwarding is operational."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Compare label bindings to forwarding actions",
+      "setup": "Use the three-node lab above. Before enabling LDP, verify the loopback routes and take a small ICMP capture as an unlabeled baseline.",
+      "tasks": [
+        "Once LDP converges, record R1’s downstream label for the R3 loopback and find the corresponding local label entry on R2.",
+        "Capture traffic to R3’s loopback on both transit links and identify push versus swap or pop. Note the bottom-of-stack bit in the received label stack.",
+        "Compare the R1-to-R3 and R3-to-R1 paths. Check the label on each direction rather than assuming the reverse uses the same number."
+      ],
+      "expected": [
+        "The IGP route is present before any LDP label mapping is negotiated.",
+        "The incoming label on R2 is meaningful in its own forwarding table. The outbound action matches the downstream binding, often a pop toward the directly connected egress.",
+        "Separate proofs for reachability, control-plane bindings, and on-wire encapsulation agree."
+      ]
+    },
+    "references": [
+      {
+        "title": "RFC 3031 §3, FECs, labels and forwarding",
+        "url": "https://datatracker.ietf.org/doc/html/rfc3031#section-3"
+      },
+      {
+        "title": "RFC 3032 §2.1, label stack entry format",
+        "url": "https://datatracker.ietf.org/doc/html/rfc3032#section-2.1"
+      },
+      {
+        "title": "RFC 5462, MPLS Traffic Class field",
+        "url": "https://datatracker.ietf.org/doc/html/rfc5462#section-2"
+      },
+      {
+        "title": "RFC 5036 §§2–3, LDP sessions and formats",
+        "url": "https://datatracker.ietf.org/doc/html/rfc5036#section-2"
+      },
+      {
+        "title": "RFC 5332, MPLS encapsulation EtherTypes",
+        "url": "https://datatracker.ietf.org/doc/html/rfc5332#section-3"
+      },
+      {
+        "title": "RFC 3443, MPLS TTL models",
+        "url": "https://datatracker.ietf.org/doc/html/rfc3443#section-3"
+      },
+      {
+        "title": "FRRouting LDP transit example and show commands",
+        "url": "https://docs.frrouting.org/en/latest/ldpd.html"
+      },
+      {
+        "title": "FRRouting Zebra MPLS forwarding table",
+        "url": "https://docs.frrouting.org/en/latest/zebra.html"
+      },
+      {
+        "title": "Linux kernel MPLS label-table and ingress settings",
+        "url": "https://docs.kernel.org/networking/mpls-sysctl.html"
+      }
+    ],
+    "lessonIds": []
+  },
+  {
+    "id": "vrrp",
+    "title": "VRRPv3 first-hop gateway availability",
+    "layer": "Layer 3",
+    "stage": "Advanced",
+    "summary": "Use two FRRouting gateways on one LAN, observe an active-router transition, and calculate why failover is not simply one advertisement period.",
+    "sections": [
+      {
+        "title": "Preserve the host’s next hop",
+        "text": "Hosts use one virtual router address as their default gateway. Redundant routers on that LAN coordinate with VRRP, so one takes the Active role for the group and owns forwarding for its virtual address at that time. The Backup can assume that role when advertisements stop or when priority rules dictate. VRRP does not synchronize application or firewall sessions, and having the virtual gateway address respond does not prove that traffic beyond it is routable. The lab observes local gateway ownership; a production design must also account for upstream reachability and stateful services as needed."
+      },
+      {
+        "title": "Walk the two-router state transition",
+        "text": "R1 and R2 share VRID 42 for virtual IPv4 192.0.2.254. Their real interface addresses are 192.0.2.1 and 192.0.2.2. With priorities 150 and 100 and normal preemption, R1 becomes Active and R2 remains Backup after convergence. A host’s ARP result uses the virtual IPv4 MAC 00:00:5e:00:01:2a; 2a is 42 in hexadecimal. If R1 stops advertising, R2 becomes Active after its receive timer expires. It can send a gratuitous ARP to refresh the LAN’s observations. The switch needs to learn that the virtual MAC is now sourced on R2’s port; the host can still use the same virtual gateway address and MAC."
+      },
+      {
+        "title": "Compute the default timeout",
+        "text": "A Backup computes a skew from its own priority and the Active router’s advertised interval. For a one-second interval and Backup priority 100, skew is ((256 − 100) / 256) × 1 second, approximately 0.609 seconds before timer rounding. The nominal Active Down interval is three times the advertised interval plus skew, or approximately 3.61 seconds after the last accepted advertisement. The sender and measured failover times can differ because of scheduling and the exact last-packet arrival. A received advertisement with priority zero indicates the Active router is relinquishing the group and can trigger a faster transition."
+      },
+      {
+        "title": "Read an advertisement in a capture",
+        "text": "VRRP has its own IP protocol number, 112. On IPv4 a VRRPv3 advertisement goes to 224.0.0.18 with TTL 255. On IPv6 it goes to ff02::12 with Hop Limit 255. The first byte is version and type; version 3 combined with type 1 gives 0x31. One virtual IPv4 address makes the VRRP message 8 + 4 = 12 bytes before IP. One virtual IPv6 address would make it 8 + 16 = 24 bytes before IP. Advertisement interval is expressed in centiseconds on the wire even though this FRR CLI accepts milliseconds."
+      },
+      {
+        "title": "Interoperability and fault isolation",
+        "text": "Check that both participants receive compatible advertisements in the intended VLAN and agree on VRID, virtual addresses and address family. Verify priority, timer and preemption choices. The standard reserves priority 255 for an address owner and priority 0 for a relinquishing Active router. RFC 9568 specifies no IPv4 pseudo-header in the version 3 checksum, while current FRR documentation describes a compatibility knob that defaults to including one. Configure the same mode on both peers and check the other vendor’s behavior when mixing platforms. Some packet decoders apply the older IPv4 pseudo-header calculation and can flag the standard-format checksum. Cross-check the decoder behavior and the configured checksum mode before treating that warning as packet corruption. FRR’s output may still label the Active state as Master."
+      }
+    ],
+    "wire": [
+      {
+        "title": "VRRPv3 advertisement",
+        "note": "The common part is eight bytes. Each advertised address then adds four bytes in IPv4 or 16 in IPv6. The outer IPv4 and IPv6 headers are not part of the VRRP message size.",
+        "fields": [
+          {
+            "name": "Version / Type",
+            "size": "4 + 4 bits",
+            "meaning": "Version 3, advertisement type 1."
+          },
+          {
+            "name": "Virtual Router ID",
+            "size": "8 bits",
+            "meaning": "Identifies the virtual router on this LAN and address family."
+          },
+          {
+            "name": "Priority",
+            "size": "8 bits",
+            "meaning": "Used in role selection; 255 for owner and 0 for relinquishing."
+          },
+          {
+            "name": "Address Count",
+            "size": "8 bits",
+            "meaning": "Number of virtual addresses encoded after the checksum."
+          },
+          {
+            "name": "Reserved / Max Adver Interval",
+            "size": "4 + 12 bits",
+            "meaning": "Interval in centiseconds, with four reserved bits."
+          },
+          {
+            "name": "Checksum",
+            "size": "16 bits",
+            "meaning": "VRRP message checksum; RFC 9568 also includes an IPv6 pseudo-header when applicable."
+          },
+          {
+            "name": "Virtual IP addresses",
+            "size": "4 or 16 bytes each",
+            "meaning": "In this lab a single IPv4 address, for a 12-byte VRRP message."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Linux iproute2 and FRRouting vtysh",
+        "context": "Use an isolated switched LAN with two Linux FRR routers running vrrpd and zebra, and one Linux client. Set their eth1 addresses to 192.0.2.1/24 and 192.0.2.2/24, and client IPv4 to 192.0.2.20/24. Use Linux with FRR-required macvlan and protodown support. Apply the same macvlan setup on both routers, never on a production interface.",
+        "steps": [
+          {
+            "command": "sudo ip link add vrrp42 link eth1 addrgenmode random type macvlan mode bridge\nsudo ip link set dev vrrp42 address 00:00:5e:00:01:2a\nsudo ip address add 192.0.2.254/24 dev vrrp42\nsudo ip link set dev vrrp42 up",
+            "purpose": "On both gateways create the kernel macvlan that FRR can bring into or out of service. The parent eth1 keeps the real IPv4 address.",
+            "expected": "Each router has the shared address on a macvlan with the expected virtual MAC; FRR will control which one is in service."
+          },
+          {
+            "command": "configure terminal\ninterface eth1\n vrrp 42\n vrrp 42 shutdown\n no vrrp 42 checksum-with-ipv4-pseudoheader\n vrrp 42 advertisement-interval 1000\n vrrp 42 priority 150\n vrrp 42 ip 192.0.2.254\n no vrrp 42 shutdown\nend",
+            "purpose": "On R1 configure the group and activate it after the options are in place. Repeat on R2 with priority 100. The no checksum-with-ipv4-pseudoheader form selects the RFC 9568 IPv4 checksum behavior on both FRR nodes.",
+            "expected": "FRR settles with R1 Active/Master and R2 Backup. Their configuration has matching VRID and advertisement interval."
+          },
+          {
+            "command": "show vrrp interface eth1 42\n",
+            "purpose": "Read the VRRP status, including the role and address.",
+            "expected": "One router is Active/Master and the other Backup after convergence. Both belong to VRID 42."
+          },
+          {
+            "command": "sudo tcpdump -n -e -vv -i eth1 'ip proto 112 or arp'",
+            "purpose": "On the isolated LAN, capture transmitted advertisements and ARP around a role transition.",
+            "expected": "IPv4 advertisements identify VRID 42 and destination 224.0.0.18. A takeover can be accompanied by an ARP announcement from the new owner."
+          },
+          {
+            "command": "sudo ip link set dev eth1 down",
+            "purpose": "Shut only the private R1 lab port to force a loss of advertisements. Check R2’s status while leaving its own eth1 up.",
+            "expected": "R2 transitions to Active/Master after it detects loss of the current Active router."
+          },
+          {
+            "command": "sudo ip link set dev eth1 up",
+            "purpose": "Restore R1’s private interface after observing the transition.",
+            "expected": "With FRR’s normal preemption enabled and R1 priority higher, R1 can resume its Active/Master role after recovery."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Measure virtual gateway failover without changing the client",
+      "setup": "Configure both VRRP routers as above and wait for a stable role split. Use the client on the same private LAN. Before the fault run ping to the virtual IP and inspect ip neigh show for 192.0.2.254.",
+      "tasks": [
+        "Capture on the client or via a mirror of the private switch. Record the active participant’s real source address, destination multicast and virtual MAC.",
+        "While sending repeated Echo Requests from the client to 192.0.2.254, disable R1’s private port and time the interval from its last advertisement to R2’s first advertisement.",
+        "Inspect the client neighbor entry while R2 is active, then restore R1 and observe whether higher priority preempts the Backup."
+      ],
+      "expected": [
+        "With a silent port failure, the takeover is approximately the computed threshold from the last valid advertisement, subject to timing and any other received messages.",
+        "The same virtual IPv4 and virtual MAC remain usable after transition. The real advertisement source moves from 192.0.2.1 to 192.0.2.2.",
+        "A successful reply from the virtual address verifies local gateway ownership only; it does not measure Internet reachability or stateful service continuity."
+      ]
+    },
+    "references": [
+      {
+        "title": "RFC 9568 §§5–6, VRRP advertisement and timer parameters",
+        "url": "https://datatracker.ietf.org/doc/html/rfc9568#section-5"
+      },
+      {
+        "title": "RFC 9568 §8, state transitions and timers",
+        "url": "https://datatracker.ietf.org/doc/html/rfc9568#section-8"
+      },
+      {
+        "title": "FRRouting VRRP CLI, Linux macvlan setup and checksum compatibility",
+        "url": "https://docs.frrouting.org/en/latest/vrrp.html"
+      },
+      {
+        "title": "tcpdump project manual",
+        "url": "https://www.tcpdump.org/manpages/tcpdump.1.html"
+      }
+    ],
+    "lessonIds": []
+  }
+]

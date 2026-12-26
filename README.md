@@ -39,12 +39,14 @@ node --test
 
 ## Project guide
 
+- [Protocol field guides](https://itverse-production.up.railway.app/protocols) · [RFC study index](https://itverse-production.up.railway.app/standards) · [Guided programming projects](https://itverse-production.up.railway.app/practice)
 - [Architecture and routes](docs/architecture.md)
 - [Write and review lessons](docs/content.md)
 - [Curriculum coverage and publishing roadmap](docs/curriculum-roadmap.md)
 - [Deployment and backups](docs/deployment.md)
 - [Development progress](docs/progress.md)
 - [First networking lab](networking-labs/ospf-basics/README.md)
+- [Runnable Linux VLAN lab](networking-labs/vlan-forwarding/README.md)
 - [Contributing](CONTRIBUTING.md) and [MIT license](LICENSE)
 
 The web app supports individual learner accounts and built-in assessments. The networking lab runs separately on a learner's lab host. Hosted labs, an AI Mentor, a sandboxed coding playground, and the larger curriculum are tracked in the roadmap.

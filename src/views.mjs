@@ -1,4 +1,5 @@
-import { getLesson, getSyllabus } from './curriculum.mjs';
+import { getLesson, getSyllabus, getTrack } from './curriculum.mjs';
+import { getProtocol, projects, protocols, rfcReadingIndex, stagesInOrder } from './field-guides.mjs';
 
 const difficultyLabels = {
   beginner: 'Beginner',
@@ -9,6 +10,9 @@ const difficultyLabels = {
 const pageTitles = {
   home: 'Your complete IT learning universe',
   learn: 'Learning paths',
+  protocols: 'Network protocol field guide',
+  standards: 'RFC study index',
+  practice: 'Programming projects',
   dashboard: 'Dashboard',
   login: 'Log in',
   register: 'Create an account',
@@ -30,6 +34,14 @@ function trackUrl(track) {
 
 function lessonUrl(lesson) {
   return '/lessons/' + encodeURIComponent(lesson.id);
+}
+
+function protocolUrl(guide) {
+  return '/protocols/' + encodeURIComponent(guide.id);
+}
+
+function projectUrl(project) {
+  return '/practice/' + encodeURIComponent(project.id);
 }
 
 function externalUrl(url) {
@@ -82,6 +94,8 @@ function siteHeader(page, model) {
       ${brand()}
       <nav class="site-links" aria-label="Main navigation">
         <a href="/learn"${isLearning ? ' data-active' : ''}${page === 'learn' ? ' aria-current="page"' : ''}>Learn</a>
+        <a href="/protocols"${['protocols', 'protocol'].includes(page) ? ' data-active' : ''}${page === 'protocols' ? ' aria-current="page"' : ''}>Protocols</a>
+        <a href="/practice"${['practice', 'project'].includes(page) ? ' data-active' : ''}${page === 'practice' ? ' aria-current="page"' : ''}>Projects</a>
         ${model.user ? `<a href="/dashboard"${page === 'dashboard' ? ' data-active aria-current="page"' : ''}>Dashboard</a>` : ''}
       </nav>
       <div class="site-actions">
@@ -163,7 +177,7 @@ function home(model) {
         <ul>${packetTopics.map(([id, label, explanation]) => `<li><a href="${trackUrl(networking)}#module-${id}">
           <span class="protocol-name">${label}</span><span>${explanation}</span><span aria-hidden="true">→</span>
         </a></li>`).join('')}</ul>
-        <a class="hero-foot-link" href="${trackUrl(networking)}">Explore Layers 1–7 →</a>
+        <a class="hero-foot-link" href="/protocols">Open the protocol field guide →</a>
       </section>` : ''}
     </div>
   </section>
@@ -199,11 +213,12 @@ function moduleStatus(module) {
 }
 
 function searchResults(model) {
-  const { courses, lessons, modules, query } = model.catalog;
-  if (courses.length + lessons.length + modules.length === 0) {
+  const { courses, lessons, modules, guides, query } = model.catalog;
+  if (courses.length + lessons.length + modules.length + guides.length === 0) {
     return `<div class="panel content-panel"><h2>No matches</h2><p>Try another topic or <a href="/learn">view every path</a>.</p></div>`;
   }
   return `<div class="catalog-results" aria-label="Results for ${escapeHtml(query)}">
+    ${guides.length ? `<section><h2>Protocol field guides</h2>${guideLinks(guides)}</section>` : ''}
     ${lessons.length ? `<section><h2>Published lessons</h2>
       <ul class="activity-list results-stack">${lessons.map(({ track, lesson }) => `<li class="panel">
         <a href="${lessonUrl(lesson)}"><small>${escapeHtml(track.shortTitle)} · ${lesson.minutes} min</small><strong>${escapeHtml(lesson.title)}</strong></a>
@@ -284,6 +299,7 @@ function trackPage(model) {
   const firstIncomplete = track.lessons.find((lesson) => !completed.includes(lesson.id));
   const next = firstIncomplete ?? track.lessons[0];
   const modules = getSyllabus(track.id).modules;
+  const project = projects.find(item => item.trackId === track.id);
   const groups = groupedModules(track);
   const planned = modules.filter(module => !module.lessonIds.length).length;
   return `<div class="container page-shell">
@@ -293,7 +309,10 @@ function trackPage(model) {
         <h1>${escapeHtml(track.title)}</h1>
         <p class="lede">${escapeHtml(track.description)}</p>
         ${alerts(model)}
-        <a class="button button--primary" href="${lessonUrl(next)}">${publishedCompleted === 0 ? 'Start learning' : firstIncomplete ? 'Continue learning' : 'Revisit lessons'} →</a>
+        <div class="button-row">
+          <a class="button button--primary" href="${lessonUrl(next)}">${publishedCompleted === 0 ? 'Start learning' : firstIncomplete ? 'Continue learning' : 'Revisit lessons'} →</a>
+          ${project ? `<a class="button button--secondary" href="${projectUrl(project)}">Try the guided project</a>` : '<a class="button button--secondary" href="/protocols">Protocol field guide</a>'}
+        </div>
       </div>
       <div class="course-metrics">
         <div><strong>${track.lessons.length}</strong><span>Published lessons</span></div>
@@ -384,6 +403,7 @@ function lessonPage(model) {
   const bookmarked = learning?.bookmarks.includes(lesson.id);
   const module = getSyllabus(track.id).modules.find(entry => entry.lessonIds.includes(lesson.id));
   const isSwitchLesson = lesson.id === 'network-switch-forwarding';
+  const relatedGuides = protocols.filter(guide => guide.lessonIds.includes(lesson.id));
   return `<div class="container page-shell">
     ${lessonBreadcrumbs(track, lesson)}
     <div class="lesson-layout">
@@ -431,6 +451,7 @@ function lessonPage(model) {
         ${lesson.references.length ? `<section class="lesson-section references">
           <h2>References</h2><ul>${lesson.references.map(referenceItem).join('')}</ul>
         </section>` : ''}
+        ${relatedGuides.length ? `<section class="section"><h2>Read the packet and CLI guides</h2>${guideLinks(relatedGuides)}</section>` : ''}
         <section class="panel content-panel lesson-practice">
           <h2>Check your understanding</h2>
           ${model.user ? difficultyLinks(lesson, null, lesson.questions) : '<p><a href="/login">Log in</a> or <a href="/register">create an account</a> to take a quiz and save your results.</p>'}
@@ -662,10 +683,218 @@ function missingPage(page, model) {
   </div>`;
 }
 
+function guideLinks(guides) {
+  return `<ul class="guide-links">${guides.map(guide => `<li class="panel guide-tile">
+    <a href="${protocolUrl(guide)}">
+      <small>${escapeHtml(guide.layer)} · ${escapeHtml(guide.stage)}</small>
+      <strong>${escapeHtml(guide.title)} <span aria-hidden="true">→</span></strong>
+      <span>${escapeHtml(guide.summary)}</span>
+    </a>
+  </li>`).join('')}</ul>`;
+}
+
+function protocolIndex(model) {
+  const stage = stagesInOrder.includes(model.stage) ? model.stage : '';
+  const search = model.search.toLowerCase();
+  const matches = protocols.filter(guide => (!stage || guide.stage === stage) &&
+    (!search || [guide.id, guide.title, guide.summary, guide.layer].some(value => value.toLowerCase().includes(search))));
+  return `<div class="container page-shell">
+    <div class="page-head">
+      <div class="button-row"><a class="text-link" href="/tracks/networking-engineer">← Networking syllabus</a>
+        <a class="text-link" href="/standards">RFC study index →</a></div>
+      <h1>Network protocol field guide</h1>
+      <p class="lede">Follow the exchange, read the frame or packet field by field, and verify what the device does using the CLI or a capture.</p>
+    </div>
+    <nav class="protocol-sequence panel" aria-label="Suggested networking study sequence">
+      <a href="/lessons/network-packet-journey"><strong>Start with the packet journey</strong><span>Follow one request across the stack.</span></a>
+      <a href="/lessons/network-l1-links"><strong>Check the physical link</strong><span>Read media, link state, speed, and duplex.</span></a>
+      <a href="#protocol-query"><strong>Open a protocol guide</strong><span>Study its fields, commands, and lab.</span></a>
+    </nav>
+    <form class="guide-filter panel" action="/protocols" method="get" role="search">
+      <div><label for="protocol-query">Search protocols</label><input id="protocol-query" name="q" type="search" value="${escapeHtml(model.search)}" maxlength="80" placeholder="Ethernet, OSPF, TCP…"></div>
+      <div><label for="protocol-stage">Study stage</label><select id="protocol-stage" name="stage">
+        <option value="">Every stage</option>${stagesInOrder.map(item => `<option${item === stage ? ' selected' : ''}>${item}</option>`).join('')}
+      </select></div>
+      <button class="button button--primary" type="submit">Filter protocols</button>
+    </form>
+    ${matches.length ? stagesInOrder.map(item => {
+      const current = matches.filter(guide => guide.stage === item);
+      return current.length ? `<section class="section"><div class="section-heading">
+        <h2>${item}</h2><span class="small muted">${current.length} guides</span>
+        </div>${guideLinks(current)}</section>` : '';
+    }).join('') : '<section class="section panel content-panel"><h2>No matches</h2><p>Try another name or <a href="/protocols">view all protocols</a>.</p></section>'}
+  </div>`;
+}
+
+function rfcLinks(numbers) {
+  return numbers.map(number => `<a href="https://www.rfc-editor.org/info/rfc${number}/">RFC ${number}</a>`).join(', ');
+}
+
+function standardsPage({ search }) {
+  const query = search.toLowerCase().replace(/^rfc\s*/u, '');
+  const groups = new Map();
+  for (const entry of rfcReadingIndex) {
+    if (query && ![entry.number, entry.title, entry.group, entry.focus].some(value => String(value).toLowerCase().includes(query))) continue;
+    if (!groups.has(entry.group)) groups.set(entry.group, []);
+    groups.get(entry.group).push(entry);
+  }
+  return `<div class="container page-shell">
+    <div class="page-head"><a class="text-link" href="/protocols">← Protocol field guide</a>
+      <h1>RFC study index</h1>
+      <p class="lede">${rfcReadingIndex.length} selected specifications with study prompts, publication dates, and links to their updates or replacements. Check the <a href="https://www.rfc-editor.org/search/rfc_search.php">RFC Editor</a> record before implementing a specification.</p>
+    </div>
+    <form class="catalog-search" action="/standards" method="get" role="search">
+      <label for="rfc-query">Search by RFC number or topic</label>
+      <div><input id="rfc-query" name="q" type="search" value="${escapeHtml(search)}" placeholder="9293 or VXLAN" maxlength="80">
+        <button class="button button--primary" type="submit">Search</button></div>
+    </form>
+    ${groups.size ? [...groups.entries()].map(([name, entries]) => `<section class="section">
+      <h2>${escapeHtml(name)}</h2><ul class="guide-links">${entries.map(entry => `<li class="panel rfc-record">
+        <p class="eyebrow">RFC ${entry.number} · ${escapeHtml(entry.published)}</p>
+        <h3><a href="https://www.rfc-editor.org/info/rfc${entry.number}/">${escapeHtml(entry.title)} ${arrow()}</a></h3>
+        <p class="small muted">${escapeHtml(entry.status)}</p>
+        <p>${escapeHtml(entry.focus)}</p>
+        ${entry.obsoletedBy.length ? `<p class="small muted">Obsoleted by ${rfcLinks(entry.obsoletedBy)}</p>` : ''}
+        ${entry.updates.length ? `<p class="small muted">Updates ${rfcLinks(entry.updates)}</p>` : ''}
+        ${entry.updatedBy.length ? `<p class="small muted">Updated by ${rfcLinks(entry.updatedBy)}</p>` : ''}
+        ${entry.guide ? `<a class="text-link" href="${protocolUrl(getProtocol(entry.guide))}">Read the ITVerse guide →</a>` : ''}
+      </li>`).join('')}</ul>
+    </section>`).join('') : '<section class="section panel content-panel"><h2>No matches</h2><p>Try a different number or a protocol name.</p></section>'}
+  </div>`;
+}
+
+function codeBlock(code) {
+  return `<div class="copy-code" data-copy-code><pre tabindex="0"><code>${escapeHtml(code)}</code></pre></div>`;
+}
+
+function wireFormat(table) {
+  return `<section class="wire-format">
+    <h3>${escapeHtml(table.title)}</h3><p>${escapeHtml(table.note)}</p>
+    <div class="wire-overflow" role="region" aria-label="${escapeHtml(table.title)} field table" tabindex="0">
+      <table><thead><tr><th scope="col">Field</th><th scope="col">Size</th><th scope="col">Meaning</th></tr></thead>
+      <tbody>${table.fields.map(field => `<tr><th scope="row">${escapeHtml(field.name)}</th><td>${escapeHtml(field.size)}</td><td>${escapeHtml(field.meaning)}</td></tr>`).join('')}</tbody></table>
+    </div>
+  </section>`;
+}
+
+function frameCalculator() {
+  return `<section class="panel content-panel frame-size" data-frame-calculator hidden>
+    <h3>Calculate Ethernet frame size</h3>
+    <p>Model a newly constructed Ethernet frame. For a bridge that adds a VLAN tag to an already padded frame, preserve the original padding when comparing your capture.</p>
+    <div class="frame-inputs">
+      <label>Client payload in bytes <input name="payload" type="number" min="0" max="9000" step="1" value="1500"></label>
+      <label>VLAN tags <select name="tags"><option value="0">None</option><option value="1">One (802.1Q)</option><option value="2">Two (Q-in-Q)</option></select></label>
+      <label>Link rate <select name="rate"><option value="100">100 Mb/s</option><option value="1000" selected>1 Gb/s</option><option value="10000">10 Gb/s</option></select></label>
+    </div>
+    <dl class="frame-results" aria-live="polite">
+      <div><dt>MAC frame including FCS</dt><dd data-frame-length></dd></div>
+      <div><dt>Capture if only the FCS is omitted</dt><dd data-capture-length></dd></div>
+      <div><dt>MAC padding</dt><dd data-padding-length></dd></div>
+      <div><dt>Nominal wire time including gap</dt><dd data-transmission-time></dd></div>
+    </dl>
+    <p class="small muted">Wire time accounts for preamble, SFD and nominal interframe gap. The model allows larger payloads for comparison. Jumbo frames require support along your path.</p>
+    <script src="/frame-size.js" defer></script>
+  </section>`;
+}
+
+function protocolPage({ guide }) {
+  const headings = guide.sections.map((section, index) => ['concept-' + (index + 1), section.title]);
+  const outline = [...headings, ['wire-format', 'Wire format'], ['configuration', 'Commands and configuration'], ['guided-lab', 'Guided lab'], ['sources', 'References']];
+  return `<div class="container page-shell">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/protocols">Protocol field guide</a><span> / </span><span aria-current="page">${escapeHtml(guide.title)}</span></nav>
+    <div class="syllabus-layout">
+      <nav class="outline-nav panel" aria-label="Guide contents"><strong>Guide contents</strong>
+        <ul>${outline.map(([id, title]) => `<li><a href="#${id}">${escapeHtml(title)}</a></li>`).join('')}</ul>
+      </nav>
+      <article class="lesson-article technical-guide">
+        <header class="page-head"><p class="eyebrow">${escapeHtml(guide.layer)} · ${escapeHtml(guide.stage)}</p>
+          <h1>${escapeHtml(guide.title)}</h1><p class="lede">${escapeHtml(guide.summary)}</p></header>
+        ${guide.sections.map((section, index) => `<section class="lesson-section" id="${headings[index][0]}">
+          <h2>${escapeHtml(section.title)}</h2>${paragraphs(section.text)}
+          ${section.code ? codeBlock(section.code) : ''}
+        </section>`).join('')}
+        <section class="lesson-section" id="wire-format"><h2>Wire format</h2>
+          ${guide.wire.map(wireFormat).join('')}
+          ${['ethernet', 'dot1q', 'qinq'].includes(guide.id) ? frameCalculator() : ''}
+        </section>
+        <section class="lesson-section" id="configuration"><h2>Commands and configuration</h2>
+          ${guide.cli.map(block => `<div class="cli-block panel content-panel">
+            <h3>${escapeHtml(block.platform)}</h3>${paragraphs(block.context)}
+            <ol class="technical-steps">${block.steps.map(step => `<li>
+              <p>${escapeHtml(step.purpose)}</p>${codeBlock(step.command)}
+              <p><strong>Expected result</strong> ${escapeHtml(step.expected)}</p>
+            </li>`).join('')}</ol>
+          </div>`).join('')}
+        </section>
+        <section class="lesson-section panel content-panel" id="guided-lab"><h2>${escapeHtml(guide.lab.title)}</h2>
+          ${paragraphs(guide.lab.setup)}
+          <ol class="scope-list">${guide.lab.tasks.map(task => `<li>${escapeHtml(task)}</li>`).join('')}</ol>
+          <h3>Check your result</h3><ul class="scope-list">${guide.lab.expected.map(result => `<li>${escapeHtml(result)}</li>`).join('')}</ul>
+          ${guide.id === 'dot1q' ? '<a class="text-link" href="https://github.com/Bharath-1157/ITVerse/tree/main/networking-labs/vlan-forwarding">Run the Linux access VLAN lab →</a>' : ''}
+        </section>
+        <section class="lesson-section references" id="sources"><h2>Primary references</h2>
+          <ul>${guide.references.map(referenceItem).join('')}</ul>
+        </section>
+        ${guide.lessonIds.length ? `<section class="lesson-section"><h2>Related lessons and quizzes</h2>
+          ${lessonRows(guide.lessonIds.map(getLesson), [])}</section>` : ''}
+        <script src="/copy-code.js" defer></script>
+      </article>
+    </div>
+  </div>`;
+}
+
+function practiceIndex() {
+  return `<div class="container page-shell"><div class="page-head">
+    <a class="text-link" href="/learn?area=programming">← Programming syllabus</a>
+    <h1>Guided programming projects</h1><p class="lede">Build a small program, run it on your machine, then check its normal output and failure cases. Every project includes a reference implementation and suggested reading.</p>
+    </div>
+    <ul class="guide-links">${projects.map(project => `<li class="panel guide-tile">
+      <a href="${projectUrl(project)}"><small>${escapeHtml(getTrack(project.trackId).shortTitle)}</small>
+        <strong>${escapeHtml(project.title)} <span aria-hidden="true">→</span></strong><span>${escapeHtml(project.summary)}</span>
+      </a>
+    </li>`).join('')}</ul>
+  </div>`;
+}
+
+function projectPage({ project, track }) {
+  return `<div class="container page-shell">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/practice">Projects</a><span> / </span><a href="${trackUrl(track)}">${escapeHtml(track.title)}</a></nav>
+    <div class="syllabus-layout">
+      <nav class="outline-nav panel" aria-label="Project contents"><strong>Project contents</strong>
+        <ul>${[['setup', 'Setup'], ['work', 'Build it step by step'], ['run', 'Run and check'], ['extend', 'Extend the project'], ['reading', 'Suggested reading']].map(([id, label]) => `<li><a href="#${id}">${label}</a></li>`).join('')}</ul>
+      </nav>
+      <article class="lesson-article technical-guide">
+        <header class="page-head"><p class="eyebrow">${escapeHtml(track.shortTitle)} project</p>
+          <h1>${escapeHtml(project.title)}</h1><p class="lede">${escapeHtml(project.summary)}</p></header>
+        <section class="lesson-section" id="setup"><h2>Setup</h2>${paragraphs(project.setup)}
+          <a class="text-link project-download" href="${projectUrl(project)}/download" download>Download ${escapeHtml(project.filename)} ↓</a>
+        </section>
+        <section class="lesson-section" id="work"><h2>Build it step by step</h2>
+          <ol class="technical-steps">${project.steps.map(step => `<li><h3>${escapeHtml(step.title)}</h3>${paragraphs(step.text)}</li>`).join('')}</ol>
+          <details class="panel content-panel"><summary>Reference implementation</summary>${codeBlock(project.code)}</details>
+        </section>
+        <section class="lesson-section" id="run"><h2>Run and check</h2>${codeBlock(project.run)}<h3>Expected result</h3>${codeBlock(project.expected)}
+          <ul class="scope-list">${project.checks.map(check => `<li>${escapeHtml(check)}</li>`).join('')}</ul>
+        </section>
+        <section class="lesson-section" id="extend"><h2>Extend the project</h2><ul class="scope-list">
+          ${project.extensions.map(extension => `<li>${escapeHtml(extension)}</li>`).join('')}
+        </ul></section>
+        <section class="lesson-section references" id="reading"><h2>Suggested reading</h2><ul>${project.references.map(referenceItem).join('')}</ul></section>
+        <script src="/copy-code.js" defer></script>
+      </article>
+    </div>
+  </div>`;
+}
+
 function renderBody(page, model) {
   switch (page) {
     case 'home': return home(model);
     case 'learn': return learn(model);
+    case 'protocols': return protocolIndex(model);
+    case 'protocol': return protocolPage(model);
+    case 'standards': return standardsPage(model);
+    case 'practice': return practiceIndex();
+    case 'project': return projectPage(model);
     case 'track': return trackPage(model);
     case 'lesson': return lessonPage(model);
     case 'quiz': return quizPage(model);
@@ -682,7 +911,7 @@ function renderBody(page, model) {
 export function renderPage(page, model) {
   const title = page === 'quiz' || page === 'result'
     ? model.lesson.title + (page === 'quiz' ? ' quiz' : ' quiz results')
-    : pageTitles[page] ?? model.lesson?.title ?? model.track?.title ?? 'IT learning';
+    : pageTitles[page] ?? model.guide?.title ?? model.project?.title ?? model.lesson?.title ?? model.track?.title ?? 'IT learning';
   return `<!doctype html>
 <html lang="en">
 <head>

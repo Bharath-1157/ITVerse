@@ -1,0 +1,1439 @@
+[
+  {
+    "id": "ipv4",
+    "title": "IPv4 addressing and forwarding",
+    "layer": "Layer 3",
+    "stage": "Foundation",
+    "summary": "Follow an IPv4 datagram through a routing table, a next-hop lookup, and a link MTU check.",
+    "sections": [
+      {
+        "title": "Address, prefix, and route",
+        "text": "An IPv4 address identifies an interface in the IP topology. A prefix describes a range: 198.51.100.0/24 fixes the first 24 bits, and a /32 describes one address. To send 198.51.100.2, a host compares its selected routes. A connected /24 takes priority over a default /0 for this destination because it is more specific; a /32 takes priority over both. Separate selection among matching prefixes from the routing protocol’s choice among paths to the same prefix. Linux then considers the selected route’s next hop, output interface, and usable source address."
+      },
+      {
+        "title": "Follow one packet through a router",
+        "text": "Host A (192.0.2.2/24) sends to B (198.51.100.2/24). A matches its default route through 192.0.2.1 and uses ARP for 192.0.2.1. Its Ethernet destination is the router’s left-interface MAC. The IPv4 destination is still 198.51.100.2. The router receives that frame, finds its connected route to 198.51.100.0/24, decreases TTL, updates the IPv4 header checksum, and constructs a new frame for B. B’s reply needs its own reverse path. With no NAT in this example, the IP endpoints remain the same at each hop in a given direction. Compare link-layer and IP addresses together in both captures.",
+        "code": "A: 192.0.2.2/24 → router: 192.0.2.1/24 | router: 198.51.100.1/24 → B: 198.51.100.2/24"
+      },
+      {
+        "title": "Read the size before reading the payload",
+        "text": "IHL counts 32-bit words, so an IHL of 5 means a 20-byte IPv4 header and an IHL of 6 means 24 bytes. Total Length counts the IPv4 header and its payload. Subtract IHL × 4 to find the number of payload bytes in this datagram or fragment. A packet with Total Length 60 and IHL 5 carries 40 bytes after its IPv4 header. Ethernet padding and the FCS do not change that value. The header checksum covers only the IPv4 header, so it does not verify the transported data."
+      },
+      {
+        "title": "Fragmentation and path MTU",
+        "text": "A 1500-byte link MTU can carry a 20-byte IPv4 header, 8-byte ICMP Echo header, and 1472 bytes of Echo data when there are no IP options. On a 1400-byte link that limit becomes 1372 bytes of Echo data. If the 1500-byte packet reaches a router with a 1400-byte egress MTU and the Don’t Fragment flag is set, the router drops it and normally sends Destination Unreachable type 3, code 4 with the next-hop MTU. If fragmentation is allowed and used, nonterminal fragments carry a multiple of eight payload bytes. Identification, the More Fragments bit and the offset support reassembly at the destination."
+      },
+      {
+        "title": "Diagnose without guessing",
+        "text": "Start with ip route get and write down the chosen interface, source and next hop. If the route looks right but no request leaves, check neighbor resolution. If a packet enters the router but never exits, check forwarding, the selected egress route and MTU. If the request arrives at B, inspect B’s return route before changing filters. A small ping working while a large DF ping fails points to packet size or path MTU handling; ordinary interface-up status cannot show this."
+      }
+    ],
+    "wire": [
+      {
+        "title": "IPv4 base header and variable options",
+        "note": "The fixed portion is 20 bytes. IHL allows a total header length of 20–60 bytes. Total Length is 16 bits and includes the header.",
+        "fields": [
+          {
+            "name": "Version",
+            "size": "4 bits",
+            "meaning": "Value 4 for IPv4."
+          },
+          {
+            "name": "IHL",
+            "size": "4 bits",
+            "meaning": "Header length in units of four bytes."
+          },
+          {
+            "name": "DS field and ECN",
+            "size": "6 + 2 bits",
+            "meaning": "Traffic class marking and explicit congestion signaling in modern use."
+          },
+          {
+            "name": "Total Length",
+            "size": "16 bits",
+            "meaning": "Entire IPv4 datagram size in bytes, at most 65535."
+          },
+          {
+            "name": "Identification",
+            "size": "16 bits",
+            "meaning": "Supports fragment matching; do not assume any particular counter behavior."
+          },
+          {
+            "name": "Flags",
+            "size": "3 bits",
+            "meaning": "Reserved, Don’t Fragment, and More Fragments."
+          },
+          {
+            "name": "Fragment Offset",
+            "size": "13 bits",
+            "meaning": "Position of fragment payload in units of eight bytes."
+          },
+          {
+            "name": "Time to Live",
+            "size": "8 bits",
+            "meaning": "Decreased on forwarding to bound loops."
+          },
+          {
+            "name": "Protocol",
+            "size": "8 bits",
+            "meaning": "Next payload type, such as 1 for ICMP, 6 for TCP, or 17 for UDP."
+          },
+          {
+            "name": "Header Checksum",
+            "size": "16 bits",
+            "meaning": "Checks the IPv4 header only."
+          },
+          {
+            "name": "Source / Destination",
+            "size": "32 bits each",
+            "meaning": "Endpoints of the datagram in this direction."
+          },
+          {
+            "name": "Options and padding",
+            "size": "0–40 bytes",
+            "meaning": "Optional information and padding to a four-byte boundary."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Linux iproute2 and iputils",
+        "context": "Run in a private Linux namespace lab with root access and tools ip, ping and tcpdump. Interface names a0/r0 and r1/b0 identify two veth pairs. Commands are separated by newlines so they can be entered in order.",
+        "steps": [
+          {
+            "command": "sudo ip netns add itv-a\nsudo ip netns add itv-r\nsudo ip netns add itv-b\nsudo ip link add a0 netns itv-a type veth peer name r0 netns itv-r\nsudo ip link add r1 netns itv-r type veth peer name b0 netns itv-b",
+            "purpose": "Create three isolated network namespaces and two veth pairs.",
+            "expected": "Each namespace sees only its assigned interfaces."
+          },
+          {
+            "command": "sudo ip -n itv-a addr add 192.0.2.2/24 dev a0\nsudo ip -n itv-r addr add 192.0.2.1/24 dev r0\nsudo ip -n itv-r addr add 198.51.100.1/24 dev r1\nsudo ip -n itv-b addr add 198.51.100.2/24 dev b0\nsudo ip -n itv-a link set a0 up\nsudo ip -n itv-r link set r0 up\nsudo ip -n itv-r link set r1 up\nsudo ip -n itv-b link set b0 up",
+            "purpose": "Configure two distinct subnets and enable their interfaces.",
+            "expected": "The router has connected routes for both prefixes."
+          },
+          {
+            "command": "sudo ip -n itv-a route add default via 192.0.2.1\nsudo ip -n itv-b route add default via 198.51.100.1\nsudo ip netns exec itv-r sysctl -w net.ipv4.ip_forward=1",
+            "purpose": "Enable the forward and return paths inside the private lab.",
+            "expected": "Only the lab router namespace is configured to forward."
+          },
+          {
+            "command": "sudo ip -n itv-a route get 198.51.100.2\nsudo ip netns exec itv-a ping -c 2 198.51.100.2\nsudo ip -n itv-r neigh show",
+            "purpose": "Compare intended forwarding with actual adjacency state.",
+            "expected": "A’s route uses 192.0.2.1 via a0. Echo Replies arrive and the router knows neighbors on both links."
+          },
+          {
+            "command": "sudo ip -n itv-r link set r1 mtu 1400\nsudo ip -n itv-b link set b0 mtu 1400\nsudo ip netns exec itv-a ping -M do -s 1472 -c 1 198.51.100.2\nsudo ip netns exec itv-a ping -M do -s 1372 -c 1 198.51.100.2",
+            "purpose": "Compare a 1500-byte DF packet to a 1400-byte DF packet on the same routed path.",
+            "expected": "The first test reports needed fragmentation or a cached MTU failure. The second fits and succeeds."
+          },
+          {
+            "command": "sudo ip netns del itv-a\nsudo ip netns del itv-r\nsudo ip netns del itv-b",
+            "purpose": "Clean up after completing the exercise.",
+            "expected": "All three namespaces and their veths are removed."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Explain a successful routed path and a size failure",
+      "setup": "Use the three namespaces above. Before cleanup, capture from router interface r0 and then r1 in separate terminals.",
+      "tasks": [
+        "Run tcpdump with -e -n -vv on each router interface and filter for arp or icmp; send a small Echo Request while both captures run.",
+        "Record the Ethernet destinations, IP destinations, and TTL on each side of the router.",
+        "Set the second link’s MTU to 1400 and compare the two DF payload sizes in the CLI example."
+      ],
+      "expected": [
+        "The request’s IP destination is 198.51.100.2 on both links, while the frame destination and TTL change.",
+        "A initializes its neighbor entry for 192.0.2.1, not 198.51.100.2.",
+        "The 1372-byte Echo data fits the 1400-byte MTU after adding the IPv4 and ICMP headers."
+      ]
+    },
+    "references": [
+      {
+        "title": "RFC 791 §3.1, IPv4 header",
+        "url": "https://datatracker.ietf.org/doc/html/rfc791#section-3.1"
+      },
+      {
+        "title": "RFC 1812 §5.2, router forwarding",
+        "url": "https://datatracker.ietf.org/doc/html/rfc1812#section-5.2"
+      },
+      {
+        "title": "RFC 1191 §4, next-hop MTU reporting",
+        "url": "https://datatracker.ietf.org/doc/html/rfc1191#section-4"
+      },
+      {
+        "title": "ip-route Linux manual",
+        "url": "https://man7.org/linux/man-pages/man8/ip-route.8.html"
+      },
+      {
+        "title": "iputils ping manual and packet sizing",
+        "url": "https://man7.org/linux/man-pages/man8/ping.8.html"
+      },
+      {
+        "title": "tcpdump project manual",
+        "url": "https://www.tcpdump.org/manpages/tcpdump.1.html"
+      }
+    ],
+    "lessonIds": [
+      "network-ipv4",
+      "network-packet-journey"
+    ]
+  },
+  {
+    "id": "ipv6",
+    "title": "IPv6 addressing, headers, and forwarding",
+    "layer": "Layer 3",
+    "stage": "Foundation",
+    "summary": "Route an IPv6 packet through two /64 links, follow the extension header chain, and explain an ICMPv6 Packet Too Big.",
+    "sections": [
+      {
+        "title": "Scope and next hop",
+        "text": "IPv6 uses 128-bit addresses. A link-local address is useful for finding or reaching a neighbor on one link. If the same link-local text could refer to more than one link, the interface scope disambiguates it. Global unicast examples in this chapter use the documentation prefix 2001:db8::/32; those examples stay inside the lab. A route to another subnet selects a next hop, frequently the router’s link-local address learned through Router Advertisements. The neighbor cache resolves that next hop to a link-layer address."
+      },
+      {
+        "title": "Read the header as a chain",
+        "text": "The base header is always 40 bytes. Payload Length excludes that header and, in ordinary packets, includes extension headers plus the upper-layer message. Next Header points to the next immediate header. For an ordinary Echo Request without extensions, it is 58 for ICMPv6. If there is a Destination Options header first, the base header points to that header, which in turn identifies ICMPv6. Counting 40 bytes to find the transport header works only when no extension header intervenes. The base header has no IPv6 header checksum."
+      },
+      {
+        "title": "What changes at the router",
+        "text": "Send from 2001:db8:1::2 to 2001:db8:2::2 through a routing namespace. The first Ethernet frame points to the left-interface MAC of the router. The router decides which output interface and next hop are selected, decrements Hop Limit, and builds the frame for the right link. Compare the frames: the link-layer source and destination can both change, but the source and destination IPv6 addresses stay the same in this simple forwarding path."
+      },
+      {
+        "title": "Minimum link MTU and path MTU",
+        "text": "A conforming IPv6 link must support an IPv6 packet of 1280 bytes; a link unable to carry it directly needs fragmentation and reassembly below IPv6. A 1500-byte IPv6 packet may still be too large for a valid 1280-byte link later in the path. Transit routers do not fragment IPv6 packets. They normally return ICMPv6 Packet Too Big with the egress MTU. A source can send smaller packets or use the Fragment header where appropriate. With 40 bytes of IPv6 base header, 8 bytes of Echo header, and no extensions, a 1280-byte packet carries 1232 bytes of Echo data, versus 1452 on a 1500-byte link."
+      },
+      {
+        "title": "Understand captures and failures",
+        "text": "Inspect Next Header repeatedly until you reach the actual upper-layer header. Compare the quoted original packet in Packet Too Big with the packet you sent. A route can work for small packets yet fail for large ones if required ICMPv6 feedback is discarded along the path. Check route, neighbor resolution, and message types separately. A Hop Limit of 1 on local outbound traffic cannot survive forwarding through one router."
+      }
+    ],
+    "wire": [
+      {
+        "title": "IPv6 base header",
+        "note": "Payload Length normally excludes the 40-byte header. The separately specified jumbogram uses a zero Payload Length field and the Jumbo Payload option.",
+        "fields": [
+          {
+            "name": "Version",
+            "size": "4 bits",
+            "meaning": "Value 6 for IPv6."
+          },
+          {
+            "name": "Traffic Class",
+            "size": "8 bits",
+            "meaning": "Traffic classification and ECN marking."
+          },
+          {
+            "name": "Flow Label",
+            "size": "20 bits",
+            "meaning": "Label used by senders to identify a packet flow."
+          },
+          {
+            "name": "Payload Length",
+            "size": "16 bits",
+            "meaning": "Bytes following the base header, including extension headers."
+          },
+          {
+            "name": "Next Header",
+            "size": "8 bits",
+            "meaning": "Identifies the immediate extension or upper-layer header."
+          },
+          {
+            "name": "Hop Limit",
+            "size": "8 bits",
+            "meaning": "Decreased once per forwarder."
+          },
+          {
+            "name": "Source / Destination",
+            "size": "128 bits each",
+            "meaning": "IPv6 endpoints, with the destination interpreted per the header chain."
+          }
+        ]
+      },
+      {
+        "title": "IPv6 Fragment header",
+        "note": "Eight bytes present only when the source includes this header. Offset positions count in units of eight bytes.",
+        "fields": [
+          {
+            "name": "Next Header",
+            "size": "8 bits",
+            "meaning": "Identifies the original header type following the fragmentation point."
+          },
+          {
+            "name": "Reserved",
+            "size": "8 bits",
+            "meaning": "Reserved field."
+          },
+          {
+            "name": "Fragment Offset",
+            "size": "13 bits",
+            "meaning": "Original fragment position in eight-byte units."
+          },
+          {
+            "name": "Reserved and M flag",
+            "size": "2 + 1 bits",
+            "meaning": "M indicates more fragments."
+          },
+          {
+            "name": "Identification",
+            "size": "32 bits",
+            "meaning": "Identifies the fragments for reassembly."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Linux iproute2 and iputils",
+        "context": "Recreate or retain the three IPv4 lab namespaces from the IPv4 chapter. Use the same a0/r0 and r1/b0 interfaces. Start with MTU 1500 on all four ends; IPv6 DAD needs a brief pause before the manually added addresses can be used.",
+        "steps": [
+          {
+            "command": "sudo ip -n itv-a link set a0 mtu 1500\nsudo ip -n itv-r link set r0 mtu 1500\nsudo ip -n itv-r link set r1 mtu 1500\nsudo ip -n itv-b link set b0 mtu 1500\nsudo ip -n itv-a -6 addr add 2001:db8:1::2/64 dev a0\nsudo ip -n itv-r -6 addr add 2001:db8:1::1/64 dev r0\nsudo ip -n itv-r -6 addr add 2001:db8:2::1/64 dev r1\nsudo ip -n itv-b -6 addr add 2001:db8:2::2/64 dev b0",
+            "purpose": "Configure the two routed IPv6 links.",
+            "expected": "Each namespace has the connected IPv6 prefix for the link it shares."
+          },
+          {
+            "command": "sudo ip -n itv-a -6 route add default via 2001:db8:1::1 dev a0\nsudo ip -n itv-b -6 route add default via 2001:db8:2::1 dev b0\nsudo ip netns exec itv-r sysctl -w net.ipv6.conf.all.forwarding=1",
+            "purpose": "Configure explicit default gateways without depending on Router Advertisements.",
+            "expected": "A uses the first router interface to reach B. B uses the second to return the reply."
+          },
+          {
+            "command": "sudo ip -n itv-a -6 route get 2001:db8:2::2\nsudo ip netns exec itv-a ping -6 -c 2 2001:db8:2::2",
+            "purpose": "Prove forwarding with a small Echo Request.",
+            "expected": "A uses a0 and gateway 2001:db8:1::1; replies arrive."
+          },
+          {
+            "command": "sudo ip -n itv-r link set r1 mtu 1280\nsudo ip -n itv-b link set b0 mtu 1280\nsudo ip netns exec itv-a ping -6 -M do -s 1452 -c 1 2001:db8:2::2\nsudo ip netns exec itv-a ping -6 -M do -s 1232 -c 1 2001:db8:2::2",
+            "purpose": "Force a path with a lower MTU than the source link and compare two valid payload sizes.",
+            "expected": "The first test receives a Packet Too Big or reports a cached MTU error. The smaller Echo still reaches B."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Find the IPv6 forwarding boundary",
+      "setup": "Build the two-link namespace topology above. Start one capture on r0 and one on r1 using tcpdump -en -vv and the ip6 filter.",
+      "tasks": [
+        "Send one small Echo Request. Record the base Next Header and Hop Limit on both sides.",
+        "Set r1 and b0 to 1280 bytes and retry using the large then small payloads.",
+        "Decode the returned type 2 ICMPv6 message, record its 32-bit MTU value, and compare the quoted destination to your failed probe."
+      ],
+      "expected": [
+        "Base Next Header is 58 directly in the simple Echo example and Hop Limit drops by one between the router’s links.",
+        "The oversized request enters on r0 but does not leave r1; the ICMPv6 MTU value is 1280.",
+        "The smaller probe succeeds without any router fragmentation."
+      ]
+    },
+    "references": [
+      {
+        "title": "RFC 8200 §§3–5, IPv6 header and sizing",
+        "url": "https://datatracker.ietf.org/doc/html/rfc8200#section-3"
+      },
+      {
+        "title": "RFC 8201 §3, IPv6 Path MTU Discovery",
+        "url": "https://datatracker.ietf.org/doc/html/rfc8201#section-3"
+      },
+      {
+        "title": "RFC 4291 §2, address architecture",
+        "url": "https://datatracker.ietf.org/doc/html/rfc4291#section-2"
+      },
+      {
+        "title": "ip-route Linux manual",
+        "url": "https://man7.org/linux/man-pages/man8/ip-route.8.html"
+      },
+      {
+        "title": "iputils ping manual and packet sizing",
+        "url": "https://man7.org/linux/man-pages/man8/ping.8.html"
+      },
+      {
+        "title": "tcpdump project manual",
+        "url": "https://www.tcpdump.org/manpages/tcpdump.1.html"
+      }
+    ],
+    "lessonIds": []
+  },
+  {
+    "id": "arp",
+    "title": "ARP and IPv4 neighbor resolution",
+    "layer": "Layer 3",
+    "stage": "Foundation",
+    "summary": "Trace how an IPv4 next-hop address becomes an Ethernet destination, and distinguish a neighbor entry from a switch MAC entry.",
+    "sections": [
+      {
+        "title": "Decide which address to resolve",
+        "text": "The sending host decides whether an IPv4 destination is on-link before using ARP. If it is directly connected, the ARP target is the destination itself. If a route uses a gateway, the ARP target is the gateway’s IP on the outgoing link. ARP messages do not cross routed boundaries. This is why a packet can have a remote IP destination while its Ethernet destination is the local router."
+      },
+      {
+        "title": "Work the two-frame exchange",
+        "text": "A at 192.0.2.2 needs to send to the router at 192.0.2.1. A sends an Ethernet broadcast with EtherType 0x0806. The request lists A’s hardware and protocol addresses and sets the target protocol address to 192.0.2.1. The target hardware address is not known and is commonly zeroed by senders. The owner of 192.0.2.1 sends a unicast reply to A containing its own hardware address in the sender fields. A can now send its original IP datagram using the new neighbor entry."
+      },
+      {
+        "title": "Read the message and surrounding frame",
+        "text": "The fixed ARP fields take eight bytes. For Ethernet and IPv4, four address fields then take 6 + 4 + 6 + 4 bytes, so the whole ARP message is 28 bytes. The method is generic enough to carry other address lengths; a decoder uses HLEN and PLEN to split it. A typical Ethernet II data field also needs enough padding for the minimum Ethernet frame. Fourteen bytes of Ethernet header, 28 bytes of ARP, 18 bytes of pad, and four bytes of FCS total 64 bytes for the untagged frame. A capture need not retain the FCS or padding. A capture showing a 46-byte Ethernet payload can therefore contain only 28 bytes of ARP plus 18 bytes of padding."
+      },
+      {
+        "title": "Neighbor cache and MAC table do different work",
+        "text": "A Linux neighbor entry maps an IPv4 next hop and an interface to a link-layer address. A switch’s forwarding database maps a VLAN and an Ethernet source address it learned to an ingress port. If the switch learns A’s MAC from the ARP request, A still cannot construct a unicast frame to the router until it knows the router’s MAC. On Linux, an INCOMPLETE neighbor entry means resolution is in progress; FAILED indicates that probes did not produce usable resolution. The Linux state and timer choices are implementation details rather than universal ARP timing rules."
+      },
+      {
+        "title": "Diagnose an unanswered request",
+        "text": "Check the selected route and ARP target before examining Ethernet frames. If the broadcast leaves A but never arrives at the router’s interface, inspect the link and VLAN membership. If it arrives and the selected target IP is a configured local address, compare the reply path, interface configuration, and address ownership. An IPv4 Address Conflict Detection probe is recognizable by its zero sender protocol address; that behavior is specified separately from the ordinary request and reply."
+      }
+    ],
+    "wire": [
+      {
+        "title": "ARP for Ethernet and IPv4",
+        "note": "28-byte ARP message in this case, carried directly in Ethernet with EtherType 0x0806. Operation 1 is a request and operation 2 is a reply.",
+        "fields": [
+          {
+            "name": "Hardware Type",
+            "size": "16 bits",
+            "meaning": "Ethernet is hardware type 1."
+          },
+          {
+            "name": "Protocol Type",
+            "size": "16 bits",
+            "meaning": "IPv4 is 0x0800 in the ARP header."
+          },
+          {
+            "name": "HLEN",
+            "size": "8 bits",
+            "meaning": "Length of a hardware address, 6 for Ethernet."
+          },
+          {
+            "name": "PLEN",
+            "size": "8 bits",
+            "meaning": "Length of a protocol address, 4 for IPv4."
+          },
+          {
+            "name": "Operation",
+            "size": "16 bits",
+            "meaning": "Request or reply."
+          },
+          {
+            "name": "Sender hardware / protocol",
+            "size": "6 bytes / 4 bytes",
+            "meaning": "Mapping declared by the sender."
+          },
+          {
+            "name": "Target hardware / protocol",
+            "size": "6 bytes / 4 bytes",
+            "meaning": "Address being queried and the destination hardware address when known."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Linux iproute2 plus tcpdump",
+        "context": "Use the private a0/r0 link in the IPv4 namespace lab. Run the capture in one terminal and the cache and ping commands in another.",
+        "steps": [
+          {
+            "command": "sudo ip netns exec itv-a tcpdump -enn -i a0 'arp or icmp'",
+            "purpose": "Observe link-layer addresses and ARP opcodes next to the attempted IPv4 ping.",
+            "expected": "After removing the dynamic router mapping, an ARP request to an Ethernet broadcast appears before the first IP Echo Request."
+          },
+          {
+            "command": "sudo ip -n itv-a neigh flush to 192.0.2.1 dev a0\nsudo ip netns exec itv-a ping -c 1 198.51.100.2\nsudo ip -n itv-a neigh show dev a0",
+            "purpose": "Replicate ARP resolution for the remote IP destination’s local gateway.",
+            "expected": "The ARP target is 192.0.2.1. The populated entry includes the router’s left-interface MAC, and the following ping still targets the remote IPv4 address."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Determine the ARP target from the route",
+      "setup": "Use the IPv4 three-namespace lab with both links up and the default routes installed.",
+      "tasks": [
+        "Before capturing, predict the ARP target for a ping to 192.0.2.1 and to 198.51.100.2.",
+        "Flush the gateway neighbor mapping before each trial and record request and reply source, destination, operation, and target IP.",
+        "Send a second ping without flushing and compare the number of ARP packets."
+      ],
+      "expected": [
+        "Both trials on A resolve 192.0.2.1, for different reasons: direct reachability versus routed next hop.",
+        "The request is broadcast, the ordinary reply is unicast, and later pings generally reuse the populated mapping."
+      ]
+    },
+    "references": [
+      {
+        "title": "RFC 826, Address Resolution Protocol message and behavior",
+        "url": "https://datatracker.ietf.org/doc/html/rfc826"
+      },
+      {
+        "title": "RFC 5227 §2, IPv4 Address Conflict Detection",
+        "url": "https://datatracker.ietf.org/doc/html/rfc5227#section-2"
+      },
+      {
+        "title": "ip-neighbour Linux manual",
+        "url": "https://man7.org/linux/man-pages/man8/ip-neighbour.8.html"
+      },
+      {
+        "title": "tcpdump project manual",
+        "url": "https://www.tcpdump.org/manpages/tcpdump.1.html"
+      }
+    ],
+    "lessonIds": [
+      "network-ipv4",
+      "network-ethernet-wire"
+    ]
+  },
+  {
+    "id": "icmp",
+    "title": "ICMPv4 and ICMPv6 messages",
+    "layer": "Layer 3",
+    "stage": "Foundation",
+    "summary": "Read the message type and code before deciding whether a packet reached a host, expired in transit, or exceeded an MTU.",
+    "sections": [
+      {
+        "title": "Read the signal in context",
+        "text": "ICMP runs directly over IP. IPv4 identifies ICMP with Protocol 1; IPv6 identifies ICMPv6 with Next Header 58 at the corresponding point in its header chain. ICMP messages include operational feedback such as unreachable destinations and expired lifetimes, and informational exchanges such as Echo Request and Reply. A message can come from an intermediate router in response to traffic it could not forward. An Echo Reply demonstrates that a particular probe reached a responder and returned; an absent reply alone does not establish that a host or service is down."
+      },
+      {
+        "title": "Identify the probe and its response",
+        "text": "For ICMPv4, Echo Request is type 8 and Echo Reply type 0, both with code 0. ICMPv6 uses types 128 and 129 respectively. Echo messages have an 8-byte header before the test data. A recorder can pair the messages using source and destination, identifier and sequence. On Linux iputils, ping -s sets the data size, not the ICMP message size. A 56-byte Echo payload is carried in a 64-byte ICMP message, and that becomes an 84-byte ordinary IPv4 packet or a 104-byte ordinary IPv6 packet without options or extensions."
+      },
+      {
+        "title": "Work a time exceeded example",
+        "text": "A sends an IPv4 Echo Request toward B through an IPv4 router, deliberately using TTL 1 inside the private lab. That TTL cannot survive the only forwarding hop. The router discards the probe and normally sends type 11, code 0 to A, with part of the original datagram included. Inspect the quoted IP destination to see why the message is associated with B even though it came from the router. The equivalent expiry signal for IPv6 forwarding is type 3, code 0. Traceroute varies probe TTL or Hop Limit to elicit these messages; the eventual destination response depends on the probe type and tool settings."
+      },
+      {
+        "title": "Distinguish MTU from reachability",
+        "text": "IPv4 Fragmentation Needed is type 3, code 4. Under RFC 1191, the 16-bit next-hop MTU is carried in the low half of the four bytes after the checksum, with the upper half zero. IPv6 Packet Too Big uses type 2, code 0 and a 32-bit MTU. The quoted portion of the original packet helps the sender associate an error with the corresponding traffic. In a dual-stack test use the address family and the reported code, not merely the words produced by ping. The amount of quoted data can exceed the original minimum in a modern implementation."
+      },
+      {
+        "title": "Use ICMP sparingly and interpret loss correctly",
+        "text": "A router may rate-limit ICMP messages. Policy can permit forwarding without allowing a given router to return all diagnostic probes. Before concluding that an intermediate hop is dropping user traffic, see whether traffic still reaches a later hop or a destination service. Preserve required ICMPv6 feedback when designing a general IPv6 policy, because Neighbor Discovery and Path MTU Discovery depend on specific ICMPv6 message types. ICMP Redirect and other operational messages have their own acceptance conditions; do not infer them from Echo behavior."
+      }
+    ],
+    "wire": [
+      {
+        "title": "Common ICMP fields and Echo header",
+        "note": "Both families use a four-byte common prefix. Echo adds two 16-bit fields for an eight-byte header before the data. ICMPv4 checksum covers the ICMP message alone; ICMPv6 checksum also uses the IPv6 pseudo-header.",
+        "fields": [
+          {
+            "name": "Type",
+            "size": "8 bits",
+            "meaning": "Message family and interpretation."
+          },
+          {
+            "name": "Code",
+            "size": "8 bits",
+            "meaning": "Detail code within the type."
+          },
+          {
+            "name": "Checksum",
+            "size": "16 bits",
+            "meaning": "Integrity check for the corresponding ICMP format."
+          },
+          {
+            "name": "Identifier",
+            "size": "16 bits",
+            "meaning": "Echo-specific field for pairing messages."
+          },
+          {
+            "name": "Sequence Number",
+            "size": "16 bits",
+            "meaning": "Echo-specific field for distinguishing probes."
+          },
+          {
+            "name": "Data",
+            "size": "Variable",
+            "meaning": "Echo payload, returned in the reply."
+          }
+        ]
+      },
+      {
+        "title": "MTU error fields after the common prefix",
+        "note": "The value and field size depend on the IP version. These are message-specific fields, not part of the common header.",
+        "fields": [
+          {
+            "name": "IPv4 type 3/code 4",
+            "size": "16 zero bits + 16-bit Next-Hop MTU",
+            "meaning": "RFC 1191 IPv4 Fragmentation Needed layout."
+          },
+          {
+            "name": "IPv6 type 2/code 0",
+            "size": "32-bit MTU",
+            "meaning": "IPv6 Packet Too Big layout."
+          },
+          {
+            "name": "Quoted packet",
+            "size": "Variable",
+            "meaning": "Original header and data for associating the feedback with the trigger."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Linux iputils and tcpdump",
+        "context": "Use the working routed namespace topology from IPv4, or add the IPv6 addresses from the IPv6 chapter before using the IPv6 command.",
+        "steps": [
+          {
+            "command": "sudo ip netns exec itv-a tcpdump -n -vv -i a0 'icmp or icmp6'",
+            "purpose": "Observe Echo traffic and ICMP error messages delivered back to the sender.",
+            "expected": "The capture distinguishes the router-sourced error from B’s ordinary replies."
+          },
+          {
+            "command": "sudo ip netns exec itv-a ping -c 1 -t 1 198.51.100.2\nsudo ip netns exec itv-a ping -c 1 198.51.100.2",
+            "purpose": "Compare insufficient TTL to an ordinary probe across the same path.",
+            "expected": "The first probe elicits Time Exceeded from 192.0.2.1; the second yields an Echo Reply from 198.51.100.2."
+          },
+          {
+            "command": "sudo ip netns exec itv-a ping -6 -c 1 -t 1 2001:db8:2::2",
+            "purpose": "Identify the equivalent IPv6 Hop Limit expiry.",
+            "expected": "The ping command on A reports Time Exceeded from the router. The wire message is ICMPv6 type 3/code 0."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Decode three lookalike diagnostics",
+      "setup": "Use the private two-link IPv4 and IPv6 namespace topology and set normal MTUs before the baseline captures.",
+      "tasks": [
+        "Capture a successful Echo, then use the low TTL and Hop Limit commands. Compare the message source to the quoted packet’s destination.",
+        "Reduce the egress MTU per the IPv4 or IPv6 guide and repeat a DF size test. Read the quoted IP header and reported MTU.",
+        "Make a table of test, responder, type/code, and what the message proves."
+      ],
+      "expected": [
+        "Only the ordinary Echo Reply originates from B. The router-sourced error quotes a probe addressed to B.",
+        "Time Exceeded and Packet Too Big answer different questions. One concerns forwarding lifetime, the other concerns size at a hop."
+      ]
+    },
+    "references": [
+      {
+        "title": "RFC 792, IPv4 ICMP packet formats",
+        "url": "https://datatracker.ietf.org/doc/html/rfc792"
+      },
+      {
+        "title": "RFC 4443 §§2–4, ICMPv6 formats",
+        "url": "https://datatracker.ietf.org/doc/html/rfc4443#section-2"
+      },
+      {
+        "title": "RFC 1191 §4, IPv4 next-hop MTU field",
+        "url": "https://datatracker.ietf.org/doc/html/rfc1191#section-4"
+      },
+      {
+        "title": "RFC 8201, IPv6 PMTU procedure",
+        "url": "https://datatracker.ietf.org/doc/html/rfc8201#section-3"
+      },
+      {
+        "title": "iputils ping manual and packet sizing",
+        "url": "https://man7.org/linux/man-pages/man8/ping.8.html"
+      },
+      {
+        "title": "tcpdump project manual",
+        "url": "https://www.tcpdump.org/manpages/tcpdump.1.html"
+      }
+    ],
+    "lessonIds": []
+  },
+  {
+    "id": "ndp",
+    "title": "IPv6 Neighbor Discovery and SLAAC boundaries",
+    "layer": "Layer 3",
+    "stage": "Intermediate",
+    "summary": "Follow IPv6 Router Solicitation and Advertisement, Neighbor Solicitation and Advertisement, and a Duplicate Address Detection probe.",
+    "sections": [
+      {
+        "title": "One family of messages, five roles",
+        "text": "Neighbor Discovery uses ICMPv6 types 133 Router Solicitation, 134 Router Advertisement, 135 Neighbor Solicitation, 136 Neighbor Advertisement, and 137 Redirect. Router discovery and prefix discovery can tell hosts which router or prefix is usable. Neighbor address resolution finds an on-link peer’s link-layer address. Neighbor Unreachability Detection tracks whether an existing peer can still be reached. Duplicate Address Detection checks a tentative local address before using it. Redirect is a router-to-host hint for a better first hop and has separate validation rules. See the advertised prefix, default-router lifetime, and resolution messages as related but independent signals."
+      },
+      {
+        "title": "Work the solicited-node mapping",
+        "text": "To resolve 2001:db8:1::1234:5678, use the last 24 bits, 34:56:78. They produce solicited-node multicast address ff02::1:ff34:5678. On Ethernet the group maps to 33:33:ff:34:56:78. The Neighbor Solicitation carries the full target unicast address and can include a Source Link-Layer Address option. The solicited neighbor can respond with a Neighbor Advertisement and a Target Link-Layer Address option. The sender then has a cache entry for that unicast IPv6 next hop on its outgoing interface."
+      },
+      {
+        "title": "Distinguish DAD from resolution",
+        "text": "When testing whether a tentative address is already in use, the host sends a Neighbor Solicitation from the unspecified source :: to the solicited-node group for that address. It does not include a Source Link-Layer Address option. This differs from a normal data sender using its configured source address to resolve someone else. If a conflict is confirmed, the tentative address cannot simply be used. In captures, distinguish a DAD packet during interface startup from normal neighbor discovery induced later by a ping."
+      },
+      {
+        "title": "Interpret Router Advertisements",
+        "text": "An early Router Solicitation asks routers to advertise without waiting for the next unsolicited advertisement. A Router Advertisement contains default-router lifetime and can carry Prefix Information and other options. The Prefix Information option has separate L (on-link) and A (autonomous address configuration) flags; the default-router lifetime is independent. A zero router lifetime means the sender is not advertising itself as a default router. DHCPv6 may provide additional configuration according to the network design. Inspect advertisements, installed routes, and assigned addresses before blaming any one mechanism."
+      },
+      {
+        "title": "Validation and cache behavior",
+        "text": "For Neighbor Discovery messages, the receiver validates the IPv6 Hop Limit 255, amongst message-specific checks. It prevents a receiver from treating these particular messages as valid after normal router forwarding. On Linux, INCOMPLETE, REACHABLE, STALE, DELAY and PROBE are observable cache states. STALE means reachability knowledge is old, so it may still be used while verification proceeds. Capture Neighbor Solicitations and Advertisements alongside ip -6 neigh; absence of a cache entry after seeing multicast traffic does not prove that the peer accepted or validated that message."
+      }
+    ],
+    "wire": [
+      {
+        "title": "Neighbor Solicitation and Advertisement",
+        "note": "Each NS or NA is 24 bytes before ND options and the IPv6 header. The fourth field is reserved for NS and flags plus reserved for NA.",
+        "fields": [
+          {
+            "name": "Type",
+            "size": "8 bits",
+            "meaning": "135 for NS and 136 for NA."
+          },
+          {
+            "name": "Code",
+            "size": "8 bits",
+            "meaning": "Zero for NS and NA."
+          },
+          {
+            "name": "Checksum",
+            "size": "16 bits",
+            "meaning": "Computed over the ICMPv6 message and pseudo-header."
+          },
+          {
+            "name": "Reserved or Flags",
+            "size": "32 bits",
+            "meaning": "NA includes Router, Solicited, and Override flag bits."
+          },
+          {
+            "name": "Target Address",
+            "size": "128 bits",
+            "meaning": "IPv6 address being resolved or advertised."
+          },
+          {
+            "name": "Options",
+            "size": "Variable",
+            "meaning": "Type and length identify options. The length is measured in eight-byte units."
+          }
+        ]
+      },
+      {
+        "title": "Router Advertisement and Prefix Information",
+        "note": "The fixed Router Advertisement body is 16 bytes, including four common ICMPv6 header bytes. A Prefix Information option is 32 bytes in total, with Length field 4.",
+        "fields": [
+          {
+            "name": "Header Type / Code / Checksum",
+            "size": "8 + 8 + 16 bits",
+            "meaning": "Type 134, code 0, plus the ICMPv6 checksum."
+          },
+          {
+            "name": "Cur Hop Limit / Flags",
+            "size": "8 + 8 bits",
+            "meaning": "Suggested default hop limit and advertised flags."
+          },
+          {
+            "name": "Router Lifetime",
+            "size": "16 bits",
+            "meaning": "Default-router lifetime in seconds."
+          },
+          {
+            "name": "Reachable Time / Retrans Timer",
+            "size": "32 bits each",
+            "meaning": "Millisecond values; zero leaves the value unspecified."
+          },
+          {
+            "name": "Prefix Information option",
+            "size": "32 bytes",
+            "meaning": "Includes prefix length, L and A flags, valid and preferred lifetimes, reserved fields, and the 128-bit prefix."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Linux iproute2 and tcpdump",
+        "context": "Use the itv-a and itv-r namespaces from the IPv4 lab. The first step adds the two addresses. Wait for DAD to finish before running the resolution check.",
+        "steps": [
+          {
+            "command": "sudo ip -n itv-a -6 addr replace 2001:db8:1::2/64 dev a0\nsudo ip -n itv-r -6 addr replace 2001:db8:1::1234:5678/64 dev r0\nsudo ip -n itv-r -6 addr show dev r0",
+            "purpose": "Configure the sender and target on the same isolated Ethernet link.",
+            "expected": "Both addresses become usable when tentative is no longer displayed."
+          },
+          {
+            "command": "sudo ip netns exec itv-a tcpdump -enn -vv -i a0 icmp6",
+            "purpose": "Capture Neighbor Solicitation and Advertisement including Ethernet destination.",
+            "expected": "The first resolution for 2001:db8:1::1234:5678 uses ff02::1:ff34:5678 multicast."
+          },
+          {
+            "command": "sudo ip -n itv-a -6 neigh flush to 2001:db8:1::1234:5678 dev a0\nsudo ip netns exec itv-a ping -6 -c 1 2001:db8:1::1234:5678\nsudo ip -n itv-a -6 neigh show dev a0",
+            "purpose": "Force a new lookup and compare captured target with the completed neighbor entry.",
+            "expected": "A shows a MAC mapping for 2001:db8:1::1234:5678 after an NS/NA exchange."
+          },
+          {
+            "command": "sudo ip -n itv-a -6 addr add 2001:db8:1::abcd/64 dev a0\nsudo ip -n itv-a -6 addr show dev a0",
+            "purpose": "Observe DAD for a new address while the capture is active.",
+            "expected": "With DAD enabled, an NS sourced from :: asks whether 2001:db8:1::abcd is already in use; the address clears tentative when no conflict is detected."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Distinguish resolution and duplicate checking",
+      "setup": "Create the private namespace link above, capture on itv-a/a0, and keep the router’s address stable during the exercise.",
+      "tasks": [
+        "Predict the solicited-node IPv6 and Ethernet multicast destinations for 2001:db8:1::1234:5678 before running ping.",
+        "Mark the normal resolution NS’s source address, included options, and the response frame.",
+        "Add the fresh ::abcd address and compare its DAD request against the earlier normal NS."
+      ],
+      "expected": [
+        "The normal request targets ff02::1:ff34:5678 at Ethernet destination 33:33:ff:34:56:78.",
+        "The DAD request has unspecified source :: and no Source Link-Layer Address option.",
+        "An ordinary exchange resolves the remote neighbor; successful DAD lets the new local address become usable."
+      ]
+    },
+    "references": [
+      {
+        "title": "RFC 4861 §§4 and 7, Neighbor Discovery messages and processing",
+        "url": "https://datatracker.ietf.org/doc/html/rfc4861#section-4"
+      },
+      {
+        "title": "RFC 4862 §5.4, Duplicate Address Detection",
+        "url": "https://datatracker.ietf.org/doc/html/rfc4862#section-5.4"
+      },
+      {
+        "title": "RFC 2464 §7, IPv6 multicast mapping to Ethernet",
+        "url": "https://datatracker.ietf.org/doc/html/rfc2464#section-7"
+      },
+      {
+        "title": "RFC 4291 §2.7.1, solicited-node multicast construction",
+        "url": "https://datatracker.ietf.org/doc/html/rfc4291#section-2.7.1"
+      },
+      {
+        "title": "ip-neighbour Linux manual",
+        "url": "https://man7.org/linux/man-pages/man8/ip-neighbour.8.html"
+      },
+      {
+        "title": "tcpdump project manual",
+        "url": "https://www.tcpdump.org/manpages/tcpdump.1.html"
+      }
+    ],
+    "lessonIds": []
+  },
+  {
+    "id": "ospfv2",
+    "title": "OSPFv2 link-state routing",
+    "layer": "Layer 3",
+    "stage": "Intermediate",
+    "summary": "Configure a two-router adjacency, follow Hello and database synchronization messages, and distinguish neighbors, LSDB entries and installed routes.",
+    "sections": [
+      {
+        "title": "What the protocol builds",
+        "text": "OSPF is an interior link-state routing protocol. Within an area, routers exchange Link State Advertisements that describe entries in the area’s Link State Database (LSDB). Each router runs a shortest path calculation rooted at itself. A neighboring router is not itself a complete routing table. To troubleshoot a missing prefix, check the adjacency, the corresponding advertised topology data, and the resulting route independently. OSPFv2 handles IPv4 routing and is carried directly in IP as protocol 89; there is no TCP or UDP port for its ordinary packets."
+      },
+      {
+        "title": "From Hello to Full",
+        "text": "Consider two point-to-point neighbors R1 and R2 on 192.0.2.0/30 in backbone area 0. R1 first receives a Hello from R2, but may not see its own router ID yet, so it can be in Init. When a later Hello contains R1’s router ID, bidirectional communication is confirmed. On this point-to-point link an adjacency forms. The peers negotiate Database Description exchange, summarize the LSAs they know, request missing or older entries with Link State Requests, and transfer LSAs using Link State Updates with acknowledgments. Full indicates synchronization completed for that adjacency. On broadcast networks the DR and BDR roles change which peers become fully adjacent; 2-Way between two DROthers can be normal."
+      },
+      {
+        "title": "Packet type is distinct from LSA type",
+        "text": "OSPFv2 packet types 1–5 are Hello, Database Description, Link State Request, Link State Update, and Link State Acknowledgment. A Link State Update can carry more than one LSA and begins its type-specific portion with a 32-bit LSA count. Each LSA has its own 20-byte common header and its own LSA type. A type 1 Router-LSA is a description of a router’s connected links within an area, not a type 1 Hello. A typical intra-area shortest path uses topology data from Router-LSAs and, on applicable multi-access segments, Network-LSAs."
+      },
+      {
+        "title": "Walk a route installation example",
+        "text": "R2 advertises its passive loopback 198.51.100.2/32. R1’s LSDB shows a Router-LSA originated by R2. SPF identifies the path via the R1–R2 adjacency; the route points to R2’s link address 192.0.2.2. The loopback can be advertised as a prefix without sending Hellos through the loopback interface. Confirm the neighbor’s router ID 10.255.0.2 independently of its interface IP 192.0.2.2 and its advertised prefix 198.51.100.2/32."
+      },
+      {
+        "title": "Use the state to choose the next diagnostic",
+        "text": "An absent neighbor leads to interface, link, area, and Hello compatibility checks. Compare area, Hello and Dead intervals and applicable authentication and network parameters; the Mask field has special handling for point-to-point and virtual links. A stuck ExStart/Exchange adjacency suggests investigating Database Description exchange, including interface MTU mismatch. If the adjacency is Full but a route is missing, move to the LSDB and routes rather than assuming an adjacency problem. In the lab, both ends explicitly use Hello 10 seconds and Dead 40 seconds. Those values are configurable, not protocol-wide constants."
+      }
+    ],
+    "wire": [
+      {
+        "title": "OSPFv2 common header",
+        "note": "24 bytes common to every OSPFv2 packet. Packet Length refers to the OSPF packet, including the header; authentication formats can carry additional information outside that reported length.",
+        "fields": [
+          {
+            "name": "Version / Type",
+            "size": "8 bits each",
+            "meaning": "Version 2; Hello 1, Database Description 2, Request 3, Update 4, Acknowledgment 5."
+          },
+          {
+            "name": "Packet Length",
+            "size": "16 bits",
+            "meaning": "Bytes in the OSPF packet including its common header."
+          },
+          {
+            "name": "Router ID",
+            "size": "32 bits",
+            "meaning": "Originating router identifier."
+          },
+          {
+            "name": "Area ID",
+            "size": "32 bits",
+            "meaning": "Area of this packet’s interface association."
+          },
+          {
+            "name": "Checksum / AuType",
+            "size": "16 bits each",
+            "meaning": "OSPF packet checksum and authentication type, interpreted according to format."
+          },
+          {
+            "name": "Authentication field",
+            "size": "64 bits",
+            "meaning": "Interpretation depends on AuType; not an encryption indicator."
+          }
+        ]
+      },
+      {
+        "title": "OSPFv2 Hello body",
+        "note": "20 bytes fixed in the Hello body, plus four bytes per neighbor router ID. With header and one listed neighbor the OSPF Hello is 48 bytes before the IP header in the no-authentication lab.",
+        "fields": [
+          {
+            "name": "Network Mask",
+            "size": "32 bits",
+            "meaning": "Interface network mask sent in the Hello."
+          },
+          {
+            "name": "Hello Interval",
+            "size": "16 bits",
+            "meaning": "Seconds between Hellos."
+          },
+          {
+            "name": "Options / Router Priority",
+            "size": "8 bits each",
+            "meaning": "Protocol capabilities and priority relevant to DR election."
+          },
+          {
+            "name": "Router Dead Interval",
+            "size": "32 bits",
+            "meaning": "Seconds before an unresponsive neighbor is considered down."
+          },
+          {
+            "name": "DR / BDR",
+            "size": "32 bits each",
+            "meaning": "The selected routers’ interface addresses where relevant."
+          },
+          {
+            "name": "Neighbor list",
+            "size": "4 bytes per router ID",
+            "meaning": "Peers recently heard on the network."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "FRRouting vtysh",
+        "context": "Use two private FRR routers with ospfd enabled and eth1 addresses 192.0.2.1/30 and 192.0.2.2/30. Give the loopbacks addresses 198.51.100.1/32 and 198.51.100.2/32 respectively. Run the first configuration on R1 and mirror it on R2 with router ID 10.255.0.2. Enter vtysh before the configuration.",
+        "steps": [
+          {
+            "command": "configure terminal\nrouter ospf\n ospf router-id 10.255.0.1\n passive-interface lo\nexit\ninterface eth1\n ip ospf area 0.0.0.0\n ip ospf network point-to-point\n ip ospf hello-interval 10\n ip ospf dead-interval 40\nexit\ninterface lo\n ip ospf area 0.0.0.0\nend",
+            "purpose": "Join the backbone on the transit link and advertise R1’s loopback without sending Hellos on lo.",
+            "expected": "After applying the mirrored configuration, eth1 forms a point-to-point adjacency."
+          },
+          {
+            "command": "show ip ospf neighbor\nshow ip ospf interface eth1\nshow ip ospf database router\nshow ip route ospf",
+            "purpose": "Verify adjacency, effective timers and network type, R2’s Router-LSA, and the installed route.",
+            "expected": "R2 router ID 10.255.0.2 reaches Full on eth1. R2’s 198.51.100.2/32 appears as an OSPF route through 192.0.2.2 on R1."
+          }
+        ]
+      },
+      {
+        "platform": "Linux capture on the lab transit link",
+        "context": "Capture on eth1 of either private FRR router or its Linux namespace.",
+        "steps": [
+          {
+            "command": "sudo tcpdump -n -vv -i eth1 'ip proto 89'",
+            "purpose": "Observe Hellos and any synchronization messages during bring-up.",
+            "expected": "The decoded packets identify OSPFv2 message types and area 0. A stable adjacency primarily shows recurring Hellos during a quiet window."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Build an OSPF adjacency and read the database",
+      "setup": "Use two FRRouting nodes wired with one shared Ethernet transit link. Enable ospfd and configure the point-to-point example above.",
+      "tasks": [
+        "Before enabling OSPF on the second node, start capture on eth1. Follow the first Hello, later neighbor listing and database exchange.",
+        "Verify that the remote Router-LSA identifies your neighbor router ID and that the installed loopback route uses the remote link IP.",
+        "In the lab only, set the R2 Hello interval to 5 seconds while leaving the R1 value at 10; wait for the adjacency to fail, then restore the configuration."
+      ],
+      "expected": [
+        "With matching parameters, both private neighbors reach Full and install each other’s loopback route.",
+        "The debug case produces incompatible Hello timing and eventually removes the neighbor and dependent route; restoring symmetry recovers them."
+      ]
+    },
+    "references": [
+      {
+        "title": "RFC 2328 §§10–12, neighbors, routes and LSAs",
+        "url": "https://datatracker.ietf.org/doc/html/rfc2328#section-10"
+      },
+      {
+        "title": "RFC 2328 Appendix A.3, packet formats",
+        "url": "https://datatracker.ietf.org/doc/html/rfc2328#appendix-A.3"
+      },
+      {
+        "title": "FRRouting ospfd configuration and show commands",
+        "url": "https://docs.frrouting.org/en/latest/ospfd.html"
+      },
+      {
+        "title": "tcpdump project manual",
+        "url": "https://www.tcpdump.org/manpages/tcpdump.1.html"
+      }
+    ],
+    "lessonIds": [
+      "network-ospf"
+    ]
+  },
+  {
+    "id": "bgp-4",
+    "title": "BGP-4 sessions, route policy, and updates",
+    "layer": "Layer 3",
+    "stage": "Advanced",
+    "summary": "Bring up a private eBGP session, read an UPDATE’s attributes and NLRI, then prove the effect of a prefix policy.",
+    "sections": [
+      {
+        "title": "What peers exchange",
+        "text": "BGP peers exchange reachability for prefixes along with attributes that let an autonomous system apply routing policy. Autonomous system numbers identify policy domains. In the example below BGP speaker R1 in AS 65001 and R2 in AS 65002 are directly connected. R1 originates 198.51.100.1/32 and sends the prefix to R2. A complete path is more than that advertisement: R2 must accept it, compare it against alternatives, resolve the advertised next hop, and install an appropriate route before data packets can use it."
+      },
+      {
+        "title": "Watch the session come up",
+        "text": "BGP uses TCP destination port 179 on the listener. Once the TCP connection is available, each side exchanges OPEN with version, AS information, Hold Time, BGP identifier, and optional parameters including capabilities. A peer accepts a compatible OPEN, confirms progress with KEEPALIVE, and reaches Established when the handshake succeeds. UPDATEs then carry reachability information. Establishment states include Idle, Connect, Active, OpenSent, OpenConfirm and Established. A repeated Active state is a reason to check reachability and TCP establishment, not proof that BGP has established."
+      },
+      {
+        "title": "Decode a small IPv4 UPDATE",
+        "text": "The UPDATE has two length-prefixed sections, withdrawn routes and path attributes, followed by ordinary IPv4 unicast NLRI in the base format. A prefix starts with an 8-bit prefix length and stores just enough bytes for those significant bits. A /24 prefix consumes one length byte and three address bytes. A /32 consumes one plus four. An announcement of 198.51.100.1/32 from the example uses ORIGIN IGP, AS_PATH containing 65001, and NEXT_HOP 192.0.2.1 on R2. The AS_PATH describes the AS sequence the update has traversed; the forwarding next hop is separately resolved by R2’s local routing information."
+      },
+      {
+        "title": "Follow policy and next-hop resolution",
+        "text": "On R2, the inbound policy checks an exact permit for 198.51.100.1/32. R2 may also receive updates for other prefixes from other peers in a real deployment. BGP compares eligible paths after policy and next-hop checks; implementation details and configured attributes affect selection. LOCAL_PREF typically expresses preference inside one AS. MED is a hint to the neighboring AS in eligible comparisons, and communities attach policy tags. FRR’s documented selection order belongs to that implementation. Match the route in the BGP table with its kernel or routing table entry before asserting that packets will use it."
+      },
+      {
+        "title": "Diagnose in this order",
+        "text": "First check direct IP connectivity and TCP port 179, then OPEN capabilities and peer AS, then the address-family activation and policies. In FRR’s traditional profile an eBGP session can be Established while both route directions still need explicit policy. Observe advertised routes from the transmitting side and accepted paths from the receiving side. If the prefix exists but remains unusable, inspect next-hop reachability and active-route selection. The base BGP message limit is 4096 bytes. With Extended Message support according to RFC 8654, eligible messages can be up to 65535 bytes, while OPEN and KEEPALIVE are excluded from that extension."
+      }
+    ],
+    "wire": [
+      {
+        "title": "BGP common message header",
+        "note": "19 bytes over a TCP byte stream. One TCP segment can contain part of one BGP message or multiple BGP messages, so decode message boundaries using the BGP Length field.",
+        "fields": [
+          {
+            "name": "Marker",
+            "size": "16 bytes",
+            "meaning": "All ones in base RFC 4271 BGP messages."
+          },
+          {
+            "name": "Length",
+            "size": "2 bytes",
+            "meaning": "Length of the entire BGP message including the header."
+          },
+          {
+            "name": "Type",
+            "size": "1 byte",
+            "meaning": "OPEN 1, UPDATE 2, NOTIFICATION 3, KEEPALIVE 4 in the base specification."
+          }
+        ]
+      },
+      {
+        "title": "Base UPDATE body",
+        "note": "Withdrawn and reachable IPv4 prefixes use an 8-bit prefix length followed by ceil(prefix length / 8) address bytes. A BGP attribute’s length is one or two bytes depending on the extended-length flag. Multiprotocol reachability uses separate extensions.",
+        "fields": [
+          {
+            "name": "Withdrawn Routes Length",
+            "size": "2 bytes",
+            "meaning": "Number of bytes in the withdrawn routes list."
+          },
+          {
+            "name": "Withdrawn Routes",
+            "size": "Variable",
+            "meaning": "Previously advertised IPv4 unicast prefixes being withdrawn."
+          },
+          {
+            "name": "Total Path Attribute Length",
+            "size": "2 bytes",
+            "meaning": "Number of bytes in the path attribute section."
+          },
+          {
+            "name": "Path Attributes",
+            "size": "Variable",
+            "meaning": "Attribute flag, type, encoded length and value; e.g. ORIGIN, AS_PATH, NEXT_HOP."
+          },
+          {
+            "name": "NLRI",
+            "size": "Variable",
+            "meaning": "IPv4 unicast prefixes reachable with these attributes in the base format."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "FRRouting vtysh",
+        "context": "Use two isolated FRR routers with bgpd and zebra enabled, directly connected eth1 addresses 192.0.2.1/30 and 192.0.2.2/30, and loopbacks 198.51.100.1/32 and 198.51.100.2/32. Leave other routing protocols off for this experiment. Configure both sides as shown. The documentation prefixes and private ASNs must stay in your lab.",
+        "steps": [
+          {
+            "command": "configure terminal\nip prefix-list TO-R2 seq 10 permit 198.51.100.1/32\nip prefix-list FROM-R2 seq 10 permit 198.51.100.2/32\nroute-map TO-R2 permit 10\n match ip address prefix-list TO-R2\nexit\nroute-map FROM-R2 permit 10\n match ip address prefix-list FROM-R2\nexit\nrouter bgp 65001\n bgp router-id 10.255.0.1\n neighbor 192.0.2.2 remote-as 65002\n address-family ipv4 unicast\n  neighbor 192.0.2.2 activate\n  neighbor 192.0.2.2 route-map FROM-R2 in\n  neighbor 192.0.2.2 route-map TO-R2 out\n  network 198.51.100.1/32\n exit-address-family\nend",
+            "purpose": "On R1, activate IPv4 unicast and restrict both advertisement directions to the intended individual prefixes.",
+            "expected": "After R2 is configured, R1 offers 198.51.100.1/32 and can accept 198.51.100.2/32 only."
+          },
+          {
+            "command": "configure terminal\nip prefix-list TO-R1 seq 10 permit 198.51.100.2/32\nip prefix-list FROM-R1 seq 10 permit 198.51.100.1/32\nroute-map TO-R1 permit 10\n match ip address prefix-list TO-R1\nexit\nroute-map FROM-R1 permit 10\n match ip address prefix-list FROM-R1\nexit\nrouter bgp 65002\n bgp router-id 10.255.0.2\n neighbor 192.0.2.1 remote-as 65001\n address-family ipv4 unicast\n  neighbor 192.0.2.1 activate\n  neighbor 192.0.2.1 route-map FROM-R1 in\n  neighbor 192.0.2.1 route-map TO-R1 out\n  network 198.51.100.2/32\n exit-address-family\nend",
+            "purpose": "On R2, mirror the roles without broadening imports or exports.",
+            "expected": "The private session establishes and advertises only each router’s designated loopback."
+          },
+          {
+            "command": "show bgp ipv4 unicast summary\nshow bgp ipv4 unicast 198.51.100.1/32\nshow ip route 198.51.100.1/32\nshow bgp ipv4 unicast neighbors 192.0.2.1 advertised-routes",
+            "purpose": "On R2, correlate session state, accepted path, available forwarding route and exports.",
+            "expected": "R2 receives one prefix from R1 with AS path 65001 and next hop 192.0.2.1, and advertises its own /32 to R1."
+          }
+        ]
+      },
+      {
+        "platform": "Linux capture on the private transit link",
+        "context": "Start a capture on eth1 before bringing up the two FRR peers; inspect the file in Wireshark with the bgp display filter.",
+        "steps": [
+          {
+            "command": "sudo tcpdump -n -s 0 -i eth1 -w /tmp/itv-bgp.pcap 'tcp port 179'",
+            "purpose": "Observe TCP setup and BGP messages on a private link only. Stop with Ctrl-C once routes have converged.",
+            "expected": "The file contains OPEN/KEEPALIVE and UPDATEs for the lab prefixes. Packet segmentation may differ across runs."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Prove an Established session does not guarantee a route",
+      "setup": "Use the isolated two-router eBGP configuration above. Verify both loopbacks are active in the Linux interfaces and therefore available to FRR.",
+      "tasks": [
+        "Record R2’s accepted AS path, next hop, and prefix after convergence.",
+        "Under R1’s IPv4 address family, remove only network 198.51.100.1/32 using no network 198.51.100.1/32 and observe the change on R2.",
+        "Restore the network statement; compare the withdrawn and restored route in the BGP table without tearing down the session."
+      ],
+      "expected": [
+        "R2’s route to 198.51.100.1/32 disappears while the eBGP session remains Established.",
+        "After restoration on R1, R2 sees the original prefix and next hop again.",
+        "A session state, advertised route, and installed forwarding route are three distinct kinds of evidence."
+      ]
+    },
+    "references": [
+      {
+        "title": "RFC 4271 §§4–5, message formats and path attributes",
+        "url": "https://datatracker.ietf.org/doc/html/rfc4271#section-4"
+      },
+      {
+        "title": "RFC 4271 §8, BGP state machine",
+        "url": "https://datatracker.ietf.org/doc/html/rfc4271#section-8"
+      },
+      {
+        "title": "RFC 8654 §§2–3, BGP Extended Messages",
+        "url": "https://datatracker.ietf.org/doc/html/rfc8654#section-2"
+      },
+      {
+        "title": "RFC 6996, private-use AS numbers",
+        "url": "https://datatracker.ietf.org/doc/html/rfc6996#section-4"
+      },
+      {
+        "title": "FRRouting BGP configuration and route-policy commands",
+        "url": "https://docs.frrouting.org/en/latest/bgp.html"
+      }
+    ],
+    "lessonIds": [
+      "network-bgp"
+    ]
+  },
+  {
+    "id": "is-is",
+    "title": "IS-IS levels, adjacencies, and TLVs",
+    "layer": "Layer 3",
+    "stage": "Advanced",
+    "summary": "Bring up a Level 2 adjacency on a dedicated link and connect an LSP’s IPv4 reachability TLV to the route installed by FRRouting.",
+    "sections": [
+      {
+        "title": "What is an intermediate system?",
+        "text": "An intermediate system is a router in the terminology of this protocol. IS-IS is a link-state IGP. Level 1 describes intra-area topology, while Level 2 carries the inter-area backbone topology. A router may support one or both levels. This lesson uses Level 2 only so that the two peers maintain one link-state database type. The NET configures an area address and system identity; in 49.0001.0000.0000.0001.00 the lab area is 49.0001, system ID is 0000.0000.0001, and the final NSEL is zero. Distinguish the system ID from an IPv4 interface address and from a BGP or OSPF router ID."
+      },
+      {
+        "title": "The control traffic uses the link directly",
+        "text": "On an Ethernet LAN carrying native IS-IS, the routing PDUs are carried using the link layer rather than TCP, UDP, IPv4, or IPv6. A capture can therefore show IS-IS before the test routers know how to route the lab prefix. Integrated IS-IS carries IP reachability inside TLVs. The control protocol’s carriage and the routing destinations it advertises are separate facts. On a private Ethernet circuit configured as point-to-point, both sides must use a compatible circuit type and level."
+      },
+      {
+        "title": "Follow a topology change",
+        "text": "Two FRR routers exchange IS-IS Hello PDUs (IIHs) and build an adjacency with compatible circuit parameters. On the point-to-point circuit, check the three-way adjacency state where RFC 5303 support is present. Each router contributes Link State PDUs (LSPs) to the appropriate database, and sequence numbers and lifetimes identify usable versions. Complete Sequence Number PDUs can summarize a level’s database and Partial Sequence Number PDUs acknowledge or request specific LSPs according to the circuit procedures. R1 uses R2’s LSP and linked topology to install a path to R2’s passive loopback."
+      },
+      {
+        "title": "Read the PDU boundary and a TLV",
+        "text": "IS-IS PDUs share an eight-byte common header. The PDU type controls the following fixed fields; a TLV follows the specific header, with an 8-bit type, an 8-bit length and that many value bytes. Extended IPv4 reachability TLV 135 uses a four-byte metric, one octet for flags and prefix length, and the significant prefix bytes, plus optional sub-TLVs. A single /32 reachability entry with no sub-TLVs takes 4 + 1 + 4 = 9 bytes inside the TLV value. IPv6 reachability has a different field layout in TLV 236. Do not apply the IPv4 length calculation to it."
+      },
+      {
+        "title": "Use the database to isolate a fault",
+        "text": "If no adjacency is present, check for IIHs on the correct Ethernet interface and compare level, circuit type, system IDs and any configured admission parameters. Level 1 requires common area membership; Level 2 does not require the two neighbors to have the same area address. Verify the expected LSP level and sequence if the adjacency is Up but the route is absent. Verify that the loopback is included in the relevant address family and advertised on the passive interface. A link-state database entry does not by itself prove the best route is installed in the operating system."
+      }
+    ],
+    "wire": [
+      {
+        "title": "IS-IS common PDU header",
+        "note": "Eight one-byte fields before the PDU-specific part. Observe the length indicator before scanning TLVs and distinguish it from a specific PDU’s overall length.",
+        "fields": [
+          {
+            "name": "Intradomain Routing Protocol Discriminator",
+            "size": "1 byte",
+            "meaning": "0x83 identifies native IS-IS."
+          },
+          {
+            "name": "Length Indicator",
+            "size": "1 byte",
+            "meaning": "Length of the fixed header portion including common and PDU-specific fields."
+          },
+          {
+            "name": "Version / Protocol ID Extension",
+            "size": "1 byte",
+            "meaning": "Format version field."
+          },
+          {
+            "name": "ID Length",
+            "size": "1 byte",
+            "meaning": "Encoded system ID length; zero indicates the standard six-octet length."
+          },
+          {
+            "name": "PDU Type field",
+            "size": "1 byte",
+            "meaning": "Low five bits identify the PDU type; upper bits are reserved."
+          },
+          {
+            "name": "Version",
+            "size": "1 byte",
+            "meaning": "Protocol version."
+          },
+          {
+            "name": "Reserved",
+            "size": "1 byte",
+            "meaning": "Reserved field."
+          },
+          {
+            "name": "Maximum Area Addresses",
+            "size": "1 byte",
+            "meaning": "Area-address count encoding."
+          }
+        ]
+      },
+      {
+        "title": "Extended IP Reachability TLV 135, one entry",
+        "note": "Each entry carries its own IPv4 prefix representation and can include optional sub-TLVs. The outer type and length take one byte each.",
+        "fields": [
+          {
+            "name": "Metric",
+            "size": "4 bytes",
+            "meaning": "Wide metric for the reachability entry."
+          },
+          {
+            "name": "Flags and Prefix Length",
+            "size": "1 byte",
+            "meaning": "Up/down and sub-TLV bits with six prefix-length bits."
+          },
+          {
+            "name": "IPv4 prefix bytes",
+            "size": "0–4 bytes",
+            "meaning": "Significant leading bytes of the prefix, based on its length."
+          },
+          {
+            "name": "Sub-TLV length and data",
+            "size": "Variable",
+            "meaning": "Present only when the relevant flag indicates sub-TLVs."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "FRRouting vtysh",
+        "context": "Use two fresh private FRR routers with isisd and zebra enabled, eth1 addresses 192.0.2.1/30 and 192.0.2.2/30, and lo addresses 198.51.100.1/32 and 198.51.100.2/32. Mirror the configuration on R2 with NET 49.0001.0000.0000.0002.00. Disable other routing protocols in this isolated topology.",
+        "steps": [
+          {
+            "command": "configure terminal\nrouter isis CORE\n net 49.0001.0000.0000.0001.00\n is-type level-2-only\n metric-style wide\nexit\ninterface eth1\n ip router isis CORE\n isis network point-to-point\nexit\ninterface lo\n ip router isis CORE\n isis passive\nend",
+            "purpose": "Create the Level 2 IS-IS process, join eth1 as point-to-point and advertise the IPv4 loopback.",
+            "expected": "Both sides use the same circuit type and level, with different NET system IDs."
+          },
+          {
+            "command": "show isis interface detail\nshow isis neighbor detail\nshow isis database detail\nshow ip route 198.51.100.2/32",
+            "purpose": "On R1, read interface settings, peer system ID, R2’s LSP reachability, then the installed IPv4 route.",
+            "expected": "R1 finds system ID 0000.0000.0002 as an Up neighbor and learns 198.51.100.2/32 via 192.0.2.2 on eth1."
+          }
+        ]
+      },
+      {
+        "platform": "Linux capture with Wireshark analysis",
+        "context": "Capture only the private lab interface. Use the Wireshark isis display filter on the resulting file rather than restricting the capture to IP.",
+        "steps": [
+          {
+            "command": "sudo tcpdump -n -s 0 -i eth1 -w /tmp/itv-isis.pcap",
+            "purpose": "See link-layer IS-IS traffic and compare it with IPv4 Echo packets on the same wire. Stop with Ctrl-C after initial convergence.",
+            "expected": "The file contains IS-IS IIHs and LSPs without an outer IP header."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Trace a Level 2 loopback route to its LSP",
+      "setup": "Run the private Level 2 configuration on both routers and capture eth1 during initial convergence.",
+      "tasks": [
+        "Find a point-to-point IIH and identify its sender system ID and Holding Time.",
+        "Find R2’s LSP and inspect the IPv4 reachability TLV for 198.51.100.2/32, then compare the prefix with R1’s installed route.",
+        "On R2, remove ip router isis CORE from lo in this lab only. Monitor R1’s LSP version and route, then restore the original interface configuration."
+      ],
+      "expected": [
+        "Link-layer IS-IS Hellos and an Up adjacency exist before the routing change.",
+        "The remote loopback route is removed after an updated R2 LSP omits the prefix, yet the eth1 adjacency stays Up.",
+        "Restoring the passive loopback advertisement reinstates that route."
+      ]
+    },
+    "references": [
+      {
+        "title": "RFC 1195, integrated IS-IS for IP",
+        "url": "https://datatracker.ietf.org/doc/html/rfc1195"
+      },
+      {
+        "title": "RFC 5303 §§2–3, point-to-point three-way handshake",
+        "url": "https://datatracker.ietf.org/doc/html/rfc5303#section-2"
+      },
+      {
+        "title": "RFC 5305 §4, Extended IP Reachability TLV",
+        "url": "https://datatracker.ietf.org/doc/html/rfc5305#section-4"
+      },
+      {
+        "title": "RFC 5308 §2, IPv6 Reachability TLV",
+        "url": "https://datatracker.ietf.org/doc/html/rfc5308#section-2"
+      },
+      {
+        "title": "RFC 1142 historic ISO draft §9, original common PDU formats",
+        "url": "https://datatracker.ietf.org/doc/html/rfc1142#section-9"
+      },
+      {
+        "title": "FRRouting IS-IS configuration and verification",
+        "url": "https://docs.frrouting.org/en/latest/isisd.html"
+      }
+    ],
+    "lessonIds": []
+  },
+  {
+    "id": "bfd",
+    "title": "BFD single-hop forwarding detection",
+    "layer": "Layer 3",
+    "stage": "Advanced",
+    "summary": "Configure a private BFD peer, decode its control packet, and calculate an asynchronous detection interval from the actual negotiated values.",
+    "sections": [
+      {
+        "title": "What BFD measures",
+        "text": "Bidirectional Forwarding Detection checks continuity along a configured forwarding path. A client such as BGP or OSPF can consume session state transitions, but BFD alone does not advertise, withdraw, or install a prefix. Single-hop IP BFD Control packets use UDP destination port 3784, while the separately defined optional Echo function uses destination port 3785 on a single hop. This exercise uses asynchronous Control packets with Echo disabled. That isolates the values used to decide whether a peer is still reachable."
+      },
+      {
+        "title": "Read the handshake and discriminate sessions",
+        "text": "Each endpoint advertises its local nonzero discriminator in My Discriminator. During initial startup Your Discriminator can be zero until the remote identity is known under the specified demultiplexing rules. Later frames carry the peer’s discriminator. The session can progress through Down and Init to Up once both sides exchange compatible state information. AdminDown is different from failed delivery; keep track of the advertised state and diagnostic reason. A quiet switch interface does not tell you whether a UDP session’s packets are being forwarded both ways."
+      },
+      {
+        "title": "Calculate the timer from the receiver’s perspective",
+        "text": "At R2, consider R1 the remote sender. In asynchronous mode, R2 uses R1’s Detect Mult and the greater of R2’s Required Min RX and R1’s Desired Min TX. If R1 requests 200 ms transmit, R2 requires 300 ms receive, and R1 advertises multiplier 3, R2’s nominal detection threshold is 3 × max(200, 300) = 900 ms since the last accepted Control packet. The opposite direction is calculated independently. The sender uses transmission jitter, and startup intervals can be slower than established intervals; use the actual fields for an established session instead of one packet seen at startup."
+      },
+      {
+        "title": "Decode timer fields and state",
+        "text": "The BFD Control packet is 24 bytes before optional authentication. The advertised intervals are expressed in microseconds on the wire. FRRouting timer commands in this lab are expressed in milliseconds. Compare 300 ms configured to 300000 microseconds decoded. Detect Mult is a one-byte count, not a duration. Poll and Final bits coordinate specific session changes; seeing them does not by itself indicate a packet loss event. Distinguish BFD version, advertised state, and local diagnostic status."
+      },
+      {
+        "title": "Diagnose a failed session by direction",
+        "text": "Check actual peer addressing, interface binding, routing/neighbor state and UDP reachability first. On the private link, a missing inbound stream at R2 should affect R2’s detection timer. Single-hop BFD transmits with TTL or Hop Limit 255; consult the single-hop RFC for receive-side requirements. If a routing client converges more slowly than BFD, inspect how it consumes BFD events and how long its own withdrawal or route recalculation takes. Choose operational intervals appropriate to scheduling and link conditions rather than assuming the shortest setting is most dependable."
+      }
+    ],
+    "wire": [
+      {
+        "title": "BFD version 1 Control packet",
+        "note": "24 bytes before authentication. The 32-bit intervals use microseconds. Diagnostic describes a local reason; State is the state advertised by the sender.",
+        "fields": [
+          {
+            "name": "Version / Diagnostic",
+            "size": "3 + 5 bits",
+            "meaning": "Version 1 and local diagnostic code."
+          },
+          {
+            "name": "State / Flags",
+            "size": "2 + 6 bits",
+            "meaning": "AdminDown, Down, Init or Up. Poll, Final and authentication are among the flags."
+          },
+          {
+            "name": "Detect Mult",
+            "size": "8 bits",
+            "meaning": "Multiplier the remote receiver uses in its detection calculation."
+          },
+          {
+            "name": "Length",
+            "size": "8 bits",
+            "meaning": "Entire BFD Control payload size including any authentication section."
+          },
+          {
+            "name": "My Discriminator",
+            "size": "32 bits",
+            "meaning": "Sender’s local session discriminator."
+          },
+          {
+            "name": "Your Discriminator",
+            "size": "32 bits",
+            "meaning": "Peer discriminator when known."
+          },
+          {
+            "name": "Desired Min TX Interval",
+            "size": "32 bits",
+            "meaning": "Sender’s minimum desired time between Control transmissions."
+          },
+          {
+            "name": "Required Min RX Interval",
+            "size": "32 bits",
+            "meaning": "Minimum interval the sender expects for inbound Control packets."
+          },
+          {
+            "name": "Required Min Echo RX Interval",
+            "size": "32 bits",
+            "meaning": "Receiver’s Echo interval capability; zero indicates Echo packets are not supported for that session."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "FRRouting vtysh and Linux tc",
+        "context": "Use two clean disposable FRR routers, bfdd and zebra enabled, directly connected eth1 addresses 192.0.2.1/30 and 192.0.2.2/30. No client routing protocol is required. Enter the same BFD timer configuration on R2 with its reverse peer address 192.0.2.1.",
+        "steps": [
+          {
+            "command": "configure terminal\nbfd\n peer 192.0.2.2 interface eth1\n  transmit-interval 300\n  receive-interval 300\n  detect-multiplier 3\nend\nshow bfd peers",
+            "purpose": "On R1, add the single-hop R2 peer and specify symmetric steady-state intervals.",
+            "expected": "After the mirrored setup, the peer reports Up and its advertised steady-state transmit and receive intervals correspond to 300 ms."
+          },
+          {
+            "command": "sudo tcpdump -n -s 0 -i eth1 -w /tmp/itv-bfd.pcap 'udp dst port 3784'",
+            "purpose": "Stop the capture after a few seconds, then open the file in Wireshark and use the bfd display filter. Compare the decoded discriminator pair, version and intervals with the CLI summary.",
+            "expected": "Established sessions carry both nonzero discriminators and Up state in the capture."
+          },
+          {
+            "command": "sudo tc qdisc replace dev eth1 root netem loss 100%",
+            "purpose": "On R1’s disposable lab interface only, introduce temporary outbound loss without removing carrier.",
+            "expected": "R2 stops receiving valid Control packets from R1 and eventually reports Down. The qdisc drops all R1 outbound traffic on that lab interface."
+          },
+          {
+            "command": "sudo tc qdisc del dev eth1 root",
+            "purpose": "On R1, immediately remove the loss qdisc after observing R2.",
+            "expected": "The Control exchange returns and the peer can reach Up again."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Measure detection independently of routing",
+      "setup": "Use the private two-router topology with symmetric 300 ms timers and multiplier 3. Start an incoming Control capture on R2 and keep vtysh show bfd peers available there.",
+      "tasks": [
+        "Verify the established peer discriminator pair and write down R1’s advertised Detect Mult, Desired Min TX, and R2’s own Required Min RX.",
+        "Compute R2’s nominal timeout before introducing one-way loss with the Linux tc command on R1. Compare the timeout with R2’s state change and the timestamp of the last accepted Control packet.",
+        "Remove the qdisc and verify full recovery. Check that the session measurement did not itself add or remove an IP route."
+      ],
+      "expected": [
+        "The steady-state symmetric negotiation yields a nominal 900 ms receive timeout. Capture and polling measurements can differ due to scheduling, logging cadence and the timing of the last received packet.",
+        "The receiver declares loss despite Ethernet carrier remaining up. Removing the loss restores the session.",
+        "The BFD protocol reports continuity; any route action would come from a separately configured routing client."
+      ]
+    },
+    "references": [
+      {
+        "title": "RFC 5880 §§4 and 6.8.4, BFD Control and detection calculation",
+        "url": "https://datatracker.ietf.org/doc/html/rfc5880#section-4"
+      },
+      {
+        "title": "RFC 5881 §§4–5, single-hop encapsulation and source-port rules",
+        "url": "https://datatracker.ietf.org/doc/html/rfc5881#section-4"
+      },
+      {
+        "title": "FRRouting BFD peer and timer commands",
+        "url": "https://docs.frrouting.org/en/latest/bfd.html"
+      },
+      {
+        "title": "Linux tc-netem manual, lab packet loss",
+        "url": "https://man7.org/linux/man-pages/man8/tc-netem.8.html"
+      },
+      {
+        "title": "Wireshark BFD Control field reference",
+        "url": "https://www.wireshark.org/docs/dfref/b/bfd.html"
+      }
+    ],
+    "lessonIds": []
+  }
+]

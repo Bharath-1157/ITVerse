@@ -1,4 +1,5 @@
 import { getSyllabus, tracks } from './curriculum.mjs';
+import { protocols } from './field-guides.mjs';
 
 function words(text) {
   return text.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}+#]+/gu) ?? [];
@@ -16,8 +17,8 @@ export function catalogView(searchParams) {
   const area = ['programming', 'networking'].includes(selected) ? selected : 'all';
   const courses = tracks.filter(track => area === 'all' || (area === 'networking') === (track.icon === 'network'));
   const terms = [...new Set(words(query).flatMap(word => /^l[1-7]$/.test(word) ? ['layer', word[1]] : [word]))];
-  if (!query) return { query, area, courses, lessons: [], modules: [] };
-  if (!terms.length) return { query, area, courses: [], lessons: [], modules: [] };
+  if (!query) return { query, area, courses, lessons: [], modules: [], guides: [] };
+  if (!terms.length) return { query, area, courses: [], lessons: [], modules: [], guides: [] };
   return {
     query,
     area,
@@ -28,5 +29,7 @@ export function catalogView(searchParams) {
     modules: courses.flatMap(track => getSyllabus(track.id).modules
       .filter(module => findTerms([module.title, module.summary, module.group, track.shortTitle, ...module.topics], terms))
       .map(module => ({ track, module }))).slice(0, 24),
+    guides: area === 'programming' ? [] : protocols
+      .filter(guide => findTerms([guide.id, guide.title, guide.summary, guide.layer], terms)).slice(0, 12),
   };
 }

@@ -1,0 +1,1322 @@
+[
+  {
+    "id": "ethernet",
+    "title": "Ethernet frames and switching",
+    "layer": "Layer 2",
+    "stage": "Foundation",
+    "summary": "Read the fields on an Ethernet link, predict how a bridge forwards a frame, and reconcile link MTU, frame length, and capture length.",
+    "sections": [
+      {
+        "title": "Where Ethernet begins and ends",
+        "text": "Ethernet moves a frame to another endpoint on the same bridged network. A destination MAC is the next link-layer destination, which might be the router rather than the final IP destination. The routing decision comes first on a host. If a destination is directly connected, the host resolves that host's address with ARP for IPv4 or Neighbor Discovery for IPv6. If the destination is off-link, the host resolves its default gateway instead.\n\nEach router that forwards an IP packet strips the incoming link-layer header, chooses an outgoing next hop, and constructs a new link-layer frame. The packet can therefore keep the same final IP destination while the destination MAC changes at the router. A Layer 2 switch, by comparison, forwards within a VLAN using the destination MAC and can add or remove an Ethernet VLAN tag at a port boundary."
+      },
+      {
+        "title": "Read one frame from the bytes",
+        "text": "In an untagged Ethernet II frame, the first six captured octets are the destination MAC, the next six are the source MAC, and the next two identify the payload. For example, 08 00 identifies IPv4, 86 dd identifies IPv6, and 08 06 identifies ARP. A value at or below decimal 1500 instead supplies a length in the IEEE 802.3 length format, where subsequent protocol identification may use LLC or LLC/SNAP. The range 1501 through 1535 is not used as a valid length or assigned EtherType discriminator.\n\nIn the synthetic bytes below, the destination is 02:00:00:00:00:0b and the source is 02:00:00:00:00:0a. The first octet 02 gives a locally administered individual MAC. The bytes after EtherType 0x0800 are the start of an IPv4 header. This is a frame prefix only.",
+        "code": "02 00 00 00 00 0b   02 00 00 00 00 0a   08 00   45 ...\ndestination MAC    source MAC          IPv4    IP header"
+      },
+      {
+        "title": "Predict forwarding through a switch",
+        "text": "Think of the forwarding database as a table indexed by VLAN and destination MAC, with a port as the result. On ingress, the switch learns the arriving source MAC on the ingress port in that VLAN. Then it looks up the destination separately. If the destination is already associated with another eligible port, known unicast goes out that port. For an unknown unicast, eligible VLAN ports other than the receiving port can get a copy. Spanning tree state, VLAN membership, and policy still constrain the set of eligible ports.\n\nStart with host A on port 1, B on port 2, and C on port 3 in VLAN 10, with a clean table. A to B learns A on 1, then floods to 2 and 3. B's reply learns B on 2 and reaches A only on 1. The next A to B frame goes only to 2. A port in VLAN 20 takes no part in any of these three forwarding decisions. An ARP request is a separate broadcast example, so a capture showing an initial broadcast alone is not evidence of unknown-unicast flooding."
+      },
+      {
+        "title": "Count the bytes at the right boundary",
+        "text": "A basic untagged Ethernet MAC frame runs from destination MAC through FCS. Its length is 64 to 1518 octets: 14 octets for the destination/source/Type-or-Length header, 46 to 1500 octets of data plus any required pad, and 4 octets for FCS. A standard 1500-octet IP packet therefore fits inside a 1518-octet untagged MAC frame. A single 4-octet VLAN tag can raise the upper example to 1522. Preamble, the start delimiter, and the idle interval are separate from the MAC frame limits.\n\nFor the conventional introductory MAC timing calculation, add 8 octet-times of preamble and delimiter and 12 octet-times of nominal interframe gap. A minimum 64-octet frame then occupies 84 octet-times, or 672 bit-times. At 1 Gbit/s that is about 0.672 microseconds before the next frame can start under those assumptions. The calculation excludes additional PHY coding and propagation delay.\n\nAn ordinary host capture often receives frame data without the FCS and never records the link's idle period. With FCS excluded, an otherwise complete untagged capture of a full-size IP packet shows 1514 octets. If the NIC strips a VLAN tag on receive, the capture stack might expose VLAN metadata separately or reconstruct the tag. A recorded length is meaningful only alongside the capture point, encapsulation, snap length, and offload behavior."
+      },
+      {
+        "title": "Distinguish damage from a forwarding problem",
+        "text": "When state says up but a link reports increasing CRC errors, first collect both ends of the same link over a short interval and compare direction. Check media, transceivers, speed negotiation, and error counters. FCS checks detect ordinary transmission corruption. They do not establish sender identity, repair corruption, or acknowledge delivery.\n\nIf FCS errors stay flat but large traffic drops, check the L2 frame limit and IP MTU independently. If link counters and MTU look healthy and only one VLAN is affected, check the VLAN's active forwarding ports and MAC table before assuming a cable problem. Standard Linux counters can roll up several kinds of error under a common label. Driver-specific ethtool fields vary by device, so align names with the local documentation before attributing a cause."
+      }
+    ],
+    "wire": [
+      {
+        "title": "Basic untagged Ethernet MAC frame",
+        "note": "The table counts from destination address through FCS. Lengths are octets. Captures with FCS removed appear 4 octets shorter.",
+        "fields": [
+          {
+            "name": "Destination MAC",
+            "size": "6 octets",
+            "meaning": "Individual, group, or broadcast destination on the link."
+          },
+          {
+            "name": "Source MAC",
+            "size": "6 octets",
+            "meaning": "Identifies the sender for forwarding database learning."
+          },
+          {
+            "name": "Length/Type",
+            "size": "2 octets",
+            "meaning": "Identifies an EtherType or states the client data length."
+          },
+          {
+            "name": "Payload and padding",
+            "size": "46–1500 octets",
+            "meaning": "Client data plus any pad needed to meet the minimum frame length."
+          },
+          {
+            "name": "Frame check sequence",
+            "size": "4 octets",
+            "meaning": "Link error detection over the preceding MAC-frame fields."
+          },
+          {
+            "name": "MAC-frame total",
+            "size": "64–1518 octets",
+            "meaning": "Does not include preamble, SFD, or IFG."
+          }
+        ]
+      },
+      {
+        "title": "Separate accounting of line overhead",
+        "note": "Use these MAC-layer timing units for elementary wire-time arithmetic. PHY and capture boundaries are separate.",
+        "fields": [
+          {
+            "name": "Preamble",
+            "size": "7 octets",
+            "meaning": "Helps the receiver synchronize."
+          },
+          {
+            "name": "Start frame delimiter (SFD)",
+            "size": "1 octet",
+            "meaning": "Marks the start boundary of the MAC frame."
+          },
+          {
+            "name": "Nominal interframe gap",
+            "size": "12 octet-times",
+            "meaning": "Idle spacing between transmissions. Not data within the frame."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Linux · iproute2, tcpdump, ethtool",
+        "context": "Run on a test host attached to an isolated Ethernet segment. Substitute the actual lab interface for eth1. Capture requires permission. An Ethernet link-type interface provides the clearest header view.",
+        "steps": [
+          {
+            "command": "ip -s link show dev eth1",
+            "purpose": "Record link statistics before and after a controlled transfer.",
+            "expected": "Successful frames increase packet counters. Compare any errors and drops as deltas."
+          },
+          {
+            "command": "sudo tcpdump -i eth1 -nn -e -XX -s 0 -c 20",
+            "purpose": "Display link headers and link-level hex for up to 20 lab frames.",
+            "expected": "Find source and destination MACs and a decoded Type value. An ordinary host capture often omits FCS."
+          },
+          {
+            "command": "sudo ethtool -S eth1",
+            "purpose": "Read available driver-level counter names.",
+            "expected": "On supported hardware compare receive CRC or FCS errors over the test interval. Virtual interfaces may not expose such counters."
+          }
+        ]
+      },
+      {
+        "platform": "Cisco Catalyst · IOS XE",
+        "context": "Read-only examples from privileged EXEC on an isolated switch. Use the access port identifier assigned to your lab host.",
+        "steps": [
+          {
+            "command": "show mac address-table dynamic vlan 10",
+            "purpose": "Look up forwarding database entries in VLAN 10.",
+            "expected": "After two-way traffic, each host is listed on its expected port."
+          },
+          {
+            "command": "show interfaces GigabitEthernet1/0/1",
+            "purpose": "Compare link and frame error statistics with the baseline.",
+            "expected": "With a healthy stable flow, input errors and CRC counters do not climb."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Trace a conversation and reconcile lengths",
+      "setup": "Connect two hosts and a capture point to one isolated switch or Linux bridge, with three separate interfaces in the same VLAN and no uplink to another network. Use 192.0.2.10/24 and 192.0.2.11/24. Capture your own traffic using a host interface or a switch mirror.",
+      "tasks": [
+        "Record the local MACs and inspect the forwarding table before traffic.",
+        "From 192.0.2.10 run ping -c 3 192.0.2.11. In the capture, distinguish the address-resolution exchange from the later unicast ICMP traffic.",
+        "Compare an IPv4 Echo Request with zero payload using ping -c 1 -s 0 192.0.2.11 to one with a 1472-octet payload. Keep the IPv4 path and local interface at an IP MTU of 1500.",
+        "Annotate which byte counts include the Ethernet FCS and which are from the capture. Compare the table and link counters after the transfer."
+      ],
+      "expected": [
+        "Address resolution identifies the peer MAC. Later ICMP frames carry the peer MAC as the unicast destination.",
+        "A normal IPv4 Echo Request with no IP options and 1472 octets of ICMP data totals 1500 IP octets: 20 IPv4 + 8 ICMP + 1472 data. Its untagged frame is 1518 octets with FCS.",
+        "Small frames can be padded at the transmitting MAC. A host capture can omit pad or FCS depending on its location, so a short reported capture is not automatically a malformed wire frame.",
+        "The forwarding table associates each learned host MAC with its local port. Successful packets increase counters without a matching rise in CRC errors."
+      ]
+    },
+    "references": [
+      {
+        "title": "IEEE 802.3 Ethernet Working Group",
+        "url": "https://www.ieee802.org/3/"
+      },
+      {
+        "title": "IEEE 802.3 working group · Basic and tagged frame examples, p. 18",
+        "url": "https://www.ieee802.org/3/as/public/0607/802.3as_overview.pdf#page=18"
+      },
+      {
+        "title": "Wireshark · Ethernet framing and host capture caveats",
+        "url": "https://wiki.wireshark.org/Ethernet"
+      },
+      {
+        "title": "Linux kernel · Interface statistics and driver counters",
+        "url": "https://docs.kernel.org/networking/statistics.html"
+      }
+    ],
+    "lessonIds": [
+      "network-ethernet",
+      "network-ethernet-wire",
+      "network-switch-forwarding",
+      "network-l2-troubleshooting"
+    ]
+  },
+  {
+    "id": "dot1q",
+    "title": "802.1Q VLANs and trunks",
+    "layer": "Layer 2",
+    "stage": "Foundation",
+    "summary": "Follow an untagged host frame onto a trunk and back to an access port. Decode the VLAN tag and diagnose failures using the actual forwarding state.",
+    "sections": [
+      {
+        "title": "What a VLAN actually separates",
+        "text": "A VLAN scopes Layer 2 forwarding. A bridge can learn the same MAC on different VLANs without treating it as the same forwarding entry. Broadcasts and unknown unicast traffic remain inside their VLAN, subject to the bridge's forwarding rules. IP subnets are an addressing decision. A common design maps a subnet to a VLAN, but the VLAN tag itself has no IP address, subnet mask, or router information.\n\nA switchport connected to an ordinary host usually operates as an access port. An untagged ingress frame is assigned to the port's access VLAN or port VLAN identifier (PVID). A link between VLAN-aware switches usually carries one or more VLANs as a trunk. The peers must agree on which VLANs can use the trunk and how to classify any untagged traffic. Layer 3 routing is needed if two VLANs intentionally exchange IP traffic."
+      },
+      {
+        "title": "Follow VLAN 10 across two switches",
+        "text": "Host A on SW1 port Gi1/0/10 sends an untagged frame. SW1 classifies it in VLAN 10 and learns A's source MAC in that VLAN. SW1 chooses its Gi1/0/48 trunk as the egress port for the destination. VLAN 10 is allowed, active, forwarding, and not the native VLAN, so SW1 sends the frame with an 802.1Q tag that carries VID 10.\n\nSW2 reads the tag and applies its ingress checks for VLAN 10. It looks up the destination within VLAN 10, and on egress to host B's access port it emits an untagged Ethernet frame. In the same exchange, A and B see no tag, and a capture between SW1 and SW2 shows VLAN 10. The extra tag octets change the frame bytes. The transmitting device produces an FCS for the resulting frame.\n\nNow suppose an untagged frame crosses a trunk with native VLAN 99 on SW1 and native VLAN 100 on SW2. Each end applies its own native classification. That can place traffic into the wrong VLAN or cause some switch control checks to block forwarding. A successful tagged VLAN 10 ping would not, by itself, disprove the mismatch. Confirm native VLANs on both sides."
+      },
+      {
+        "title": "Decode the tag and calculate the frame size",
+        "text": "The tag follows the source MAC and precedes the original Length/Type. The customary customer TPID is 0x8100. The following two-octet tag-control information, or TCI, packs PCP, DEI, and VID. The high three bits are Priority Code Point (PCP). The next bit is Drop Eligible Indicator (DEI). The low 12 carry the VLAN identifier. VID 0 conveys a priority tag without assigning broadcast membership to VLAN zero. 4095 is reserved. The usable encoded VIDs ordinarily range from 1 to 4094, although platforms can reserve some for their own use.\n\nAn example tag 81 00 a0 0a encodes TPID 0x8100 and TCI 0xa00a. Extract the low 12 bits to get VID 10. DEI is zero and PCP is five. The next two octets, 08 00 in the example below, identify IPv4. For a 1500-octet IP packet, the tagged frame is 6 + 6 + 4 + 2 + 1500 + 4 = 1522 octets through the FCS. The tag increases Ethernet header size. It does not change the IP total length.",
+        "code": "... 81 00   a0 0a   08 00   45 ...\n    TPID    TCI     IPv4    start of IP header"
+      },
+      {
+        "title": "Diagnose a trunk that is up but passes no traffic",
+        "text": "Physical line state and logical per-VLAN forwarding are different facts. Check that both ports are operational trunks. Then confirm the affected VLAN exists and is active on each switch. Compare the allowed list, check whether STP allows that VLAN to forward on the link, and verify the endpoint access ports. A healthy link can still discard data for one VLAN because that VLAN is missing from the allowed list or is blocked by spanning tree.\n\nPreserve any unrelated VLANs when changing an existing trunk. On the lab platform, the plain allowed-VLAN command replaces the list, while the add form modifies the existing list. For a controlled lab, using a fresh trunk with an explicit complete list avoids surprises. On production links, plan and verify both ends and use the actual running configuration and change controls."
+      }
+    ],
+    "wire": [
+      {
+        "title": "Customer 802.1Q tag",
+        "note": "Four octets, inserted after the source MAC. The original Length/Type remains immediately after the tag.",
+        "fields": [
+          {
+            "name": "Tag protocol identifier (TPID)",
+            "size": "16 bits",
+            "meaning": "0x8100 is the regular customer VLAN tag identifier."
+          },
+          {
+            "name": "Priority Code Point (PCP)",
+            "size": "3 bits",
+            "meaning": "Layer 2 priority value from 0 through 7. The port and switch policy determine its effect."
+          },
+          {
+            "name": "Drop Eligible Indicator (DEI)",
+            "size": "1 bit",
+            "meaning": "Marks relative drop eligibility where the service uses it."
+          },
+          {
+            "name": "VLAN identifier (VID)",
+            "size": "12 bits",
+            "meaning": "Membership value, with VID 0 and 4095 treated specially."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Cisco Catalyst 9300 · IOS XE 17.18",
+        "context": "Apply the same trunk policy on both sides of a fresh direct lab link. This example assumes a switch supporting 802.1Q on GigabitEthernet1/0/48. Create VLANs 10, 20, and 99 on both switches first. This is a standalone link, not a port-channel member.",
+        "steps": [
+          {
+            "command": "configure terminal\nvlan 10\nexit\nvlan 20\nexit\nvlan 99\nexit",
+            "purpose": "Create student, testing, and unused native VLANs.",
+            "expected": "All three appear as active when verified with show vlan brief."
+          },
+          {
+            "command": "interface GigabitEthernet1/0/48\nswitchport\nswitchport mode trunk\nswitchport trunk native vlan 99\nswitchport trunk allowed vlan 10,20,99\nno shutdown\nexit",
+            "purpose": "Set consistent trunk behavior and the complete intended list for the new lab link.",
+            "expected": "When both ends are connected, the trunk is operational and VLANs 10/20/99 are permitted."
+          },
+          {
+            "command": "interface GigabitEthernet1/0/10\nswitchport\nswitchport mode access\nswitchport access vlan 10\nno shutdown\nend",
+            "purpose": "Attach the lab host as an untagged VLAN 10 endpoint.",
+            "expected": "Gi1/0/10 appears under VLAN 10 and uses access mode."
+          },
+          {
+            "command": "show interfaces trunk\nshow interfaces GigabitEthernet1/0/48 switchport\nshow spanning-tree vlan 10",
+            "purpose": "Check mode, allowed and active sets, native assignment, and forward state independently.",
+            "expected": "Gi1/0/48 reports native 99. VLAN 10 is permitted, active, and forwarding on this two-switch link."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Follow the same VLAN over two capture points",
+      "setup": "Connect two private switches with the trunk above. Connect a host in VLAN 10 to each switch. Give the hosts 192.0.2.10/24 and 192.0.2.11/24. Use a mirror or virtual-link capture on one access link and the trunk.",
+      "tasks": [
+        "Ping between hosts and use Wireshark to compare matching Echo Requests on both links.",
+        "On the trunk, expand the tagged VLAN and identify TPID, PCP, DEI, and VID. Determine whether frame length includes an FCS using the capture metadata.",
+        "On both switches, compare show vlan brief, show interfaces trunk, and the VLAN 10 STP state. In this lab only, run switchport trunk allowed vlan remove 10 in the interface configuration on one trunk end, observe the failure, then restore it with switchport trunk allowed vlan add 10.",
+        "Repeat the packet capture after restoring the original configuration."
+      ],
+      "expected": [
+        "The access capture has no VLAN tag for the Echo Request, while the trunk capture carries VID 10 when tagging is visible to the capture system.",
+        "The working trunk preserves the IP source, destination, and IP packet length while adding four octets at Layer 2.",
+        "Removing VLAN 10 can interrupt this traffic while the physical interface remains up. Restoring it and confirming the forwarding state resumes reachability."
+      ]
+    },
+    "references": [
+      {
+        "title": "IEEE 802.1Q-2022 · Bridges and Bridged Networks",
+        "url": "https://1.ieee802.org/maintenance/p802-1q-rev/"
+      },
+      {
+        "title": "Catalyst 9300 IOS XE 17.18 · VLAN trunks",
+        "url": "https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9300/software/release/17-18/configuration_guide/vlan/b_1718_vlan_9300_cg/configuring_vlan_trunks.html"
+      },
+      {
+        "title": "Cisco · Ethernet formats for 802.1Q and ISL",
+        "url": "https://www.cisco.com/c/en/us/support/docs/lan-switching/8021q/17056-741-4.html"
+      },
+      {
+        "title": "IEEE 802.3 working group · Basic and tagged frame examples, p. 18",
+        "url": "https://www.ieee802.org/3/as/public/0607/802.3as_overview.pdf#page=18"
+      }
+    ],
+    "lessonIds": [
+      "network-vlan-trunks",
+      "network-ethernet-wire",
+      "network-l2-troubleshooting"
+    ]
+  },
+  {
+    "id": "stp",
+    "title": "Classic Spanning Tree Protocol",
+    "layer": "Layer 2",
+    "stage": "Intermediate",
+    "summary": "Calculate the root and port roles from BPDUs, read the classic timers, and verify a loop-free Layer 2 topology.",
+    "sections": [
+      {
+        "title": "Why a bridge network needs a tree",
+        "text": "A physically redundant design can have multiple paths for the same VLAN. Without a control plane that restricts forwarding, a broadcast or unknown unicast can circulate. Ethernet carries no per-frame hop limit that a bridge decrements to stop a loop. Classic spanning tree places some ports in a state that excludes normal forwarding while keeping their links active for control traffic. This leaves a path tree that can change after a failure.\n\nClassic STP is described historically by IEEE 802.1D. Modern bridge references organize spanning-tree variants under IEEE 802.1Q. Cisco PVST+ implements a separate spanning-tree instance per VLAN and uses vendor-specific encapsulation for some messages. Its commands and capture details should be read as PVST+, even when the per-instance root election follows the classic comparison pattern."
+      },
+      {
+        "title": "Elect the root, then prefer the best path",
+        "text": "The root is the bridge with the numerically lowest bridge identifier. The identifier contains priority in its leading bits and a MAC address as a tie breaker. In extended-system-ID designs, the 16-bit priority and system ID field contains both a configurable priority portion and a system-ID extension. For example, Catalyst displays a configured priority of 24576 plus VLAN 10 as 24586. Compare the full identifier rather than comparing switch names or management IP addresses.\n\nA non-root bridge evaluates the received root identifier, the advertised root path cost plus the local receiving port's path cost, the sender bridge ID, and the sender port ID. The best path on that bridge becomes its root port. Local port identifiers can resolve a remaining tie. Each LAN segment also elects a designated port, the port advertising the best path toward the root for that segment. A non-root port that loses the designated comparison can remain blocking, depending on the topology.\n\nWork a three-link triangle with A as root at priority 24576, then B and C at 32768 with B's MAC lower than C's. Let every link cost 4 in this example. B and C each have a direct path to A of cost 4. The path from C to A through B would cost 8, so C still uses its direct port to A. On the B–C segment, B and C advertise equal cost 4. B wins the designated comparison by bridge ID, so C's end of that link is the non-forwarding side."
+      },
+      {
+        "title": "Read the BPDU and the progression of states",
+        "text": "Bridges generate and process BPDUs locally. They do not treat an IEEE bridge-group BPDU as normal user multicast to be flooded through the network. A classic Configuration BPDU announces what its sender considers the best root, its path cost, its sender identifiers, and its timer values. The classic short Topology Change Notification BPDU instead signals a topology change toward the root. The root propagates the change indication in configuration information so other bridges can adjust aging of learned addresses.\n\nFor classic STP, a port moving into use normally spends one forward delay listening and another learning. Listening exchanges BPDUs without forwarding or learning user frames. Learning can build the MAC table but still does not forward user data. It then enters forwarding. A blocking port continues to listen to BPDUs. Common default timers are 2 seconds hello, 20 seconds max age, and 15 seconds forward delay. In the default timer-dependent case, listening plus learning alone accounts for about 30 seconds. If old information must age out first, convergence can take longer. This is not a promise of a fixed outage duration."
+      },
+      {
+        "title": "Use show output to test the model",
+        "text": "Check that every bridge in a selected VLAN sees the same expected Root ID. The root normally reports that it is the root and has root path cost zero. At a non-root bridge, correlate the root interface with the cable and the advertised neighbor. On a redundant link, distinguish a deliberate alternate or blocking role from a link-down state.\n\nIf the wrong switch is root, compare effective bridge identifiers and any root-priority configuration for the affected instance. If two parts of a network disagree about the root, inspect VLAN carriage, link state, and BPDU visibility before changing priorities. A capture at one cable provides link-local evidence. It cannot prove what BPDUs other links receive. Keep the network isolated when testing topology changes, and record before and after states before restoring links."
+      }
+    ],
+    "wire": [
+      {
+        "title": "Classic IEEE Configuration BPDU",
+        "note": "35 octets of BPDU only. On normal Ethernet this follows a 3-octet LLC header with DSAP/SSAP 0x42 and control 0x03. A common destination is 01:80:c2:00:00:00. Ethernet header, padding, and FCS are outside the table. Cisco PVST+ may wrap differently.",
+        "fields": [
+          {
+            "name": "Protocol identifier",
+            "size": "2 octets",
+            "meaning": "Identifies the spanning-tree protocol family, usually 0x0000."
+          },
+          {
+            "name": "Protocol version and type",
+            "size": "2 octets total",
+            "meaning": "One octet each. The classic Configuration BPDU uses version 0 and type 0x00."
+          },
+          {
+            "name": "Flags",
+            "size": "1 octet",
+            "meaning": "Includes topology-change and topology-change acknowledgment flags in this format."
+          },
+          {
+            "name": "Root bridge ID",
+            "size": "8 octets",
+            "meaning": "Sender’s selected root bridge identifier."
+          },
+          {
+            "name": "Root path cost",
+            "size": "4 octets",
+            "meaning": "Advertised cost from the sender to that root."
+          },
+          {
+            "name": "Transmitting bridge ID",
+            "size": "8 octets",
+            "meaning": "Sender identity used for comparison and tie-breaking."
+          },
+          {
+            "name": "Transmitting port ID",
+            "size": "2 octets",
+            "meaning": "Identifies the sender port for the comparison."
+          },
+          {
+            "name": "Message age, max age, hello, forward delay",
+            "size": "8 octets total",
+            "meaning": "Four 2-octet values, encoded in units of 1/256 second."
+          },
+          {
+            "name": "Classic TCN alternative",
+            "size": "4 octets total",
+            "meaning": "A separate, shorter BPDU of type 0x80. It has protocol identifier, version, and type only."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Cisco Catalyst · IOS XE, classic PVST+",
+        "context": "Use three fresh isolated switches and one test VLAN. Do not change spanning-tree mode on a live network just to run this lab. Enable VLAN 10 on each required interswitch link first.",
+        "steps": [
+          {
+            "command": "configure terminal\nspanning-tree mode pvst\nend",
+            "purpose": "Select classic per-VLAN behavior in the lab.",
+            "expected": "Show output identifies PVST or IEEE classic behavior for VLAN 10."
+          },
+          {
+            "command": "configure terminal\nspanning-tree vlan 10 priority 24576\nend",
+            "purpose": "Apply on switch A only as the intended root in this topology.",
+            "expected": "A advertises the lowest full bridge ID if B and C keep the higher default configured priority."
+          },
+          {
+            "command": "show spanning-tree vlan 10\nshow spanning-tree vlan 10 detail",
+            "purpose": "Read Root ID, bridge ID, root cost, interface role/state, and topology change evidence.",
+            "expected": "A shows itself as root. B and C point to A and one port on their redundant segment remains non-forwarding."
+          }
+        ]
+      },
+      {
+        "platform": "Wireshark · authorized mirror or virtual link capture",
+        "context": "Use a capture point that actually sees BPDUs. Some mirror configurations may omit link-local control traffic.",
+        "steps": [
+          {
+            "command": "stp",
+            "purpose": "Wireshark display filter for decoded spanning-tree traffic.",
+            "expected": "Expand the BPDU and compare root identifier, path cost, sender, and timer values with show output."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Predict the root and the blocked port",
+      "setup": "Build an isolated three-switch triangle. Use a single test VLAN 10 on all links and the same STP cost method. Set A to priority 24576; give B and C higher priorities and record their MAC addresses. Configure a common link cost or use the actual show output for arithmetic.",
+      "tasks": [
+        "Before connecting the third link, choose the root and write down each switch’s direct and two-hop candidate path cost.",
+        "Connect the third link, let STP converge, then record the designated and non-forwarding ends of the B–C segment.",
+        "In the isolated lab, administratively disable C’s direct link to A and watch its remaining path through B. Restore the link and record what changes.",
+        "Explain which parts of a delay can be affected by old information expiring and which parts come from learning and listening."
+      ],
+      "expected": [
+        "All switches agree on A as root. B and C initially prefer their direct paths.",
+        "With equal path costs and B having the lower bridge ID, the B port is designated on B–C and the C port is non-forwarding.",
+        "After the direct C–A failure C can use B, but classic timer-based transitions can introduce a measurable delay. A port need not lose physical carrier to be non-forwarding."
+      ]
+    },
+    "references": [
+      {
+        "title": "IEEE 802.1Q-2022 · Bridges and Bridged Networks",
+        "url": "https://1.ieee802.org/maintenance/p802-1q-rev/"
+      },
+      {
+        "title": "Cisco IOS XE · Spanning Tree Protocol",
+        "url": "https://www.cisco.com/c/en/us/td/docs/routers/ios-xe/lan-wan/lan-wan/m_lsw-span-tree-prot.html"
+      },
+      {
+        "title": "Cisco · Spanning Tree Protocol timers",
+        "url": "https://www.cisco.com/c/en/us/support/docs/lan-switching/spanning-tree-protocol/19120-122.html"
+      },
+      {
+        "title": "Wireshark · STP, RSTP, and MSTP dissection",
+        "url": "https://www.wireshark.org/docs/dfref/s/stp.html"
+      }
+    ],
+    "lessonIds": [
+      "network-stp",
+      "network-switch-forwarding",
+      "network-l2-troubleshooting"
+    ]
+  },
+  {
+    "id": "rstp",
+    "title": "Rapid Spanning Tree Protocol",
+    "layer": "Layer 2",
+    "stage": "Intermediate",
+    "summary": "Read RSTP port roles and flags, reason through proposal and agreement, and verify recovery on a redundant switch link.",
+    "sections": [
+      {
+        "title": "Separate a port’s role from its current state",
+        "text": "RSTP, introduced as IEEE 802.1w and carried into later bridge standards, still uses root, root path cost, and priority comparisons. The goal remains a loop-free forwarding topology. What changes is how a port can safely move into forwarding and how peers maintain their state. Root and designated roles say how a port fits into the topology. Alternate means a different candidate path toward the root. Backup applies to a redundant attachment to the same segment, which is uncommon on ordinary point-to-point switch links.\n\nA role is not a state. Discarding means no ordinary frame forwarding or source learning. Learning builds the forwarding database without forwarding ordinary user frames. Forwarding does both. A port can be designated while temporarily discarding during synchronization. A Cisco CLI can display the word blocking for a port that is in the rapid spanning-tree discarding state. To identify the protocol and what the port will do after a change, read role, state, and link type together."
+      },
+      {
+        "title": "Work a proposal and agreement exchange",
+        "text": "Take an upstream bridge A and downstream bridge B connected by a point-to-point switch link. A's designated port starts in a state that does not forward user frames and sends a proposal carrying its better root information. B receives the proposal on the port it selects as its root port. B synchronizes its other paths so they cannot make a loop. A previously forwarding designated non-edge port can be put into discarding for this step. A host-facing edge port and a port already discarding need no such transition.\n\nB sends an agreement back on the root port once synchronization is safe. A can move the designated side into forwarding instead of waiting through both classic timer-driven transitions. B can then propagate proposals toward downstream bridges whose ports it controls. A capture during a normal clean lab link startup shows the relevant flag sequence only if the change requires this handshake and the capture sees both directions. A stable periodic BPDU may show roles and forwarding state without an active proposal."
+      },
+      {
+        "title": "Observe topology changes and timers",
+        "text": "An RSTP bridge sends its own periodic BPDU even when it has not just seen one from the root. A common hello time is 2 seconds. Loss of three consecutive BPDUs on a port can make the received information eligible to age out, subject to the state and timers. A physical link-down indication can trigger faster action than waiting for missed announcements. Consequently a break in one direction and a clean cable disconnect need not have the same convergence time.\n\nRSTP can promote a known alternate when its better path fails. Its rapid topology-change process can flush relevant learned MAC entries and briefly increase unknown-unicast flooding even if the topology is already safe. An edge port is defined for links to endpoints that will not bridge traffic back into the tree. A bridge BPDU received there changes the assumptions. Assign edge only to confirmed endpoint links, and inspect any platform protections if an edge port unexpectedly changes state."
+      },
+      {
+        "title": "Decode flags and recover from legacy interoperation",
+        "text": "An ordinary version 2 BPDU keeps several familiar root and path fields and includes a single-octet version-1 length set to zero. A proposal or agreement changes a bit in the flag field, not the BPDU's size. Given a flags byte of 0x0e, the proposal bit is set, the encoded role bits are 3 (designated), and the learning and forwarding flags are clear. That is consistent with a designated port asking to synchronize before forwarding.\n\nDo not assume that a device configured for rapid spanning tree is using it equally on every wire. If a peer sends classic BPDUs, compatibility can fall back on that link and the transition may become timer-dependent. Shared-medium assumptions, a unidirectional control path, or a peer that never agrees can also prevent the expected rapid handshake. Compare the captured protocol version and port link type before editing timers. In Cisco Rapid PVST+, each VLAN has its own rapid instance and the on-wire per-VLAN encapsulation can differ from the basic IEEE example."
+      }
+    ],
+    "wire": [
+      {
+        "title": "Version 2 RSTP BPDU",
+        "note": "36 octets for the ordinary IEEE BPDU. The L2 frame, LLC, any platform extensions, pad, and FCS are excluded.",
+        "fields": [
+          {
+            "name": "Protocol ID, version, and type",
+            "size": "4 octets total",
+            "meaning": "2 for protocol ID, then one each for version 2 and type 0x02."
+          },
+          {
+            "name": "Flags",
+            "size": "1 octet",
+            "meaning": "Carries topology, proposal, role, learning, forwarding, and agreement state."
+          },
+          {
+            "name": "Root ID, root cost, bridge ID, port ID",
+            "size": "22 octets total",
+            "meaning": "8 + 4 + 8 + 2 octets to compare root information."
+          },
+          {
+            "name": "Message age, max age, hello, forward delay",
+            "size": "8 octets total",
+            "meaning": "Four 2-octet timer fields in 1/256 second units."
+          },
+          {
+            "name": "Version 1 length",
+            "size": "1 octet",
+            "meaning": "Zero in a basic RSTP BPDU."
+          }
+        ]
+      },
+      {
+        "title": "Rapid flag bits",
+        "note": "Bit 0 is the least significant bit.",
+        "fields": [
+          {
+            "name": "Topology change",
+            "size": "Bit 0",
+            "meaning": "Indicates a topology change affecting learned reachability."
+          },
+          {
+            "name": "Proposal",
+            "size": "Bit 1",
+            "meaning": "Requests synchronization before moving the designated path into forwarding."
+          },
+          {
+            "name": "Port role",
+            "size": "Bits 2–3",
+            "meaning": "Offers context for interpreting the port’s other flags."
+          },
+          {
+            "name": "Learning and forwarding",
+            "size": "Bits 4 and 5",
+            "meaning": "Convey whether the port is learning and whether it is forwarding."
+          },
+          {
+            "name": "Agreement",
+            "size": "Bit 6",
+            "meaning": "Signals that the receiving side synchronized to the proposal."
+          },
+          {
+            "name": "Topology change acknowledgment bit position",
+            "size": "Bit 7",
+            "meaning": "Inherited from classic STP flags, not the rapid proposal/agreement bit."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Cisco Catalyst · IOS XE, Rapid PVST+",
+        "context": "Use a three-switch loop in a private lab with VLAN 10. Configure all devices for the same rapid mode, and choose a root. Some platforms use different interface names and syntax.",
+        "steps": [
+          {
+            "command": "configure terminal\nspanning-tree mode rapid-pvst\nend",
+            "purpose": "Select rapid per-VLAN behavior on the three lab switches.",
+            "expected": "The VLAN reports rapid spanning-tree operation."
+          },
+          {
+            "command": "show spanning-tree vlan 10\nshow spanning-tree interface GigabitEthernet1/0/48 detail",
+            "purpose": "Verify the port role, state, path cost, and point-to-point link assumption.",
+            "expected": "In the stable triangle, one non-root bridge has an alternate path in a non-forwarding state."
+          },
+          {
+            "command": "show spanning-tree vlan 10 detail",
+            "purpose": "Compare information about the last topology change before and after a controlled disconnect.",
+            "expected": "The topology change state and elapsed time reflect the changed forwarding path."
+          }
+        ]
+      },
+      {
+        "platform": "Wireshark · mirrored exchange on your lab link",
+        "context": "Start capture before bringing up one redundant link. Use capture hardware that preserves the control frames.",
+        "steps": [
+          {
+            "command": "stp.version == 2",
+            "purpose": "Wireshark display filter for RSTP version BPDUs.",
+            "expected": "Expand Flags and write down whether Proposal, Agreement, Learning, and Forwarding were set at each observed step."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Measure a transition with a known alternate",
+      "setup": "Use your private three-switch Layer 2 triangle. Set a deterministic logical root and put one test host on each non-root switch. Keep the switches in rapid mode and carry only the test VLAN on inter-switch links.",
+      "tasks": [
+        "Before disconnecting anything, record root, designated, and alternate roles for each port.",
+        "Run a low-rate ping across the lab and capture one redundant point-to-point link. Disable a root-facing port on a non-root bridge, then note the new roles and ping gaps.",
+        "Restore the original link and compare version and flags when the ports return to their stable states.",
+        "Explain why a port’s retained alternate information may speed recovery and why the exact timing can differ on a legacy or shared link."
+      ],
+      "expected": [
+        "The alternate path becomes eligible after the directly preferred path is lost.",
+        "With rapid-capable peers and a known point-to-point path, failover can avoid both classic forward-delay waits. The observed ping interruption depends on topology and the lab.",
+        "A capture of the new exchange can reveal proposal/agreement and role transitions. It need not show a handshake on every stable frame."
+      ]
+    },
+    "references": [
+      {
+        "title": "IEEE 802.1Q-2022 · Bridges and Bridged Networks",
+        "url": "https://1.ieee802.org/maintenance/p802-1q-rev/"
+      },
+      {
+        "title": "Cisco · Rapid Spanning Tree Protocol operation",
+        "url": "https://www.cisco.com/c/en/us/support/docs/lan-switching/spanning-tree-protocol/24062-146.html"
+      },
+      {
+        "title": "Wireshark · STP, RSTP, and MSTP dissection",
+        "url": "https://www.wireshark.org/docs/dfref/s/stp.html"
+      },
+      {
+        "title": "Catalyst 9300 IOS XE · Spanning-tree modes and verification",
+        "url": "https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9300/software/release/26-x/configuration_guide/lyr2/b_26x_lyr2_9300_cg/configuring_spanning_tree_protocol.html"
+      }
+    ],
+    "lessonIds": [
+      "network-rstp-mstp",
+      "network-stp",
+      "network-l2-troubleshooting"
+    ]
+  },
+  {
+    "id": "mstp",
+    "title": "Multiple Spanning Tree Protocol",
+    "layer": "Layer 2",
+    "stage": "Advanced",
+    "summary": "Group VLANs into common spanning trees, check MST region identity, and interpret the CIST and per-instance records separately.",
+    "sections": [
+      {
+        "title": "Group VLANs that share forwarding geometry",
+        "text": "Running a different spanning tree per VLAN gives independent control but adds state and management work. MSTP lets a region map multiple VLANs to one Multiple Spanning Tree Instance (MSTI). All VLANs in that instance consume the same instance forwarding state through the region. A separate forwarding database still distinguishes VLAN membership. Mapping VLANs 10 and 20 into MSTI 1 therefore makes them use the same physical tree, not the same broadcast domain.\n\nInstance 0 is the Internal Spanning Tree inside a region. VLANs not explicitly mapped to a different MSTI use it. The Common and Internal Spanning Tree (CIST) combines the common tree between MST regions with the internal tree within each region. Local MSTIs have regional scope. At an external boundary, a neighbor does not participate as another internal bridge in each local MSTI. You need to know both the local instance and the common boundary path to explain forwarding."
+      },
+      {
+        "title": "Determine whether adjacent switches are in the same region",
+        "text": "Use the exact region name, revision number, and VLAN-to-instance mapping to determine intended membership. The BPDU carries a configuration identifier containing the name, revision, and a digest derived from the mapping. A region's name and revision matching on both sides does not prove membership if only one switch maps VLAN 20 to MSTI 2. Compare the full mapping or the displayed digest. The revision is an administrative identifier, not a sequence number that automatically pushes one switch's mapping to another.\n\nA port is a possible boundary where the device sees a different MST region or interoperation with another spanning-tree variant. A boundary port can still forward legitimate traffic. The failure is the difference between the topology you designed and the topology the network is actually using. Look for unexpected boundary indications when the name or VLAN mapping appears identical."
+      },
+      {
+        "title": "Work a two-instance lab topology",
+        "text": "Use a switch triangle A–B–C. Map VLAN 10 to MSTI 1 and VLAN 20 to MSTI 2 on all three bridges. Make A the preferred root for MSTI 1 and B the preferred root for MSTI 2 by setting their respective priorities to 24576 while the other switches retain a greater value. Let administrative costs be equal. Both instances remain loop-free, yet A and B can appear as different roots for their respective in-region trees.\n\nCompare show spanning-tree mst 1 and show spanning-tree mst 2 rather than inferring placement from a ping alone. If the link is not a permitted forwarding port for the relevant VLAN on the trunk, a preferred root does not restore that traffic. Instance mapping, instance state, and the trunk’s allowed VLAN list are independent things to verify."
+      },
+      {
+        "title": "Read MST records, costs, and remaining hops",
+        "text": "An MSTP BPDU uses the rapid header and version 3 information. The extension carries CIST information plus a record per advertised additional MST instance. An additional 16-octet record can describe that instance's flags, root identity, path cost, priorities, and remaining hops. This is why a frame can convey several tree instances without one distinct packet per VLAN.\n\nCheck the version 3 length before you count records. With ordinary version 3 formatting, 64 octets of extension content are fixed, followed by 16 octets for each additional MSTI record. Two records give 96 octets of version 3 information and a 134-octet BPDU after counting the first 38 octets. The Ethernet header, LLC, and FCS still sit outside that count. In this example, compare the decoded count with what the switch actually advertises. A platform or capture decoder can have additional compatibility fields.\n\nWithin a region, remaining hops limits internal propagation of tree information. It is an MSTP control-plane field, not an IP TTL and not an extra octet added to data frames. Exact hop defaults are configurable and platform-specific. Distinguish the CIST external cost and the internal costs when diagnosing a regional boundary."
+      }
+    ],
+    "wire": [
+      {
+        "title": "Ordinary IEEE MSTP BPDU layout",
+        "note": "Version 3. This is BPDU length, excluding Ethernet and LLC. Fixed BPDU length is 102 octets through remaining hops; each additional MSTI record adds 16.",
+        "fields": [
+          {
+            "name": "Common RSTP-style portion",
+            "size": "36 octets",
+            "meaning": "Root and port data, timers, and version 1 length field. MSTP sets protocol version 3."
+          },
+          {
+            "name": "Version 3 length",
+            "size": "2 octets",
+            "meaning": "Count of subsequent version 3 information. Equals 64 plus 16 per additional MSTI record for this format."
+          },
+          {
+            "name": "MST configuration identifier",
+            "size": "51 octets",
+            "meaning": "Format selector (1), name (32), revision (2), and configuration digest (16)."
+          },
+          {
+            "name": "CIST internal root path cost",
+            "size": "4 octets",
+            "meaning": "Internal CIST distance component for the region."
+          },
+          {
+            "name": "CIST bridge identifier",
+            "size": "8 octets",
+            "meaning": "Bridge identity component used inside the CIST context."
+          },
+          {
+            "name": "CIST remaining hops",
+            "size": "1 octet",
+            "meaning": "Limits propagation of spanning-tree information inside the region."
+          },
+          {
+            "name": "Additional MSTI records",
+            "size": "16 octets each",
+            "meaning": "Per-instance flags, regional root, internal cost, priorities, and hops."
+          }
+        ]
+      },
+      {
+        "title": "One additional MSTI record",
+        "note": "A record references the region mapping, not a stand-alone list of its VLANs.",
+        "fields": [
+          {
+            "name": "MSTI flags",
+            "size": "1 octet",
+            "meaning": "Describes role and other per-instance state."
+          },
+          {
+            "name": "Regional root identifier",
+            "size": "8 octets",
+            "meaning": "Identifies the instance root within the region."
+          },
+          {
+            "name": "Internal root path cost",
+            "size": "4 octets",
+            "meaning": "Cost toward the relevant regional root."
+          },
+          {
+            "name": "Bridge priority and port priority",
+            "size": "2 octets total",
+            "meaning": "One octet each for the record’s priority portions."
+          },
+          {
+            "name": "Remaining hops",
+            "size": "1 octet",
+            "meaning": "Per-instance count used inside the region."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Cisco Catalyst 9200 · IOS XE 17.9",
+        "context": "Use a private triangle. Create and permit VLANs 10 and 20 on the trunk links. Configure identical region identity on A, B, and C before comparing instance roots.",
+        "steps": [
+          {
+            "command": "configure terminal\nspanning-tree mode mst\nspanning-tree mst configuration\nname ITVERSE\nrevision 1\ninstance 1 vlan 10\ninstance 2 vlan 20\nexit\nend",
+            "purpose": "Build a region named ITVERSE with two explicit VLAN mappings.",
+            "expected": "The same name, revision, and mappings are shown on all three switches."
+          },
+          {
+            "command": "configure terminal\nspanning-tree mst 1 priority 24576\nend",
+            "purpose": "Run on switch A only to favor A for MSTI 1.",
+            "expected": "A is the root of MSTI 1 if the competing priorities remain higher."
+          },
+          {
+            "command": "configure terminal\nspanning-tree mst 2 priority 24576\nend",
+            "purpose": "Run on switch B only to favor B for MSTI 2.",
+            "expected": "B is the root of MSTI 2 under the same assumptions."
+          },
+          {
+            "command": "show spanning-tree mst configuration\nshow spanning-tree mst 1\nshow spanning-tree mst 2",
+            "purpose": "Check configuration identity and per-instance topology separately.",
+            "expected": "The mappings match on every bridge, while MSTI 1 and 2 show different intended roots."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Find a region mismatch without changing the traffic VLAN",
+      "setup": "Use the private three-switch topology above. Start with identical MST configuration. Do not apply MST configuration changes to a production trunk during this lab.",
+      "tasks": [
+        "Check all three configurations and identify which interswitch port forwards for each MSTI.",
+        "Capture a link and inspect a version 3 BPDU. Count the additional MSTI records and compare the version 3 length with 64 + 16 per record.",
+        "Change only the revision on C to 2. Keep the VLAN allowed lists unchanged. Record which link now behaves as a region boundary and whether forwarding state changed.",
+        "Restore revision 1 and verify consistent region identity again."
+      ],
+      "expected": [
+        "With matching region parameters, switches can exchange local MSTI information and use the selected different roots.",
+        "Changing only C’s revision separates its region identity even when all trunk VLAN lists and VLAN-to-instance mappings remain unchanged.",
+        "Restoring the revision restores the intended single region. Observed forwarding may converge again and should be checked before declaring recovery."
+      ]
+    },
+    "references": [
+      {
+        "title": "IEEE 802.1Q-2022 · Bridges and Bridged Networks",
+        "url": "https://1.ieee802.org/maintenance/p802-1q-rev/"
+      },
+      {
+        "title": "Catalyst 9200 IOS XE 17.9 · Multiple Spanning Tree",
+        "url": "https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9200/software/release/17-9/configuration_guide/lyr2/b_179_lyr2_9200_cg/configuring_multiple_spanning_tree_protocol.html"
+      },
+      {
+        "title": "Wireshark · STP, RSTP, and MSTP dissection",
+        "url": "https://www.wireshark.org/docs/dfref/s/stp.html"
+      },
+      {
+        "title": "UNH InterOperability Laboratory · MSTP BPDU conformance checks",
+        "url": "https://www.iol.unh.edu/sites/default/files/testsuites/bfc/MSTP_conformance.pdf#page=38"
+      }
+    ],
+    "lessonIds": [
+      "network-rstp-mstp",
+      "network-stp",
+      "network-l2-troubleshooting"
+    ]
+  },
+  {
+    "id": "lacp",
+    "title": "Link Aggregation Control Protocol",
+    "layer": "Layer 2",
+    "stage": "Intermediate",
+    "summary": "Configure a negotiated port channel, read Actor and Partner state, and verify which physical members can carry data.",
+    "sections": [
+      {
+        "title": "Understand the aggregate as one logical link",
+        "text": "A Link Aggregation Group (LAG) presents multiple compatible physical links as one logical link to the MAC client. The upstream bridge can treat its port channel as a single switching attachment. STP acts on that logical path rather than independently treating each bundled member as a redundant bridge link. A member can fail while the logical interface continues to forward if the channel still meets its operational policy.\n\nLACP negotiates membership and its readiness. It is not the data forwarding algorithm. An implementation usually distributes traffic by a repeatable hash over a conversation's header fields. Two 1 Gbit/s links allow simultaneous conversations to share up to the available aggregate capacity. A single flow usually maps to one member at a time to preserve ordering. The exact hash inputs and selection vary across platforms and directions."
+      },
+      {
+        "title": "Follow Actor and Partner views on two cables",
+        "text": "Connect A port 1 to B port 1 and A port 2 to B port 2. Configure A's channel for active LACP and B's channel for active or passive. An active side initiates exchanges, while a passive side responds when it receives them. Both passive ends lack an initiator in the normal case, so an otherwise working pair of copper links does not form the negotiated channel.\n\nOn A's port 1, the Actor information describes A's system ID, local operational key, and local port. The Partner information reports A's understanding of B. On B's packet, B is the Actor and A is the Partner. A key determines aggregation compatibility within a given system and must be consistent across the local member set and reflected in the peer's view. Do not require A's numeric key to equal B's key. Instead, across the two cables check that both cables reach the same intended partner system, and each observes consistent keys for its local and remote aggregate.\n\nSelection and synchronization get the member toward usable forwarding. Collecting means the system accepts frames from that member into the aggregate. Distributing means the system can send frames out that member as part of the aggregate. You can receive valid LACPDUs on a physical interface while its data path stays excluded."
+      },
+      {
+        "title": "Decode a basic LACPDU and timeouts",
+        "text": "LACP normally rides Ethernet Slow Protocol EtherType 0x8809, with subtype 0x01 and the reserved group destination 01:80:c2:00:00:02. The conventional version 1 PDU is 110 octets counting subtype through the reserved pad. The Actor and Partner TLVs repeat the same field structure. Each is 20 octets including its two-octet type/length prefix. The Collector TLV conveys collector information and is followed by the terminator and pad. Version 2 has provision for further information, so this fixed breakdown is labeled version 1.\n\nState includes activity, timeout, aggregation capability, synchronization, collecting, distributing, defaulted, and expired indicators. If a capture shows Partner defaulted or expired, compare the peer's outgoing settings and last observed updates. Many implementations support long and short timeout preferences. A common pair is 30-second periodic transmissions with long timeout versus 1-second transmissions with short timeout when peers request and support them. Expiry after roughly three intervals is separate from the physical link-down event. Do not infer data forwarding from one packet's arrival alone."
+      },
+      {
+        "title": "Explain why a member is up but not bundled",
+        "text": "Start with local speed, duplex, and link state. Then compare the switchport or routed mode and member port configuration with the port channel on both ends. Trunk mode, native VLAN, and allowed VLAN consistency can matter to platform membership checks and traffic even though LACP does not advertise the whole trunk policy. A member connected to the wrong peer system, carrying a mismatched compatibility key, or missing bidirectional LACP can stay individual or suspended depending on platform policy.\n\nWhen only one flow remains at about one member's line rate, inspect per-member statistics with several distinct flows before blaming LACP. A distribution policy can hash several flows to the same member even though the bundle is healthy. When unplugging one member drops the entire channel, verify any minimum-links policy and the other member's collecting/distributing state before changing timers or negotiation."
+      }
+    ],
+    "wire": [
+      {
+        "title": "Basic version 1 Slow Protocol LACPDU",
+        "note": "110 octets from subtype through reserved pad. Excludes Ethernet MAC addresses, EtherType, 802.1Q tags, and FCS.",
+        "fields": [
+          {
+            "name": "Slow Protocol subtype and version",
+            "size": "2 octets total",
+            "meaning": "1 octet each. LACP subtype 0x01, version 1 in this layout."
+          },
+          {
+            "name": "Actor information TLV",
+            "size": "20 octets",
+            "meaning": "Type and length, system priority (2), system MAC (6), key (2), port priority (2), port number (2), state (1), reserved (3)."
+          },
+          {
+            "name": "Partner information TLV",
+            "size": "20 octets",
+            "meaning": "The local sender’s understanding of its partner’s corresponding fields."
+          },
+          {
+            "name": "Collector information TLV",
+            "size": "16 octets",
+            "meaning": "Type and length, collector maximum delay (2), and reserved (12)."
+          },
+          {
+            "name": "Terminator",
+            "size": "2 octets",
+            "meaning": "Type and length are both zero."
+          },
+          {
+            "name": "Reserved padding",
+            "size": "50 octets",
+            "meaning": "Reserved space after the terminator in the basic version 1 layout."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Cisco Catalyst · IOS XE LACP EtherChannel",
+        "context": "Use two isolated switches, fresh member ports, and VLAN 10 created on both devices. Cable only after configuring the pair or keep the lab otherwise isolated. The example applies compatible configuration to both members and peers.",
+        "steps": [
+          {
+            "command": "configure terminal\ninterface range GigabitEthernet1/0/1 - 2\nswitchport\nswitchport mode trunk\nswitchport trunk allowed vlan 10\nchannel-group 10 mode active\nno shutdown\nexit\ninterface Port-channel10\nswitchport\nswitchport mode trunk\nswitchport trunk allowed vlan 10\nend",
+            "purpose": "Create a negotiated Layer 2 trunk bundle for VLAN 10.",
+            "expected": "Both members are selected as usable if peer configuration and local conditions match."
+          },
+          {
+            "command": "show etherchannel summary\nshow lacp neighbor\nshow interfaces Port-channel10 switchport",
+            "purpose": "Check logical interface state, member selection, and the neighbor identity independently.",
+            "expected": "Both bundled ports often show P in the summary. The peers on both cables advertise the same partner system from the local perspective."
+          },
+          {
+            "command": "show interfaces GigabitEthernet1/0/1 counters\nshow interfaces GigabitEthernet1/0/2 counters",
+            "purpose": "Observe the per-link distribution while lab flows run.",
+            "expected": "A single conversation may use one member. Several varied conversations may distribute, with no guarantee of equal counts."
+          }
+        ]
+      },
+      {
+        "platform": "Linux capture interface · Ethernet Slow Protocol",
+        "context": "Capture on a member’s local wire or mirror rather than assuming the logical port-channel capture exposes every control frame.",
+        "steps": [
+          {
+            "command": "sudo tcpdump -nn -e -vv -i eth1 -s 0 -c 6 ether proto 0x8809",
+            "purpose": "Collect Slow Protocol control traffic on the selected lab member.",
+            "expected": "A link using LACP can show protocol subtype 1. Expand Actor and Partner TLVs in Wireshark with the lacp display filter."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Observe two members and a one-link recovery",
+      "setup": "Connect two switches by two member links and use Port-channel10 for VLAN 10. Attach one host to VLAN 10 on each switch. Configure a single-member failure to be acceptable for this lab by checking any existing minimum-links policy.",
+      "tasks": [
+        "Capture LACPDUs on each member and compare Actor system, Partner system, operational key, and collecting/distributing flags.",
+        "Start an ordinary ping between your hosts and compare member counters. If you have multiple hosts or flows, compare how different conversations distribute.",
+        "Disconnect one member in this isolated setup. Confirm the remaining member stays in the bundle and observe the logical interface and ping.",
+        "Restore the removed member and verify it re-enters collecting/distributing rather than trusting the physical link indicator alone."
+      ],
+      "expected": [
+        "Both links advertise coherent local and remote aggregate identities before the test.",
+        "A single lost member reduces available aggregate capacity. The port channel remains usable if the surviving member is ready and minimum links is satisfied.",
+        "After reconnection, the member rejoins only after the required matching and synchronization, which show or capture output can substantiate."
+      ]
+    },
+    "references": [
+      {
+        "title": "IEEE 802.1AX-2020 · Link Aggregation",
+        "url": "https://1.ieee802.org/tsn/802-1ax-rev/"
+      },
+      {
+        "title": "IEEE 802.1AX revision draft · version 1 LACPDU field layout, §6.4.2.3",
+        "url": "https://1.ieee802.org/wp-content/uploads/2019/03/802-1AX-Rev-d1-0.pdf#page=55"
+      },
+      {
+        "title": "Cisco IOS XE 17 · EtherChannel and LACP",
+        "url": "https://www.cisco.com/c/en/us/td/docs/switches/lan/c9000/lyr2-fwd/etherchannel/etherchannel-configuration-guide/etherchannels.html"
+      },
+      {
+        "title": "Linux kernel · Bonding, LACP rate and transmit hash policy",
+        "url": "https://docs.kernel.org/networking/bonding.html"
+      }
+    ],
+    "lessonIds": [
+      "network-lacp",
+      "network-l2-troubleshooting"
+    ]
+  },
+  {
+    "id": "lldp",
+    "title": "Link Layer Discovery Protocol",
+    "layer": "Layer 2",
+    "stage": "Foundation",
+    "summary": "Read an LLDP advertisement and use local and remote port identifiers to verify the physical connection in a multivendor lab.",
+    "sections": [
+      {
+        "title": "Identify the message and its scope",
+        "text": "LLDP lets a device advertise information to an adjacent device over a link. Each agent can independently transmit, receive, or do both. It does not need an IP address, a routed path, or a request from its neighbor. On a common Ethernet nearest-bridge agent, an LLDP frame uses destination 01:80:c2:00:00:0e and EtherType 0x88cc. Other LLDP agent scopes exist, so do not assume every conforming implementation uses only that destination.\n\nThink of a discovery record as a claim received on a particular local port. The advertised chassis and port identify the sender's end. The receiving interface identifies your end. A management address TLV, when present, gives information useful for management, not proof of an IP route or permission to use it. LLDP also does not prove compatible VLAN or spanning-tree forwarding."
+      },
+      {
+        "title": "Build a record from mandatory TLVs",
+        "text": "A basic single-frame LLDPDU begins with Chassis ID, Port ID, and Time To Live. Then it can include optional TLVs such as system name, capabilities, or management address. The End of LLDPDU TLV closes the list. Standardized extensions can support additional behavior such as carrying sets of information beyond a basic frame. Read the table as the common baseline used in ordinary Ethernet captures.\n\nEach TLV starts with a 16-bit word. Its high 7 bits identify the type and its low 9 bits give the number of octets in the value only. A header of 0x0207 therefore means type 1 and a 7-octet value. In a chassis TLV with subtype 4, the value is a subtype octet followed by six MAC octets. For this sample port TLV, subtype 5 represents an interface name, so its one subtype octet plus three characters gives a four-octet value. The TTL sample decodes to 120 seconds.",
+        "code": "02 07  04 02 00 00 00 00 0a     Chassis ID: MAC 02:00:00:00:00:0a\n04 04  05 70 30 31              Port ID: interface name p01\n06 02  00 78                    TTL: 120 seconds\n00 00                           End of LLDPDU"
+      },
+      {
+        "title": "Trace discovery, refresh, and expiration",
+        "text": "Suppose switch A Gi1/0/48 is cabled directly to switch B Gi1/0/1. A emits an LLDP frame describing A's chassis and its local port. B receives it on Gi1/0/1, creates a neighbor record, and ages that record using the advertised TTL. B independently emits a frame describing its own chassis and Gi1/0/1. A then reports B's remote port as Gi1/0/1 under its local Gi1/0/48, assuming the peer advertises the interface name as port ID.\n\nOn the example IOS XE platform, a normal send interval is 30 seconds with a default advertised holdtime of 120 seconds. These are defaults, not mandated by the TLV width. If a valid advertisement is received before expiry, the remote timer refreshes. A TTL of zero can signal immediate withdrawal, while a record without refresh eventually expires. If the physical local port goes down, the implementation may remove the record earlier. This is why testing the holdtime by unplugging the receiving device is a poor measurement."
+      },
+      {
+        "title": "When discovery works in only one direction",
+        "text": "Compare each device's global LLDP enable state with the interface transmit and receive settings independently. A advertises and B listens is sufficient for B to see A, but not sufficient for A to see B. Verify that you are reading the correct local interface and that the model advertises the remote port ID as an interface name or as a different subtype. Record the chassis identity as well as the name because some devices can use duplicate system names.\n\nCompare the capture and the neighbor table. If advertisements appear on the receiving wire but the table is empty, inspect readouts and counters for receive disabled, unrecognized scope, malformed TLVs, or a zero TTL. If the behavior is due to a cable or physical interface problem, other counters and link state may also change. Treat optional information as advisory. Enable discovery only where it is appropriate for the network's management design."
+      }
+    ],
+    "wire": [
+      {
+        "title": "Basic LLDPDU TLV layout",
+        "note": "LLDP has no fixed overall PDU size. A TLV header is always two octets and its length excludes that header. Ethernet framing, any padding, and FCS are outside the TLV lengths.",
+        "fields": [
+          {
+            "name": "TLV header (per entry)",
+            "size": "16 bits",
+            "meaning": "7-bit type plus a 9-bit count of subsequent value octets."
+          },
+          {
+            "name": "Chassis ID, type 1",
+            "size": "Variable, 7 value octets for MAC subtype",
+            "meaning": "One subtype octet and the associated identifier."
+          },
+          {
+            "name": "Port ID, type 2",
+            "size": "Variable",
+            "meaning": "One subtype octet and a port identifier. Its representation can be an interface name, a MAC, or another form."
+          },
+          {
+            "name": "Time To Live, type 3",
+            "size": "2 value octets",
+            "meaning": "Unsigned hold lifetime in seconds. Zero indicates a withdrawal."
+          },
+          {
+            "name": "Optional TLVs",
+            "size": "Variable",
+            "meaning": "Can include system name, capabilities, management address, or organization-specific information."
+          },
+          {
+            "name": "End of LLDPDU, type 0",
+            "size": "2 header octets, zero value octets",
+            "meaning": "Terminates the basic LLDPDU."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Cisco Catalyst 9300 · IOS XE",
+        "context": "Run on both ends of a private link. Replace the interface names with the actual local port. Check the applicable platform defaults rather than inheriting example timers into operations.",
+        "steps": [
+          {
+            "command": "configure terminal\nlldp run\ninterface GigabitEthernet1/0/48\nlldp transmit\nlldp receive\nend",
+            "purpose": "Enable LLDP globally and permit both directions on the lab port.",
+            "expected": "Both peers can advertise and receive on the connected port."
+          },
+          {
+            "command": "show lldp\nshow lldp neighbors detail",
+            "purpose": "Check timers and record local interface, remote port ID, system name, and capabilities.",
+            "expected": "The local port and the remote identifier correspond to the physical link. Hold time refreshes when data is received."
+          }
+        ]
+      },
+      {
+        "platform": "Linux capture host or authorized mirror",
+        "context": "Capture on the lab link without injecting discovery frames.",
+        "steps": [
+          {
+            "command": "sudo tcpdump -nn -e -vv -i eth1 -s 0 -c 4 ether proto 0x88cc",
+            "purpose": "Look for Ethernet LLDP and inspect the TLV order.",
+            "expected": "A regular decoded advertisement contains chassis, port, and TTL information. At a 30-second interval a small capture can take more than a minute."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Verify the cable in both directions",
+      "setup": "Join two LLDP-capable switches on one private physical or virtual Layer 2 segment with no uplink. Mark A and B ends with the physical interface names you intend to use.",
+      "tasks": [
+        "Enable transmit and receive on both ends and write a two-column local-to-remote cabling record from the show output.",
+        "Take a capture and decode one TTL value and one chassis or port subtype. Confirm that the hold timer changes as frames arrive.",
+        "On B only, disable LLDP transmit with no lldp transmit on the lab interface while leaving the link and LLDP receive enabled. Watch both devices, then restore transmit.",
+        "Explain whether the discovery failure implies a physical link failure, route failure, both, or neither."
+      ],
+      "expected": [
+        "A’s record for B is removed on withdrawal or after holdtime if no refresh arrives. B can still learn A while B’s receiver stays enabled.",
+        "The physical carrier can remain up and the test VLAN can still pass data throughout the directional discovery test.",
+        "After re-enabling transmit, both neighbor records return when valid advertisements resume."
+      ]
+    },
+    "references": [
+      {
+        "title": "IEEE 802.1AB-2026 · Station and Media Access Control Connectivity Discovery",
+        "url": "https://standards.ieee.org/ieee/802.1AB/11787/"
+      },
+      {
+        "title": "Catalyst 9300 IOS XE · LLDP and LLDP-MED configuration",
+        "url": "https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9300/software/release/17-6/configuration_guide/int_hw/b_177_int_and_hw_9300_cg/configuring_lldp__lldp_med__and_wired_location_service.html"
+      },
+      {
+        "title": "Wireshark · LLDP TLV format and packet decoding",
+        "url": "https://wiki.wireshark.org/LinkLayerDiscoveryProtocol"
+      }
+    ],
+    "lessonIds": [
+      "network-lldp-cdp",
+      "network-l2-troubleshooting"
+    ]
+  },
+  {
+    "id": "cdp",
+    "title": "Cisco Discovery Protocol",
+    "layer": "Layer 2",
+    "stage": "Intermediate",
+    "summary": "Distinguish CDP from LLDP on an Ethernet capture and verify neighbor information, advertisement timing, and common mismatch indicators.",
+    "sections": [
+      {
+        "title": "How CDP identifies the adjacent device",
+        "text": "CDP is a Cisco discovery protocol used by supported Cisco devices and some interoperable systems. It advertises identity, port, platform, capabilities, and other implementation-dependent data to a directly connected neighbor. A receiver holds those received claims in its neighbor table. CDP does not establish access permission, verify a device's identity cryptographically, or certify that the user VLANs pass traffic.\n\nOn ordinary Ethernet, CDP uses 802.3 Length plus LLC/SNAP framing rather than a direct 0x2000 Ethernet II EtherType field. The group destination is 01:00:0c:cc:cc:cc, LLC is AA AA 03, and the SNAP OUI is 00:00:0c. The SNAP PID 0x2000 distinguishes CDP from other Cisco protocols which may share the destination address. Filtering on the destination alone may collect other traffic. Wireshark's cdp display filter resolves the encapsulation."
+      },
+      {
+        "title": "Parse a synthetic device ID TLV",
+        "text": "The CDP message begins with one octet for version, one octet for TTL, and a two-octet integrity checksum. The following TLV stream uses two octets for type and two for length. Unlike LLDP’s basic TLV length, CDP’s TLV length includes both type and length fields in addition to the value. As a concrete example, the eight ASCII characters LAB-SW-A can be encoded as a device ID value. Its declared TLV length is 12 (0x000c), because it contains four header octets plus eight value octets.\n\nThe bytes below are the LLC/SNAP header followed by a labeled CDP message fragment. The token xx xx marks the omitted integrity field. This octet example is for reading a capture, not a complete valid frame. A real frame can advertise multiple TLVs, including a port ID and platform, which make the total length variable.",
+        "code": "aa aa 03  00 00 0c  20 00            LLC/SNAP with CDP PID\n02 b4  xx xx                         Version 2, TTL 180, checksum omitted\n00 01  00 0c  4c 41 42 2d 53 57 2d 41    Device ID TLV: LAB-SW-A"
+      },
+      {
+        "title": "Correlate local and remote port state",
+        "text": "Assume switch A Gi1/0/48 connects to switch B Gi1/0/1. A receives B's advertisement on Gi1/0/48, so that is A's Local Interface or Local Intrfce. B advertises its own port, so A's Port ID points to B Gi1/0/1. Confirm this by collecting B's neighbor list and reversing the mapping. A table showing a remote management address does not imply you can route to that address from the testing machine.\n\nA commonly documented Cisco default is one advertisement every 60 seconds and an advertised holdtime of 180 seconds. Received detail should refresh while advertisements arrive. If B stops transmitting while A's physical port stays up, the age decreases toward expiration. Some explicit shutdown behavior can remove the neighbor earlier. Check the currently configured timer and advertised holdtime instead of treating the defaults as required values."
+      },
+      {
+        "title": "Use CDP mismatch data as a clue",
+        "text": "On platforms that report it, a version 2 native VLAN mismatch message can explain why untagged traffic appears in the wrong VLAN. Compare the actual native VLAN configuration on each switch with show interfaces trunk and interface switchport output. A negotiation or warning from CDP does not change the trunk’s forwarding policy. A device that does not support CDP may still speak LLDP and forward user traffic normally, so an empty CDP table does not by itself prove a bad cable.\n\nCheck three layers of evidence when troubleshooting: physical state and interface counters, whether CDP is enabled globally and on that specific interface, and whether a packet with the expected SNAP PID appears at the receiving link. If an otherwise working link should not expose discovery metadata, change the planned discovery policy only on the intended interface and verify that the user traffic is unaffected."
+      }
+    ],
+    "wire": [
+      {
+        "title": "CDP over Ethernet LLC/SNAP",
+        "note": "Count starts after the two-octet IEEE 802.3 Length field. Ethernet addresses, padding, and FCS are outside these protocol offsets.",
+        "fields": [
+          {
+            "name": "LLC header",
+            "size": "3 octets",
+            "meaning": "DSAP and SSAP each 0xaa, followed by UI control 0x03."
+          },
+          {
+            "name": "SNAP OUI and PID",
+            "size": "5 octets total",
+            "meaning": "Cisco OUI 00:00:0c (3) and CDP PID 0x2000 (2)."
+          },
+          {
+            "name": "Version",
+            "size": "1 octet",
+            "meaning": "CDP message format version."
+          },
+          {
+            "name": "TTL",
+            "size": "1 octet",
+            "meaning": "Advertised neighbor record lifetime in seconds."
+          },
+          {
+            "name": "Checksum",
+            "size": "2 octets",
+            "meaning": "Message integrity field for detecting errors."
+          },
+          {
+            "name": "TLV type and length",
+            "size": "4 octets per TLV",
+            "meaning": "2 for type and 2 for total TLV length including the header."
+          },
+          {
+            "name": "TLV value",
+            "size": "Variable",
+            "meaning": "Length minus 4. Examples include device ID, port ID, and platform."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Cisco IOS XE · CDP version 2-capable switches",
+        "context": "Use two directly connected devices in your isolated lab. This example uses a Catalyst-style interface name. Feature availability and default enable state vary by device.",
+        "steps": [
+          {
+            "command": "configure terminal\ncdp run\ninterface GigabitEthernet1/0/48\ncdp enable\nend",
+            "purpose": "Enable CDP globally and on the intended port.",
+            "expected": "The local port participates and accepts directly connected neighbor advertisements."
+          },
+          {
+            "command": "show cdp\nshow cdp interface GigabitEthernet1/0/48",
+            "purpose": "Verify intervals and per-interface discovery state.",
+            "expected": "Timer and holdtime values match what the active device advertises."
+          },
+          {
+            "command": "show cdp neighbors detail\nshow cdp traffic",
+            "purpose": "Cross-check local and remote port IDs, optional VLAN data, and control-plane count changes.",
+            "expected": "A Cisco-capable peer appears on the expected port and received advertisement counters increase."
+          }
+        ]
+      },
+      {
+        "platform": "Wireshark · authorized local capture",
+        "context": "Capture on a directly connected isolated link or its mirror.",
+        "steps": [
+          {
+            "command": "cdp",
+            "purpose": "Display decoded CDP advertisements.",
+            "expected": "Expand the LLC/SNAP and CDP trees. Read the version, TTL, and at least one whole TLV length."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Audit a two-switch adjacency",
+      "setup": "Use two Cisco-capable private lab switches connected with one cable. Enable the discovery feature at both ends; keep the link isolated from production.",
+      "tasks": [
+        "Record local and remote port columns at both switches to prove the directions of the mapping.",
+        "Open one advertisement in Wireshark. Verify OUI, PID, TTL, and the inclusive length of a variable TLV.",
+        "On B only, disable CDP on the lab interface with no cdp enable. Leave its physical link up. Observe A’s data-plane traffic and CDP holdtime, then restore the original setting.",
+        "Compare LLDP and CDP table entries if the devices advertise both protocols on the lab link."
+      ],
+      "expected": [
+        "The two port-column pairs mirror each other when both switches advertise.",
+        "The CDP record for B disappears on A once its information expires or is explicitly invalidated. That alone does not stop Ethernet forwarding.",
+        "LLDP and CDP identify the same physical peer in this setup, while their TLV length rules and encapsulations are different."
+      ]
+    },
+    "references": [
+      {
+        "title": "Cisco IOS XE 26 · CDP version 2",
+        "url": "https://www.cisco.com/c/en/us/td/docs/routers/ios-xe/system-management/system-management/m_nm-cdp-discover-xe.html"
+      },
+      {
+        "title": "Cisco · CDP advertisements and neighbor aging",
+        "url": "https://www.cisco.com/c/en/us/support/docs/network-management/discovery-protocol-cdp/118736-technote-cdp-00.html"
+      },
+      {
+        "title": "Wireshark · CDP encapsulation and captures",
+        "url": "https://wiki.wireshark.org/CDP"
+      }
+    ],
+    "lessonIds": [
+      "network-lldp-cdp",
+      "network-l2-troubleshooting"
+    ]
+  },
+  {
+    "id": "qinq",
+    "title": "Q-in-Q and provider bridging",
+    "layer": "Layer 2",
+    "stage": "Advanced",
+    "summary": "Decode stacked customer and service tags, work a provider-edge trace, and prove the frame-size budget with an isolated lab.",
+    "sections": [
+      {
+        "title": "Why there are two independent VLAN identifiers",
+        "text": "A service provider can carry a customer's tagged Ethernet frames through a Layer 2 service without renumbering every customer VLAN. An outer service tag identifies the provider service in the provider domain, and the customer's inner tag retains the customer's VLAN identifier. Pushing or popping a tag is a bridge boundary operation. Neither tag is an IP tunnel header.\n\nIn a standards-oriented stacked example the outer service tag uses TPID 0x88a8 and the inner customer tag uses TPID 0x8100. Some platforms and compatibility modes use another configurable TPID, including a stacked pair of 0x8100 tags. The packet alone does not prove what service policy is installed. Match the actual outer TPID to what the provider port is configured to recognize, and confirm which side owns each tag."
+      },
+      {
+        "title": "Trace customer VLAN 10 through service VLAN 300",
+        "text": "CE-A sends a tagged customer frame with C-VID 10 to PE-A, the provider edge on the left. The ingress service configuration on PE-A classifies that customer attachment into service 300 and pushes an outer tag carrying S-VID 300 in front of the customer's existing tag. Provider switches forward the frame with service semantics. A simplified S-VLAN lookup uses the S-VID and destination MAC to select its forwarding domain and eligible ports. Specific service models vary in what they learn and encapsulate further.\n\nAt PE-B, the matching service egress removes the outer tag. CE-B sees a frame on VLAN 10 with the same customer-side source and destination MACs and original payload, in this simple transparent model. FCS is calculated for each outgoing representation. The service-domain wires see the two tags, whereas the customer attachments see only the customer's tag. There is no reason for VLAN 300 to appear as a customer VLAN merely because it identifies the outer service."
+      },
+      {
+        "title": "Decode stacked bytes and account for MTU",
+        "text": "Decode from the destination and source MACs outward. The sequence below begins at the first tag. 88 a8 identifies the outer tag and 01 2c is its TCI, carrying service VLAN 300 with PCP and DEI zero. 81 00 then identifies the inner customer tag and 00 0a is its TCI, carrying VLAN 10. 08 00 is the original IPv4 EtherType. It sits after both tags, not between them.\n\nA 1500-octet IP packet in this double-tagged frame needs 6 + 6 + 4 + 4 + 2 + 1500 + 4 = 1526 MAC-frame octets from destination through FCS. If a capture interface sees both tags but no FCS, the long data frame can appear as 1522 captured octets. That is the same numeric length as a single-tag full-size frame measured with FCS. You have to inspect the tags and identify the measurement boundary. If a platform advertises a distinct L2 frame limit, check whether its documentation includes tags and FCS in that number. The end host need not reduce its IP MTU when the provider path already accepts the extra framing.",
+        "code": "88 a8  01 2c   81 00  00 0a   08 00   45 ...\nouter  S-VID   inner  C-VID   IPv4    IP header\nTPID   300     TPID   10"
+      },
+      {
+        "title": "Check service mapping before changing MTU",
+        "text": "If no traffic crosses, verify the ingress attachment and service mapping first. Check that the provider-facing hop forwards the S-VLAN, that both ends expect the same on-wire TPID, and that the far attachment removes exactly the expected number of tags. A capture at the customer side naturally omits the provider tag, so take observations at named points. A classifier expecting 0x88a8 may interpret a different outer TPID as ordinary data or drop it depending on configured behavior.\n\nIf small probes work but probes with a full-size IP packet fail, compare frame-size configuration and oversize or discard counters at the narrowest interface. Ethernet bridges do not fragment frames to fit. A working small ping proves neither enough headroom nor correct verification of the full path. Do not globally change VLAN tag policy on a live switch to make a lab sample match. Check support for the named feature and use a disposable service with a documented configuration."
+      }
+    ],
+    "wire": [
+      {
+        "title": "Two tags between the MAC addresses and original EtherType",
+        "note": "The original Ethernet addresses (12 octets) precede this section. Total for two tags is 8 octets, followed by the normal 2-octet Length/Type.",
+        "fields": [
+          {
+            "name": "Outer service TPID",
+            "size": "2 octets",
+            "meaning": "0x88a8 for the standards-oriented example. Peer recognition and configuration matter."
+          },
+          {
+            "name": "Outer service TCI",
+            "size": "2 octets",
+            "meaning": "PCP, DEI, and S-VID, such as VLAN 300."
+          },
+          {
+            "name": "Inner customer TPID",
+            "size": "2 octets",
+            "meaning": "0x8100 in the example."
+          },
+          {
+            "name": "Inner customer TCI",
+            "size": "2 octets",
+            "meaning": "PCP, DEI, and C-VID, such as VLAN 10."
+          },
+          {
+            "name": "Original Length/Type",
+            "size": "2 octets",
+            "meaning": "Next protocol or data length of the enclosed customer frame."
+          },
+          {
+            "name": "Full-size frame in this example",
+            "size": "1526 octets through FCS",
+            "meaning": "14 basic header + 8 tag overhead + 1500 data + 4 FCS."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Linux · iproute2 stacked VLAN interfaces",
+        "context": "Run the setup on both ends of an isolated link using an existing dedicated and unused eth1. This creates a host-to-host stacked tagging demonstration, not a provider edge implementation. On the second host substitute 192.0.2.11/24.",
+        "steps": [
+          {
+            "command": "sudo ip link set dev eth1 up\nsudo ip link add link eth1 name s300 type vlan protocol 802.1ad id 300\nsudo ip link set dev s300 up",
+            "purpose": "Create a service VLAN interface that inserts an outer 802.1ad tag.",
+            "expected": "ip -d link show dev s300 reports a VLAN using protocol 802.1ad and ID 300."
+          },
+          {
+            "command": "sudo ip link add link s300 name c10 type vlan protocol 802.1Q id 10\nsudo ip addr add 192.0.2.10/24 dev c10\nsudo ip link set dev c10 up",
+            "purpose": "Stack VLAN 10 on top and address only the innermost endpoint interface.",
+            "expected": "ip -d link show dev c10 reports 802.1Q ID 10 above s300."
+          },
+          {
+            "command": "ping -I c10 -M do -s 1472 -c 3 192.0.2.11",
+            "purpose": "Send IPv4 Echo Requests with 1500 IP octets and prohibit fragmentation.",
+            "expected": "A working 1500-IP-MTU isolated path with sufficient tag headroom returns Echo Replies. If it fails, establish a small-packet baseline first."
+          },
+          {
+            "command": "sudo tcpdump -nn -e -vv -i eth1 -s 0 -c 12",
+            "purpose": "Observe the wire-side encapsulation.",
+            "expected": "Expect two tags if the capture stack exposes the original bytes. If a tag is stripped or reconstructed, compare to a virtual-link or hardware mirror capture."
+          },
+          {
+            "command": "sudo ip link del dev c10\nsudo ip link del dev s300",
+            "purpose": "Remove only the temporary lab interfaces you created.",
+            "expected": "The temporary nested interfaces vanish. The dedicated parent interface is left intact."
+          }
+        ]
+      },
+      {
+        "platform": "Cisco Catalyst 9300 · IOS XE dot1q-tunnel feature",
+        "context": "In a separate supported provider-edge lab, use a fresh customer-facing switchport already isolated from other services. The partner customer switch uses an ordinary trunk. Verify exact TPID and behavior on your release rather than assuming the Linux example and this Cisco feature use identical defaults.",
+        "steps": [
+          {
+            "command": "configure terminal\nvlan 300\nexit\ninterface GigabitEthernet1/0/7\nswitchport\nswitchport access vlan 300\nswitchport mode dot1q-tunnel\nend",
+            "purpose": "Associate the customer attachment with provider service VLAN 300.",
+            "expected": "The chosen port reports dot1q-tunnel mode and the provider VLAN. The provider-facing path still has to carry service 300."
+          },
+          {
+            "command": "show dot1q-tunnel interface GigabitEthernet1/0/7\nshow interfaces GigabitEthernet1/0/7 switchport",
+            "purpose": "Verify the edge mode and service assignment.",
+            "expected": "The port is listed as a tunnel attachment. A capture across the provider link proves the actual resulting tag stack."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Decode two tags and separate host MTU from frame budget",
+      "setup": "Use two private Linux VMs with one dedicated shared or directly connected virtual Ethernet segment between their eth1 ports. Create the stacked VLAN interfaces above. The exercise generates only ordinary test ICMP traffic to the other lab VM.",
+      "tasks": [
+        "Check both layered VLAN interfaces with ip -d link and compare their displayed protocol identifiers and IDs.",
+        "Run a small ping from c10. Capture on eth1 or a virtual mirror and locate both tags, then compute the IPv4 EtherType offset without asking the packet decoder.",
+        "Try the 1472-octet ICMP payload with no fragmentation and compare Ethernet byte expectations for FCS present and absent.",
+        "Explain which tag would be added at provider ingress and which would be removed at provider egress in a separate provider bridge lab. Remove the temporary interfaces at the end."
+      ],
+      "expected": [
+        "The nested interfaces agree on S-VID 300 and C-VID 10, and the original IPv4 EtherType follows the two tags.",
+        "Through the FCS, the 1500-octet IP packet needs 1526 Ethernet octets. A capture with both tags and no FCS records 1522 if all payload bytes are captured.",
+        "Matching tags and adequate frame budget let both probe sizes pass. A platform capture with offload may not expose all tags; cite the evidence boundary before blaming an encapsulation error."
+      ]
+    },
+    "references": [
+      {
+        "title": "IEEE 802.1Q-2022 · Bridges and Bridged Networks",
+        "url": "https://1.ieee802.org/maintenance/p802-1q-rev/"
+      },
+      {
+        "title": "IEEE 802.3 working group · Basic and tagged frame examples, p. 18",
+        "url": "https://www.ieee802.org/3/as/public/0607/802.3as_overview.pdf#page=18"
+      },
+      {
+        "title": "Cisco · Ethernet formats for 802.1Q and ISL",
+        "url": "https://www.cisco.com/c/en/us/support/docs/lan-switching/8021q/17056-741-4.html"
+      },
+      {
+        "title": "Catalyst 9300 IOS XE 17.2 · 802.1Q tunneling",
+        "url": "https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9300/software/release/17-2/configuration_guide/lyr2/b_172_lyr2_9300_cg/configuring_ieee_802_1q_tunneling.html"
+      },
+      {
+        "title": "iproute2 · ip-link manual, VLAN devices",
+        "url": "https://man7.org/linux/man-pages/man8/ip-link.8.html"
+      }
+    ],
+    "lessonIds": [
+      "network-l2-mtu-qinq",
+      "network-vlan-trunks",
+      "network-l2-troubleshooting"
+    ]
+  }
+]

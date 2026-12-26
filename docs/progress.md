@@ -1,5 +1,13 @@
 # ITVerse progress
 
+## 0.4.0 protocol field guides and programming projects
+
+- Added 38 protocol guides with 172 explanatory sections, 61 wire-format tables, 155 configuration or verification steps, and a lab for each guide.
+- Added a searchable reading index of 76 RFC Editor records, with publication status and links to updates and replacements.
+- Added a downloadable project for each of the 12 programming paths. Projects include original examples, expected output, exercises and open reading from primary docs and GeeksforGeeks.
+- Added an Ethernet size calculator and a runnable Linux bridge lab that checks VLAN forwarding before and after a port membership change.
+- Verified the guide schema, selected packet and header examples with offline decodes, and documented CLI behavior against primary sources. Some device-specific labs require switch hardware or a Linux virtual lab.
+
 ## 0.3.0 curriculum and study experience
 
 - Introduced 132 mapped syllabus modules. Every published lesson belongs to one module, and modules with no lessons show their planned scope without adding to progress.

@@ -1,0 +1,546 @@
+[
+  {
+    "id": "c-developer",
+    "trackId": "c-developer",
+    "title": "Build a validated measurement summary",
+    "summary": "Read measurements from the command line, reject malformed values, and report count, minimum, maximum, and mean.",
+    "setup": "Install a compiler that supports C17. Save the example as measure.c. Use strict warnings while building so conversion mistakes become visible before you run the program.",
+    "filename": "measure.c",
+    "code": "#include <errno.h>\n#include <stdio.h>\n#include <stdlib.h>\n\nstatic int parse_measurement(const char *text, long *value)\n{\n    char *end = NULL;\n    errno = 0;\n    const long parsed = strtol(text, &end, 10);\n    if (end == text || *end != '\\0' || errno == ERANGE ||\n        parsed < 1 || parsed > 1000000) {\n        return 0;\n    }\n    *value = parsed;\n    return 1;\n}\n\nint main(int argc, char **argv)\n{\n    if (argc < 2) {\n        fprintf(stderr, \"usage: measure NUMBER [NUMBER ...]\\n\");\n        return EXIT_FAILURE;\n    }\n\n    long minimum = 1000000;\n    long maximum = 1;\n    double total = 0.0;\n    for (int i = 1; i < argc; ++i) {\n        long current = 0;\n        if (!parse_measurement(argv[i], &current)) {\n            fprintf(stderr, \"invalid measurement: %s\\n\", argv[i]);\n            return EXIT_FAILURE;\n        }\n        if (current < minimum) minimum = current;\n        if (current > maximum) maximum = current;\n        total += (double)current;\n    }\n\n    printf(\"count=%d min=%ld max=%ld mean=%.2f\\n\",\n           argc - 1, minimum, maximum, total / (double)(argc - 1));\n    return EXIT_SUCCESS;\n}\n",
+    "run": "cc -std=c17 -Wall -Wextra -Wconversion -Werror -pedantic measure.c -o measure\n./measure 8 12 10",
+    "expected": "count=3 min=8 max=12 mean=10.00",
+    "steps": [
+      {
+        "title": "Define the input contract",
+        "text": "This tool accepts decimal arguments in an explicit range. The caller should receive a nonzero exit code and an error on stderr when an input violates that range. Returning early ensures the tool never prints a believable report for partially valid input."
+      },
+      {
+        "title": "Validate the conversion result",
+        "text": "The end pointer identifies where strtol stopped. Check that it advanced, that it reached the end, and that errno did not report a range error. The success return and output pointer let parse_measurement signal failure without treating a numeric sentinel as data."
+      },
+      {
+        "title": "Maintain the loop invariants",
+        "text": "After each accepted number, minimum, maximum, and total summarize all the numbers accepted so far. Initial extrema match the allowed bounds. The argument count excludes argv[0], which is the program name."
+      }
+    ],
+    "checks": [
+      "./measure 7 prints minimum and maximum as 7.",
+      "./measure 12oops and ./measure 1000001 both fail with no report.",
+      "./measure with no arguments prints usage and returns a nonzero status."
+    ],
+    "extensions": [
+      "Test the same report on input read from a file, where token length must also be bounded.",
+      "Keep parsing separate and write table-driven tests for empty, numeric, trailing garbage, and out-of-range inputs."
+    ],
+    "references": [
+      {
+        "title": "ISO WG14 C17 ballot draft, conversion functions §7.22.1",
+        "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n2176.pdf"
+      },
+      {
+        "title": "GeeksforGeeks C programming examples",
+        "url": "https://www.geeksforgeeks.org/c/c-programming-examples/"
+      }
+    ]
+  },
+  {
+    "id": "cpp-developer",
+    "trackId": "cpp-developer",
+    "title": "Rank inventory with deterministic ordering",
+    "summary": "Aggregate repeated item names using a map, then sort a vector by quantity with a clear tie breaker.",
+    "setup": "Use a C++17 compiler. Save the example as inventory.cpp. Build with compiler warnings enabled. The in-memory fixture makes sorting behavior visible without involving file parsing.",
+    "filename": "inventory.cpp",
+    "code": "#include <algorithm>\n#include <iostream>\n#include <map>\n#include <string>\n#include <utility>\n#include <vector>\n\nint main()\n{\n    const std::vector<std::pair<std::string, int>> entries{\n        {\"cables\", 1}, {\"switches\", 3}, {\"cables\", 4}, {\"routers\", 3}\n    };\n    std::map<std::string, int> totals;\n    for (const auto &[name, quantity] : entries) {\n        totals[name] += quantity;\n    }\n\n    std::vector<std::pair<std::string, int>> ranked(totals.begin(), totals.end());\n    std::sort(ranked.begin(), ranked.end(), [](const auto &left, const auto &right) {\n        if (left.second != right.second) return left.second > right.second;\n        return left.first < right.first;\n    });\n\n    for (const auto &[name, quantity] : ranked) {\n        std::cout << name << ' ' << quantity << '\\n';\n    }\n}\n",
+    "run": "c++ -std=c++17 -Wall -Wextra -Werror -pedantic inventory.cpp -o inventory\n./inventory",
+    "expected": "cables 5\nrouters 3\nswitches 3",
+    "steps": [
+      {
+        "title": "Choose the representation for each pass",
+        "text": "A map gives each item a unique key. Subscript access inserts a zero-initialized integer for a missing item in this example. A vector is appropriate for the second pass because std::sort needs random access and the report orders rows by quantity."
+      },
+      {
+        "title": "Keep the comparison strict",
+        "text": "Compare counts descending. For equal counts, compare item names ascending. If both values match, the comparator returns false. A comparator that returns true for equal items violates the ordering required by std::sort."
+      },
+      {
+        "title": "Read the data by reference",
+        "text": "Structured bindings declared with const auto& refer to the stored pairs without copying strings in each loop. Their scope is the current loop body."
+      }
+    ],
+    "checks": [
+      "Reverse fixture order and verify the same ranking.",
+      "Add another entry for cables and confirm it aggregates into one row.",
+      "Use an empty fixture and verify no rows appear."
+    ],
+    "extensions": [
+      "Read quantities from a file and validate each one before modifying totals.",
+      "Extract ranking into a pure function and add a test for equal counts and case-sensitive item names."
+    ],
+    "references": [
+      {
+        "title": "C++ working draft algorithm sorting requirements",
+        "url": "https://eel.is/c++draft/alg.sorting"
+      },
+      {
+        "title": "GeeksforGeeks C++ STL tutorial",
+        "url": "https://www.geeksforgeeks.org/cpp/cpp-stl-tutorial/"
+      }
+    ]
+  },
+  {
+    "id": "java-developer",
+    "trackId": "java-developer",
+    "title": "Count and sort incident reports",
+    "summary": "Use a map to aggregate incident categories and a comparator to build a stable report.",
+    "setup": "Install JDK 17 or later. Save this public class in IncidentReport.java so Java’s file naming convention matches the class name.",
+    "filename": "IncidentReport.java",
+    "code": "import java.util.Comparator;\nimport java.util.HashMap;\nimport java.util.List;\nimport java.util.Map;\n\npublic final class IncidentReport {\n    static Map<String, Integer> count(List<String> categories) {\n        var totals = new HashMap<String, Integer>();\n        for (String category : categories) {\n            totals.merge(category, 1, Integer::sum);\n        }\n        return totals;\n    }\n\n    public static void main(String[] args) {\n        var incidents = args.length == 0\n            ? List.of(\"link\", \"dns\", \"dns\", \"auth\")\n            : List.of(args);\n        var ranking = Comparator.<Map.Entry<String, Integer>>comparingInt(Map.Entry::getValue)\n            .reversed()\n            .thenComparing(Map.Entry::getKey);\n\n        count(incidents).entrySet().stream().sorted(ranking)\n            .forEachOrdered(entry -> System.out.printf(\"%s %d%n\", entry.getKey(), entry.getValue()));\n    }\n}\n",
+    "run": "javac -Xlint:all -Werror IncidentReport.java\njava IncidentReport",
+    "expected": "dns 2\nauth 1\nlink 1",
+    "steps": [
+      {
+        "title": "Give each concern one job",
+        "text": "The count method receives data rather than reading a console. It can be called from a test or from a different command-line adapter. Returning a map conveys which keys exist independently of the report order."
+      },
+      {
+        "title": "Inspect Map.merge",
+        "text": "A first occurrence inserts one. A repeated category invokes Integer.sum to combine the previous count and the supplied one. A HashMap does not promise presentation order, so sort the report explicitly."
+      },
+      {
+        "title": "Trace the comparator on ties",
+        "text": "Reverse the numeric comparator before adding the string tie breaker. For the sample, auth comes before link even though their counts are equal. Reversing after composing both comparators would reverse the tie order too."
+      }
+    ],
+    "checks": [
+      "Run java IncidentReport http http dns and expect http 2 followed by dns 1.",
+      "Pass categories in a different order and check that the same frequencies produce the same output.",
+      "Decide how to handle mixed case and test that rule deliberately."
+    ],
+    "extensions": [
+      "Add a JUnit test for an empty category list, repeated categories, and report order.",
+      "Read a UTF-8 file line by line, reject blank categories, and report invalid line numbers."
+    ],
+    "references": [
+      {
+        "title": "Dev.java Collections Framework",
+        "url": "https://dev.java/learn/api/collections-and-streams/collections-framework/"
+      },
+      {
+        "title": "GeeksforGeeks Java collections exercises",
+        "url": "https://www.geeksforgeeks.org/java/java-collection-exercise/"
+      }
+    ]
+  },
+  {
+    "id": "python-developer",
+    "trackId": "python-developer",
+    "title": "Summarize a CSV service log",
+    "summary": "Parse CSV by column name, aggregate with Counter, and keep malformed rows out of the report.",
+    "setup": "Use Python 3.10 or newer. Save the file as service_summary.py. StringIO supplies a repeatable CSV fixture without depending on a file or an external service.",
+    "filename": "service_summary.py",
+    "code": "import csv\nfrom collections import Counter\nfrom io import StringIO\n\ndef summarize(source):\n    reader = csv.DictReader(source)\n    if reader.fieldnames != [\"service\", \"status\"]:\n        raise ValueError(\"expected service,status header\")\n\n    totals = Counter()\n    for line, row in enumerate(reader, start=2):\n        service, status = row.get(\"service\"), row.get(\"status\")\n        if None in row or not service or status not in {\"ok\", \"error\"}:\n            raise ValueError(f\"invalid record at row {line}\")\n        if status == \"error\":\n            totals[service] += 1\n    return sorted(totals.items(), key=lambda item: (-item[1], item[0]))\n\nsample = \"service,status\\ndns,error\\nweb,ok\\ndns,error\\nauth,error\\n\"\nfor service, errors in summarize(StringIO(sample)):\n    print(f\"{service} {errors}\")\n",
+    "run": "python3 service_summary.py",
+    "expected": "dns 2\nauth 1",
+    "steps": [
+      {
+        "title": "Read records by field name",
+        "text": "DictReader treats the first row as the column names. Validate the names before aggregating so a column rename is reported as a broken input contract. Extra fields appear under a None key; missing fields can produce a None value."
+      },
+      {
+        "title": "Separate fixture, transformation, and display",
+        "text": "A text stream is the only input to summarize. The same code can now accept a test fixture or a file opened with newline=\"\" and an explicit encoding. The loop outside the function decides how to display results."
+      },
+      {
+        "title": "Sort results predictably",
+        "text": "Use the negative count as the primary sort key and the service name as a tie breaker. Record position is included in a format error so the learner can find the record that needs correction."
+      }
+    ],
+    "checks": [
+      "With one ok row and no errors, expect an empty list.",
+      "With status maybe, expect a ValueError that identifies the data row.",
+      "Use a quoted service name containing a comma and check that it stays one field."
+    ],
+    "extensions": [
+      "Add unittest cases for extra fields and quoted fields using StringIO.",
+      "Add a command-line file argument and print a structured JSON report without mixing it with diagnostic text."
+    ],
+    "references": [
+      {
+        "title": "Python csv module documentation",
+        "url": "https://docs.python.org/3/library/csv.html"
+      },
+      {
+        "title": "Python collections.Counter",
+        "url": "https://docs.python.org/3/library/collections.html#collections.Counter"
+      },
+      {
+        "title": "GeeksforGeeks Python basics",
+        "url": "https://www.geeksforgeeks.org/python/python-basics/"
+      }
+    ]
+  },
+  {
+    "id": "javascript-developer",
+    "trackId": "javascript-developer",
+    "title": "Reconcile inventory events without mutating input",
+    "summary": "Fold a list of updates into final stock counts and surface inconsistent events before publishing a report.",
+    "setup": "Use Node.js 20 or later, or paste the code into an isolated browser console. Save it as stock.mjs for the terminal version.",
+    "filename": "stock.mjs",
+    "code": "function reconcile(events) {\n  const balances = new Map();\n  for (const { item, amount } of events) {\n    if (typeof item !== 'string' || item === '' || !Number.isSafeInteger(amount)) {\n      throw new TypeError('Invalid stock event');\n    }\n    const next = (balances.get(item) ?? 0) + amount;\n    if (!Number.isSafeInteger(next) || next < 0) {\n      throw new RangeError('Invalid balance for ' + item);\n    }\n    balances.set(item, next);\n  }\n  return balances;\n}\n\nconst events = [\n  { item: 'cables', amount: 4 },\n  { item: 'routers', amount: 2 },\n  { item: 'cables', amount: -1 },\n];\nfor (const [item, balance] of reconcile(events)) console.log(item + ' ' + balance);\n",
+    "run": "node stock.mjs",
+    "expected": "cables 3\nrouters 2",
+    "steps": [
+      {
+        "title": "Model the event and the state separately",
+        "text": "Each event is a change, while the map stores the current total. A missing key becomes zero through the nullish coalescing operator. The input array is read in sequence, so moving a shipment before its receipt could change validity."
+      },
+      {
+        "title": "Validate before publishing",
+        "text": "Number.isSafeInteger filters floats and values outside the exact integer range. Check the derived value as well because adding two safe integers can leave that range. Throwing prevents callers from receiving a partially constructed report."
+      },
+      {
+        "title": "Track observable effects",
+        "text": "The algorithm only mutates its local map. The printing loop consumes its result. In a browser, the same return value can drive a table updated with textContent on each cell."
+      }
+    ],
+    "checks": [
+      "Put a negative event first and verify it fails.",
+      "Set amount to the string \"2\" and confirm the function does not coerce it.",
+      "Subsequent receipts of an existing item update its balance while preserving the input objects."
+    ],
+    "extensions": [
+      "Add a failure that names the input record index and test it.",
+      "Render sorted balances and show invalid input feedback in an accessible browser form."
+    ],
+    "references": [
+      {
+        "title": "MDN Map reference",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Map"
+      },
+      {
+        "title": "GeeksforGeeks JavaScript array exercises",
+        "url": "https://www.geeksforgeeks.org/javascript/javascript-array-exercise/"
+      }
+    ]
+  },
+  {
+    "id": "typescript-developer",
+    "trackId": "typescript-developer",
+    "title": "Validate JSON with a typed result",
+    "summary": "Convert untrusted input to a discriminated union and render success and failure without type assertions.",
+    "setup": "Use TypeScript with strict checking enabled. For a runtime check, Node.js 24 or newer can execute the erasable type syntax in this file. Run the TypeScript compiler separately to check static types.",
+    "filename": "readings.ts",
+    "code": "type Reading = { service: string; latencyMs: number };\ntype Result = { ok: true; reading: Reading } | { ok: false; reason: string };\n\nfunction decode(value: unknown): Result {\n  if (typeof value !== 'object' || value === null) return { ok: false, reason: 'Expected an object' };\n  if (!('service' in value) || typeof value.service !== 'string' || value.service.trim() === '') {\n    return { ok: false, reason: 'MISSING_SERVICE' };\n  }\n  if (!('latencyMs' in value) || typeof value.latencyMs !== 'number' ||\n      !Number.isFinite(value.latencyMs) || value.latencyMs < 0) {\n    return { ok: false, reason: 'INVALID_LATENCY' };\n  }\n  return { ok: true, reading: { service: value.service, latencyMs: value.latencyMs } };\n}\n\nconst samples: unknown[] = [{ service: 'dns', latencyMs: 12 }, { service: 'web', latencyMs: '18' }];\nfor (const sample of samples) {\n  const outcome = decode(sample);\n  if (outcome.ok) console.log(outcome.reading.service + ' ' + outcome.reading.latencyMs + ' ms');\n  else console.log(outcome.reason);\n}\n",
+    "run": "tsc --strict --noEmit --target ES2022 readings.ts\nnode readings.ts",
+    "expected": "dns 12 ms\nINVALID_LATENCY",
+    "steps": [
+      {
+        "title": "Make the boundary explicit",
+        "text": "Use unknown because an external value has no guaranteed shape. After checking for an object and a named property, TypeScript narrows the property’s type. A static annotation alone would not validate values that arrive at runtime."
+      },
+      {
+        "title": "Make success and error distinct",
+        "text": "The literal ok property tags the union. When ok is true, reading is available. Otherwise only reason exists. Returning a fresh object keeps unrelated properties out of the validated representation."
+      },
+      {
+        "title": "Verify both kinds of correctness",
+        "text": "The TypeScript compiler rejects incorrect flows before running the code. A runtime execution rejects bad data even when the source is well typed. Test both because neither proves the other."
+      }
+    ],
+    "checks": [
+      "Decode null and check for the non-object result.",
+      "Decode latencyMs: NaN and verify it fails.",
+      "Try to access outcome.reading without narrowing and confirm strict type checking catches it."
+    ],
+    "extensions": [
+      "Parse a JSON string inside a separate function that handles invalid JSON syntax.",
+      "Return field names and row numbers without adding an unchecked assertion."
+    ],
+    "references": [
+      {
+        "title": "TypeScript Handbook on narrowing",
+        "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html"
+      },
+      {
+        "title": "GeeksforGeeks TypeScript tutorial",
+        "url": "https://www.geeksforgeeks.org/typescript/typescript-tutorial/"
+      }
+    ]
+  },
+  {
+    "id": "html-developer",
+    "trackId": "html-developer",
+    "title": "Create a keyboard accessible intake form",
+    "summary": "Give a report form meaningful structure, explicit labels, native controls, and field-level instructions.",
+    "setup": "Save the file as intake.html. Open it in a browser. It submits only to the same local document using GET, so use sample values rather than personal information.",
+    "filename": "intake.html",
+    "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Lab intake</title>\n<body>\n  <header><a href=\"#main\">Skip to the form</a></header>\n  <main id=\"main\">\n    <h1>Lab intake</h1>\n    <form action=\"./intake.html\" method=\"get\">\n      <p><label for=\"topic\">Topic</label>\n        <input id=\"topic\" name=\"topic\" required maxlength=\"80\"></p>\n      <fieldset>\n        <legend>Environment</legend>\n        <label><input type=\"radio\" name=\"environment\" value=\"local\" required> Local sandbox</label>\n        <label><input type=\"radio\" name=\"environment\" value=\"classroom\"> Classroom lab</label>\n      </fieldset>\n      <p id=\"guidance\">Use sample device names only.</p>\n      <p><label for=\"details\">What happened?</label>\n        <textarea id=\"details\" name=\"details\" rows=\"4\" aria-describedby=\"guidance\"></textarea></p>\n      <button type=\"submit\">Submit sample report</button>\n    </form>\n  </main>\n</body>\n</html>\n",
+    "run": "Open intake.html, use Tab to move through it, and submit with only dummy values.",
+    "expected": "With an empty topic, the browser focuses an invalid field. After you choose an environment and fill the topic, the local URL includes the form fields as a query string.",
+    "steps": [
+      {
+        "title": "Give the page a reading order",
+        "text": "A main landmark and one clear h1 orient a screen reader user. A skip link lets a keyboard user reach the form without passing through unrelated links first."
+      },
+      {
+        "title": "Identify controls by purpose",
+        "text": "Matching label for and control id gives a text field an accessible name. The shared radio name allows only one choice. Fieldset and legend explain what the group means."
+      },
+      {
+        "title": "Observe native validation and encoding",
+        "text": "The required fields block an incomplete submission in normal browser use. The form serializes name and value to the query when it can submit. A real receiving server must validate that input independently."
+      }
+    ],
+    "checks": [
+      "Click the Topic label and verify it focuses the input.",
+      "Select the first radio and use the arrow keys to change selection.",
+      "Inspect the submitted URL and confirm it contains only dummy data."
+    ],
+    "extensions": [
+      "Add an error summary for a rejected server submission while retaining field labels.",
+      "Use the CSS project to style the form without removing visible focus."
+    ],
+    "references": [
+      {
+        "title": "MDN forms and buttons in HTML",
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content/HTML_forms"
+      },
+      {
+        "title": "GeeksforGeeks HTML tutorial",
+        "url": "https://www.geeksforgeeks.org/html/html-tutorial/"
+      }
+    ]
+  },
+  {
+    "id": "css-developer",
+    "trackId": "css-developer",
+    "title": "Design incident cards that adapt to the viewport",
+    "summary": "Create a card grid whose columns grow with available space and whose links stay usable with a keyboard.",
+    "setup": "Save the standalone HTML fixture as incident-cards.html. Open it in a browser and resize the viewport. The CSS is inside the style element so there is only one file to manage during practice.",
+    "filename": "incident-cards.html",
+    "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Incident queue</title>\n<style>\n  * { box-sizing: border-box; }\n  body { margin: 0; font: 1rem/1.5 system-ui, sans-serif; color: #162338; background: #f5f7fb; }\n  main { width: min(100% - 2rem, 70rem); margin: 2rem auto; }\n  .queue { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; }\n  article { min-width: 0; padding: 1rem; border: 1px solid #9aa9bf; border-radius: .7rem; background: #fff; overflow-wrap: anywhere; }\n  h2 { margin-block: 0 .4rem; }\n  a { color: #17468b; text-underline-offset: .2em; }\n  a:focus-visible { outline: 3px solid #17468b; outline-offset: .2em; }\n</style>\n<main>\n  <h1>Incident queue</h1>\n  <div class=\"queue\">\n    <article id=\"resolver\"><h2>DNS lookup</h2><p>Awaiting a resolver trace.</p><a href=\"#resolver\">Link to incident</a></article>\n    <article id=\"uplink\"><h2>Flapping uplink</h2><p>Collect interface counters.</p><a href=\"#uplink\">Link to incident</a></article>\n    <article id=\"service\"><h2>Service timeout</h2><p>Compare client and server logs.</p><a href=\"#service\">Link to incident</a></article>\n  </div>\n</main>\n</html>\n",
+    "run": "Open the file. Resize from 1100px to 360px and Tab through the incident links.",
+    "expected": "The cards display side by side at a wide viewport and stack in a narrow viewport. The focused link has an outline, and the page stays within the viewport at 360px.",
+    "steps": [
+      {
+        "title": "Let content determine the breakpoint",
+        "text": "The minimum track size is normally 15rem, but min(100%, 15rem) caps it at the container width. That prevents a minimum track from forcing horizontal scroll when the viewport is very narrow."
+      },
+      {
+        "title": "Explain auto-fit and 1fr",
+        "text": "auto-fit repeats as many columns as will fit and collapses unused tracks. Each existing column can grow with 1fr. The result follows the contents and available width without a hardcoded count per device."
+      },
+      {
+        "title": "Guard against long content",
+        "text": "min-width: 0 lets a grid child shrink, while overflow-wrap: anywhere gives a long unbroken identifier somewhere to wrap. A visible focus outline remains separate from hover styling."
+      }
+    ],
+    "checks": [
+      "Insert a very long ticket ID and verify there is no horizontal scroll.",
+      "Remove the third card and compare the available column widths.",
+      "Zoom the browser to 200% and verify links remain reachable."
+    ],
+    "extensions": [
+      "Add a reusable status label with readable text and sufficient contrast.",
+      "Compare auto-fit with auto-fill when two more columns could fit but no cards occupy them."
+    ],
+    "references": [
+      {
+        "title": "MDN CSS grid layout",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Grid_layout"
+      },
+      {
+        "title": "GeeksforGeeks comparison of Grid and Flexbox",
+        "url": "https://www.geeksforgeeks.org/css/comparison-between-css-grid-css-flexbox/"
+      }
+    ]
+  },
+  {
+    "id": "sql-developer",
+    "trackId": "sql-developer",
+    "title": "Find accounts with no failed checks",
+    "summary": "Build a report with a LEFT JOIN and count failures without losing accounts that have no matching records.",
+    "setup": "Use SQLite 3. Save the script as checks.sql. Run it against an in-memory database so it cannot alter a learner database or another application.",
+    "filename": "checks.sql",
+    "code": "CREATE TABLE account (\n    id INTEGER PRIMARY KEY,\n    name TEXT NOT NULL UNIQUE\n);\nCREATE TABLE service_check (\n    id INTEGER PRIMARY KEY,\n    account_id INTEGER NOT NULL REFERENCES account(id),\n    status TEXT NOT NULL CHECK (status IN ('ok', 'fail'))\n);\n\nINSERT INTO account VALUES (1, 'Asha'), (2, 'Noah'), (3, 'Rin');\nINSERT INTO service_check VALUES (1, 1, 'fail'), (2, 1, 'fail'), (3, 3, 'ok');\n\nSELECT a.name, COUNT(c.id) AS failed_checks\nFROM account AS a\nLEFT JOIN service_check AS c\n  ON c.account_id = a.id AND c.status = 'fail'\nGROUP BY a.id, a.name\nORDER BY failed_checks DESC, a.name;\n",
+    "run": "sqlite3 -batch -separator '|' :memory: < checks.sql",
+    "expected": "Asha|2\nNoah|0\nRin|0",
+    "steps": [
+      {
+        "title": "State which rows the report must retain",
+        "text": "Every account belongs in the output, including accounts with no checks and accounts with only successful checks. Begin from account and use a LEFT JOIN so nonmatching account rows remain."
+      },
+      {
+        "title": "Put the matching condition in ON",
+        "text": "For this report, a check matches only if it is both owned by the account and marked fail. Moving the status condition to WHERE would reject the null-extended rows, losing the accounts you intended to keep."
+      },
+      {
+        "title": "Count matched rows instead of output rows",
+        "text": "COUNT(c.id) ignores NULL. After a LEFT JOIN with no matching checks, COUNT(*) would count the placeholder row as one. The sort order uses name to make equally ranked rows predictable."
+      }
+    ],
+    "checks": [
+      "Move c.status to WHERE and observe the missing account rows.",
+      "Change COUNT(c.id) to COUNT(*) and explain the incorrect zero cases.",
+      "Add another failure for Rin and confirm that the two checks now rank Asha and Rin above Noah."
+    ],
+    "extensions": [
+      "Add an index on service_check(account_id, status) and inspect EXPLAIN QUERY PLAN.",
+      "Add a condition on event time to compare two weekly snapshots with the same accounts."
+    ],
+    "references": [
+      {
+        "title": "SQLite SELECT syntax and join processing",
+        "url": "https://sqlite.org/lang_select.html"
+      },
+      {
+        "title": "SQLite built-in aggregate functions",
+        "url": "https://sqlite.org/lang_aggfunc.html"
+      },
+      {
+        "title": "GeeksforGeeks SQLite tutorial",
+        "url": "https://www.geeksforgeeks.org/sqlite/sqlite-tutorial/"
+      }
+    ]
+  },
+  {
+    "id": "bash-scripting",
+    "trackId": "bash-scripting",
+    "title": "Validate a plain-text deployment checklist",
+    "summary": "Read lines without altering spaces or backslashes, ignore comments, and report bad entries with their line number.",
+    "setup": "Use Bash 3.2 or newer. Save file as checklist.sh. The script reads standard input and makes no changes to the filesystem.",
+    "filename": "checklist.sh",
+    "code": "#!/usr/bin/env bash\nset -u\n\ncount=0\nline_number=0\nwhile IFS= read -r item || [[ -n \"$item\" ]]; do\n  line_number=$((line_number + 1))\n  case \"$item\" in\n    ''|'#'*) continue ;;\n  esac\n\n  if [[ \"$item\" == *$'\\t'* ]]; then\n    printf 'line %d contains a tab\\n' \"$line_number\" >&2\n    exit 1\n  fi\n\n  printf 'check: %s\\n' \"$item\"\n  count=$((count + 1))\ndone\nprintf '%d checks\\n' \"$count\"\n",
+    "run": "printf '%s\\n' '# release' 'Confirm DNS lookup' 'Verify log path \\var\\log' | bash checklist.sh",
+    "expected": "check: Confirm DNS lookup\ncheck: Verify log path \\var\\log\n2 checks",
+    "steps": [
+      {
+        "title": "Read literal input",
+        "text": "Setting IFS to empty preserves leading and trailing spaces. read -r prevents backslashes from being interpreted as escapes. The second test handles a final nonempty line without a terminating newline."
+      },
+      {
+        "title": "Keep metadata separate from task text",
+        "text": "The case statement skips blank lines and lines beginning with #. The physical line counter still advances on skipped lines, so error locations match the input file."
+      },
+      {
+        "title": "Distinguish data from a format string",
+        "text": "A fixed printf format plus a separate quoted value prints an input line literally, including % characters. Diagnostics go to stderr and exit status communicates failure to callers."
+      }
+    ],
+    "checks": [
+      "Pass a final line without a newline and verify it is still processed.",
+      "Pass a tab character and verify the script reports the correct line number with exit 1.",
+      "Pass a literal percent sign and verify it prints unchanged."
+    ],
+    "extensions": [
+      "Add a check for whitespace-only lines and explain how you handle shell pattern matching.",
+      "Choose whether partial stdout is acceptable on error and implement a two-pass approach if it is not."
+    ],
+    "references": [
+      {
+        "title": "GNU Bash read and printf builtins",
+        "url": "https://www.gnu.org/software/bash/manual/html_node/Bash-Builtins.html"
+      },
+      {
+        "title": "GeeksforGeeks Bash scripting fundamentals",
+        "url": "https://www.geeksforgeeks.org/linux-unix/bash-scripting-introduction-to-bash-and-bash-scripting/"
+      }
+    ]
+  },
+  {
+    "id": "go-developer",
+    "trackId": "go-developer",
+    "title": "Decode a service latency CSV",
+    "summary": "Write a typed parser that returns errors with context and a deterministic summary for valid records.",
+    "setup": "Install Go 1.20 or newer. Save the reference as latency.go. The function accepts an io.Reader so it can consume a string fixture, a file, or a test reader.",
+    "filename": "latency.go",
+    "code": "package main\n\nimport (\n    \"encoding/csv\"\n    \"errors\"\n    \"fmt\"\n    \"io\"\n    \"os\"\n    \"strconv\"\n    \"strings\"\n)\n\nfunc maxLatency(input io.Reader) (int, error) {\n    reader := csv.NewReader(input)\n    reader.FieldsPerRecord = 2\n    largest, row := 0, 0\n    for {\n        record, err := reader.Read()\n        if errors.Is(err, io.EOF) { return largest, nil }\n        row++\n        if err != nil { return 0, fmt.Errorf(\"read row %d: %w\", row, err) }\n        latency, err := strconv.Atoi(record[1])\n        if err != nil || latency < 0 {\n            return 0, fmt.Errorf(\"row %d has invalid latency %q\", row, record[1])\n        }\n        if latency > largest { largest = latency }\n    }\n}\n\nfunc main() {\n    largest, err := maxLatency(strings.NewReader(\"dns,12\\nweb,31\\nauth,9\\n\"))\n    if err != nil {\n        fmt.Fprintln(os.Stderr, err)\n        os.Exit(1)\n    }\n    fmt.Printf(\"maximum latency: %d ms\\n\", largest)\n}\n",
+    "run": "gofmt -w latency.go\ngo run latency.go",
+    "expected": "maximum latency: 31 ms",
+    "steps": [
+      {
+        "title": "Use interfaces at the boundary",
+        "text": "The parser takes io.Reader rather than a file path. That allows it to consume the same CSV format from different sources. The csv reader owns delimiter and quoting rules and enforces two columns per record."
+      },
+      {
+        "title": "Handle each termination case",
+        "text": "io.EOF ends a valid stream. A CSV formatting error or a bad numeric field produces an error instead. An error wraps the underlying parse error with row context when one is available."
+      },
+      {
+        "title": "Keep runtime work bounded",
+        "text": "Only the running maximum and the current CSV record are retained. The function uses a zero maximum for an empty input by contract. If the domain needs to distinguish zero latency from no data, extend the result or return a dedicated error."
+      }
+    ],
+    "checks": [
+      "Use a quoted name containing a comma and expect successful parsing.",
+      "Use a negative latency or extra field and confirm it returns an error.",
+      "Use the same values in a different order and confirm the maximum is unchanged."
+    ],
+    "extensions": [
+      "Write table-driven tests using strings.NewReader and go test.",
+      "Extend the result with a count of valid rows and an explicit empty-input contract."
+    ],
+    "references": [
+      {
+        "title": "Go encoding/csv package",
+        "url": "https://pkg.go.dev/encoding/csv"
+      },
+      {
+        "title": "Go tutorial on adding tests",
+        "url": "https://go.dev/doc/tutorial/add-a-test"
+      },
+      {
+        "title": "GeeksforGeeks Go slices",
+        "url": "https://www.geeksforgeeks.org/go-language/slices-in-golang/"
+      }
+    ]
+  },
+  {
+    "id": "rust-developer",
+    "trackId": "rust-developer",
+    "title": "Parse borrowed measurement lines into a verified report",
+    "summary": "Use string slices, match expressions, and Result to report errors while retaining a clear ownership model.",
+    "setup": "Install stable Rust. Save the example as measurements.rs. The reference implementation borrows the input string and returns a numeric summary or a descriptive owned error.",
+    "filename": "measurements.rs",
+    "code": "fn max_measurement(input: &str) -> Result<u32, String> {\n    let mut largest: Option<u32> = None;\n    for (index, line) in input.lines().enumerate() {\n        let (_, value) = line.split_once(',').ok_or_else(|| {\n            format!(\"missing comma on line {}\", index + 1)\n        })?;\n        let number: u32 = value.trim().parse().map_err(|_| {\n            format!(\"invalid unsigned value on line {}\", index + 1)\n        })?;\n        largest = Some(largest.map_or(number, |old| old.max(number)));\n    }\n    largest.ok_or_else(|| \"no measurements\".to_string())\n}\n\nfn main() -> Result<(), String> {\n    let sample = \"dns,12\\nweb,31\\nauth,9\\n\";\n    let largest = max_measurement(sample)?;\n    println!(\"maximum latency: {largest} ms\");\n    Ok(())\n}\n",
+    "run": "rustc --edition=2021 -D warnings measurements.rs\n./measurements",
+    "expected": "maximum latency: 31 ms",
+    "steps": [
+      {
+        "title": "Choose ownership at the boundary",
+        "text": "Borrowing the source as &str leaves ownership with the caller. lines and split_once hand out slices of that same data, so the normal path need not copy each record or allocate an owned string."
+      },
+      {
+        "title": "Use Option where absence is possible",
+        "text": "There is no maximum before reading a measurement. Option captures that distinction. Using zero as a stand-in would make an empty stream look like a valid zero reading."
+      },
+      {
+        "title": "Preserve context on errors",
+        "text": "The ? operator returns a Result error immediately. The error strings include a 1-based line number. This fixture is a two-field line format rather than a general CSV parser and does not support quoted commas."
+      }
+    ],
+    "checks": [
+      "Use empty input and verify Err(\"no measurements\").",
+      "Use a line without a comma and check the reported line number.",
+      "Use a negative input or a value above u32::MAX and verify decoding fails."
+    ],
+    "extensions": [
+      "Add #[test] cases for whitespace, invalid input, and equal measurements.",
+      "Replace the String errors with an enum that carries a line number, and implement Display for the enum."
+    ],
+    "references": [
+      {
+        "title": "Rust Book on borrowing and references",
+        "url": "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html"
+      },
+      {
+        "title": "Rust Book on recoverable errors",
+        "url": "https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html"
+      },
+      {
+        "title": "GeeksforGeeks Rust basics",
+        "url": "https://www.geeksforgeeks.org/rust/rust-basics/"
+      }
+    ]
+  }
+]
