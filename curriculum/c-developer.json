@@ -11,7 +11,7 @@
       "revision": 1,
       "title": "Compile a program and write a function",
       "summary": "Build a C17 executable and keep the computation separate from printing.",
-      "minutes": 17,
+      "minutes": 16,
       "skill": "C fundamentals",
       "body": [
         {
@@ -21,14 +21,35 @@
         {
           "title": "Separate values from output",
           "text": "The program prints 40 minutes. A function declared with int parameters expects integers and returns an integer here. printf consumes a format string, and %d describes an int argument. Keep the calculation in its own function so it can be tested without checking console output.",
-          "code": "#include <stdio.h>\n\nstatic int total_minutes(int blocks, int minutes_per_block) {\n    return blocks * minutes_per_block;\n}\n\nint main(void) {\n    const int total = total_minutes(4, 10);\n    printf(\"Total: %d minutes\\n\", total);\n    return 0;\n}"
+          "code": "#include <stdio.h>\n\nstatic int total_minutes(int blocks, int minutes_per_block) {\n    return blocks * minutes_per_block;\n}\n\nint main(void) {\n    const int total = total_minutes(4, 10);\n    printf(\"Total: %d minutes\\n\", total);\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "study.c",
+            "expected": "Total: 40 minutes",
+            "standard": "c17"
+          }
+        },
+        {
+          "title": "Follow the source through two different checks",
+          "text": "Starting with study.c, run cc -std=c17 -Wall -Wextra -pedantic -c study.c -o study.o, then cc study.o -o study. The first invocation processes headers, checks types, and writes object code. The second resolves the definition of printf from the standard library and creates the executable. Neither invocation calls main. Running ./study starts the executable and reaches main through the runtime.\n\nStep through total_minutes(4, 10). The two parameters receive the values 4 and 10. Multiplication produces the int 40, return passes it to the caller, and the caller stores it before formatting. A caller can use that int in a further calculation or test it without parsing text. In this first example the inputs are fixed small counts; a function that takes external values would also need a clear range contract before multiplying.\n\nTry diagnosing a compile error by removing the closing parenthesis from the call, then restore the source. The diagnostic usually points near the first token the parser cannot reconcile. An unresolved symbol is a different stage: a declaration tells the compiler how to call a function, and the linker still needs the definition."
         },
         {
           "title": "Choose numeric types before dividing",
           "text": "Division of two ints truncates a fractional result toward zero. If 40 minutes is split across 3 blocks, 40 / 3 evaluates to 13. Convert an operand before dividing to retain the fractional part, and choose a policy for a count of zero. A static function defined at file scope is available only within that translation unit."
+        },
+        {
+          "title": "Check the function without formatting its result",
+          "text": "Build this file with cc -std=c17 -Wall -Wextra -pedantic study_check.c -o study_check and run ./study_check. Each call returns an int for assert to check. The final message is reached only if every condition holds. Compile without defining NDEBUG so the assertions run.",
+          "code": "#include <assert.h>\n#include <stdio.h>\n\nstatic int total_minutes(int blocks, int minutes_per_block) {\n    return blocks * minutes_per_block;\n}\n\nint main(void) {\n    assert(total_minutes(4, 10) == 40);\n    assert(total_minutes(1, 15) == 15);\n    assert(total_minutes(0, 10) == 0);\n    puts(\"Three totals verified\");\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "study_check.c",
+            "expected": "Three totals verified",
+            "standard": "c17"
+          }
         }
       ],
-      "exercise": "Make a function that totals practice minutes from study blocks and review breaks. For 3 study blocks of 12 minutes and 2 breaks of 5 minutes, expect 46. Calculate the average across five intervals with floating-point division and print 9.2.",
+      "exercise": "1. Follow the two build stages and run ./study. Predict the result before changing the inputs to 0 and 10.\n\n2. Build the boundary check. Change its last assertion to expect 1 and rerun with assertions enabled. Find the failing assertion, restore it, and rerun.\n\n3. Add 3 study blocks of 12 minutes and 2 breaks of 5 minutes with the same helper. Expect 46 minutes. Divide by five with one double operand and print 9.2.",
       "references": [
         {
           "title": "Clang command guide · Compilation stages",
@@ -79,7 +100,11 @@
           "answer": 3,
           "explanation": "A return value keeps the business rule usable independently of either presentation layer."
         }
-      ]
+      ],
+      "timing": {
+        "study": 7,
+        "practice": 9
+      }
     },
     {
       "id": "c-types-conversions",
@@ -180,7 +205,7 @@
       "revision": 1,
       "title": "Trace choices, loops, and early returns",
       "summary": "Follow a loop by hand, apply an input rule once, and verify which records reach the accumulator.",
-      "minutes": 24,
+      "minutes": 15,
       "skill": "C fundamentals",
       "body": [
         {
@@ -190,14 +215,35 @@
         {
           "title": "Trace the accumulator",
           "text": "For [85, -1, 100, 101, 72], stop on each iteration and predict valid and sum. The invalid entries leave both unchanged, so the output is 3 scores, average 85.7. The example uses a small fixture. A production API that accepts unbounded records would also need a policy for accumulator range and input size.",
-          "code": "#include <stddef.h>\n#include <stdio.h>\n\nstatic int valid_score(int score) {\n    return score >= 0 && score <= 100;\n}\n\nint main(void) {\n    const int scores[] = {85, -1, 100, 101, 72};\n    const size_t count = sizeof scores / sizeof scores[0];\n    size_t valid = 0;\n    int sum = 0;\n    for (size_t i = 0; i < count; ++i) {\n        if (!valid_score(scores[i])) {\n            continue;\n        }\n        ++valid;\n        sum += scores[i];\n    }\n    if (valid == 0) {\n        puts(\"No valid scores\");\n        return 0;\n    }\n    printf(\"%zu scores, average %.1f\\n\", valid, (double)sum / (double)valid);\n    return 0;\n}"
+          "code": "#include <stddef.h>\n#include <stdio.h>\n\nstatic int valid_score(int score) {\n    return score >= 0 && score <= 100;\n}\n\nint main(void) {\n    const int scores[] = {85, -1, 100, 101, 72};\n    const size_t count = sizeof scores / sizeof scores[0];\n    size_t valid = 0;\n    int sum = 0;\n    for (size_t i = 0; i < count; ++i) {\n        if (!valid_score(scores[i])) {\n            continue;\n        }\n        ++valid;\n        sum += scores[i];\n    }\n    if (valid == 0) {\n        puts(\"No valid scores\");\n        return 0;\n    }\n    printf(\"%zu scores, average %.1f\\n\", valid, (double)sum / (double)valid);\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "scores.c",
+            "expected": "3 scores, average 85.7",
+            "standard": "c17"
+          }
+        },
+        {
+          "title": "Trace the state after each accepted score",
+          "text": "Write two columns for valid and sum. Before the first iteration they are 0 and 0. Score 85 changes them to 1 and 85. Score -1 reaches continue and leaves both values alone. Score 100 changes them to 2 and 185. Score 101 is skipped. Score 72 ends the loop with 3 and 257, so division in double gives about 85.7.\n\nThese two variables form an invariant. At the start of iteration i, they describe only the accepted entries among positions 0 through i-1. If you move ++valid before the guard, the sum will still exclude -1 and 101 but the count will include them. Testing with all valid data would miss that error. With all entries rejected, the early return keeps the code from dividing by zero.\n\nThe loop uses i < count because count is one past the last valid index. continue advances to the next iteration of a for loop, including its update expression. break would exit the loop early and skip the later 100 and 72; return would exit the entire function."
         },
         {
           "title": "Pick an exit that matches the rule",
           "text": "continue ends the current iteration, then the for loop updates i and checks the condition. break exits the nearest enclosing loop or switch. return leaves the current function. Replace continue with break and trace the same fixture. Only 85 contributes because the first invalid record ends the scan. When using && in a guard, C evaluates the right operand only if the left operand is true. Put a bounds or null check before the expression it protects."
+        },
+        {
+          "title": "Return at the first matching entry",
+          "text": "Compile and run first_score.c the same way as scores.c. Compare early return from this function with continue from the accumulation loop. The value count is the explicit miss marker. The caller checks it before treating the result as an index.",
+          "code": "#include <stddef.h>\n#include <stdio.h>\n\nstatic size_t first_at_least(const int *scores, size_t count, int limit) {\n    for (size_t i = 0; i < count; ++i) {\n        if (scores[i] >= limit) {\n            return i;\n        }\n    }\n    return count;\n}\n\nint main(void) {\n    const int scores[] = {20, 80, 90};\n    const size_t count = sizeof scores / sizeof scores[0];\n    printf(\"First at least 80: %zu\\n\", first_at_least(scores, count, 80));\n    printf(\"No 100: %s\\n\", first_at_least(scores, count, 100) == count ? \"yes\" : \"no\");\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "first_score.c",
+            "expected": "First at least 80: 1\nNo 100: yes",
+            "standard": "c17"
+          }
         }
       ],
-      "exercise": "First replace all scores with {-1, 101} and expect No valid scores. Then add a counter for valid scores at or above 90. With the original data, expect 1. Explain why updating that counter after the validation guard matters.",
+      "exercise": "1. Trace the five scores on paper. Build scores.c with cc -std=c17 -Wall -Wextra -pedantic scores.c -o scores and run ./scores.\n\n2. Temporarily move ++valid before the guard. The existing example then prints 5 scores, average 51.4. Explain the count error and restore the statement.\n\n3. Try a table containing only -1 and 101, then one with 0 and 100. Check the no-scores path and the accepted endpoints. In the second example, add a found case where the match is at index zero.",
       "references": [
         {
           "title": "WG14 N1570 · §§6.5.13, 6.8.4–6.8.6 on short-circuit evaluation, selection, loops, and jumps",
@@ -244,14 +290,18 @@
           "answer": 2,
           "explanation": "Using one guard keeps the accumulator and count consistent. Updating the count earlier would bias the average."
         }
-      ]
+      ],
+      "timing": {
+        "study": 7,
+        "practice": 8
+      }
     },
     {
       "id": "c-arrays-pointers",
       "revision": 1,
       "title": "Pass arrays with an explicit length",
       "summary": "Use pointer and length pairs, choose valid bounds, and preserve string terminators.",
-      "minutes": 20,
+      "minutes": 16,
       "skill": "C arrays and pointers",
       "body": [
         {
@@ -261,14 +311,35 @@
         {
           "title": "Read the range instead of guessing",
           "text": "With values of 10, 30, and 20, the function finds two sessions of at least 20 minutes. const int * prevents writes to the elements through that pointer. The first valid index is zero; i < count stops before the one-past position.",
-          "code": "#include <stddef.h>\n#include <stdio.h>\n\nstatic size_t count_at_least(const int *minutes, size_t count, int threshold) {\n    size_t matches = 0;\n    for (size_t i = 0; i < count; ++i) {\n        if (minutes[i] >= threshold) {\n            ++matches;\n        }\n    }\n    return matches;\n}\n\nint main(void) {\n    const int sessions[] = {10, 30, 20};\n    const size_t count = sizeof sessions / sizeof sessions[0];\n    printf(\"%zu qualifying sessions\\n\", count_at_least(sessions, count, 20));\n    return 0;\n}"
+          "code": "#include <stddef.h>\n#include <stdio.h>\n\nstatic size_t count_at_least(const int *minutes, size_t count, int threshold) {\n    size_t matches = 0;\n    for (size_t i = 0; i < count; ++i) {\n        if (minutes[i] >= threshold) {\n            ++matches;\n        }\n    }\n    return matches;\n}\n\nint main(void) {\n    const int sessions[] = {10, 30, 20};\n    const size_t count = sizeof sessions / sizeof sessions[0];\n    printf(\"%zu qualifying sessions\\n\", count_at_least(sessions, count, 20));\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "count_sessions.c",
+            "expected": "2 qualifying sessions",
+            "standard": "c17"
+          }
+        },
+        {
+          "title": "Keep the length where the array type is known",
+          "text": "In main, sessions is an array with three int elements; sizeof sessions is the size of all three and sizeof sessions[0] is the size of one. Their quotient is three on every conforming host, regardless of the byte width of int. In the call, sessions is converted to a pointer to its first element. The pointer alone carries no element count.\n\nInside count_at_least, minutes[i] accesses the element i positions from the starting address. const int * lets this function read the values without writing through that pointer. It does not determine the allocation size or prevent another alias from modifying the original data. The caller must supply a range with at least count live elements.\n\nA useful extension is a view of part of the same array: pass sessions + 1 and count - 1 to skip the first session. A view with zero elements does not access memory. A count that is too small silently drops data; one that is too large permits the function to read beyond the array, which is undefined behavior."
         },
         {
           "title": "Recognize where a C string ends",
           "text": "A C string ends at its first zero-valued character. For char label[] = \"OSPF\", sizeof label is 5 because the array contains four visible characters plus the terminator. A char array without a terminator can store bytes, but it is not a valid argument for operations that expect a C string."
+        },
+        {
+          "title": "Reuse one read-only loop for a full array and a view",
+          "text": "Each call passes a base and a length. The third passes NULL with zero length as an explicitly supported empty view. sum never evaluates items[i] in that case.",
+          "code": "#include <stddef.h>\n#include <stdio.h>\n\nstatic int sum(const int *items, size_t count) {\n    int total = 0;\n    for (size_t i = 0; i < count; ++i) {\n        total += items[i];\n    }\n    return total;\n}\n\nint main(void) {\n    const int sessions[] = {10, 30, 20};\n    printf(\"all=%d\\n\", sum(sessions, 3));\n    printf(\"tail=%d\\n\", sum(sessions + 1, 2));\n    printf(\"empty=%d\\n\", sum(NULL, 0));\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "array_view.c",
+            "expected": "all=60\ntail=50\nempty=0",
+            "standard": "c17"
+          }
         }
       ],
-      "exercise": "Replace the threshold check with a function that counts values strictly below a threshold. With {10, 30, 20} and 20, expect 1. Call it with a count of 0 and verify that it never reads an element and returns 0.",
+      "exercise": "1. Build count_sessions.c and array_view.c individually with cc -std=c17 -Wall -Wextra -pedantic FILE.c -o demo. Compare the reported whole-array, tail and empty lengths.\n\n2. Raise the original threshold to 30 and expect one match. Lower it to 10 and expect three.\n\n3. Change the tail start in array_view.c to index 2. Update its length to 1 in the same edit and verify the sum is 20. Explain which accesses would occur if the old length were left in place without running the invalid version.",
       "references": [
         {
           "title": "WG14 C11 committee draft N1570 · Language and library clauses",
@@ -319,14 +390,18 @@
           "answer": 3,
           "explanation": "The copy preserves all four data bytes and supplies the terminator required by C string operations."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 8
+      }
     },
     {
       "id": "c-strings-text",
       "revision": 1,
       "title": "Work with strings, capacity, and truncation",
       "summary": "Use a buffer without losing its terminator and recognize when formatted text did not fit.",
-      "minutes": 25,
+      "minutes": 16,
       "skill": "C arrays and pointers",
       "body": [
         {
@@ -336,14 +411,35 @@
         {
           "title": "Format into a destination with a known size",
           "text": "Save as labels.c and use clang -std=c17 -Wall -Wextra -pedantic labels.c -o labels. The program writes \"Lab TCP\" to an 8-byte buffer, then refuses \"Lab Ethernet\" because the full label would not fit. With a positive buffer size, a nonnegative snprintf result counts the bytes that would have been written, excluding the terminator. The negative case is checked before conversion to size_t.",
-          "code": "#include <stdbool.h>\n#include <stddef.h>\n#include <stdio.h>\n#include <string.h>\n\nstatic bool format_label(char *target, size_t capacity, const char *name) {\n    int written = snprintf(target, capacity, \"Lab %s\", name);\n    return written >= 0 && (size_t)written < capacity;\n}\n\nint main(void) {\n    char label[8];\n    if (format_label(label, sizeof label, \"TCP\")) {\n        printf(\"%s: %zu bytes of text\\n\", label, strlen(label));\n    }\n    if (!format_label(label, sizeof label, \"Ethernet\")) {\n        puts(\"Label does not fit\");\n    }\n    return 0;\n}"
+          "code": "#include <stdbool.h>\n#include <stddef.h>\n#include <stdio.h>\n#include <string.h>\n\nstatic bool format_label(char *target, size_t capacity, const char *name) {\n    int written = snprintf(target, capacity, \"Lab %s\", name);\n    return written >= 0 && (size_t)written < capacity;\n}\n\nint main(void) {\n    char label[8];\n    if (format_label(label, sizeof label, \"TCP\")) {\n        printf(\"%s: %zu bytes of text\\n\", label, strlen(label));\n    }\n    if (!format_label(label, sizeof label, \"Ethernet\")) {\n        puts(\"Label does not fit\");\n    }\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "labels.c",
+            "expected": "Lab TCP: 7 bytes of text\nLabel does not fit",
+            "standard": "c17"
+          }
+        },
+        {
+          "title": "Count the payload and the terminator separately",
+          "text": "For the label Lab TCP, seven characters occupy positions 0 through 6. snprintf places the required zero byte at position 7 when the capacity is eight. strlen walks from the start to that zero byte and reports seven. It can only do that safely for a valid terminated string; it does not know the destination capacity.\n\nLab Ethernet would need twelve characters and a thirteenth byte for the terminator. With capacity eight, snprintf writes only the first seven characters and the zero byte. Its nonnegative return value describes how many characters would have been written with sufficient space, so a return of 12 is a truncation even though the resulting buffer is readable. Returning true when written equals capacity would accept a partially written label.\n\nKeep three quantities distinct at an interface: the capacity the caller owns, the number of bytes currently carrying text, and the required payload length. The signed return must be checked for a negative value before conversion to size_t; unchecked negative-to-unsigned conversion would lose the error signal."
         },
         {
           "title": "Make boundary behavior deliberate",
           "text": "The capacity contract is checked by the caller using sizeof on the original array. With too little space, snprintf can leave a shorter, terminated prefix in the destination. Treat false as a failure even though the buffer may hold printable text. Separate the fixed format string from the input data using \"%s\", so a percent character in a supplied name remains ordinary text. For binary data or a sequence that lacks a terminator, keep the explicit length and use an operation that accepts it."
+        },
+        {
+          "title": "Measure the same text at two capacities",
+          "text": "The required length stays seven in both calls. The six-byte destination can hold only five payload characters plus a terminator. The precision of this comparison comes from snprintf's return value and the known size of the two arrays.",
+          "code": "#include <stdio.h>\n\nstatic int label(char *destination, size_t capacity, const char *name) {\n    return snprintf(destination, capacity, \"Lab %s\", name);\n}\n\nint main(void) {\n    char exact[8];\n    char small[6];\n    const int full = label(exact, sizeof exact, \"TCP\");\n    const int truncated = label(small, sizeof small, \"TCP\");\n    printf(\"capacity=%zu required=%d text=%s\\n\", sizeof exact, full, exact);\n    printf(\"capacity=%zu required=%d text=%s\\n\", sizeof small, truncated, small);\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "label_sizes.c",
+            "expected": "capacity=8 required=7 text=Lab TCP\ncapacity=6 required=7 text=Lab T",
+            "standard": "c17"
+          }
         }
       ],
-      "exercise": "Try output capacities 7, 8, and 9 for the name TCP. Expect failure, success, and success. Try a name containing a percent sign, such as A%B, and observe that the percent sign prints literally. Add a policy that resets the first byte to zero when the whole label cannot fit.",
+      "exercise": "1. Save the programs as labels.c and label_sizes.c, compile each with cc -std=c17 -Wall -Wextra -pedantic FILE.c -o demo, and run it.\n\n2. Predict then compare the output of label_sizes.c for capacities of eight, seven and six. State how many characters would be written, how many fit, and where the terminator would appear.\n\n3. Change the source text to UDP and then to QUIC. Choose a capacity that accepts UDP yet rejects QUIC, and verify both results in format_label.",
       "references": [
         {
           "title": "WG14 N1570 · §§7.1.1, 7.21.6.5, and 7.24.6.3 on strings, snprintf, and strlen",
@@ -390,14 +486,18 @@
           "answer": 0,
           "explanation": "An explicit byte length preserves the complete input. A string function stops at the first zero byte."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 8
+      }
     },
     {
       "id": "c-pointer-lifetimes",
       "revision": 1,
       "title": "Trace pointers, bounds, and object lifetime",
       "summary": "Tell which object a pointer refers to, how long that object lives, and whether a caller may write through it.",
-      "minutes": 28,
+      "minutes": 16,
       "skill": "C arrays and pointers",
       "body": [
         {
@@ -407,14 +507,35 @@
         {
           "title": "Return a pointer into storage that the caller owns",
           "text": "find_first returns a borrowed pointer to an item in records. The result is valid while that array is alive. A correctly typed one-past pointer can mark the end of an array, but it does not identify a readable item. This example only constructs an element address for an index below count and checks the result before using it.",
-          "code": "#include <stddef.h>\n#include <stdio.h>\n\nstatic const int *find_first(const int *records, size_t count, int minimum) {\n    for (size_t i = 0; i < count; ++i) {\n        if (records[i] >= minimum) {\n            return &records[i];\n        }\n    }\n    return NULL;\n}\n\nint main(void) {\n    int records[] = {14, 22, 31};\n    const size_t count = sizeof records / sizeof records[0];\n    const int *first = find_first(records, count, 20);\n    if (first != NULL) {\n        printf(\"First qualifying record: %d\\n\", *first);\n    }\n    if (find_first(records, count, 40) == NULL) {\n        puts(\"No record meets 40\");\n    }\n    return 0;\n}"
+          "code": "#include <stddef.h>\n#include <stdio.h>\n\nstatic const int *find_first(const int *records, size_t count, int minimum) {\n    for (size_t i = 0; i < count; ++i) {\n        if (records[i] >= minimum) {\n            return &records[i];\n        }\n    }\n    return NULL;\n}\n\nint main(void) {\n    int records[] = {14, 22, 31};\n    const size_t count = sizeof records / sizeof records[0];\n    const int *first = find_first(records, count, 20);\n    if (first != NULL) {\n        printf(\"First qualifying record: %d\\n\", *first);\n    }\n    if (find_first(records, count, 40) == NULL) {\n        puts(\"No record meets 40\");\n    }\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "find_record.c",
+            "expected": "First qualifying record: 22\nNo record meets 40",
+            "standard": "c17"
+          }
+        },
+        {
+          "title": "Trace who owns the object through the return",
+          "text": "find_first receives a copy of the caller's starting address and a count. With minimum 20, the loop skips 14 and returns the address of the original element holding 22. That element belongs to records in main. The local pointer parameter and index disappear when the function returns; the original array still exists in the caller's active scope. Dereferencing the returned address therefore reads 22.\n\nA pointer and its referent have separate lifetimes. Returning &temporary from a local int in find_first would leave a pointer whose referent's lifetime has ended. Copying such a pointer does not extend that lifetime. The same principle applies to a pointer into a heap allocation after its owner calls free. const on the pointed-to type is a restriction on writes through this access path; it is unrelated to object lifetime.\n\nNULL is a useful separate result for no match. A one-past address also has a valid role as a range boundary, but dereferencing it would be invalid. Keep both the search result check and the array bounds check, since they answer different questions."
         },
         {
           "title": "Check what happens when ownership changes",
           "text": "The local array records exists until main leaves its block. A pointer to an array allocated inside find_first with automatic storage would cease to be usable when find_first returns. Passing a pointer copies the pointer value, so an assignment to the parameter alone cannot change the caller’s pointer. A function that must replace the caller’s pointer can return a new pointer or accept a pointer to the caller’s pointer. If an API stores a borrow beyond the call, it must explain who will keep the target alive and whether the storage can move."
+        },
+        {
+          "title": "Compare a borrowed pointer with a copied value",
+          "text": "Both variables start from the second element. Changing that element is visible through view because view refers to the same storage. snapshot received an independent int value at initialization.",
+          "code": "#include <stdio.h>\n\nint main(void) {\n    int records[] = {14, 22, 31};\n    const int *view = &records[1];\n    const int snapshot = records[1];\n    records[1] = 25;\n    printf(\"borrowed=%d copied=%d\\n\", *view, snapshot);\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "borrowed_record.c",
+            "expected": "borrowed=25 copied=22",
+            "standard": "c17"
+          }
         }
       ],
-      "exercise": "Add a call with minimum 14 and predict that the first element is selected. Add one with minimum 30 and expect 31. Write down which variable owns the objects and which variable only borrows one. With count zero, confirm that the function returns NULL without reading an element.",
+      "exercise": "1. Compile find_record.c and borrowed_record.c with cc -std=c17 -Wall -Wextra -pedantic FILE.c -o demo, then compare the output.\n\n2. Change the search minimum to 31, then 32. Identify which valid index is returned first and which case produces NULL.\n\n3. In borrowed_record.c, set records[1] to 0 after taking both versions. Predict the two final values. Explain why the copied integer survives the end of records' scope while a borrowed pointer cannot be used to read it afterward.",
       "references": [
         {
           "title": "WG14 N1570 · §§6.2.4, 6.5.3.2, 6.5.6, and 6.7.3 on lifetime, address operations, array bounds, and const",
@@ -461,14 +582,18 @@
           "answer": 3,
           "explanation": "A copy of the pointer carries no ownership. It cannot keep the array alive after its lifetime ends."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 8
+      }
     },
     {
       "id": "c-structs-ownership",
       "revision": 1,
       "title": "Model records and manage allocated memory",
       "summary": "Group related fields in a struct and carry ownership through success and error paths.",
-      "minutes": 22,
+      "minutes": 17,
       "skill": "C memory and ownership",
       "body": [
         {
@@ -478,14 +603,35 @@
         {
           "title": "Give allocated storage one owner",
           "text": "This example allocates zeroed storage for two integer-field records and prints 25 completed minutes. calloc takes an element count and an element size. A null result means the allocation failed here. The function that owns the returned allocation is responsible for calling free once after the last use.",
-          "code": "#include <stdio.h>\n#include <stdlib.h>\n\ntypedef struct {\n    int minutes;\n    int complete;\n} Session;\n\nint main(void) {\n    const size_t count = 2;\n    Session *sessions = calloc(count, sizeof *sessions);\n    if (sessions == NULL) {\n        fputs(\"Unable to allocate sessions\\n\", stderr);\n        return EXIT_FAILURE;\n    }\n    sessions[0] = (Session){25, 1};\n    sessions[1] = (Session){15, 0};\n    int completed = 0;\n    for (size_t i = 0; i < count; ++i) {\n        if (sessions[i].complete) {\n            completed += sessions[i].minutes;\n        }\n    }\n    printf(\"%d completed minutes\\n\", completed);\n    free(sessions);\n    return EXIT_SUCCESS;\n}"
+          "code": "#include <stdio.h>\n#include <stdlib.h>\n\ntypedef struct {\n    int minutes;\n    int complete;\n} Session;\n\nint main(void) {\n    const size_t count = 2;\n    Session *sessions = calloc(count, sizeof *sessions);\n    if (sessions == NULL) {\n        fputs(\"Unable to allocate sessions\\n\", stderr);\n        return EXIT_FAILURE;\n    }\n    sessions[0] = (Session){25, 1};\n    sessions[1] = (Session){15, 0};\n    int completed = 0;\n    for (size_t i = 0; i < count; ++i) {\n        if (sessions[i].complete) {\n            completed += sessions[i].minutes;\n        }\n    }\n    printf(\"%d completed minutes\\n\", completed);\n    free(sessions);\n    return EXIT_SUCCESS;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "sessions.c",
+            "expected": "25 completed minutes",
+            "standard": "c17"
+          }
+        },
+        {
+          "title": "Separate record assignment from pointer assignment",
+          "text": "A Session here consists of two integer members. The compound literal (Session){25, 1} initializes both members. Assigning it to sessions[0] copies those member values into allocated storage. A Session * copy would copy an address; both pointer variables would still refer to the same record. The language does not assign special ownership meaning to either pointer.\n\nThe array has two elements because calloc was called with count 2 and the size of a Session. sizeof *sessions stays correct if the declared record type changes. The two ints are assigned before they are used by the loop. The expression sessions[i].complete reads a member of a record and acts as a gate: 25 contributes to the accumulator and 15 is skipped.\n\nAn ownership rule makes cleanup reviewable. main is responsible for this allocation from successful calloc until free. For a function allowed to read a record but not take ownership, pass a const Session pointer and document its borrowed lifetime. If a record later owns a dynamically allocated string, a plain struct copy copies its pointer member as an address. Both copies would then refer to the same string, so decide whether to duplicate or transfer ownership before writing cleanup."
         },
         {
           "title": "Describe what callers may do",
           "text": "A borrowed pointer can access a live object and depends on the owner to keep it alive. A function returning owned memory should tell the caller how to release it and which value indicates failure. Returning a pointer to a local automatic variable is invalid because that variable’s lifetime ends when the function returns."
+        },
+        {
+          "title": "See which writes an alias can observe",
+          "text": "The allocation has one owner and one temporary alias. The snapshot is a by-value record with no pointer members. A write through the alias updates the owner's record while leaving the snapshot unchanged. Only owner is used to release the allocation.",
+          "code": "#include <stdio.h>\n#include <stdlib.h>\n\ntypedef struct { int minutes; } Session;\n\nint main(void) {\n    Session *owner = malloc(sizeof *owner);\n    if (owner == NULL) {\n        return EXIT_FAILURE;\n    }\n    *owner = (Session){25};\n    Session snapshot = *owner;\n    Session *borrowed = owner;\n    borrowed->minutes = 30;\n    printf(\"owner=%d snapshot=%d\\n\", owner->minutes, snapshot.minutes);\n    free(owner);\n    return EXIT_SUCCESS;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "record_alias.c",
+            "expected": "owner=30 snapshot=25",
+            "standard": "c17"
+          }
         }
       ],
-      "exercise": "Extract the summation into a function taking const Session * and a count. Mark both sessions complete and expect 40. Add an early exit for a failed validation after allocation and make sure that path also releases the storage.",
+      "exercise": "1. Compile sessions.c and record_alias.c with cc -std=c17 -Wall -Wextra -pedantic FILE.c -o demo. Trace which variable owns the allocation and which alias refers to its record.\n\n2. Mark the second session completed and expect 40 minutes. Add a third incomplete session with 12 minutes, update the count, and confirm it still prints 40.\n\n3. In record_alias.c assign 45 through borrowed. Predict the owner and snapshot values. Add one short helper that reads a const Session * without freeing it.",
       "references": [
         {
           "title": "WG14 C11 committee draft N1570 · Language and library clauses",
@@ -532,14 +678,18 @@
           "answer": 1,
           "explanation": "Explicit ownership, count, and failure behavior keep responsibility for the allocated storage clear."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 9
+      }
     },
     {
       "id": "c-records-enums",
       "revision": 1,
       "title": "Model records with structs and named states",
       "summary": "Use a struct to keep fields together, an enum to name states, and a switch to display records.",
-      "minutes": 25,
+      "minutes": 17,
       "skill": "C data modeling",
       "body": [
         {
@@ -549,14 +699,35 @@
         {
           "title": "Compare changing a copy with changing the original",
           "text": "after_review receives a Task by value, changes its copy, and returns the new record. main uses both values to show the difference. It prints \"Before: queued\" and \"After: complete (25 min)\". The function applies the state change only when a queued task has a positive duration. The default switch branch makes the display behavior clear if an unexpected value reaches it.",
-          "code": "#include <stdio.h>\n\ntypedef enum {\n    TASK_QUEUED,\n    TASK_COMPLETE\n} TaskState;\n\ntypedef struct {\n    unsigned id;\n    unsigned minutes;\n    TaskState state;\n} Task;\n\nstatic const char *state_name(TaskState state) {\n    switch (state) {\n    case TASK_QUEUED: return \"queued\";\n    case TASK_COMPLETE: return \"complete\";\n    default: return \"unknown\";\n    }\n}\n\nstatic Task after_review(Task task) {\n    if (task.state == TASK_QUEUED && task.minutes > 0) {\n        task.state = TASK_COMPLETE;\n    }\n    return task;\n}\n\nint main(void) {\n    const Task original = {.id = 7, .minutes = 25, .state = TASK_QUEUED};\n    const Task reviewed = after_review(original);\n    printf(\"Before: %s\\n\", state_name(original.state));\n    printf(\"After: %s (%u min)\\n\", state_name(reviewed.state), reviewed.minutes);\n    return 0;\n}"
+          "code": "#include <stdio.h>\n\ntypedef enum {\n    TASK_QUEUED,\n    TASK_COMPLETE\n} TaskState;\n\ntypedef struct {\n    unsigned id;\n    unsigned minutes;\n    TaskState state;\n} Task;\n\nstatic const char *state_name(TaskState state) {\n    switch (state) {\n    case TASK_QUEUED: return \"queued\";\n    case TASK_COMPLETE: return \"complete\";\n    default: return \"unknown\";\n    }\n}\n\nstatic Task after_review(Task task) {\n    if (task.state == TASK_QUEUED && task.minutes > 0) {\n        task.state = TASK_COMPLETE;\n    }\n    return task;\n}\n\nint main(void) {\n    const Task original = {.id = 7, .minutes = 25, .state = TASK_QUEUED};\n    const Task reviewed = after_review(original);\n    printf(\"Before: %s\\n\", state_name(original.state));\n    printf(\"After: %s (%u min)\\n\", state_name(reviewed.state), reviewed.minutes);\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "record_state.c",
+            "expected": "Before: queued\nAfter: complete (25 min)",
+            "standard": "c17"
+          }
+        },
+        {
+          "title": "Separate the transition rule from the display name",
+          "text": "A Task keeps its identifier, duration and state together. The enum makes the available named states visible in the code. A switch can translate each state to a label for output, while the transition function enforces a separate rule: only a queued task with a positive duration can become complete. Keeping these two conditions together avoids letting an output label stand in for a state check.\n\nFor the original record with id 7, after_review receives a value copy. Inside the function, changing task.state updates that copy. Returning it lets the caller choose whether to keep the original, replace it with the reviewed copy, or compare the two values. An in-place update could instead take Task * and write through that pointer; the interface should make the distinction obvious.\n\nEnums label cases, but an external integer or string still needs explicit validation at the input boundary. A switch default can provide defensive display behavior for unexpected states. If you introduce a new named state, also decide whether it changes the transition rules and add a test that exposes the decision."
         },
         {
           "title": "Choose a representation for the boundary",
           "text": "Copying a struct copies its member values, including any pointer values. It does not clone any allocations those pointer values refer to. In memory, implementations can insert padding between fields. Do not assume the bytes of a struct form a portable file format, given possible padding, integer sizes, and byte order. Use a deliberate text format or explicitly encoded fields when storing a record for a different program or machine."
+        },
+        {
+          "title": "Run the transition on a small state matrix",
+          "text": "Check both the state and duration conditions. Only the first row changes. The complete-but-zero row makes the queued condition visible in the test, even though a different application might reject such a record when constructing it.",
+          "code": "#include <stdio.h>\n\ntypedef enum { TASK_QUEUED, TASK_COMPLETE } TaskState;\ntypedef struct { int minutes; TaskState state; } Task;\n\nstatic Task after_review(Task task) {\n    if (task.state == TASK_QUEUED && task.minutes > 0) {\n        task.state = TASK_COMPLETE;\n    }\n    return task;\n}\n\nint main(void) {\n    const Task cases[] = {{25, TASK_QUEUED}, {0, TASK_QUEUED}, {0, TASK_COMPLETE}};\n    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {\n        printf(\"%d minutes: %s\\n\", cases[i].minutes,\n               after_review(cases[i]).state == TASK_COMPLETE ? \"complete\" : \"queued\");\n    }\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "state_matrix.c",
+            "expected": "25 minutes: complete\n0 minutes: queued\n0 minutes: complete",
+            "standard": "c17"
+          }
         }
       ],
-      "exercise": "Add a TASK_IN_PROGRESS state and require it before marking a task complete. Confirm that a queued task remains queued, an in-progress task with zero minutes stays in progress, and an in-progress task with 25 minutes becomes complete. Add the display name for the new state.",
+      "exercise": "1. Build record_state.c and state_matrix.c. Trace which state value belongs to original and which belongs to reviewed.\n\n2. Add a test for a positive duration already in TASK_COMPLETE. Record the expected outcome before running it.\n\n3. Add TASK_CANCELLED and a corresponding switch label to record_state.c. Verify a cancelled task stays cancelled even when it has a positive duration. State why extending output labels alone would leave the state policy undocumented.",
       "references": [
         {
           "title": "WG14 N1570 · §§6.5.2.3, 6.7.2.1–6.7.2.2, and 6.8.4.2 on members, enumeration, and switch",
@@ -603,14 +774,18 @@
           "answer": 3,
           "explanation": "An explicit format makes the representation of each field independent of how one implementation lays out the struct."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 9
+      }
     },
     {
       "id": "c-dynamic-arrays",
       "revision": 1,
       "title": "Grow a heap array without losing its owner",
       "summary": "Maintain length and capacity, preserve the original allocation on failure, and handle element sizes safely.",
-      "minutes": 32,
+      "minutes": 20,
       "skill": "C memory and ownership",
       "body": [
         {
@@ -620,14 +795,35 @@
         {
           "title": "Ask for new space and keep failure recoverable",
           "text": "Save the example as scores.c. Adding six values causes two growth operations, first to four slots and then to eight. The code checks both capacity growth and capacity times element size against SIZE_MAX before multiplying. It calls realloc with a positive byte count. Keep the result in a separate pointer until success is known, because a failed realloc leaves the previous allocation available.",
-          "code": "#include <stdbool.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n\ntypedef struct {\n    int *data;\n    size_t length;\n    size_t capacity;\n} Scores;\n\nstatic bool append_score(Scores *scores, int value) {\n    if (scores->length == scores->capacity) {\n        if (scores->capacity > SIZE_MAX / 2) {\n            return false;\n        }\n        size_t next = scores->capacity == 0 ? 4 : scores->capacity * 2;\n        if (next > SIZE_MAX / sizeof *scores->data) {\n            return false;\n        }\n        int *replacement = realloc(scores->data, next * sizeof *scores->data);\n        if (replacement == NULL) {\n            return false;\n        }\n        scores->data = replacement;\n        scores->capacity = next;\n    }\n    scores->data[scores->length] = value;\n    ++scores->length;\n    return true;\n}\n\nint main(void) {\n    Scores scores = {0};\n    for (int i = 1; i <= 6; ++i) {\n        if (!append_score(&scores, i * 10)) {\n            fputs(\"Could not grow scores\\n\", stderr);\n            free(scores.data);\n            return EXIT_FAILURE;\n        }\n    }\n    printf(\"%zu scores in %zu slots; last score %d\\n\",\n           scores.length, scores.capacity, scores.data[scores.length - 1]);\n    free(scores.data);\n    return EXIT_SUCCESS;\n}"
+          "code": "#include <stdbool.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n\ntypedef struct {\n    int *data;\n    size_t length;\n    size_t capacity;\n} Scores;\n\nstatic bool append_score(Scores *scores, int value) {\n    if (scores->length == scores->capacity) {\n        if (scores->capacity > SIZE_MAX / 2) {\n            return false;\n        }\n        size_t next = scores->capacity == 0 ? 4 : scores->capacity * 2;\n        if (next > SIZE_MAX / sizeof *scores->data) {\n            return false;\n        }\n        int *replacement = realloc(scores->data, next * sizeof *scores->data);\n        if (replacement == NULL) {\n            return false;\n        }\n        scores->data = replacement;\n        scores->capacity = next;\n    }\n    scores->data[scores->length] = value;\n    ++scores->length;\n    return true;\n}\n\nint main(void) {\n    Scores scores = {0};\n    for (int i = 1; i <= 6; ++i) {\n        if (!append_score(&scores, i * 10)) {\n            fputs(\"Could not grow scores\\n\", stderr);\n            free(scores.data);\n            return EXIT_FAILURE;\n        }\n    }\n    printf(\"%zu scores in %zu slots; last score %d\\n\",\n           scores.length, scores.capacity, scores.data[scores.length - 1]);\n    free(scores.data);\n    return EXIT_SUCCESS;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "score_vector.c",
+            "expected": "6 scores in 8 slots; last score 60",
+            "standard": "c17"
+          }
+        },
+        {
+          "title": "Separate valid entries, reserved slots, and byte size",
+          "text": "Start with a zero-initialized Scores. On the first append, length and capacity are both zero, so the array requests four elements. The next three appends use available slots. The fifth triggers a request for eight elements. The example ends with six initialized entries and two unused slots. Only the first length entries may be read; extra capacity is reserved, not initialized by realloc.\n\nEach growth has two arithmetic operations worth checking separately. Doubling max capacity may wrap size_t; multiplying a valid element count by sizeof *data may also wrap. Guard both before the operation, using division to express the largest safe factor. The second example isolates the byte calculation so you can test an overflow case without requesting a large allocation.\n\nThe temporary replacement pointer separates prepare from commit. A nonzero realloc request that fails leaves the original allocation valid, and this method leaves length and capacity untouched. A successful request can change the allocation address and invalidates prior pointers into the old object. Reacquire an element address using its index after growth."
         },
         {
           "title": "Borrow elements for a limited time",
           "text": "After successful realloc, earlier pointers into that allocation must no longer be used. Keep an index if you need to find the same logical item after growth, and check that the index is still below length. If allocation fails, append_score leaves the pointer, length, and capacity unchanged. The caller can report the failure and release the same initial allocation. In a larger API, document these rules near the function declaration."
+        },
+        {
+          "title": "Test size arithmetic without allocating the requested buffer",
+          "text": "Test the API's success and failure return values separately from the allocator. The check handles the arithmetic limit before writing the result. Use element size two to make the overflow case deterministic, independent of the target's sizeof(int).",
+          "code": "#include <stdbool.h>\n#include <stdint.h>\n#include <stdio.h>\n\nstatic bool bytes_for(size_t capacity, size_t element_size, size_t *out) {\n    if (element_size == 0 || capacity > SIZE_MAX / element_size) {\n        return false;\n    }\n    *out = capacity * element_size;\n    return true;\n}\n\nint main(void) {\n    size_t bytes = 0;\n    if (!bytes_for(8, 2, &bytes)) {\n        return 1;\n    }\n    printf(\"8 slots at 2 bytes: %zu\\n\", bytes);\n    if (bytes_for(SIZE_MAX, 2, &bytes)) {\n        return 1;\n    }\n    printf(\"oversize rejected; previous result=%zu\\n\", bytes);\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "growth_size.c",
+            "expected": "8 slots at 2 bytes: 16\noversize rejected; previous result=16",
+            "standard": "c17"
+          }
         }
       ],
-      "exercise": "Append exactly four values, then a fifth, and trace length and capacity before and after each call. Expect capacity 4 after four values and 8 after the fifth. Extract cleanup into a function that frees the data and resets the struct to its empty state. Use that function in the successful and failure paths.",
+      "exercise": "1. Build score_vector.c and growth_size.c with cc -std=c17 -Wall -Wextra -pedantic FILE.c -o demo. Observe the capacity after one append, four appends and five appends by changing the loop limit.\n\n2. Set the first program's starting capacity experiment aside. In growth_size.c test SIZE_MAX / sizeof(int) as well as SIZE_MAX / sizeof(int) plus one where representable. State the multiplication limit.\n\n3. Add a vector clear helper that releases data and resets length, capacity and data. Verify a second append sequence starts with capacity four and that both runs free their storage.",
       "references": [
         {
           "title": "WG14 N1570 · §§7.20.2 and 7.22.3 on size limits, allocation, realloc, and free",
@@ -674,14 +870,18 @@
           "answer": 2,
           "explanation": "A wrapped unsigned byte count could request too little space. Checking by division establishes that the multiplication is representable."
         }
-      ]
+      ],
+      "timing": {
+        "study": 9,
+        "practice": 11
+      }
     },
     {
       "id": "c-files-errors",
       "revision": 1,
       "title": "Read files and distinguish end of input from error",
       "summary": "Open a stream, check reads, close the stream, and count a final line without a newline.",
-      "minutes": 28,
+      "minutes": 21,
       "skill": "C input and output",
       "body": [
         {
@@ -690,15 +890,40 @@
         },
         {
           "title": "Count a complete input boundary",
-          "text": "Build as line-count.c. On a POSIX shell, prepare a fixture with printf '10\\n20\\n30' > minutes.txt. Run ./line-count minutes.txt. Expect 8 bytes and 3 lines. The final record counts because it has bytes but no ending newline. The starting last_byte value treats an empty input as zero lines.",
-          "code": "#include <stdio.h>\n#include <stdlib.h>\n\nint main(int argc, char *argv[]) {\n    if (argc != 2) {\n        fputs(\"Usage: line-count FILE\\n\", stderr);\n        return EXIT_FAILURE;\n    }\n    FILE *input = fopen(argv[1], \"rb\");\n    if (input == NULL) {\n        perror(argv[1]);\n        return EXIT_FAILURE;\n    }\n    size_t bytes = 0;\n    size_t lines = 0;\n    int last_byte = '\\n';\n    int byte;\n    while ((byte = fgetc(input)) != EOF) {\n        ++bytes;\n        if (byte == '\\n') {\n            ++lines;\n        }\n        last_byte = byte;\n    }\n    if (ferror(input)) {\n        fputs(\"Could not read the input stream\\n\", stderr);\n        fclose(input);\n        return EXIT_FAILURE;\n    }\n    if (last_byte != '\\n') {\n        ++lines;\n    }\n    if (fclose(input) != 0) {\n        fputs(\"Could not close the input stream\\n\", stderr);\n        return EXIT_FAILURE;\n    }\n    printf(\"%zu bytes, %zu lines\\n\", bytes, lines);\n    return EXIT_SUCCESS;\n}"
+          "text": "Build as line-count.c. On a POSIX shell, prepare a fixture with printf '10\\n20\\n30' > minutes.txt. Run ./line-count minutes.txt. Expect 8 bytes and 3 lines. The final record counts because it has bytes but no ending newline. The starting last_byte value treats an empty input as zero lines.\n\nPass a filename for a stream the program opens, or - to read standard input. The program closes only streams it opens itself.",
+          "code": "#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\nint main(int argc, char *argv[]) {\n    if (argc != 2) {\n        fputs(\"Usage: line-count FILE\\n\", stderr);\n        return EXIT_FAILURE;\n    }\n    FILE *input = strcmp(argv[1], \"-\") == 0 ? stdin : fopen(argv[1], \"rb\");\n    if (input == NULL) {\n        perror(argv[1]);\n        return EXIT_FAILURE;\n    }\n    size_t bytes = 0;\n    size_t lines = 0;\n    int last_byte = '\\n';\n    int byte;\n    while ((byte = fgetc(input)) != EOF) {\n        ++bytes;\n        if (byte == '\\n') {\n            ++lines;\n        }\n        last_byte = byte;\n    }\n    if (ferror(input)) {\n        fputs(\"Could not read the input stream\\n\", stderr);\n        if (input != stdin) {\n            fclose(input);\n        }\n        return EXIT_FAILURE;\n    }\n    if (last_byte != '\\n') {\n        ++lines;\n    }\n    if (input != stdin && fclose(input) != 0) {\n        fputs(\"Could not close the input stream\\n\", stderr);\n        return EXIT_FAILURE;\n    }\n    printf(\"%zu bytes, %zu lines\\n\", bytes, lines);\n    return EXIT_SUCCESS;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "line_count.c",
+            "expected": "10 bytes, 2 lines",
+            "standard": "c17",
+            "args": [
+              "-"
+            ],
+            "stdin": "alpha\nbeta"
+          }
+        },
+        {
+          "title": "Separate end of stream, I/O failure, and record boundaries",
+          "text": "fgetc returns an int because it must report every unsigned char value converted to int and the separate EOF sentinel. Storing the result in char before comparison would lose that distinction on common targets. After fgetc yields EOF, ferror reports whether a read error occurred. feof is only set after a read attempts to pass the end; it cannot predict whether the next read will succeed.\n\nStart last_byte as newline so the empty case produces zero lines. Each real newline increments the line counter. After a clean end, one more logical line is counted when the last byte was something other than newline. These counters represent bytes read in binary mode, so a CRLF sequence contributes two bytes but one logical line.\n\nA robust caller owns the FILE * it opened and needs one path to close it. A failed fopen gives a null pointer, so there is no stream to close. For a read failure that happened after an open, preserve the failure outcome while releasing the resource. Check close wherever the application needs to distinguish cleanup failure."
         },
         {
           "title": "Report failures separately from the data",
           "text": "ferror reads the stream’s error flag while the stream is still open. A normal end-of-file follows a read attempt, so drive the loop with the result of fgetc rather than testing feof before reading. Keep diagnostics on stderr and the successful data on stdout. A caller can inspect the process exit status and consume stdout without trying to detect errors inside the displayed result. For very large input, account for the range of the counters. The example is intended for small practice files."
+        },
+        {
+          "title": "Exercise the read loop against three controlled streams",
+          "text": "Use cc -std=c17 -Wall -Wextra -pedantic stream_boundary.c -o stream_boundary and ./stream_boundary. tmpfile creates a temporary binary update stream that is removed when closed. A successful fseek positions it back at the start and provides the transition between writing and reading. The tests cover empty input, a terminated line, and a nonempty final line without a terminator.",
+          "code": "#include <stdio.h>\n\nstatic int show_counts(const char *text) {\n    FILE *stream = tmpfile();\n    if (stream == NULL) {\n        return 1;\n    }\n    if (fputs(text, stream) == EOF || fseek(stream, 0, SEEK_SET) != 0) {\n        fclose(stream);\n        return 1;\n    }\n    size_t bytes = 0;\n    size_t lines = 0;\n    int last = '\\n';\n    int byte;\n    while ((byte = fgetc(stream)) != EOF) {\n        ++bytes;\n        if (byte == '\\n') {\n            ++lines;\n        }\n        last = byte;\n    }\n    const int failed = ferror(stream);\n    if (fclose(stream) != 0 || failed) {\n        return 1;\n    }\n    printf(\"%zu bytes, %zu lines\\n\", bytes, lines + (last != '\\n' ? 1u : 0u));\n    return 0;\n}\n\nint main(void) {\n    return show_counts(\"\") || show_counts(\"one\\n\") || show_counts(\"one\\ntwo\");\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "stream_boundary.c",
+            "expected": "0 bytes, 0 lines\n4 bytes, 1 lines\n7 bytes, 2 lines",
+            "standard": "c17"
+          }
         }
       ],
-      "exercise": "Run with an empty file and expect 0 bytes, 0 lines. Run on a file containing only a newline and expect 1 byte, 1 line. Try a path that does not exist, confirm the diagnostic is on stderr and the program exits unsuccessfully, and explain why no count is printed.",
+      "exercise": "1. Download the file counter as line_count.c. Build with cc -std=c17 -Wall -Wextra -pedantic line_count.c -o line-count. Run printf 'alpha\\nbeta' > sample.txt, then ./line-count sample.txt. Expect 10 bytes and 2 lines.\n\n2. Use an empty file and a missing path. Compare the reported count and the process exit status with echo $?. A missing path is a failure; an empty readable stream is valid data.\n\n3. Build stream_boundary.c. Change its last input to one space and one newline. Predict the byte and logical line counts, then verify them.",
       "references": [
         {
           "title": "WG14 N1570 · §§7.21.5, 7.21.7.1, and 7.21.10 on fopen, fclose, fgetc, and stream indicators",
@@ -745,37 +970,59 @@
           "answer": 2,
           "explanation": "A nonzero failure status and a separate diagnostic let automated callers distinguish valid output from a failed operation."
         }
-      ]
+      ],
+      "timing": {
+        "study": 9,
+        "practice": 12
+      }
     },
     {
       "id": "c-translation-units",
       "revision": 1,
       "title": "Build a module with a header and separate compilation",
       "summary": "Distinguish preprocessor, compiler, and linker work, and share one declaration between source files.",
-      "minutes": 32,
+      "minutes": 21,
       "skill": "C build tools",
       "body": [
         {
           "title": "score.h: declare the interface and guard repeated includes",
           "text": "A translation unit is the source that is compiled after preprocessing, including header contents. The header describes a function both source files need to know. The guard makes a second include in the same translation unit skip the declaration block. Keep ordinary externally linked definitions in one source file. A header for a reusable function also documents the input and result agreement.",
-          "code": "#ifndef ITVERSE_SCORE_H\n#define ITVERSE_SCORE_H\n\nunsigned clamp_percent(int value);\n\n#endif"
+          "code": "#ifndef ITVERSE_SCORE_H\n#define ITVERSE_SCORE_H\n\nunsigned clamp_percent(int value);\n\n#endif",
+          "filename": "score.h"
         },
         {
           "title": "score.c: define the operation once",
           "text": "Including score.h in the function’s own source file lets the compiler check that the definition matches the public declaration. Clamp the int before converting to unsigned so that negative input returns zero. In a larger module, a file-scope static helper has internal linkage and stays private to that translation unit.",
-          "code": "#include \"score.h\"\n\nunsigned clamp_percent(int value) {\n    if (value < 0) {\n        return 0;\n    }\n    if (value > 100) {\n        return 100;\n    }\n    return (unsigned)value;\n}"
+          "code": "#include \"score.h\"\n\nunsigned clamp_percent(int value) {\n    if (value < 0) {\n        return 0;\n    }\n    if (value > 100) {\n        return 100;\n    }\n    return (unsigned)value;\n}",
+          "filename": "score.c"
+        },
+        {
+          "title": "Follow one symbol across objects",
+          "text": "Start with three files. The header declares the function's return and parameter types to each caller. Its include guard stops repetition within one preprocessed source file. It does not merge files or cause score.c to compile when another file includes score.h. Keeping the declaration and definition in agreement matters even when the linker finds a matching symbol name.\n\nCompile main.c and score.c separately. Each result is an object file. The main object contains a reference to clamp_percent but no definition for it. When score.o is supplied in the link command, its definition satisfies that reference. Omitting score.o leaves an unresolved symbol. Changing the function's definition to internal linkage would leave the caller unable to link to it across translation units.\n\nThis division also limits rebuilds. A changed implementation can be compiled into a fresh score.o and linked with the existing main.o if the public declaration and build settings remain compatible. A changed header must be reflected in each object that depends on it. A build tool normally tracks those dependencies."
         },
         {
           "title": "main.c: use the interface",
           "text": "Place the three files in the same directory. Build score.c and main.c separately with clang -std=c17 -Wall -Wextra -pedantic -c score.c and clang -std=c17 -Wall -Wextra -pedantic -c main.c. Each -c command stops after producing an object file. Link both using clang main.o score.o -o scoring. Run ./scoring and expect 0 42 100.",
-          "code": "#include <stdio.h>\n#include \"score.h\"\n\nint main(void) {\n    printf(\"%u %u %u\\n\", clamp_percent(-5), clamp_percent(42), clamp_percent(180));\n    return 0;\n}"
+          "code": "#include <stdio.h>\n#include \"score.h\"\n\nint main(void) {\n    printf(\"%u %u %u\\n\", clamp_percent(-5), clamp_percent(42), clamp_percent(180));\n    return 0;\n}",
+          "filename": "main.c"
         },
         {
           "title": "Diagnose the first stage that fails",
           "text": "If a header cannot be located, check the include path and filename. If the declaration and definition disagree, fix the signature before linking. If the compile commands succeed but the link reports an undefined symbol, check which object file contains the function’s definition and whether it appears on the link command. Use clang -E main.c to see what preprocessing produces. Include guards operate per translation unit and do not make a global definition safe to place in a shared header."
+        },
+        {
+          "title": "Check the exported function contract in one small translation unit",
+          "text": "Build with cc -std=c17 -Wall -Wextra -pedantic clamp_matrix.c -o clamp_matrix, then run ./clamp_matrix. This standalone fixture checks the same rule in isolation. The separate-file exercise above checks symbol resolution and is where the header and implementation meet.",
+          "code": "#include <assert.h>\n#include <stdio.h>\n\nstatic unsigned clamp_percent(int value) {\n    if (value < 0) {\n        return 0;\n    }\n    if (value > 100) {\n        return 100;\n    }\n    return (unsigned)value;\n}\n\nint main(void) {\n    assert(clamp_percent(-1) == 0);\n    assert(clamp_percent(0) == 0);\n    assert(clamp_percent(42) == 42);\n    assert(clamp_percent(100) == 100);\n    assert(clamp_percent(101) == 100);\n    puts(\"Five public contract cases verified\");\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "clamp_matrix.c",
+            "expected": "Five public contract cases verified",
+            "standard": "c17"
+          }
         }
       ],
-      "exercise": "Verify that clang main.o -o scoring fails to link and that adding score.o fixes it. Change the high cap from 100 to 90 in score.c, rebuild only score.o, and relink. Expect 0 42 90. Explain why main.o can be reused when the signature has not changed.",
+      "exercise": "1. Save the three original blocks as score.h, score.c, and main.c. Run cc -std=c17 -Wall -Wextra -pedantic -c score.c -o score.o, then the same command for main.c to main.o. Link with cc main.o score.o -o module_demo and run it. Expect 0 42 100.\n\n2. Try the link command with just main.o. Record the missing symbol, add score.o back, and confirm the executable works.\n\n3. Build clamp_matrix.c and add checks for -1, 0, 100, and 101 in the three-file version. Keep the prototype in the header as the only declaration shared through includes.",
       "references": [
         {
           "title": "Clang command guide · Stage selection options",
@@ -826,14 +1073,18 @@
           "answer": 0,
           "explanation": "A declaration lets compilation proceed. The linker still needs the definition from a supplied object or library."
         }
-      ]
+      ],
+      "timing": {
+        "study": 9,
+        "practice": 12
+      }
     },
     {
       "id": "c-testing-checks",
       "revision": 1,
       "title": "Test boundary cases and read compiler diagnostics",
       "summary": "Write assertions for a small API, keep input validation active, and understand what instrumented runs establish.",
-      "minutes": 26,
+      "minutes": 18,
       "skill": "C testing and debugging",
       "body": [
         {
@@ -843,14 +1094,35 @@
         {
           "title": "Run a repeatable test binary",
           "text": "Save the example as range-test.c. A successful execution prints \"All range cases passed\". Run clang -std=c17 -Wall -Wextra -Werror -pedantic -g range-test.c -o range-test and then ./range-test. This small test binary keeps assertions enabled. assert checks the expectation and reports a failing condition when assertions are enabled. Do not put required work inside assert because defining NDEBUG disables assertion evaluation.",
-          "code": "#include <assert.h>\n#include <stdbool.h>\n#include <stdio.h>\n\nstatic bool contains(int value, int low, int high) {\n    return low <= high && value >= low && value <= high;\n}\n\nint main(void) {\n    assert(!contains(9, 10, 20));\n    assert(contains(10, 10, 20));\n    assert(contains(15, 10, 20));\n    assert(contains(20, 10, 20));\n    assert(!contains(21, 10, 20));\n    assert(!contains(15, 20, 10));\n    puts(\"All range cases passed\");\n    return 0;\n}"
+          "code": "#include <assert.h>\n#include <stdbool.h>\n#include <stdio.h>\n\nstatic bool contains(int value, int low, int high) {\n    return low <= high && value >= low && value <= high;\n}\n\nint main(void) {\n    assert(!contains(9, 10, 20));\n    assert(contains(10, 10, 20));\n    assert(contains(15, 10, 20));\n    assert(contains(20, 10, 20));\n    assert(!contains(21, 10, 20));\n    assert(!contains(15, 20, 10));\n    puts(\"All range cases passed\");\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "range-test.c",
+            "expected": "All range cases passed",
+            "standard": "c17"
+          }
+        },
+        {
+          "title": "Choose cases that can expose a plausible mistake",
+          "text": "The contract includes both endpoints when low is at most high. The values 9 and 21 check just outside a 10..20 range. The values 10 and 20 expose an accidental strict comparison. The interior value 15 checks normal behavior. The inverted bounds case verifies the explicit policy for an invalid interval. Together these cases can distinguish several wrong implementations that agree on a typical interior value.\n\nAn assert is suitable for checking an invariant in development. Defining NDEBUG before including assert.h can remove assertion evaluation, so an expression with a required side effect must not live inside assert. For example, call a mutating function separately and then assert on its result. Use an ordinary conditional to handle invalid external data in release builds.\n\nCompiler warnings catch some mistakes before any test runs. A successful strict build does not guarantee correct behavior or full path coverage. A failing assertion names its source location, while a table can print which case failed and what it expected. Use the second program to see the explicit-check form."
         },
         {
           "title": "Use the right signal for a failure",
           "text": "Compiler warnings can reveal type mismatches and suspicious constructs during a build. A test failure says that observed behavior contradicted a test expectation. Investigate the expectation and the implementation. Clang can instrument tests with -fsanitize=address,undefined to detect selected memory or language rule violations when the corresponding path runs. Compiler warnings, tests, and sanitizers complement one another. A clean run does not exercise untested paths."
+        },
+        {
+          "title": "Report a failed row without relying on assert",
+          "text": "Build range_table.c using the same flags. Each test row records input and expected behavior before calling the implementation. The failure prints the full input tuple and exits with a nonzero status. This makes it convenient to automate in a shell script or CI.",
+          "code": "#include <stdbool.h>\n#include <stdio.h>\n\nstatic bool contains(int value, int low, int high) {\n    return low <= high && value >= low && value <= high;\n}\n\nint main(void) {\n    const struct { int value, low, high; bool expected; } cases[] = {\n        {9, 10, 20, false}, {10, 10, 20, true}, {20, 10, 20, true},\n        {21, 10, 20, false}, {15, 20, 10, false}\n    };\n    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {\n        if (contains(cases[i].value, cases[i].low, cases[i].high) != cases[i].expected) {\n            fprintf(stderr, \"value=%d interval=[%d,%d] expected=%d\\n\",\n                    cases[i].value, cases[i].low, cases[i].high, cases[i].expected);\n            return 1;\n        }\n    }\n    puts(\"Five interval cases verified\");\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "range_table.c",
+            "expected": "Five interval cases verified",
+            "standard": "c17"
+          }
         }
       ],
-      "exercise": "Change value <= high to value < high and run the test binary again. Predict which assertion catches the mistake. Restore the implementation, then add tests for a range [10, 10] and a range with negative bounds. If your Clang installation includes the sanitizer runtimes, rebuild with -fsanitize=address,undefined and rerun.",
+      "exercise": "1. Build range-test.c with cc -std=c17 -Wall -Wextra -pedantic range-test.c -o range_assertions and run it. Temporarily replace value >= low with value > low. Identify the failing assertion and restore the boundary.\n\n2. Build range_table.c and repeat the same bug. Compare the table diagnostic with the assertion.\n\n3. Add cases with low == high. Verify the single included number and both neighboring exclusions. Build range_table.c with -DNDEBUG too and verify these checks still run.",
       "references": [
         {
           "title": "WG14 N1570 · §7.2.1.1 on assertions and NDEBUG",
@@ -905,14 +1177,18 @@
           "answer": 1,
           "explanation": "Instrumentation observes runtime paths and checks selected classes of issue. Increase test coverage for paths with different behavior."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 10
+      }
     },
     {
       "id": "c-project-study-log",
       "revision": 1,
       "title": "Project: build a reliable study log command",
       "summary": "Read one duration per line, accept a file only when every record is valid, and verify the program with fixtures.",
-      "minutes": 42,
+      "minutes": 30,
       "skill": "C projects",
       "body": [
         {
@@ -921,8 +1197,22 @@
         },
         {
           "title": "Separate reading, parsing, and counting",
-          "text": "Save the example as study-log.c and build with clang -std=c17 -Wall -Wextra -pedantic study-log.c -o study-log. The reader distinguishes a complete record, a clean end, and a failure. strtol returns the converted value and writes the position where parsing stopped. Reject a record with no digits, a number out of range, or non-space characters after the number. The cast to unsigned char is required for ctype functions when char may be signed.",
-          "code": "#include <ctype.h>\n#include <errno.h>\n#include <limits.h>\n#include <stdbool.h>\n#include <stdio.h>\n#include <stdlib.h>\n\ntypedef enum { RECORD_READY, RECORD_END, RECORD_ERROR } RecordStatus;\n\nstatic RecordStatus read_record(FILE *input, char *record, size_t capacity) {\n    size_t length = 0;\n    int byte;\n    while ((byte = fgetc(input)) != EOF && byte != '\\n') {\n        if (byte == 0 || length == capacity - 1) {\n            return RECORD_ERROR;\n        }\n        record[length++] = (char)byte;\n    }\n    if (byte == EOF && ferror(input)) {\n        return RECORD_ERROR;\n    }\n    if (byte == EOF && length == 0) {\n        return RECORD_END;\n    }\n    record[length] = '\\0';\n    return RECORD_READY;\n}\n\nstatic bool parse_minutes(const char *record, long *value) {\n    char *end;\n    errno = 0;\n    long minutes = strtol(record, &end, 10);\n    if (end == record || errno == ERANGE || minutes < 0 || minutes > 1440) {\n        return false;\n    }\n    while (isspace((unsigned char)*end)) {\n        ++end;\n    }\n    if (*end != '\\0') {\n        return false;\n    }\n    *value = minutes;\n    return true;\n}\n\nint main(int argc, char *argv[]) {\n    if (argc != 2) {\n        fputs(\"Usage: study-log FILE\\n\", stderr);\n        return EXIT_FAILURE;\n    }\n    FILE *input = fopen(argv[1], \"rb\");\n    if (input == NULL) {\n        fprintf(stderr, \"Could not open %s\\n\", argv[1]);\n        return EXIT_FAILURE;\n    }\n\n    unsigned long count = 0;\n    long total = 0;\n    char record[64];\n    RecordStatus status;\n    while ((status = read_record(input, record, sizeof record)) == RECORD_READY) {\n        long minutes;\n        if (!parse_minutes(record, &minutes) || total > LONG_MAX - minutes || count == ULONG_MAX) {\n            status = RECORD_ERROR;\n            break;\n        }\n        total += minutes;\n        ++count;\n    }\n\n    int close_status = fclose(input);\n    if (status == RECORD_ERROR || close_status != 0) {\n        fprintf(stderr, \"Invalid or unreadable input after %lu valid records\\n\", count);\n        return EXIT_FAILURE;\n    }\n    printf(\"%lu sessions, %ld total minutes\\n\", count, total);\n    return EXIT_SUCCESS;\n}"
+          "text": "Save the example as study-log.c and build with clang -std=c17 -Wall -Wextra -pedantic study-log.c -o study-log. The reader distinguishes a complete record, a clean end, and a failure. strtol returns the converted value and writes the position where parsing stopped. Reject a record with no digits, a number out of range, or non-space characters after the number. The cast to unsigned char is required for ctype functions when char may be signed.\n\nPass a filename for a stream the program opens, or - to read standard input. The program closes only streams it opens itself.",
+          "code": "#include <ctype.h>\n#include <errno.h>\n#include <limits.h>\n#include <stdbool.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\ntypedef enum { RECORD_READY, RECORD_END, RECORD_ERROR } RecordStatus;\n\nstatic RecordStatus read_record(FILE *input, char *record, size_t capacity) {\n    size_t length = 0;\n    int byte;\n    while ((byte = fgetc(input)) != EOF && byte != '\\n') {\n        if (byte == 0 || length == capacity - 1) {\n            return RECORD_ERROR;\n        }\n        record[length++] = (char)byte;\n    }\n    if (byte == EOF && ferror(input)) {\n        return RECORD_ERROR;\n    }\n    if (byte == EOF && length == 0) {\n        return RECORD_END;\n    }\n    record[length] = '\\0';\n    return RECORD_READY;\n}\n\nstatic bool parse_minutes(const char *record, long *value) {\n    char *end;\n    errno = 0;\n    long minutes = strtol(record, &end, 10);\n    if (end == record || errno == ERANGE || minutes < 0 || minutes > 1440) {\n        return false;\n    }\n    while (isspace((unsigned char)*end)) {\n        ++end;\n    }\n    if (*end != '\\0') {\n        return false;\n    }\n    *value = minutes;\n    return true;\n}\n\nint main(int argc, char *argv[]) {\n    if (argc != 2) {\n        fputs(\"Usage: study-log FILE\\n\", stderr);\n        return EXIT_FAILURE;\n    }\n    FILE *input = strcmp(argv[1], \"-\") == 0 ? stdin : fopen(argv[1], \"rb\");\n    if (input == NULL) {\n        fprintf(stderr, \"Could not open %s\\n\", argv[1]);\n        return EXIT_FAILURE;\n    }\n\n    unsigned long count = 0;\n    long total = 0;\n    char record[64];\n    RecordStatus status;\n    while ((status = read_record(input, record, sizeof record)) == RECORD_READY) {\n        long minutes;\n        if (!parse_minutes(record, &minutes) || total > LONG_MAX - minutes || count == ULONG_MAX) {\n            status = RECORD_ERROR;\n            break;\n        }\n        total += minutes;\n        ++count;\n    }\n\n    int close_status = input == stdin ? 0 : fclose(input);\n    if (status == RECORD_ERROR || close_status != 0) {\n        fprintf(stderr, \"Invalid or unreadable input after %lu valid records\\n\", count);\n        return EXIT_FAILURE;\n    }\n    printf(\"%lu sessions, %ld total minutes\\n\", count, total);\n    return EXIT_SUCCESS;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "study-log.c",
+            "expected": "3 sessions, 37 total minutes",
+            "standard": "c17",
+            "args": [
+              "-"
+            ],
+            "stdin": "12\n25\n0"
+          }
+        },
+        {
+          "title": "Trace one line through the three boundaries",
+          "text": "On a line with the bytes 2, 5, and newline, read_record removes the delimiter and appends a zero byte. The returned status RECORD_READY tells the caller a complete record is available. parse_minutes starts by clearing errno because a prior library call may have left it nonzero. strtol accepts an optional sign and returns a pointer to the first character after the parsed digits.\n\nEach check rejects a different condition. When end equals record, there were no digits. ERANGE means the numeric result did not fit in long. The domain check limits valid minutes to 0..1440. The loop then accepts trailing whitespace and rejects any other suffix, so 25abc is rejected even though strtol can initially read 25.\n\nThe aggregate is updated only after parsing and overflow checks succeed. That means the diagnostic count on error represents the number of records already accepted. The reader can also reject a line too long for record[64] before parsing starts, protecting the 63-byte payload capacity. A final nonempty line can be accepted even if the file ends without a newline."
         },
         {
           "title": "Run fixtures through the whole command",
@@ -931,9 +1221,20 @@
         {
           "title": "Extend the project without breaking the contract",
           "text": "Extract parsing to minutes.c and minutes.h. Preserve the public rule that parse_minutes writes its output only on success, and test that rule directly. Add an option to print the average, giving a clear result for an empty file. Finally, add a maximum-duration summary so you can practise introducing one new state variable without changing how invalid input behaves."
+        },
+        {
+          "title": "Test valid zero, missing digits, trailing space, and invalid text",
+          "text": "Build parser_matrix.c on its own. This tests the same parser rule with fixed inputs and compares both its success result and its output argument. It starts the output at -1 so a write on rejection becomes visible.",
+          "code": "#include <ctype.h>\n#include <errno.h>\n#include <stdbool.h>\n#include <stdio.h>\n#include <stdlib.h>\n\nstatic bool parse_minutes(const char *record, long *value) {\n    char *end;\n    errno = 0;\n    const long minutes = strtol(record, &end, 10);\n    if (end == record || errno == ERANGE || minutes < 0 || minutes > 1440) {\n        return false;\n    }\n    while (isspace((unsigned char)*end)) {\n        ++end;\n    }\n    if (*end != '\\0') {\n        return false;\n    }\n    *value = minutes;\n    return true;\n}\n\nint main(void) {\n    const struct { const char *text; long expected; } cases[] = {\n        {\"0\", 0}, {\"25 \", 25}, {\"\", -1}, {\"25debug\", -1}, {\"1441\", -1}\n    };\n    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {\n        long minutes = -1;\n        const bool accepted = parse_minutes(cases[i].text, &minutes);\n        if (accepted != (cases[i].expected >= 0) || minutes != cases[i].expected) {\n            return 1;\n        }\n    }\n    puts(\"Five parser boundaries verified\");\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "parser_matrix.c",
+            "expected": "Five parser boundaries verified",
+            "standard": "c17"
+          }
         }
       ],
-      "exercise": "Submit the three-file version with a README showing the build command and a table of fixture, expected exit status, and expected output. Include a valid file with no final newline, an empty file, a malformed value, a 64-character line, a duration outside the accepted range, and a missing file. Confirm that all invalid cases leave stdout empty.",
+      "exercise": "1. Save the main example as study-log.c. Build with cc -std=c17 -Wall -Wextra -pedantic study-log.c -o study-log. Write printf '12\\n25\\n0' > sessions.txt and run ./study-log sessions.txt. Expect 3 sessions and 37 total minutes.\n\n2. Write printf '12\\n25debug\\n' > invalid.txt. Verify rejection after one valid record, a nonzero exit status and no aggregate on stdout. Test an empty file, a 64-character record and a final record without a newline separately.\n\n3. Compile parser_matrix.c and add cases for +7, a line of spaces and 1440. Document whether each is accepted. Compare its tests with the actual command's exit status on those lines.",
       "references": [
         {
           "title": "WG14 N1570 · §§7.4.1.10, 7.21, and 7.22.1.4 on classification, file streams, and strtol",
@@ -984,14 +1285,18 @@
           "answer": 2,
           "explanation": "A failure after prior progress catches an implementation that prints a summary despite an invalid later record."
         }
-      ]
+      ],
+      "timing": {
+        "study": 12,
+        "practice": 18
+      }
     },
     {
       "id": "c-tagged-unions",
       "revision": 1,
       "title": "Model alternatives with a tagged union",
       "summary": "Use a tag and a payload together to represent measurements with different units while keeping dispatch portable.",
-      "minutes": 45,
+      "minutes": 20,
       "skill": "C data modeling",
       "level": "advanced",
       "objectives": [
@@ -1055,7 +1360,7 @@
           "text": "Union storage and struct padding are implementation-dependent. Writing a reading with fwrite(&reading, sizeof reading, 1, ...) is not a portable protocol or file format. Widths, padding, endianness, and floating point representation can differ. Instead write a defined tag plus fields in an agreed text or byte encoding, then decode with explicit range checks and constructors. An unknown tag in a stored format needs a specified reject or skip policy.\n\nSome C code uses unions to reinterpret stored representations, but that is not this type-safe variant convention. Treat tag dispatch and member access as the API. For debugging, print the tag first and trace where the producer constructed it, rather than trusting the numerical appearance of any member in a debugger."
         }
       ],
-      "exercise": "Add a READING_LABEL alternative storing a short fixed-size object array, or a READING_DURATION alternative storing unsigned seconds. Extend the enum, union, constructor, and switch together. Create one fixture of every variant and confirm its unit in the output. Then design a versioned text format that can carry the values between machines and say how the reader should treat unknown tags.",
+      "exercise": "Core practice. Build tagged_measurements.c with cc -std=c17 -Wall -Wextra -Wconversion -Werror -pedantic tagged_measurements.c -o tagged_measurements. Run it, identify the tag used by each row, and describe the output member and unit. Change one measured value without changing its constructor or tag, then confirm the output changes only for that row.\n\nOptional extension. Add a READING_LABEL alternative storing a short fixed-size object array, or a READING_DURATION alternative storing unsigned seconds. Extend the enum, union, constructor, and switch together. Create one fixture of every variant and confirm its unit in the output. Then design a versioned text format that can carry the values between machines and say how the reader should treat unknown tags.",
       "references": [
         {
           "title": "WG14 N1570 committee draft, sections 6.7.2.1 and 6.7.9",
@@ -1144,14 +1449,18 @@
           "answer": 2,
           "explanation": "An opaque representation prevents outside code from directly invalidating the pairing."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 10
+      }
     },
     {
       "id": "c-callback-contracts",
       "revision": 1,
       "title": "Use C function pointers and explicit callback state",
       "summary": "Pass behavior and borrowed context into a reusable reduction without global state or function signature casts.",
-      "minutes": 43,
+      "minutes": 21,
       "skill": "C callback contracts",
       "level": "advanced",
       "objectives": [
@@ -1216,7 +1525,7 @@
           "text": "The callback and context pairing belongs in API documentation. In this example the predicate is a valid function pointer and its context always points to a live struct limits. Count with length zero deliberately does not call the predicate or dereference the array. A production function may expose a checked entry point that rejects incompatible parameters it can recognize, while still requiring correct types and live objects from callers.\n\nIf a callback needs to report failures, bool no longer provides a complete result. Consider an enum or an error return plus an output parameter. Document whether the reduction stops or continues on error. For a library, keep that policy in the declared interface rather than quietly treating errors as a normal false predicate."
         }
       ],
-      "exercise": "Add count_if calls for [INT_MIN, INT_MIN], [INT_MAX, INT_MAX], and an inverted range [45,10]. The first two should return one and the inverted range zero under this predicate. Add another predicate that ignores context and checks whether a value is even. If you redesign the reduction to stop on error, write out its callback and reduction signatures before changing any implementation.",
+      "exercise": "Core practice. Build count_callbacks.c with cc -std=c17 -Wall -Wextra -Wconversion -Werror -pedantic count_callbacks.c -o count_callbacks. Predict which values pass the original interval. Change just the context bounds to make the lower and upper endpoint identical; test the match count and use an interval without a matching value.\n\nOptional extension. Add count_if calls for [INT_MIN, INT_MIN], [INT_MAX, INT_MAX], and an inverted range [45,10]. The first two should return one and the inverted range zero under this predicate. Add another predicate that ignores context and checks whether a value is even. If you redesign the reduction to stop on error, write out its callback and reduction signatures before changing any implementation.",
       "references": [
         {
           "title": "WG14 N1570 committee draft, sections 6.3.2.3, 6.5.2.2 and 6.7.6.3",
@@ -1305,14 +1614,18 @@
           "answer": 3,
           "explanation": "The type should reserve distinct outcomes for a valid false answer and a rule failure."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 11
+      }
     },
     {
       "id": "c-posix-descriptor-io",
       "revision": 1,
       "title": "Handle partial reads and writes at a POSIX boundary",
       "summary": "Open an isolated descriptor, loop over partial operations, and distinguish EOF, interruption, and real I/O errors.",
-      "minutes": 52,
+      "minutes": 25,
       "skill": "C systems programming",
       "level": "advanced",
       "objectives": [
@@ -1377,7 +1690,7 @@
           "text": "On a nonblocking stream a call can fail because no progress is possible now. Do not loop infinitely on that condition. A real design waits for readiness or exits with a deadline; the demonstration uses a blocking regular file. If durability matters, a successful write alone does not guarantee bytes will survive a power failure. Durable replacement and syncing require a separate stated contract.\n\nThe file is unlinked after opening, deleting its directory name while its descriptor remains valid. The safe cleanup path closes that descriptor. If unlink fails, the sample reports the failure and does not proceed silently. Clearing a descriptor twice or retrying close without understanding platform semantics is a separate lifecycle error."
         }
       ],
-      "exercise": "Run in a writable temporary directory and confirm no itverse-* file is left. Change the block size to one and compare the output byte-for-byte with the four-byte build. Replace the payload with an empty string and verify read 0 bytes. As a controlled error check in the same temporary directory, call print_contents(-1) in a test harness and confirm failure rather than an EOF result.",
+      "exercise": "Core practice. On a POSIX system, build descriptor_io.c with cc -std=c17 -Wall -Wextra -Wconversion -Werror -pedantic descriptor_io.c -o descriptor_io. Run it from a writable temporary directory. Note the bytes printed and the final count. Change the read chunk to one byte and check that printed data and completion count are unchanged.\n\nOptional extension. Run in a writable temporary directory and confirm no itverse-* file is left. Change the block size to one and compare the output byte-for-byte with the four-byte build. Replace the payload with an empty string and verify read 0 bytes. As a controlled error check in the same temporary directory, call print_contents(-1) in a test harness and confirm failure rather than an EOF result.",
       "references": [
         {
           "title": "Linux manual: read(2)",
@@ -1494,7 +1807,11 @@
           "answer": 2,
           "explanation": "Unlink removes a name. An open reference can keep the underlying object alive."
         }
-      ]
+      ],
+      "timing": {
+        "study": 12,
+        "practice": 13
+      }
     },
     {
       "id": "c-buffer-owner-resize",
@@ -1502,7 +1819,7 @@
       "summary": "Implement a double-pointer API that validates allocation sizes, preserves state on failure, and makes borrowed aliases explicit.",
       "skill": "C",
       "level": "advanced",
-      "minutes": 43,
+      "minutes": 22,
       "revision": 1,
       "prerequisites": [
         "c-dynamic-arrays",
@@ -1570,7 +1887,7 @@
           "text": "Compile with strict warnings and run the valid and invalid fixtures. The invalid fixture proves the count check preserves the pointer and initialized data. To test actual allocation failure deterministically, inject a function matching realloc which returns NULL for the second nonzero allocation. Acquire the first allocation with the real allocator, then require the same ownership-state assertions. An optional Clang build adds -g -fsanitize=address,undefined -fno-omit-frame-pointer. Inspect the first reported invalid access and its allocation and deallocation sites."
         }
       ],
-      "exercise": "Save sample_buffer.c and build with cc -std=c17 -Wall -Wextra -Wconversion -Werror -pedantic sample_buffer.c -o sample_buffer. Require the exact normal output. Run ./sample_buffer --invalid and check exit 1, empty stdout, and the retained-state diagnostic. Then add one injected allocator failure after initial allocation and one successful shrink from four elements to two. Record which element indices remain valid after each operation.",
+      "exercise": "Core practice. Build and run sample_buffer.c, then run it with --invalid and capture its exit status. Read pointer and element-count assignment order. Identify which original elements are preserved in the successful grow. In a copy, make the --invalid branch pass zero and verify both original samples are still readable at the point of rejection. Build release_owner.c and verify that both cleanup calls leave the owner empty.\n\nOptional extension. Save sample_buffer.c and build with cc -std=c17 -Wall -Wextra -Wconversion -Werror -pedantic sample_buffer.c -o sample_buffer. Require the exact normal output. Run ./sample_buffer --invalid and check exit 1, empty stdout, and the retained-state diagnostic. Then add one injected allocator failure after initial allocation and one successful shrink from four elements to two. Record which element indices remain valid after each operation.",
       "references": [
         {
           "title": "WG14 N1570 §§6.2.4, 6.5.6 and 7.22.3 — Storage duration, pointer arithmetic and allocation",
@@ -1667,7 +1984,11 @@
           "answer": 1,
           "explanation": "Caller state remains usable on failure if both metadata and the owned allocation still describe the same live buffer."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 12
+      }
     },
     {
       "id": "c-pointer-address-walk",
@@ -1675,7 +1996,7 @@
       "summary": "Follow pointer objects separately from their targets, then use element offsets and an output parameter without losing a boundary.",
       "skill": "C",
       "level": "intermediate",
-      "minutes": 55,
+      "minutes": 24,
       "revision": 1,
       "prerequisites": [
         "c-arrays-pointers",
@@ -1743,7 +2064,7 @@
           "text": "Suppose int **slot = &cursor;. The expression *slot is the caller-visible pointer object cursor, while **slot is the int object selected by cursor. Assigning *slot = &values[2] changes the route; assigning **slot = 25 changes an element along the current route. Using int * as the parameter would let a function write an int through the copy but could not reseat the caller’s pointer. A related trap is trying to use int ** for a real two-dimensional int matrix. A row pointer int (*row)[3] advances over whole rows. An int ** expects slots containing pointers, which are absent from that contiguous matrix.\n\nWhen debugging a parser that borrows a view, record the input count, current element offset, and which object must stay alive. Check a watch value before the dereference, especially when the cursor is immediately before or after an increment. For a count of zero, test that the loop never enters and that null input under the empty-span contract never reaches pointer arithmetic. Test the first, last, and rejected positions as separate cases even if a casual run prints the expected total."
         }
       ],
-      "exercise": "Compile each file with cc -std=c17 -Wall -Wextra -Wconversion -Werror -pedantic. Before running walk_values.c, fill a four-row trace for offsets 0, 1, 2 and 3. Label row 3 as the exclusive stop. In select_position.c add a test for index 2, then reject an empty span using select_position(NULL, 0, 0, &cursor). Check that the successful state prints 16 and the final rejected state still prints 16. Explain in two sentences why a direct int * parameter cannot perform the same caller-pointer update.",
+      "exercise": "Core practice. Run both exact fixtures and complete the four-position table before modifying them. Make one valid index change and one rejected index change in select_position.c. Explain when the pointer can be observed but cannot be dereferenced.\n\nOptional extension. In select_position.c add a test for index 2, then reject an empty span using select_position(NULL, 0, 0, &cursor). Check that the successful state prints 16 and the final rejected state still prints 16. Explain in two sentences why a direct int * parameter cannot perform the same caller-pointer update.",
       "references": [
         {
           "title": "WG14 N1570 §§6.3.2.1, 6.5.3.2 and 6.5.6",
@@ -1847,7 +2168,11 @@
           "answer": 0,
           "explanation": "The first dereference is the pointer slot the caller passed by address."
         }
-      ]
+      ],
+      "timing": {
+        "study": 12,
+        "practice": 12
+      }
     },
     {
       "id": "c-storage-duration-map",
@@ -1855,7 +2180,7 @@
       "summary": "Separate scope from lifetime, follow recursive calls, and see why an allocated object can outlive the pointer variable that first held its address.",
       "skill": "C",
       "level": "intermediate",
-      "minutes": 48,
+      "minutes": 25,
       "revision": 1,
       "prerequisites": [
         "c-pointer-lifetimes",
@@ -1923,7 +2248,7 @@
           "text": "A recursive boundary test catches missing base cases. A debugger backtrace shows which calls are still active and lets you examine same-named automatic variables per frame. On a debug build, put a breakpoint at the return and compare the pointer stored in local with the value assigned to owned just after the return. Record equality of values only while those pointer values are valid. The variable locations need not be adjacent and are not part of the assertion.\n\nA memory sanitizer can report a stack-use-after-scope or heap-use-after-free for particular builds and inputs. Read the report from the invalid access back to the object’s creation and destruction. Use a lifetime diagram to test your repair: choose a new owner or shorten the borrow, then add a regression case to execute the path. A passing run shows that no checked event fired for that run, rather than proving every path has correct lifetime."
         }
       ],
-      "exercise": "Build both programs with cc -std=c17 -Wall -Wextra -Wconversion -Werror -pedantic. Add a second trace(0) call, predict the calls counter before running, and record why the new local is independent. In create_sample, keep main unchanged and change the value passed to 16. Verify that it prints 16 after the call has returned. Draw three boxes for local, owned and the allocated int, and cross out local at return but keep the int until free. Explain the effect of giving the allocation a second pointer without a second ownership obligation.",
+      "exercise": "Core practice. Build and run both fixtures. Add one more trace at depth zero, record which counter continues and which locals restart, and verify that the returned heap value is still usable before its matching free.\n\nOptional extension. In create_sample, keep main unchanged and change the value passed to 16. Verify that it prints 16 after the call has returned. Draw three boxes for local, owned and the allocated int, and cross out local at return but keep the int until free. Explain the effect of giving the allocation a second pointer without a second ownership obligation.",
       "references": [
         {
           "title": "WG14 N1570 §§6.2.1–6.2.4 and 7.22.3",
@@ -2034,7 +2359,11 @@
           "answer": 2,
           "explanation": "A returned address cannot keep an automatic object alive after its lifetime ends."
         }
-      ]
+      ],
+      "timing": {
+        "study": 12,
+        "practice": 13
+      }
     },
     {
       "id": "c-allocation-lifecycle",
@@ -2042,7 +2371,7 @@
       "summary": "Watch acquisition, initialized bytes, controlled replacement failure, alias invalidation, and final cleanup as separate transitions.",
       "skill": "C",
       "level": "advanced",
-      "minutes": 60,
+      "minutes": 30,
       "revision": 1,
       "prerequisites": [
         "c-pointer-address-walk",
@@ -2111,7 +2440,7 @@
           "text": "In a leak, a block remains live but the program loses the way to release it or omits its cleanup responsibility. In a dangling alias bug, an address is retained after the object it used to identify has ended. Drawing distinct boxes exposes why clearing one slot cannot fix every reference. Also distinguish a double release: two paths both try to end the same already-ended allocation. These failures often appear at a function return, a rejected resize, or a cancellation boundary rather than on the normal path.\n\nFor a debugging exercise, keep executed learner fixtures defined by the language. Inspect the anti-pattern owner = realloc(owner, requested_bytes); on paper and write the failure state before touching the production path. Add an allocator stub to simulate failure. Build the corrected test with Clang -g -fsanitize=address,undefined -fno-omit-frame-pointer. Confirm exact outputs and inspect any diagnostic’s access site, allocation site and release site. Leak detection depends on tool and platform support; testing explicit cleanup paths remains important even with instrumentation."
         }
       ],
-      "exercise": "Build the two fixtures with cc -std=c17 -Wall -Wextra -Wconversion -Werror -pedantic. Verify the shown outputs. Modify allocation_resize.c locally so it also tries resize_samples(&samples, &count, 0, realloc) and checks that the original two values survive. After the successful grow and print, shrink to two with realloc, verify the common prefix, and discard any saved index outside the new count. On paper, compare an overwritten owner, a saved alias after release, and a second cleanup path. For each, name the object lifetime state and the first operation you would change.",
+      "exercise": "Core practice. Build and run allocation_initialize.c and allocation_resize.c. Identify which bytes can be read after initialization and watch the retained-state check on failure. Change the successful grow to one additional element and verify the copied prefix.\n\nOptional extension. Modify allocation_resize.c locally so it also tries resize_samples(&samples, &count, 0, realloc) and checks that the original two values survive. After the successful grow and print, shrink to two with realloc, verify the common prefix, and discard any saved index outside the new count. On paper, compare an overwritten owner, a saved alias after release, and a second cleanup path. For each, name the object lifetime state and the first operation you would change.",
       "references": [
         {
           "title": "WG14 N1570 §§6.2.4 and 7.22.3.1–7.22.3.5",
@@ -2222,7 +2551,11 @@
           "answer": 0,
           "explanation": "The injected failure is deterministic, matches the nonzero contract, and leaves existing contents available to assert."
         }
-      ]
+      ],
+      "timing": {
+        "study": 14,
+        "practice": 16
+      }
     }
   ]
 }

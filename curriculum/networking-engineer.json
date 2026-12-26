@@ -12,7 +12,7 @@
       "summary": "Start with endpoints, links, interfaces, addresses and ports. Then prove what works from an offline packet trace.",
       "skill": "Network fundamentals",
       "level": "beginner",
-      "minutes": 42,
+      "minutes": 20,
       "revision": 1,
       "prerequisites": [],
       "objectives": [
@@ -68,9 +68,23 @@
         {
           "title": "Write a repeatable first troubleshooting note",
           "text": "Record source, requested service, time, expected result and the actual observation at the first differing boundary. On Linux, read ip -br link and ip -br address to see interface status and assigned addresses. ip route get followed by a reserved example address asks the kernel for its lookup decision and does not send traffic. These real local outputs depend on your machine; use the downloaded trace for the exercise, not a live ping or HTTP request to a public address. Separate observation, hypothesis and a next safe test. A recommendation to inspect the server listener is more precise than declaring the network broken."
+        },
+        {
+          "title": "Worked trace · Use the refusal and the control probe together",
+          "text": "In the first connection from 192.0.2.10 to 192.0.2.11 port 8080, the server replies SYN+ACK and eventually sends an HTTP 200. Both facts matter: the handshake confirms transport establishment for that attempt, whereas 200 is a result of this particular application request. A later SYN on the same destination port receives RST+ACK. In the controlled lab the listener had been stopped. The reply is still data, and records a response instead of a silent timeout.\n\nRead frames 24–27 as a paired test. The reset answers the TCP setup attempt. The echo reply soon after supplies a working IPv4 control from the same remote IP, even though TCP setup failed. These two observations justify checking the listener first in this lab rather than rebuilding the Ethernet configuration. On an unfamiliar network, a firewall or middlebox could have generated the reset, and ICMP could be filtered independently. Keep time, source, destination, and vantage point in the incident notes before making a causal claim."
+        },
+        {
+          "title": "Verify locally · classify captured responses",
+          "text": "The tuples below are observations from frames 10, 25 and 27 of the published packet-foundations capture. Flag bit 2 identifies a reset; bits 4 and 1 together mean SYN+ACK. The fixture checks the response type before interpreting the field value, preserving the distinction between TCP flags and ICMP type. In Wireshark, filter these three frames, inspect the Info column, then compare it with the explicit fields rather than taking the column text as your only evidence.",
+          "code": "observations = [(10, 'tcp', 0x12), (25, 'tcp', 0x14), (27, 'icmp', 0)]\nfor number, protocol, value in observations:\n    if protocol == 'tcp' and value & 0x04:\n        result = 'reset response'\n    elif protocol == 'tcp' and value & 0x12 == 0x12:\n        result = 'SYN+ACK response'\n    elif protocol == 'icmp' and value == 0:\n        result = 'IPv4 echo reply'\n    else:\n        result = 'unclassified'\n    print(f'frame {number}: {result}')",
+          "example": {
+            "runtime": "python",
+            "filename": "first_offline_diagnosis_check.py",
+            "expected": "frame 10: SYN+ACK response\nframe 25: reset response\nframe 27: IPv4 echo reply"
+          }
         }
       ],
-      "exercise": "On paper draw the two endpoint interfaces and label each IP address, prefix and MAC. Using foundations.pcap, fill a four-line evidence table with frame 2 (ARP), 9–11 (TCP opening), 12 and 16 (HTTP), and 25 plus 27 (refusal with IPv4 reachability). Include both laptop roles, convert hex 0a to decimal, and state which test would verify a listener on the server. For a second topology add a switch plus a gateway and draw the next-hop MAC separately from the remote destination IP.",
+      "exercise": "Predict the results before running the verification example (2 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nAdd the outbound SYN from frame 24 (0x02). Explain why it is not a response and why an echo result cannot replace an application check. Allow about 5 min for this check.\n\nOptional extension outside this estimate: On paper draw the two endpoint interfaces and label each IP address, prefix and MAC. Using foundations.pcap, fill a four-line evidence table with frame 2 (ARP), 9–11 (TCP opening), 12 and 16 (HTTP), and 25 plus 27 (refusal with IPv4 reachability). Include both laptop roles, convert hex 0a to decimal, and state which test would verify a listener on the server. For a second topology add a switch plus a gateway and draw the next-hop MAC separately from the remote destination IP.",
       "references": [
         {
           "title": "ITVerse packet foundations — 27-frame isolated Linux capture",
@@ -115,7 +129,7 @@
           "accessed": "2026-12-26"
         }
       ],
-      "revisionNotes": "First publication. Includes a reproducible example and practice cases.",
+      "revisionNotes": "First publication. Includes a reproducible example and practice cases. Adds a timed verification exercise and an independently checked output fixture.",
       "questions": [
         {
           "id": "network-first-offline-diagnosis-q1",
@@ -195,14 +209,18 @@
           "answer": 1,
           "explanation": "In ITVerse the lab controls and logs listener shutdown. Another topology may generate the same observed symptom for a different reason."
         }
-      ]
+      ],
+      "timing": {
+        "study": 11,
+        "practice": 9
+      }
     },
     {
       "id": "network-packet-journey",
       "revision": 1,
       "title": "Follow a packet across the network",
       "summary": "Trace encapsulation across network layers and identify what changes at a router.",
-      "minutes": 16,
+      "minutes": 15,
       "skill": "Network fundamentals",
       "body": [
         {
@@ -217,9 +235,23 @@
           "title": "Trace one hop at a time",
           "text": "For a client at 192.0.2.10 reaching 198.51.100.20, compare source and destination addresses on both sides of the gateway. The frame addresses represent the local interfaces at each hop; the IP addresses still represent the client and server.",
           "code": "192.0.2.10                   Router                      198.51.100.20\n Client ---- Ethernet A ---- Gateway ---- Ethernet B ---- Server\n        dst MAC: gateway A           dst MAC: server\n        dst IP: 198.51.100.20        dst IP: 198.51.100.20"
+        },
+        {
+          "title": "Worked trace · Start with the route lookup before constructing Ethernet",
+          "text": "Imagine 192.0.2.10/24 sending to 198.51.100.20. The destination is outside the local prefix. If the table contains a default route via 192.0.2.1, the host needs the MAC for 192.0.2.1, because that router is on the Ethernet link. The IP destination remains 198.51.100.20. ARP asks about the next hop first; the host does not broadcast an ARP request for the remote IP on its own VLAN.\n\nIn the inter-VLAN capture, frame 3 enters the router through the tagged trunk with VLAN 10, and frame 6 leaves toward VLAN 20. The IPv4 source and destination still identify the first host and final host. The source/destination Ethernet fields change. The IPv4 TTL decreases from 64 to 63 and the router updates the IPv4 header checksum. Think of this as two independently delivered Ethernet frames carrying successive states of the same forwarded IPv4 datagram. The application exchanges its own message end to end, even though switches and routers use different fields on the path."
+        },
+        {
+          "title": "Verify locally · choose the address ARP should resolve",
+          "text": "The inputs model two destinations from a host on 192.0.2.0/24. Python's ipaddress compares the destination to the connected prefix. For the off-link case the program prints the gateway as the link neighbor, while still printing the true IP destination. Verify the reasoning against frames 3 and 6 of the inter-VLAN capture: compare ip.dst and eth.dst, one field at a time.",
+          "code": "from ipaddress import ip_address, ip_network\n\nconnected = ip_network('192.0.2.0/24')\ngateway = ip_address('192.0.2.1')\nfor text in ('192.0.2.99', '198.51.100.20'):\n    destination = ip_address(text)\n    neighbor = destination if destination in connected else gateway\n    print(f'IP destination {destination}; resolve {neighbor}')",
+          "example": {
+            "runtime": "python",
+            "filename": "packet_journey_check.py",
+            "expected": "IP destination 192.0.2.99; resolve 192.0.2.99\nIP destination 198.51.100.20; resolve 192.0.2.1"
+          }
         }
       ],
-      "exercise": "Draw Client → Router → Server and give the router interfaces two different MAC labels. Label the first and second frame destination, then the IPv4 destination before and after routing. Check that the destination IP remains the server in this scenario and TTL is one lower after the hop.",
+      "exercise": "Predict the results before running the verification example (2 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nChange the second destination to 192.0.2.200 and explain why route lookup now picks the direct link. Compare the VLAN 10 and VLAN 20 captures without assigning their MAC addresses to the IP end hosts by assumption. Allow about 4 min for this check.\n\nOptional extension outside this estimate: Draw Client → Router → Server and give the router interfaces two different MAC labels. Label the first and second frame destination, then the IPv4 destination before and after routing. Check that the destination IP remains the server in this scenario and TTL is one lower after the hop.",
       "references": [
         {
           "title": "RFC 1122 · Requirements for Internet Hosts — Communication Layers",
@@ -292,14 +324,18 @@
           "answer": 1,
           "explanation": "No carrier points to the physical link. Work upward after checking it."
         }
-      ]
+      ],
+      "timing": {
+        "study": 7,
+        "practice": 8
+      }
     },
     {
       "id": "network-osi-troubleshooting",
       "revision": 1,
       "title": "Use the OSI model to isolate a fault",
       "summary": "Move from physical evidence to application evidence and explain what each observation rules out.",
-      "minutes": 22,
+      "minutes": 15,
       "skill": "Network fundamentals",
       "body": [
         {
@@ -314,9 +350,23 @@
           "title": "Read a minimal incident timeline",
           "text": "This example points to the application or its access policy. The expected service returned an HTTP response after negotiating TLS with the client. The client should investigate its credentials, requested resource and server authorization policy before changing a switch port. If a reverse proxy generated the response, the timeline established access to that proxy. Application logs or response metadata can help identify the component that returned the status.",
           "code": "Link: up; input errors stable\nGateway: resolved on expected VLAN\nDNS: expected service address\nTCP: connection established\nTLS: certificate accepted\nHTTP: 403 returned"
+        },
+        {
+          "title": "Worked trace · Treat an observation as a limited test",
+          "text": "A light on the interface supports physical signal presence, not correct VLAN assignment. A successful ARP exchange supports Layer 2 delivery and IPv4 next-hop resolution on one segment, not stable communication across several routers. An ICMP echo answer supports delivery for that probe. A TCP SYN+ACK supports establishment for a specific five-tuple. An HTTP 403 can follow entirely healthy lower layers and says the application refused authorization for that request.\n\nUse two controlled examples. In the packet foundations trace the TCP listener is stopped but ARP and echo still work. This is not lost Layer 2. In an authorization scenario, successful TCP setup and an HTTP response mean there is someone speaking HTTP, even if the resource is denied. An outage investigation begins at the first boundary whose expectation fails. Keep contradictory cases open instead of forcing a single protocol family or VLAN story."
+        },
+        {
+          "title": "Verify locally · localize two failure scenarios",
+          "text": "The first row is the controlled closed-listener pattern in frames 24–27 of packet-foundations. The second row is a constructed authorization case, not another observed capture. Classifying the second case distinctly prevents treating every failed user operation as “the network.” The checks in this short fixture encode the order in which the lab hypotheses are narrowed.",
+          "code": "cases = [('offline listener', True, True, False, None),\n         ('protected resource', True, True, True, 403)]\nfor name, link, echo, handshake, http in cases:\n    if not link:\n        conclusion = 'inspect the physical link'\n    elif not echo:\n        conclusion = 'investigate addressing and forwarding'\n    elif not handshake:\n        conclusion = 'inspect TCP listener and policy'\n    elif http == 403:\n        conclusion = 'investigate application authorization'\n    else:\n        conclusion = 'inspect service response'\n    print(f'{name}: {conclusion}')",
+          "example": {
+            "runtime": "python",
+            "filename": "osi_troubleshooting_check.py",
+            "expected": "offline listener: inspect TCP listener and policy\nprotected resource: investigate application authorization"
+          }
         }
       ],
-      "exercise": "First read the timeline and write the strongest claim it supports about the service path. Then replace the final three lines with a name lookup that returns no usable address. The second result points first to name resolution or its configuration. The first result proves that an HTTP component responded after TLS. Check upstream logs to establish which backend components participated.",
+      "exercise": "Predict the results before running the verification example (2 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nSet the synthetic authorization case’s link to false. Explain why the existing HTTP status then becomes stale or belongs to another path, rather than reporting two independent root causes. Allow about 4 min for this check.\n\nOptional extension outside this estimate: First read the timeline and write the strongest claim it supports about the service path. Then replace the final three lines with a name lookup that returns no usable address. The second result points first to name resolution or its configuration. The first result proves that an HTTP component responded after TLS. Check upstream logs to establish which backend components participated.",
       "references": [
         {
           "title": "IEEE 802.3-2022 · Standard for Ethernet",
@@ -410,14 +460,18 @@
           "answer": 0,
           "explanation": "Client specific evidence can reveal a different destination, path, policy, or failure stage."
         }
-      ]
+      ],
+      "timing": {
+        "study": 7,
+        "practice": 8
+      }
     },
     {
       "id": "network-l1-links",
       "revision": 1,
       "title": "Layer 1 link negotiation and physical diagnostics",
       "summary": "Explain what turns a physical path into an Ethernet link and distinguish optical signal, link state, and frame errors.",
-      "minutes": 27,
+      "minutes": 16,
       "skill": "Physical links",
       "body": [
         {
@@ -432,9 +486,23 @@
           "title": "Troubleshoot using both ends",
           "text": "Start with administrative state and the reported operational rate. Compare the optic types and cable path, then check received signal, rate, negotiation and FEC. On an up link, take two samples and compare deltas for corrected and uncorrectable FEC events, frame errors and link transitions. Working receive power with incompatible FEC can still leave an interface down. Use the device's supported combinations and thresholds for the installed optics.",
           "code": "Illustrative 25 Gb/s readings\nS1   enabled   link down   receive power within range   RS-FEC configured\nS2   enabled   link down   receive power within range   no FEC configured"
+        },
+        {
+          "title": "Worked trace · Measure a change over the same interval",
+          "text": "Two ports can agree on speed and report link up while receiving damaged groups of symbols. A helpful physical-layer experiment takes snapshots at both endpoints before and after a short controlled send. An increasing uncorrectable FEC count or receive FCS error count is more specific than a historical total accumulated since equipment boot. Corrected and uncorrectable counts have different meanings. Corrected blocks show the FEC mechanism did work for those blocks; uncorrectable errors or packet integrity failures are stronger reasons to investigate current loss.\n\nRead monitoring data as evidence about direction. If A's receive errors rise but B's receive counters stay steady, compare A's receive path, the medium, and B's transmit path. Optical diagnostic levels must be compared to the installed module and vendor thresholds, not to a universal dBm number. Negotiated speed, duplex, FEC mode, admin state, and learned data plane counters should be written down separately. Replace or swap one known-good component only in a maintenance window or isolated lab."
+        },
+        {
+          "title": "Verify locally · compare two physical counter snapshots",
+          "text": "These numbers are synthetic snapshots for a line that reports carrier up. Subtract counters from the same boot epoch, then report corrected FEC blocks and receive CRC errors separately. A counter reset invalidates this simple subtraction, so the example rejects a later value below its starting value. Read real equivalent counters in a passive command such as ethtool -S on your own Linux link, where vendor names vary. The fixture tests arithmetic and interpretation, not a real FEC link.",
+          "code": "def delta(before, after):\n    if after < before:\n        raise ValueError('counter reset or stale sample')\n    return after - before\n\nfor name, before, after in [('A RX CRC', 3, 17), ('B RX CRC', 1, 1),\n                           ('A corrected FEC blocks', 30, 42)]:\n    print(f'{name}: +{delta(before, after)}')\ntry:\n    delta(12, 2)\nexcept ValueError as error:\n    print(error)",
+          "example": {
+            "runtime": "python",
+            "filename": "l1_links_check.py",
+            "expected": "A RX CRC: +14\nB RX CRC: +0\nA corrected FEC blocks: +12\ncounter reset or stale sample"
+          }
         }
       ],
-      "exercise": "Write a three-step checklist for the illustrative readings. Start by recording each end's PHY mode, supported module, cable type and FEC. Verify the required common profile and retest with those settings on both ends. Success means stable carrier at the expected speed and stable error counters under ordinary lab traffic.",
+      "exercise": "Predict the results before running the verification example (2 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nExchange A and B receive deltas and write what direction you would inspect first. Identify the conditions that would invalidate the measurement window. Allow about 4 min for this check.\n\nOptional extension outside this estimate: Write a three-step checklist for the illustrative readings. Start by recording each end's PHY mode, supported module, cable type and FEC. Verify the required common profile and retest with those settings on both ends. Success means stable carrier at the expected speed and stable error counters under ordinary lab traffic.",
       "references": [
         {
           "title": "IEEE 802.3-2022 · Standard for Ethernet",
@@ -485,14 +553,18 @@
           "answer": 0,
           "explanation": "The change in counters during the incident is more informative than a total that might contain earlier events."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 8
+      }
     },
     {
       "id": "network-ethernet",
       "revision": 1,
       "title": "Ethernet, switching, and VLANs",
       "summary": "Predict Ethernet switching behavior from a MAC table and VLAN membership.",
-      "minutes": 20,
+      "minutes": 15,
       "skill": "Switching",
       "body": [
         {
@@ -507,9 +579,23 @@
           "title": "Practice with a small table",
           "text": "Assume no spanning-tree restrictions beyond these listed eligible ports. A frame enters port 1 in VLAN 10 from A to unknown destination C. Ports 2 and 3 can forward this frame for VLAN 10. Port 4 allows only VLAN 20. The switch learns A → port 1 in VLAN 10; it floods to ports 2 and 3.",
           "code": "Port 1  host A     VLAN 10\nPort 2  host B     VLAN 10\nPort 3  uplink     VLAN 10, VLAN 20\nPort 4  host D     VLAN 20"
+        },
+        {
+          "title": "Worked trace · Drive MAC learning with a request and a reply",
+          "text": "The bridge records who sent a frame on the arriving VLAN and ingress port. Frame 1 of packet-foundations is a broadcast ARP request sourced from 02:00:00:00:00:0a. A bridge seeing it on port 1 can learn that this source is reachable on port 1 even though the destination is broadcast. It does not learn the requested peer's line by observing the broadcast destination.\n\nFrame 2 is a unicast ARP reply sourced from 02:00:00:00:00:0b and addressed to the requester. If the same bridge observes the reply on port 2, it learns B on that port and can already deliver the reply toward A. A change of port, switching role, or VLAN can affect the lookup. In the exercise, separate what is measured in the observable packet fields from the small modeled bridge behind those fields. A packet capture on one port by itself cannot prove the complete forwarding database or all eligible egress ports."
+        },
+        {
+          "title": "Verify locally · trace learning and delivery from the ARP exchange",
+          "text": "The observed pair of MAC addresses is from frames 1 and 2. The port labels below are a model of a bridge that could forward those frames. Feed pairs as source first, destination second. The function adds an entry only for the source and uses the existing entries for a directed destination. For broadcast it returns every other eligible port in this small VLAN.",
+          "code": "ports = ('p1', 'p2', 'p3')\ntable = {}\ndef forward(ingress, source, destination):\n    table[source] = ingress\n    if destination in table:\n        egress = table[destination]\n        return [egress] if egress != ingress else []\n    return [port for port in ports if port != ingress]\n\na, b = '02:00:00:00:00:0a', '02:00:00:00:00:0b'\nprint('request:', ','.join(forward('p1', a, 'ff:ff:ff:ff:ff:ff')))\nprint('reply:', ','.join(forward('p2', b, a)))\nprint('learned:', ','.join(table.values()))",
+          "example": {
+            "runtime": "python",
+            "filename": "ethernet_check.py",
+            "expected": "request: p2,p3\nreply: p1\nlearned: p1,p2"
+          }
         }
       ],
-      "exercise": "Extend the example. Host B sends a frame from port 2 to A. Record the MAC table after the switch learns B. Predict the egress port for the frame. Expected: A → port 1, B → port 2 in VLAN 10, and the response goes to port 1 only.",
+      "exercise": "Predict the results before running the verification example (2 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nAdd a unicast from p3 to B and predict its sole egress. Explain why the model keeps one VLAN and what key a VLAN-aware bridge needs. Allow about 4 min for this check.\n\nOptional extension outside this estimate: Extend the example. Host B sends a frame from port 2 to A. Record the MAC table after the switch learns B. Predict the egress port for the frame. Expected: A → port 1, B → port 2 in VLAN 10, and the response goes to port 1 only.",
       "references": [
         {
           "title": "IEEE 802.1Q–2022 · Bridges and Bridged Networks",
@@ -568,14 +654,18 @@
           "answer": 2,
           "explanation": "An uplink VLAN mismatch can isolate Layer 2 traffic even when local switching works."
         }
-      ]
+      ],
+      "timing": {
+        "study": 7,
+        "practice": 8
+      }
     },
     {
       "id": "network-ethernet-wire",
       "revision": 1,
       "title": "Read Ethernet frames and frame errors",
       "summary": "Decode MAC addresses, EtherType, payload, padding and FCS, and account for what a normal capture leaves out.",
-      "minutes": 24,
+      "minutes": 16,
       "skill": "Ethernet framing",
       "body": [
         {
@@ -590,9 +680,23 @@
           "title": "Interpret what your capture shows",
           "text": "An ordinary Ethernet capture typically starts at the destination MAC and may omit the FCS because the adapter processes it. The sample contains 1500 bytes of data and has a 1518-byte untagged MAC frame when the FCS is included. A capture showing 1514 bytes can represent the same transmission when the adapter removes the FCS. A single 802.1Q tag adds four bytes between the source address and original Length/Type field.",
           "code": "Synthetic untagged capture\nDestination: 02:00:00:00:00:20\nSource:      02:00:00:00:00:10\nEtherType:   0x0800\nData:        1500 bytes\nAdapter supplies 1514 bytes to capture"
+        },
+        {
+          "title": "Worked trace · Separate captured bytes, MAC frame bytes and transmission time",
+          "text": "In packet-foundations frame 3, the capture includes an untagged Ethernet header of 14 bytes and an IPv4 total length of 84. The result is 98 captured bytes. If a physical capture includes an Ethernet FCS, substitute four more bytes at the end: the MAC frame example is then 102 bytes. For a physical Ethernet occupancy calculation, preamble and delimiter consume eight additional byte-times and the nominal interpacket gap is another 12 byte-times. This final 122 byte-times is an occupancy calculation, not a capture length or overhead included in the IPv4 packet.\n\nFrame 3’s 84 consists of the 20-byte IPv4 header, an eight-byte ICMP Echo header, and 56 payload bytes. Your NIC or Virtual Ethernet device can omit Ethernet FCS or padding in captures and can show software-offload artifacts. Always report the capture boundary first, then any assumed on-wire representation. With a one-tag VLAN frame, add four bytes to the Ethernet header, but the IPv4 Total Length still describes the IP packet and does not include the tag."
+        },
+        {
+          "title": "Verify locally · check captured and modeled wire sizes",
+          "text": "Frame 3 of the foundations trace is the untagged case. Frame 6 of the inter-VLAN trace carries the same 84-byte IP size through a tagged capture. The function calculates the captured MAC data with no FCS and checks both archived sizes. It shows a separate nominal wire-occupancy estimate. Reproduce the trace using frame.len, ip.len, and vlan.id in TShark rather than relying on how a packet summary labels the size.",
+          "code": "def budgets(ip_length, vlan_tags):\n    captured = 14 + 4 * vlan_tags + ip_length\n    return captured, captured + 4 + 8 + 12\n\nfor label, tags, recorded in [('untagged frame 3', 0, 98), ('tagged frame 6', 1, 102)]:\n    captured, occupancy = budgets(84, tags)\n    assert captured == recorded\n    print(f'{label}: capture={captured}; occupancy={occupancy} byte-times')",
+          "example": {
+            "runtime": "python",
+            "filename": "ethernet_wire_check.py",
+            "expected": "untagged frame 3: capture=98; occupancy=122 byte-times\ntagged frame 6: capture=102; occupancy=126 byte-times"
+          }
         }
       ],
-      "exercise": "Compute the frame size for 28 bytes of data in an untagged frame using the 64-byte minimum. The data field needs 18 bytes of padding to reach 46 bytes. The 14-byte header, 46-byte data field and 4-byte FCS total 64. Predict what a capture may show without FCS, then explain why a switch's input error counter provides evidence a normal host capture can miss.",
+      "exercise": "Predict the results before running the verification example (2 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nPredict the size with two tags under the same assumptions. Write whether including FCS in the capture changes IPv4 Total Length. Allow about 4 min for this check.\n\nOptional extension outside this estimate: Compute the frame size for 28 bytes of data in an untagged frame using the 64-byte minimum. The data field needs 18 bytes of padding to reach 46 bytes. The 14-byte header, 46-byte data field and 4-byte FCS total 64. Predict what a capture may show without FCS, then explain why a switch's input error counter provides evidence a normal host capture can miss.",
       "references": [
         {
           "title": "IEEE 802.3-2022 · Standard for Ethernet",
@@ -643,14 +747,18 @@
           "answer": 1,
           "explanation": "Capture visibility depends on the adapter and driver. Switch hardware can count received errors regardless of what the host delivers to capture software."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 8
+      }
     },
     {
       "id": "network-switch-forwarding",
       "revision": 1,
       "title": "Predict Ethernet switch forwarding",
       "summary": "Trace source learning, known and unknown destinations, ingress filtering, MAC aging, and switching modes.",
-      "minutes": 27,
+      "minutes": 18,
       "skill": "Switching",
       "body": [
         {
@@ -669,9 +777,23 @@
         {
           "title": "Distinguish destination choice from switching mode",
           "text": "Store-and-forward receives the complete frame and can verify its FCS before transmission. Cut-through can begin transmission once enough header information is available, reducing forwarding delay in supported configurations. A late receive error may be discovered after egress has begun. Buffering, port speed changes and switch architecture can affect which mode operates in practice."
+        },
+        {
+          "title": "Worked trace · Resolve a known destination without crossing VLANs",
+          "text": "A VLAN-aware bridge classifies the incoming frame first, typically from a local ingress PVID or an accepted tag. It learns the source as (VID, MAC) on the incoming forwarding port. Destination lookup then uses the same VID. Learning A on VLAN 10 cannot justify using that port for VLAN 20 at a different lookup, even if both source strings happen to match. This matters in networks carrying several tenants or when troubleshooting overlapping virtualized MAC information.\n\nA missing unicast destination produces a constrained flood: honor VLAN membership and spanning-tree forwarding state, and exclude the ingress port. An aged-out entry turns a formerly directed frame into unknown unicast. A known address on the ingress itself is filtered rather than hairpin-forwarded back under normal bridge rules. FDB aging and a switch’s frame-integrity policy are different questions: store-and-forward can validate a complete FCS before enqueueing, while cut-through can begin egress earlier."
+        },
+        {
+          "title": "Verify locally · verify per-VLAN destination lookup",
+          "text": "This intentionally small forwarding model admits three members in VLAN 10 and two in VLAN 20. It creates an FDB entry for one MAC in each VLAN and performs the same lookup twice. It then asks for an unknown destination on VLAN 20. The assertions are about bridge selection rules, not about a particular ASIC's internal timing.",
+          "code": "members = {10: {'p1', 'p2', 'p3'}, 20: {'p1', 'p3'}}\nfdb = {(10, 'A'): 'p2', (20, 'A'): 'p3'}\n\ndef select(vid, ingress, destination):\n    eligible = members[vid] - {ingress}\n    known = fdb.get((vid, destination))\n    return sorted(eligible if known is None else eligible & {known})\n\nfor vid, destination in [(10, 'A'), (20, 'A'), (20, 'missing')]:\n    print(vid, destination, ','.join(select(vid, 'p1', destination)))",
+          "example": {
+            "runtime": "python",
+            "filename": "switch_forwarding_check.py",
+            "expected": "10 A p2\n20 A p3\n20 missing p3"
+          }
         }
       ],
-      "exercise": "Continue the example after a maintenance move. B now sends from port 3 in VLAN 10. Record the new FDB mapping for B and determine where A's next unicast to B goes. Assume the move is allowed and port 3 is eligible. Expect B → p3 and a single copy on p3. If p3 is discarding in that tree, the VLAN list alone does not make p3 eligible.",
+      "exercise": "Predict the results before running the verification example (2 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nRemove the FDB entry for VLAN 10 and repeat. List which ports receive the flood and explain what happens if p3 is not forwarding under STP. Allow about 5 min for this check.\n\nOptional extension outside this estimate: Continue the example after a maintenance move. B now sends from port 3 in VLAN 10. Record the new FDB mapping for B and determine where A's next unicast to B goes. Assume the move is allowed and port 3 is eligible. Expect B → p3 and a single copy on p3. If p3 is discarding in that tree, the VLAN list alone does not make p3 eligible.",
       "references": [
         {
           "title": "IEEE 802.1Q-2022 · Bridges and Bridged Networks",
@@ -722,14 +844,18 @@
           "answer": 1,
           "explanation": "Cut-through can start with enough header information. Store-and-forward buffers the whole frame before forwarding."
         }
-      ]
+      ],
+      "timing": {
+        "study": 9,
+        "practice": 9
+      }
     },
     {
       "id": "network-vlan-trunks",
       "revision": 1,
       "title": "VLAN access ports, trunks, and 802.1Q tags",
       "summary": "Trace ingress classification and egress tagging, and identify native VLAN, allowed list and PVID differences.",
-      "minutes": 30,
+      "minutes": 18,
       "skill": "VLAN design",
       "body": [
         {
@@ -749,9 +875,23 @@
           "title": "Follow one service across two switches",
           "text": "A sends an untagged frame on S1's access VLAN 20 port. S1 assigns VLAN 20 and sends it with VID 20 over the uplink. S2 accepts VID 20 and removes the tag on the access VLAN 20 port to B. If S2's trunk allows only VLAN 10, it drops VLAN 20 at that boundary even when both access ports and the uplink show link up.",
           "code": "A ─ untagged ─ S1 ─ tag VID 20 ─ S2 ─ untagged ─ B\nAccess VLAN 20     trunk allows 10,20      Access VLAN 20"
+        },
+        {
+          "title": "Worked trace · Classify ingress, then choose the tag at egress",
+          "text": "An untagged access frame is classified according to the receiving port’s access VLAN or PVID. The bridge still associates that frame with a VLAN internally even though the host emitted no 802.1Q header. When the next boundary is a tagged trunk, the bridge carries that identity explicitly by adding a tag in the outgoing Ethernet frame. Whether an egress port sends a tag is a separate policy decision from whether the ingress frame belongs to the VLAN.\n\nFor the tested router-on-a-stick example, frames 3 and 6 are tagged on both sides of the routing step. On ingress frame 3 bears VID 10; after IPv4 lookup the new Ethernet frame shown by frame 6 bears VID 20, with a one-hop TTL decrement. The bridge did not translate the original frame between VLANs; the router emitted a new frame. In an untagged native-VLAN mismatch the two sides classify the same untagged frame differently. A successful test on a tagged VLAN does not demonstrate that the untagged policy also agrees."
+        },
+        {
+          "title": "Verify locally · decode two real VLAN IDs with an 802.1Q TCI model",
+          "text": "The three TCI components are PCP in bits 15–13, DEI in bit 12, and VID in bits 11–0. These inputs reconstruct the observed zero-PCP/zero-DEI tags for frames 3 and 6. The extra example packs a priority and DEI into the same field to show that an unchanged VID can carry different marking independent of IP routing.",
+          "code": "def decode(tci):\n    return (tci >> 13) & 7, (tci >> 12) & 1, tci & 0x0fff\nfor name, tci in [('ingress', 0x000a), ('egress', 0x0014),\n                  ('marked egress', (5 << 13) | (1 << 12) | 20)]:\n    pcp, dei, vid = decode(tci)\n    print(f'{name}: VID {vid}, PCP {pcp}, DEI {dei}')",
+          "example": {
+            "runtime": "python",
+            "filename": "vlan_trunks_check.py",
+            "expected": "ingress: VID 10, PCP 0, DEI 0\negress: VID 20, PCP 0, DEI 0\nmarked egress: VID 20, PCP 5, DEI 1"
+          }
         }
       ],
-      "exercise": "Draw the tag state at all three links in both directions. Then set the left trunk's untagged mapping to VLAN 99 and the right trunk's to VLAN 10 in the written topology. An untagged frame sent by the left side for VLAN 99 will be classified as VLAN 10 on the right if accepted. Correct the design by making both ends agree on the native VLAN and their tagging and admission rules.",
+      "exercise": "Predict the results before running the verification example (2 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nChange only PCP of the egress tag and confirm VID stays 20. Then sketch a trunk with one side treating untagged traffic as VLAN 10 and the other side as VLAN 20. Allow about 5 min for this check.\n\nOptional extension outside this estimate: Draw the tag state at all three links in both directions. Then set the left trunk's untagged mapping to VLAN 99 and the right trunk's to VLAN 10 in the written topology. An untagged frame sent by the left side for VLAN 99 will be classified as VLAN 10 on the right if accepted. Correct the design by making both ends agree on the native VLAN and their tagging and admission rules.",
       "references": [
         {
           "title": "IEEE 802.1Q-2022 · Bridges and Bridged Networks",
@@ -802,14 +942,18 @@
           "answer": 1,
           "explanation": "A mapping mismatch lets identical untagged frames get classified into different bridged domains."
         }
-      ]
+      ],
+      "timing": {
+        "study": 9,
+        "practice": 9
+      }
     },
     {
       "id": "network-stp",
       "revision": 1,
       "title": "Spanning Tree elections, BPDUs, and port states",
       "summary": "Work through a switch triangle and explain how root election, path cost and port roles suppress a bridging loop.",
-      "minutes": 34,
+      "minutes": 20,
       "skill": "Spanning Tree",
       "body": [
         {
@@ -828,9 +972,23 @@
         {
           "title": "Separate port selection from forwarding eligibility",
           "text": "A role describes what a port contributes to the tree. A state says what traffic it can handle now. In classic STP, a selected port may pass through listening, then learning, then forwarding. Listening processes control traffic without learning user MAC addresses; learning builds entries before data forwarding starts. Classic switch defaults often use a 2-second hello interval, a 20-second max age and a 15-second forward delay per transition stage. Convergence varies by event, configuration, and spanning-tree variant."
+        },
+        {
+          "title": "Worked trace · Run a tie through the priority vector",
+          "text": "Spanning Tree makes a shared topology usable by allowing only selected ports to forward. In an A–B–C triangle, put the lowest bridge ID on A. B and C can each hear a direct path toward the elected root, plus a path through the other bridge. The next hop decision begins with the candidate root ID, then its path cost including the local receiving port’s cost. It does not count links without considering their cost.\n\nOn a shared segment, compare what bridges advertise. Once root ID and cost are tied, the lower designated bridge ID wins, followed by the designated port ID as needed; a root-port implementation can use local port ID to break a final tie. Role election and current forwarding state are not synonyms. Timers and topology changes can delay forwarding. Never assume duplicate traffic on a real trunk is an STP fault from the symptom alone; verify root ID, port role/state, and which BPDUs each device receives."
+        },
+        {
+          "title": "Verify locally · calculate root port ordering in two triangle states",
+          "text": "The fixture models priority tuples after adding local path cost. Lower tuples win in the order of the components. Model bridge IDs as ordered integers so the example isolates tie-breaking. In a real BPDU the full bridge identifier supplies ordering, including priority and address. Capture comparison in an isolated topology would also have to check the role and state rather than trusting the arithmetic to imply immediate forwarding.",
+          "code": "def winner(candidates):\n    return min(candidates, key=lambda entry: entry[1])[0]\n\ndirect = ('p1', (1, 8, 1, 1, 1))\nindirect = ('p2', (1, 12, 2, 1, 2))\ntied = ('p2', (1, 8, 2, 1, 2))\nprint('different cost:', winner([direct, indirect]))\nprint('same cost:', winner([direct, tied]))",
+          "example": {
+            "runtime": "python",
+            "filename": "stp_check.py",
+            "expected": "different cost: p1\nsame cost: p1"
+          }
         }
       ],
-      "exercise": "Use the written triangle to mark one designated port per segment and one root port on each non-root switch. Expected root ports are B→A and C→A. On A–B and A–C, A supplies the designated ports. On B–C, B is designated and C stays non-forwarding. Now remove A–C on paper and calculate C's new root path cost of 20.",
+      "exercise": "Predict the results before running the verification example (3 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nChange only p2’s total cost to 7. Predict the winner independent of bridge ID, then name a CLI field you would use to distinguish the chosen role from current forwarding. Allow about 5 min for this check.\n\nOptional extension outside this estimate: Use the written triangle to mark one designated port per segment and one root port on each non-root switch. Expected root ports are B→A and C→A. On A–B and A–C, A supplies the designated ports. On B–C, B is designated and C stays non-forwarding. Now remove A–C on paper and calculate C's new root path cost of 20.",
       "references": [
         {
           "title": "IEEE 802.1Q-2022 · Bridges and Bridged Networks",
@@ -885,14 +1043,18 @@
           "answer": 3,
           "explanation": "Learning populates forwarding state while user traffic is still held during convergence."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 10
+      }
     },
     {
       "id": "network-rstp-mstp",
       "revision": 1,
       "title": "Rapid and Multiple Spanning Tree",
       "summary": "Trace the RSTP proposal/agreement sequence and use an MST region's VLAN mapping to predict forwarding.",
-      "minutes": 33,
+      "minutes": 18,
       "skill": "Spanning Tree",
       "body": [
         {
@@ -912,9 +1074,23 @@
           "title": "Decide how VLANs share redundant links",
           "text": "Assume all three switches have the same MST region configuration. Map VLANs 10 and 20 to instance 1 rooted at A, and VLAN 30 to instance 2 rooted at B. VLANs 10 and 20 share the same instance's port roles and active tree where the links carry both VLANs. VLAN 30 can follow a different path. The VLAN membership and allowed lists must still include each VLAN on its expected active links.",
           "code": "Region campus, revision 4\nMSTI 1   VLANs 10,20   root A\nMSTI 2   VLAN 30       root B"
+        },
+        {
+          "title": "Worked trace · Separate rapid agreement from region membership",
+          "text": "RSTP can transfer forwarding eligibility quickly on a point-to-point link when both sides agree on the new role after synchronizing potential alternate paths. An edge designation describes a trusted topology boundary and affects transition behavior. It does not turn an unexpected BPDU into evidence that the underlying loop is safe. Diagnose rapid convergence by comparing role, operational link type, and state on both peers.\n\nMSTP lets several VLANs share one instance’s spanning tree, while a different instance can prefer another link. Boundary recognition involves consistent region configuration, including name, revision and the configured VLAN-to-instance mapping represented by a digest. Two switches may appear to share a region name and revision yet disagree where one VLAN belongs. That difference matters even when only a service in another VLAN is being tested; a region’s mapping is evaluated as a whole."
+        },
+        {
+          "title": "Verify locally · detect a region boundary before debugging convergence",
+          "text": "The fixture compares the actual learner-side configurations as tuples of name, revision, and a normalized VLAN map. It does not calculate a wire digest. This distinction lets you trace a specific mapping difference while retaining the actual protocol requirement for compatible region identification. Contrast it with a same-map input presented in a different source order.",
+          "code": "def region(name, revision, pairs):\n    return name, revision, tuple(sorted(pairs))\nreference = region('campus', 7, [(10, 1), (20, 2)])\nreorder = region('campus', 7, [(20, 2), (10, 1)])\ndiffers = region('campus', 7, [(10, 1), (20, 1)])\nfor name, candidate in [('reordered', reorder), ('changed VLAN', differs)]:\n    result = 'same configured region' if candidate == reference else 'region boundary'\n    print(f'{name}: {result}')",
+          "example": {
+            "runtime": "python",
+            "filename": "rstp_mstp_check.py",
+            "expected": "reordered: same configured region\nchanged VLAN: region boundary"
+          }
         }
       ],
-      "exercise": "A links to B over a full-duplex point-to-point connection. Write when B can send agreement and when A can move the designated port forward. Then compare two region configurations named campus with revision 4 where one maps VLAN 30 to instance 1 and the other to instance 2. Expected: these ports cross a region boundary because the mapping differs. Compare the actual digest, name and revision on both devices.",
+      "exercise": "Predict the results before running the verification example (3 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nChange only the revision and predict the result. Identify why equal region data still would not prove rapid forwarding on every link. Allow about 4 min for this check.\n\nOptional extension outside this estimate: A links to B over a full-duplex point-to-point connection. Write when B can send agreement and when A can move the designated port forward. Then compare two region configurations named campus with revision 4 where one maps VLAN 30 to instance 1 and the other to instance 2. Expected: these ports cross a region boundary because the mapping differs. Compare the actual digest, name and revision on both devices.",
       "references": [
         {
           "title": "IEEE 802.1Q-2022 · Bridges and Bridged Networks",
@@ -969,14 +1145,18 @@
           "answer": 0,
           "explanation": "The name, revision, and mapping identify the region together. A matching revision alone cannot make two different maps equivalent."
         }
-      ]
+      ],
+      "timing": {
+        "study": 9,
+        "practice": 9
+      }
     },
     {
       "id": "network-lacp",
       "revision": 1,
       "title": "LACP negotiation and port-channel forwarding",
       "summary": "Follow actor and partner advertisements, choose eligible bundle members, and explain hashing and failover.",
-      "minutes": 30,
+      "minutes": 17,
       "skill": "Link aggregation",
       "body": [
         {
@@ -995,9 +1175,23 @@
         {
           "title": "Predict a flow's capacity and recovery",
           "text": "Implementations commonly use a hash of header fields to select a member per flow, retaining frame order across the members. Many flows can share aggregate bandwidth. A single flow normally uses one member at a time and can stay limited by that link's rate. When a member fails, traffic assigned to it can move to the remaining members if the bundle stays eligible."
+        },
+        {
+          "title": "Worked trace · Count only members that can forward in the tested direction",
+          "text": "Negotiating LACP on two ports does not make their data paths interchangeable by itself. On an aggregation, each end identifies actors and partners and maintains state indicating whether a member is compatible, synchronized, collecting ingress frames, and distributing egress frames. A port that sends LACPDUs but is not distributing cannot contribute its link rate to the outbound bundle in that phase. Two passive LACP ends alone do not initiate negotiation.\n\nAn aggregate carrying many independent conversations can use more than one physical link. A single ordinary hashed conversation generally stays on one member in a direction; combined bandwidth is not a guarantee to one flow. When a member is removed, eligible bandwidth and the hash result for some conversations can change. The exact algorithm and behavior are implementation-specific. On permitted hardware check actor/partner identity, key, synchronization and collecting/distributing on both ends before using throughput as the main symptom."
+        },
+        {
+          "title": "Verify locally · model active member capacity and one conversation",
+          "text": "The lab represents locally distributing members by booleans. It reports aggregate illustrative rate and the upper bound for one conversation under the assumption it is pinned to a single member. It is an offline arithmetic model, not LACP packet generation, a hardware hash model, or a measured production throughput result.",
+          "code": "ports = [('eth1', 10, True), ('eth2', 10, True), ('eth3', 10, False)]\nfor phase, tested in [('steady', ports), ('eth1 lost', ports[1:])]:\n    eligible = [rate for _, rate, distributing in tested if distributing]\n    print(f'{phase}: aggregate {sum(eligible)} Gb/s; one conversation at most {max(eligible,default=0)} Gb/s')",
+          "example": {
+            "runtime": "python",
+            "filename": "lacp_check.py",
+            "expected": "steady: aggregate 20 Gb/s; one conversation at most 10 Gb/s\neth1 lost: aggregate 10 Gb/s; one conversation at most 10 Gb/s"
+          }
         }
       ],
-      "exercise": "Two 1 Gb/s links form a LAG. Assume the minimum is one active link and the device uses flow hashing. Predict throughput limits for one flow and the aggregate before and after one member fails. Expected: one flow is normally limited to one link, and multiple suitable flows can use up to 2 Gb/s of aggregate link capacity in one direction before overhead and hash imbalance. After the loss, the LAG can stay up with 1 Gb/s of capacity.",
+      "exercise": "Predict the results before running the verification example (2 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nMake the remaining eth2 non-distributing. Explain why the logical interface may have administrative state while this direction has no eligible data path. Allow about 4 min for this check.\n\nOptional extension outside this estimate: Two 1 Gb/s links form a LAG. Assume the minimum is one active link and the device uses flow hashing. Predict throughput limits for one flow and the aggregate before and after one member fails. Expected: one flow is normally limited to one link, and multiple suitable flows can use up to 2 Gb/s of aggregate link capacity in one direction before overhead and hash imbalance. After the loss, the LAG can stay up with 1 Gb/s of capacity.",
       "references": [
         {
           "title": "IEEE 802.1AX-2020 · Link Aggregation",
@@ -1048,14 +1242,18 @@
           "answer": 3,
           "explanation": "A member needs compatible LACP and grouping state in addition to physical link-up."
         }
-      ]
+      ],
+      "timing": {
+        "study": 9,
+        "practice": 8
+      }
     },
     {
       "id": "network-lldp-cdp",
       "revision": 1,
       "title": "LLDP and CDP neighbor discovery",
       "summary": "Read identity, port, capabilities and lifespan fields to verify a physical adjacency and distinguish discovery from forwarding.",
-      "minutes": 25,
+      "minutes": 16,
       "skill": "Link discovery",
       "body": [
         {
@@ -1074,9 +1272,23 @@
           "title": "Verify where a cable actually leads",
           "text": "Compare the local interface with the remote port ID, and check the receiving side separately if reciprocal discovery matters. Seeing a neighbor on an interface confirms discovery frames arrived. A data VLAN can still be excluded by a trunk allow list, or application traffic can fail later. Treat neighbor identity as operational evidence to cross-check with inventory and expected port configuration.",
           "code": "Illustrative LLDP neighbor table on S1\nLocal port: uplink1\nNeighbor system name: S2\nNeighbor port ID: uplink3\nTime remaining: 106 seconds"
+        },
+        {
+          "title": "Worked trace · Read the header before treating data as text",
+          "text": "LLDP is link-local discovery. A common LLDPDU begins with mandatory Chassis ID, Port ID, and Time-to-Live TLVs in that order. Each two-byte TLV header packs seven bits of type and nine bits of length; read the advertised value bytes before advancing to the next TLV. ID values have subtype-specific formats, so interpreting every ID as ASCII can misidentify a neighbor. The reader in this lesson uses a small locally assigned text fixture to keep that distinction visible.\n\nAn LLDP neighbor entry is learned about the adjacent device and its advertised endpoint. Hold time is refreshed by later advertisements. If no further advertisement arrives within TTL, the entry can age out while the physical link remains up. CDP reports comparable neighbor information using a separate format; an LLDP decoder cannot be used on the CDP payload. Verify both ends of a suspected cable and compare port ID, listening protocol and timestamp when a name appears stale."
+        },
+        {
+          "title": "Verify locally · read an LLDPDU with strict TLV bounds",
+          "text": "This offline payload builds Chassis ID (local subtype), Port ID (interface-name subtype), TTL, and End TLVs. The code advances by each value length and rejects a truncated value or incomplete End. It is a teaching payload, not a recording of a remote switch. Compare the printed fields with the labels in a permitted LLDP capture.",
+          "code": "def take_fields(payload):\n    offset = 0\n    while offset + 2 <= len(payload):\n        header = int.from_bytes(payload[offset:offset + 2], 'big')\n        kind, size = header >> 9, header & 0x1ff\n        offset += 2\n        if len(payload) - offset < size:\n            raise ValueError('truncated TLV')\n        yield kind, payload[offset:offset + size]\n        offset += size\n        if kind == 0:\n            return\n    raise ValueError('missing end TLV')\n\nsample = bytes.fromhex('0204 07737731 0403 056531 0602 0078 0000')\nfields = dict(take_fields(sample))\nprint(fields[1][1:].decode(), fields[2][1:].decode(), int.from_bytes(fields[3], 'big'))\ntry:\n    dict(take_fields(sample[:-1]))\nexcept ValueError as error:\n    print(error)",
+          "example": {
+            "runtime": "python",
+            "filename": "lldp_cdp_check.py",
+            "expected": "sw1 e1 120\nmissing end TLV"
+          }
         }
       ],
-      "exercise": "Your inventory says S1 uplink1 should connect to S2 uplink1, but the advertised remote port is uplink3. Identify the discrepancy, compare the reciprocal record on S2, and check labels and trunk configuration before scheduling any cabling change. If VLAN 20 remains down after discovery confirms the link, inspect VLAN 20 admission and spanning-tree state at the two observed interfaces.",
+      "exercise": "Predict the results before running the verification example (2 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nChange the TTL bytes from 0078 to 003c. Explain when the prior entry expires and why this does not change forwarding state by itself. Allow about 4 min for this check.\n\nOptional extension outside this estimate: Your inventory says S1 uplink1 should connect to S2 uplink1, but the advertised remote port is uplink3. Identify the discrepancy, compare the reciprocal record on S2, and check labels and trunk configuration before scheduling any cabling change. If VLAN 20 remains down after discovery confirms the link, inspect VLAN 20 admission and spanning-tree state at the two observed interfaces.",
       "references": [
         {
           "title": "IEEE 802.1AB-2026 · Station and Media Access Control Connectivity Discovery",
@@ -1131,14 +1343,18 @@
           "answer": 2,
           "explanation": "Link discovery does not certify a particular data VLAN. VLAN membership, tagging, and spanning-tree state govern frame delivery."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 8
+      }
     },
     {
       "id": "network-l2-mtu-qinq",
       "revision": 1,
       "title": "Frame-size limits, VLAN overhead, and Q-in-Q",
       "summary": "Count bytes using a stated MTU convention and trace how provider bridging adds and removes an outer service tag.",
-      "minutes": 28,
+      "minutes": 16,
       "skill": "Layer 2 encapsulation",
       "body": [
         {
@@ -1158,9 +1374,23 @@
         {
           "title": "Diagnose a size-dependent failure",
           "text": "If ordinary small probes pass while full payload frames fail after introducing an outer tag, compare ingress and egress frame-size limits and their counter deltas. Read captures carefully because a network adapter or capture point may omit an FCS or a VLAN tag. Use competing explanations such as port errors or VLAN admission until counters, path boundaries and frame sizes support one."
+        },
+        {
+          "title": "Worked trace · Follow both TPIDs and count both headers",
+          "text": "An 802.1Q tag adds four bytes after the MAC addresses and before the next protocol selector. Where a provider adds an outer service tag to a customer-tagged frame, the edge has two separate layers of tagging. The downstream Ethernet payload remains the IP packet or another Layer 3 protocol. Whether a short frame is padded or FCS is captured must still be stated. Carrying two tags can expose a maximum frame-size limitation even though every host has kept its IP MTU unchanged.\n\nModel an IP datagram of 1500 bytes as 1514 captured bytes with an untagged Ethernet header before FCS. One tag makes 1518 and two tags make 1522. If equipment counts the four-byte FCS against its configured frame size, use 1518, 1522 and 1526 respectively. An interface setting of “1500 MTU” often means the IP packet size, so compare device documentation rather than assuming the numbers use the same boundary."
+        },
+        {
+          "title": "Verify locally · account for untagged, single and double tags",
+          "text": "Use the same IP packet size for all three rows. The example separates the modeled FCS-inclusive size from capture length without FCS. Double tagging is a model here; the live inter-VLAN capture has a single tag in frames 3 and 6, where the visible 18-byte link header confirms the one-tag case.",
+          "code": "for tags in (0, 1, 2):\n    captured = 1500 + 14 + 4 * tags\n    print(f'{tags} tag(s): {captured} captured, {captured + 4} with FCS')",
+          "example": {
+            "runtime": "python",
+            "filename": "l2_mtu_qinq_check.py",
+            "expected": "0 tag(s): 1514 captured, 1518 with FCS\n1 tag(s): 1518 captured, 1522 with FCS\n2 tag(s): 1522 captured, 1526 with FCS"
+          }
         }
       ],
-      "exercise": "The provider link admits 1522 MAC frame bytes including FCS. Determine the largest payload in the shown two-tag layout and compare it with the expected 1500-byte packet. Expected: 1522 − 14 − 8 − 4 = 1496 bytes. Preserving a 1500-byte payload needs at least 1526 bytes at each double-tagged hop for these assumptions.",
+      "exercise": "Predict the results before running the verification example (2 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nRecompute sizes for a 1400-byte IP datagram. State whether pushing an outer tag changes IP total length. Allow about 4 min for this check.\n\nOptional extension outside this estimate: The provider link admits 1522 MAC frame bytes including FCS. Determine the largest payload in the shown two-tag layout and compare it with the expected 1500-byte packet. Expected: 1522 − 14 − 8 − 4 = 1496 bytes. Preserving a 1500-byte payload needs at least 1526 bytes at each double-tagged hop for these assumptions.",
       "references": [
         {
           "title": "IEEE 802.1Q-2022 · Bridges and Bridged Networks",
@@ -1215,14 +1445,18 @@
           "answer": 0,
           "explanation": "The provider can use service VLANs to distinguish customer contexts while preserving the customer-visible tag."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 8
+      }
     },
     {
       "id": "network-l2-troubleshooting",
       "revision": 1,
       "title": "Diagnose and protect an enterprise Layer 2 segment",
       "summary": "Read counter, VLAN, spanning-tree, LACP and DHCP evidence in order, then verify an isolated fix.",
-      "minutes": 35,
+      "minutes": 18,
       "skill": "Layer 2 troubleshooting",
       "body": [
         {
@@ -1241,9 +1475,23 @@
         {
           "title": "Compare a static host with the binding policy",
           "text": "A device with a manually configured address can have link, VLAN membership and a learned MAC but still lack a DHCP-derived binding. If ARP inspection requires a binding on that port, the authorized device can fail ARP validation. Confirm the assigned IP, switch port and VLAN in the inventory. Apply the documented static-host policy through the normal change process, then verify successful neighbor resolution and expected drop counters."
+        },
+        {
+          "title": "Worked trace · A forwarding entry only speaks for its arrival domain",
+          "text": "In an access edge incident, first identify the host, cable and peer, then read the classification and forwarding evidence for the affected VLAN. A switch may list a MAC with expected spelling on another VLAN or on a formerly attached port. Its existence does not establish reachability for the current service. Compare VLAN and port from the entry with intended ingress and accepted egress at each boundary. A mismatched untagged trunk or access PVID can make a device appear on the wrong domain without any cable fault.\n\nIf both neighbors say “link up,” request a narrow bidirectional test and record MAC learning, ARP, VLAN membership, STP state, and drops, one step at a time. A configured source guard or inspection feature can also reject traffic whose source does not match expected state. Confirm its counter and policy with read-only evidence. Restore known-good settings after an authorized change. The exercise uses a reproducible snapshot model and changes no security control."
+        },
+        {
+          "title": "Verify locally · distinguish misplaced learning from absence",
+          "text": "The table is synthetic. A client expected on VLAN 10 appears only under VLAN 99 initially. The code does not infer hardware failure from a string address; it identifies which evidence to inspect next.",
+          "code": "address = '02:00:00:00:00:0a'\nsnapshots = [('before', {(99, address): 'edge2'}),\n             ('after', {(10, address): 'edge2'})]\nfor name, table in snapshots:\n    port = table.get((10, address))\n    if port:\n        print(f'{name}: learned on VLAN 10 via {port}')\n    elif any(mac == address for vlan, mac in table):\n        print(f'{name}: learned elsewhere; check ingress classification')\n    else:\n        print(f'{name}: no learning evidence')",
+          "example": {
+            "runtime": "python",
+            "filename": "l2_troubleshooting_check.py",
+            "expected": "before: learned elsewhere; check ingress classification\nafter: learned on VLAN 10 via edge2"
+          }
         }
       ],
-      "exercise": "For the first incident, list the three strongest observations supporting a VLAN 20 admission issue and the two checks you would repeat after correcting the trunk. For the static host, identify the evidence needed before changing its access policy. Expected: verify the existing control log, match authorized IP/MAC/port/VLAN details and confirm the new binding or static rule with ordinary client traffic.",
+      "exercise": "Predict the results before running the verification example (2 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nUse an empty table initially. Name two possible causes and an observation that distinguishes them. Allow about 5 min for this check.\n\nOptional extension outside this estimate: For the first incident, list the three strongest observations supporting a VLAN 20 admission issue and the two checks you would repeat after correcting the trunk. For the static host, identify the evidence needed before changing its access policy. Expected: verify the existing control log, match authorized IP/MAC/port/VLAN details and confirm the new binding or static rule with ordinary client traffic.",
       "references": [
         {
           "title": "IEEE 802.1Q-2022 · Bridges and Bridged Networks",
@@ -1298,14 +1546,18 @@
           "answer": 2,
           "explanation": "The log identifies a topology protection event. Checking the intended and actual connection reduces the risk of reintroducing an unexpected bridging path."
         }
-      ]
+      ],
+      "timing": {
+        "study": 9,
+        "practice": 9
+      }
     },
     {
       "id": "network-ipv4",
       "revision": 1,
       "title": "IP subnets and forwarding",
       "summary": "Calculate a subnet boundary and use longest prefix match to pick a next hop.",
-      "minutes": 22,
+      "minutes": 15,
       "skill": "IP addressing",
       "body": [
         {
@@ -1320,9 +1572,23 @@
         {
           "title": "Connect routing to address resolution",
           "text": "After choosing an Ethernet next hop for IPv4, the sender may use ARP to learn its link-layer address. IPv6 uses 128-bit addresses and a prefix length too. It uses Neighbor Discovery on an IPv6 link, including for resolving a neighbor's link-layer address."
+        },
+        {
+          "title": "Worked trace · Use address ranges and preference for different comparisons",
+          "text": "In 192.0.2.64/26 the high 26 bits identify the prefix and six bits remain for addresses. The range starts at .64 and includes .127. Host .70 belongs to it; .130 does not. In the conventional broadcast subnet, .64 and .127 have network and broadcast roles rather than ordinary assigned-host roles. Keep this example distinct from /31 point-to-point conventions and /32 host routes.\n\nA route lookup finds the containing prefixes and chooses the most specific viable entry. A /26 can beat a /24, even if the /24 was learned by a preferred mechanism. Preference and protocol metrics choose among competing routes for one prefix, while packet lookup uses specificity among installed matching routes. After selection, resolve the resulting Ethernet next hop by ARP. Recognizing a containing prefix does not supply a link-layer address by itself."
+        },
+        {
+          "title": "Verify locally · compare a specific route and its fallback",
+          "text": "The fixture prints the selected prefix by taking the greatest prefix length among installed matches. It models existing entries and does not choose among routes with equal prefix length.",
+          "code": "from ipaddress import ip_address, ip_network\nroutes = [ip_network(text) for text in ('0.0.0.0/0','192.0.2.0/24','192.0.2.64/26')]\nfor text in ('192.0.2.70','192.0.2.130','198.51.100.4'):\n    address = ip_address(text)\n    winner = max((prefix for prefix in routes if address in prefix), key=lambda p: p.prefixlen)\n    print(f'{address} uses {winner}')",
+          "example": {
+            "runtime": "python",
+            "filename": "ipv4_check.py",
+            "expected": "192.0.2.70 uses 192.0.2.64/26\n192.0.2.130 uses 192.0.2.0/24\n198.51.100.4 uses 0.0.0.0/0"
+          }
         }
       ],
-      "exercise": "Split 198.51.100.0/24 into four /26 blocks. List the network and broadcast address for each. Your blocks should start at .0, .64, .128, and .192. Then add a route for 198.51.100.128/25 alongside the /24 and predict which of those two routes handles 198.51.100.140.",
+      "exercise": "Predict the results before running the verification example (2 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nAdd 192.0.2.70/32 and check that it wins only for .70. Predict which route covers .71. Allow about 4 min for this check.\n\nOptional extension outside this estimate: Split 198.51.100.0/24 into four /26 blocks. List the network and broadcast address for each. Your blocks should start at .0, .64, .128, and .192. Then add a route for 198.51.100.128/25 alongside the /24 and predict which of those two routes handles 198.51.100.140.",
       "references": [
         {
           "title": "RFC 4632 · Classless Inter-domain Routing (CIDR)",
@@ -1415,14 +1681,18 @@
           "answer": 3,
           "explanation": "ARP resolves the link address of a neighbor on the local Ethernet link. The gateway is the chosen neighbor."
         }
-      ]
+      ],
+      "timing": {
+        "study": 7,
+        "practice": 8
+      }
     },
     {
       "id": "network-transport",
       "revision": 1,
       "title": "TCP, UDP, and packet traces",
       "summary": "Read simple TCP handshakes and explain the guarantees of a UDP datagram.",
-      "minutes": 21,
+      "minutes": 16,
       "skill": "Transport protocols",
       "body": [
         {
@@ -1437,9 +1707,23 @@
         {
           "title": "Treat capture evidence precisely",
           "text": "When SYN appears repeatedly with no SYN-ACK, the capture shows that the client has seen no successful response. Possibilities include packet loss, a policy dropping traffic, or a broken return path. A RST is different evidence: some endpoint or intermediary actively reset the attempt. Compare capture points to narrow down where packets disappear."
+        },
+        {
+          "title": "Worked trace · Sequence space is about bytes and control flags",
+          "text": "TCP uses separate sequence spaces for each direction. With Wireshark relative numbering, a client SYN can show sequence 0 even though its actual initial sequence number is another 32-bit value. SYN and FIN consume one position each; an ACK-only segment does not. An ACK indicates the next expected sequence. Rather than counting observed packets, follow the start, payload length and control flags of one direction.\n\nFrame 9 in packet-foundations is SYN with relative sequence 0. Frame 10 is SYN+ACK acknowledging 1. Client data in frame 12 begins at 1 with 85 payload bytes and frame 13 acknowledges 86. This acknowledges a range, not an application message or the capturing instrument’s frame number. A retransmission can repeat the same range. UDP has a declared datagram length but supplies no TCP connection state, acknowledgment or byte-stream framing."
+        },
+        {
+          "title": "Verify locally · recompute the next acknowledgment from captured lengths",
+          "text": "The tuples describe frames 9 and 12. Compare their results against frames 10 and 13. The mask models sequence wrap, though the visible relative values do not wrap.",
+          "code": "def next_ack(sequence, payload, syn=False, fin=False):\n    return (sequence + payload + int(syn) + int(fin)) & 0xffffffff\nfor label, seq, length, syn in [('SYN frame 9',0,0,True), ('data frame 12',1,85,False)]:\n    print(f'{label}: next ACK {next_ack(seq,length,syn)}')",
+          "example": {
+            "runtime": "python",
+            "filename": "transport_check.py",
+            "expected": "SYN frame 9: next ACK 1\ndata frame 12: next ACK 86"
+          }
         }
       ],
-      "exercise": "Annotate the trace twice. First label which sequence number each ACK acknowledges. Then imagine the trace has three SYNs and no reply: list two plausible causes and name a second capture location that would help distinguish them.",
+      "exercise": "Predict the results before running the verification example (2 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nAdd a zero-payload FIN at sequence 86. Predict its ACK and explain why ACK-only there leaves the value at 86. Allow about 4 min for this check.\n\nOptional extension outside this estimate: Annotate the trace twice. First label which sequence number each ACK acknowledges. Then imagine the trace has three SYNs and no reply: list two plausible causes and name a second capture location that would help distinguish them.",
       "references": [
         {
           "title": "RFC 9293 · Transmission Control Protocol (TCP)",
@@ -1515,14 +1799,18 @@
           "answer": 0,
           "explanation": "A second capture helps separate forward-path loss, destination behavior, and return-path loss."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 8
+      }
     },
     {
       "id": "network-services",
       "revision": 1,
       "title": "DHCP, DNS, and HTTP",
       "summary": "Separate address configuration, name resolution, and application responses.",
-      "minutes": 19,
+      "minutes": 17,
       "skill": "Network services",
       "body": [
         {
@@ -1537,9 +1825,27 @@
           "title": "HTTP reports application outcomes",
           "text": "After reaching a web server, examine the HTTP response. A 404 can indicate a missing resource even though address resolution and the connection succeeded. In the synthetic check below, the first HTTP request had a path mistake. Correcting the path returned a successful response.",
           "code": "Address:     192.0.2.10/24, gateway 192.0.2.1\nResolution:  study.example → 198.51.100.20\nHTTP:        GET /cours  → 404\nHTTP:        GET /courses → 200"
+        },
+        {
+          "title": "Worked trace · Track the question rather than trusting a single matching number",
+          "text": "In packet-foundations, the client asks for the A record of itverse.test via UDP. Frames 22 and 23 have transaction ID 0x6843 and the response carries 192.0.2.11. A reliable capture analysis also compares the name, question, flags and transport context. Different clients can reuse the same small transaction ID. An answer in another flow is not an answer to this request. A cached success does not establish that a destination web port works.\n\nThe UDP header contributes eight bytes. A UDP Length of 38 encloses 30 DNS bytes; 54 encloses 46 DNS bytes. DHCP can supply an address, gateway and resolver address, while the subsequent DNS lookup asks that resolver for the service. An HTTP success belongs to another transaction across the connection chosen for that service. Keeping these checkpoints separate makes a missing name, unreachable resolver and unavailable application actionable as distinct incidents."
+        },
+        {
+          "title": "Verify locally · verify the paired DNS message sizes",
+          "text": "The observed fields come from one archived DNS UDP exchange. Compare identity and direction, then subtract the UDP header. A general matcher would check the transport endpoints and question type too.",
+          "code": "query = (False, 0x6843, 'itverse.test', 38)\nreply = (True, 0x6843, 'itverse.test', 54)\nfound = query[1:3] == reply[1:3] and not query[0] and reply[0]\nprint(f'correlated within exchange: {found}')\nprint(f'DNS bytes: query {query[3] - 8}; reply {reply[3] - 8}')\nprint('A answer: 192.0.2.11')",
+          "example": {
+            "runtime": "python",
+            "filename": "services_check.py",
+            "expected": "correlated within exchange: True\nDNS bytes: query 30; reply 46\nA answer: 192.0.2.11"
+          }
+        },
+        {
+          "title": "Follow a DNS retry across UDP and TCP",
+          "text": "The live loopback lab intentionally sets TC in an otherwise successful UDP response. Start by checking QR, the matching transaction ID, the echoed question and ANCOUNT=0. The client then retries the question over TCP. The TCP stream begins with a two-byte length prefix that counts the DNS message bytes. Read both bytes of the prefix, then keep reading until all declared bytes arrive. One receive operation can return an incomplete stream segment.\n\nThe response repeats the 29-byte header and question, then adds a 16-byte A record. Its two-byte compressed name points back to DNS offset 12, and its four-byte RDATA contains 192.0.2.53. In the complete exchange the TCP prefix declares 45 bytes. In the failure case EOF arrives at 44 bytes. Explain how an incomplete TCP message differs from a well-formed UDP response that asks the client to retry."
         }
       ],
-      "exercise": "Write three troubleshooting notes. In the first, the client has no lease. In the second, it can reach the gateway but DNS queries time out. In the third, DNS works and GET /courses returns 404. Name the next component to inspect for each, and explain which earlier steps the symptoms already support.",
+      "exercise": "Predict the results before running the verification example (2 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nChange the reply name, keep transaction ID and confirm rejection. Name two other fields to compare in a full capture. Allow about 4 min for this check.\n\nOptional extension outside this estimate: Write three troubleshooting notes. In the first, the client has no lease. In the second, it can reach the gateway but DNS queries time out. In the third, DNS works and GET /courses returns 404. Name the next component to inspect for each, and explain which earlier steps the symptoms already support.\n\nOptional live lab: use the DNS truncation and TCP retry link below. Predict the UDP length and the TCP message length, run the two loopback cases and compare what TShark decodes with your calculation.",
       "references": [
         {
           "title": "RFC 2131 · Dynamic Host Configuration Protocol",
@@ -1627,6 +1933,20 @@
           "partiallyObsoletes": [
             "7230"
           ]
+        },
+        {
+          "title": "RFC 1035 §4.2.2 · DNS over TCP framing",
+          "url": "https://www.rfc-editor.org/rfc/rfc1035.html#section-4.2.2",
+          "authority": "Specifies the two-byte DNS message length prefix for TCP."
+        },
+        {
+          "title": "RFC 7766 §§5–6 · DNS transport over TCP",
+          "url": "https://www.rfc-editor.org/rfc/rfc7766.html#section-5",
+          "authority": "Explains truncation, retries and support for DNS over UDP and TCP."
+        },
+        {
+          "title": "Run the lab · DNS truncation and TCP retry",
+          "url": "https://github.com/Bharath-1157/ITVerse/tree/main/networking-labs/dns-tcp-fallback"
         }
       ],
       "questions": [
@@ -1669,14 +1989,18 @@
           "answer": 2,
           "explanation": "The responding server was reached. Check whether the path maps to the expected resource."
         }
-      ]
+      ],
+      "timing": {
+        "study": 9,
+        "practice": 8
+      }
     },
     {
       "id": "network-ospf",
       "revision": 1,
       "title": "OSPF neighbors and shortest paths",
       "summary": "Use area scope, link-state data, and cost to explain a route.",
-      "minutes": 25,
+      "minutes": 19,
       "skill": "Dynamic routing",
       "body": [
         {
@@ -1691,9 +2015,23 @@
         {
           "title": "Follow evidence from neighbor to route",
           "text": "In an FRRouting lab, show ip ospf neighbor displays neighbor state. A missing adjacency could stem from no shared link, a mismatch in parameters such as area or hello/dead timers, or filtering of protocol traffic. After confirming the expected adjacency, inspect show ip ospf database for link-state information and show ip route for the installed route."
+        },
+        {
+          "title": "Worked trace · Discovery, database and installed route are different observations",
+          "text": "Hellos communicate identity and parameters such as area and timers. Seeing a received Hello does not by itself show Two-Way state. The receiver's ID must appear in the peer’s neighbor list for reciprocal recognition. Full adjacency then requires synchronization where a Full relationship is appropriate. Area layout, network type, and prefix advertisements affect the final forwarding result.\n\nIn the OSPFv2 archive frames 3 and 4 are Hellos after recovery. Each has 24 bytes of common header, 20 fixed Hello bytes and one four-byte neighbor ID, for 48 OSPF bytes. Frames 1 and 2 contain 44-byte Link State Acknowledgments, each with a 20-byte LSA header after the 24-byte base. The acknowledged LSA header has its own advertised full length; those complete LSA bytes are not carried in the acknowledgment. The route table and kernel FIB are separate checks."
+        },
+        {
+          "title": "Verify locally · compare real OSPF type and size",
+          "text": "The observed packet-type/length pairs come from frames 1 and 3 of the public v2 archive. Subtract the shared header before interpreting the remaining content. The original lab verified route withdrawal and recovery independently of this exercise.",
+          "code": "for frame, kind, packet in [(1, 5, 44), (3, 1, 48)]:\n    remaining = packet - 24\n    if kind == 5:\n        print(f'{frame}: acknowledgment body {remaining} bytes')\n    else:\n        peers = (remaining - 20) // 4\n        print(f'{frame}: Hello with {peers} neighbor ID')",
+          "example": {
+            "runtime": "python",
+            "filename": "ospf_check.py",
+            "expected": "1: acknowledgment body 20 bytes\n3: Hello with 1 neighbor ID"
+          }
         }
       ],
-      "exercise": "Paper lab: change the R1–R2 cost from 10 to 45 while retaining the original R2–R3 cost of 10. Predict the preferred path. Expected: the direct path at cost 50 beats 55 through R2. Then explain which neighbor, database, or route output you would check for a stale cost.",
+      "exercise": "Predict the results before running the verification example (3 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nCompute the OSPF length of a Hello with zero neighbor IDs. Identify the Linux command that confirms installation and a command to check OSPF process adjacency. Allow about 5 min for this check.\n\nOptional extension outside this estimate: Paper lab: change the R1–R2 cost from 10 to 45 while retaining the original R2–R3 cost of 10. Predict the preferred path. Expected: the direct path at cost 50 beats 55 through R2. Then explain which neighbor, database, or route output you would check for a stale cost.",
       "references": [
         {
           "title": "RFC 2328 · OSPF Version 2",
@@ -1761,14 +2099,18 @@
           "answer": 3,
           "explanation": "Adjacency must form before route comparison helps. Confirm the interfaces are up and that relevant OSPF settings agree."
         }
-      ]
+      ],
+      "timing": {
+        "study": 9,
+        "practice": 10
+      }
     },
     {
       "id": "network-bgp",
       "revision": 1,
       "title": "BGP sessions and routing policy",
       "summary": "Distinguish BGP session health, route exchange, and selection.",
-      "minutes": 26,
+      "minutes": 19,
       "skill": "Dynamic routing",
       "body": [
         {
@@ -1783,9 +2125,23 @@
         {
           "title": "Read operational state in stages",
           "text": "In an FRRouting lab, start with show bgp summary. A session that has never established is a transport or peer-configuration problem to investigate before route policy. An established session with a missing route calls for checking whether the peer sent the prefix, whether import policy permits it, and whether its next hop is reachable and eligible for installation."
+        },
+        {
+          "title": "Worked trace · Track session and prefix state independently",
+          "text": "In the policy capture, TCP provides the BGP byte stream. OPEN exchanges information needed to establish peering. KEEPALIVE helps maintain the session. UPDATE can announce reachability with attributes, withdraw earlier reachability, or do both. An Established session can continue even if a specific route is withdrawn or locally filtered.\n\nFrames 49 and 51 of stream 1 show a controlled withdrawal of 198.51.100.2/32 and the restored advertisement. The withdrawal carries five withdrawal bytes: one prefix-length octet plus four address octets. The path-attributes region is empty. Local import policy can also exclude a route while a peer still announces it, so when a route is absent use independent wire, FRR and FIB evidence before assigning blame."
+        },
+        {
+          "title": "Verify locally · interpret real message fields without touching a peer",
+          "text": "The chosen known rows contain OPEN, KEEPALIVE and two UPDATEs. Type 2 alone cannot distinguish withdrawal from advertisement. This code describes these specific rows; on a general UPDATE both may occur together.",
+          "code": "for frame, kind, withdrawn, attrs in [(9,1,0,0),(16,4,0,0),(49,2,5,0),(51,2,0,28)]:\n    if kind != 2:\n        meaning = {1:'OPEN',4:'KEEPALIVE'}[kind]\n    elif withdrawn:\n        meaning = f'withdrawal; {withdrawn} withdrawal bytes'\n    else:\n        meaning = f'advertisement; {attrs} path-attribute bytes'\n    print(f'{frame}: {meaning}')",
+          "example": {
+            "runtime": "python",
+            "filename": "bgp_check.py",
+            "expected": "9: OPEN\n16: KEEPALIVE\n49: withdrawal; 5 withdrawal bytes\n51: advertisement; 28 path-attribute bytes"
+          }
         }
       ],
-      "exercise": "Paper lab: assume your router is in AS 65000 and sees AS_PATH 65002 65000 65010 for 203.0.113.0/24. Explain why ordinary eBGP loop detection rejects that path. Then imagine the session is established but this prefix is absent. List three checks you would run before changing any policy.",
+      "exercise": "Predict the results before running the verification example (3 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nExplain why a local inbound-policy change can remove a route without a wire withdrawal. Name evidence distinguishing the outcomes. Allow about 5 min for this check.\n\nOptional extension outside this estimate: Paper lab: assume your router is in AS 65000 and sees AS_PATH 65002 65000 65010 for 203.0.113.0/24. Explain why ordinary eBGP loop detection rejects that path. Then imagine the session is established but this prefix is absent. List three checks you would run before changing any policy.",
       "references": [
         {
           "title": "RFC 4271 · A Border Gateway Protocol 4 (BGP-4)",
@@ -1857,14 +2213,18 @@
           "answer": 0,
           "explanation": "Session establishment confirms the connection and BGP exchange. Route acceptance and selection have separate conditions."
         }
-      ]
+      ],
+      "timing": {
+        "study": 9,
+        "practice": 10
+      }
     },
     {
       "id": "network-sonic",
       "revision": 1,
       "title": "SONiC control and forwarding planes",
       "summary": "Follow a route through SONiC and distinguish reported state from observed forwarding.",
-      "minutes": 23,
+      "minutes": 17,
       "skill": "Network operations",
       "body": [
         {
@@ -1879,9 +2239,23 @@
         {
           "title": "Find the first point where evidence diverges",
           "text": "Suppose a route appears in the BGP view, but traffic exits via a fallback path. Check selection and next-hop resolution, then compare the route selected for installation with the relevant forwarding state and port counters. A missing next-hop neighbor or a failed resource installation can explain why the observed forwarding differs from the intended route."
+        },
+        {
+          "title": "Worked trace · Walk from desired configuration to programmed forwarding",
+          "text": "SONiC distributes control and observed state across services and databases. A configured interface or route indicates intent. FRRouting selects reachability; routing updates feed SONiC’s application and orchestration path and ASIC synchronization uses the Switch Abstraction Interface. Concrete database keys and commands vary by release, vendor SAI and platform. A control-plane route view does not by itself prove the target ASIC has applied the entry.\n\nUse an evidence chain: verify configured address and topology, routing peers and selected next hop, neighbor data, and independent programming or failure records. Compare those with a narrow data-plane probe and interface counter. An absent hardware route can coexist with a healthy adjacency. Similarly a successful software forwarding test cannot independently validate an intended ASIC path. The fixture models checkpoints and does not boot SONiC."
+        },
+        {
+          "title": "Verify locally · categorize mismatched control and forwarding evidence",
+          "text": "The synthetic fixture models two snapshots. Route selection, programming, and probe output are distinct. The first missing checkpoint directs the next investigation in this model.",
+          "code": "for name, selected, programmed, probe in [('healthy',True,True,True),('failed install',True,False,False)]:\n    if not selected:\n        result = 'check control-plane selection'\n    elif not programmed:\n        result = 'check orchestration / SAI programming'\n    elif not probe:\n        result = 'check the observed forwarding path'\n    else:\n        result = 'all three checkpoints agree'\n    print(f'{name}: {result}')",
+          "example": {
+            "runtime": "python",
+            "filename": "sonic_check.py",
+            "expected": "healthy: all three checkpoints agree\nfailed install: check orchestration / SAI programming"
+          }
         }
       ],
-      "exercise": "Use this synthetic incident: the BGP view shows 203.0.113.0/24 received; the route's next hop is unresolved; an installed default forwards packets over another link. Write a diagnosis that names three distinct observations and one check for the unresolved next hop. Explain what would change after resolution if the /24 becomes eligible and is installed.",
+      "exercise": "Predict the results before running the verification example (2 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nAdd a selected and programmed route with a failed probe. Name an observation to collect before assigning a hardware programming bug. Allow about 5 min for this check.\n\nOptional extension outside this estimate: Use this synthetic incident: the BGP view shows 203.0.113.0/24 received; the route's next hop is unresolved; an installed default forwards packets over another link. Write a diagnosis that names three distinct observations and one check for the unresolved next hop. Explain what would change after resolution if the /24 becomes eligible and is installed.",
       "references": [
         {
           "title": "SONiC project · Architecture",
@@ -1932,7 +2306,11 @@
           "answer": 1,
           "explanation": "A learned prefix may be ineligible or omitted from the forwarding table. Follow evidence through selection and installation."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 9
+      }
     },
     {
       "id": "network-capture-failure-triage",
@@ -1940,7 +2318,7 @@
       "level": "intermediate",
       "title": "Use a real capture to diagnose TCP connection refusal",
       "summary": "Correlate ARP, IPv4 and IPv6 echo, HTTP, DNS, and a controlled TCP reset on an isolated Linux link.",
-      "minutes": 45,
+      "minutes": 23,
       "skill": "packet-analysis",
       "objectives": [
         "Distinguish Ethernet frame length, IP packet length and transport header length in an actual trace.",
@@ -1953,7 +2331,7 @@
         "network-transport",
         "network-services"
       ],
-      "revisionNotes": "Initial publication uses the captured frame numbers and measured lengths from Linux run 51976747679; regenerated captures may assign different frame numbers.",
+      "revisionNotes": "Initial publication uses the captured frame numbers and measured lengths from Linux run 51976747679; regenerated captures may assign different frame numbers. Adds a timed verification exercise and an independently checked output fixture.",
       "flow": {
         "title": "Work from link evidence to the application",
         "steps": [
@@ -2004,9 +2382,23 @@
         {
           "title": "Field checks worth including in an incident report",
           "text": "Report a capture scope, timestamp ordering, the direction and flags of the failing exchange, a healthy control signal, and what changed in the service. Do not paste a complete packet dump into a report when frame numbers and relevant fields are enough. The controlled Linux exercise publishes only test addresses and generated application text. On a real work network, capture only authorized traffic and remove unnecessary secrets and personal data before sharing.\n\nFor the bundled experiment a concise result is: local ARP works, earlier TCP and HTTP worked, after the listener stopped the same TCP port returned a reset, and IPv4 echo continued to succeed. The inference is local to this traffic and this controlled change."
+        },
+        {
+          "title": "Worked trace · Distinguish control traffic from the failed service",
+          "text": "This capture contains two link-resolution mechanisms. Frames 1 and 2 use ARP for IPv4. Frames 5 and 6 are IPv6 Neighbor Solicitation and Advertisement, carried in ICMPv6. Both exchanges support resolving a particular neighbor on a link. They cannot establish forwarding to any remote host. Inspect Ethernet destination and link scope before describing the whole path.\n\nThe locally stopped HTTP listener later produces RST+ACK in response to a new SYN. Frame 27 still carries the IPv4 echo reply after that reset. This controlled experiment isolated listener state while demonstrating working link and IP delivery for independent traffic. Elsewhere, you might need a second vantage point or controller information to prove which device sourced the reset. Keep observation, interpretation and experimental changes separate in the incident notes."
+        },
+        {
+          "title": "Verify locally · check the distinct archived probes",
+          "text": "Interpret ICMPv6 type 135/136 as solicitation/advertisement. Check the TCP reset bit because ACK can coexist with it. The echo is a separate ICMP observation rather than a connection success.",
+          "code": "for frame, protocol, field in [(5,'ICMPv6',135), (6,'ICMPv6',136), (25,'TCP',0x14), (27,'ICMPv4',0)]:\n    if protocol == 'ICMPv6':\n        item = {135:'neighbor solicitation',136:'neighbor advertisement'}[field]\n    elif protocol == 'TCP' and field & 0x04:\n        item = 'reset'\n    else:\n        assert protocol == 'ICMPv4' and field == 0\n        item = 'echo reply'\n    print(f'{frame}: {item}')",
+          "example": {
+            "runtime": "python",
+            "filename": "capture_failure_triage_check.py",
+            "expected": "5: neighbor solicitation\n6: neighbor advertisement\n25: reset\n27: echo reply"
+          }
         }
       ],
-      "exercise": "Download the packet foundations PCAP. First isolate ARP and identify the two MAC addresses and requested IPv4 address. Then compare frame 3 to frame 7 in Wireshark and calculate the frame sizes by hand before looking at frame.len. Record the TCP header lengths for frames 9 and 25 and explain the 20-byte difference. Last, write a four-sentence repair note using frames 24, 25 and 27. Expected results: ARP resolves 192.0.2.11, lengths are 98 and 118 captured bytes, TCP headers are 40 and 20 bytes, and the supported fault in this topology is a stopped listener while IP reachability remains available. Extension: run the namespace lab, take the same measurements, and compare header options and frame numbering instead of assuming both captures are identical.",
+      "exercise": "Predict the results before running the verification example (3 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nConfirm frames 25 and 27 with TShark. Which extra observation would identify the reset source outside the controlled setup? Allow about 6 min for this check.\n\nOptional extension outside this estimate: Download the packet foundations PCAP. First isolate ARP and identify the two MAC addresses and requested IPv4 address. Then compare frame 3 to frame 7 in Wireshark and calculate the frame sizes by hand before looking at frame.len. Record the TCP header lengths for frames 9 and 25 and explain the 20-byte difference. Last, write a four-sentence repair note using frames 24, 25 and 27. Expected results: ARP resolves 192.0.2.11, lengths are 98 and 118 captured bytes, TCP headers are 40 and 20 bytes, and the supported fault in this topology is a stopped listener while IP reachability remains available. Extension: run the namespace lab, take the same measurements, and compare header options and frame numbering instead of assuming both captures are identical.",
       "references": [
         {
           "title": "RFC 826, Ethernet Address Resolution Protocol",
@@ -2132,7 +2524,11 @@
           "answer": 2,
           "explanation": "A reset is transport evidence. Establish direction and capture scope, then corroborate with an authorized check of the relevant host or policy before assigning cause."
         }
-      ]
+      ],
+      "timing": {
+        "study": 12,
+        "practice": 11
+      }
     },
     {
       "id": "network-vlan-routing-fib",
@@ -2140,7 +2536,7 @@
       "level": "intermediate",
       "title": "Route between VLANs and prove the forwarding decision",
       "summary": "Predict the lookup, next hop, new Ethernet frame, and TTL at an IPv4 gateway, then isolate a missing VLAN or route with Linux CLI and capture evidence.",
-      "minutes": 57,
+      "minutes": 26,
       "skill": "routing-and-forwarding",
       "objectives": [
         "Apply longest-prefix match inside a selected table and distinguish it from route preference.",
@@ -2152,7 +2548,7 @@
         "network-vlan-trunks",
         "network-ipv4"
       ],
-      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions.",
+      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions. Adds a timed verification exercise and an independently checked output fixture.",
       "flow": {
         "title": "Build a prediction and check it against evidence",
         "steps": [
@@ -2202,9 +2598,23 @@
           "title": "Keep VRFs, policy routing, and packet size separate",
           "text": "VRFs provide separate Layer 3 forwarding tables. If interfaces belong to different VRFs, two apparently connected prefixes may be isolated until traffic is intentionally routed between those tables. The local Linux kernel VRF model attaches an interface to the VRF master and uses an associated routing table. Check the selected table in context with ip route show vrf NAME and ip rule show. A VLAN isolates a bridge domain while a VRF scopes Layer 3 route lookups.\n\nTraceroute uses expiring TTL or Hop Limit and returned ICMP as evidence about an observed path. A missing reply is compatible with filtering and rate limiting; subsequent responding hops can still mean forwarding succeeded. Path MTU discovery is a separate test. IPv4 with DF set relies on the smaller-hop fragmentation-needed report, and IPv6 routers return ICMPv6 Packet Too Big rather than fragment. On Linux an IPv4 ping with 1472 bytes of data, 8 ICMP bytes and a 20-byte header fills a 1500-byte IP MTU. Compare with a smaller known-good request and restore any modified MTU in the test lab.",
           "code": "ip route show vrf BLUE\nip -4 rule show\ntraceroute -n 198.51.100.20\nping -M do -c 2 -s 1472 198.51.100.20"
+        },
+        {
+          "title": "Worked trace · Separate the quoted packet from its diagnostic wrapper",
+          "text": "In frame 72 the 1,228-byte IPv4 packet has Don’t Fragment set. The intended outgoing link can pass only 1,200 IP bytes. The router cannot pass that packet unmodified. Its ICMP Destination Unreachable reply in frame 73 has code 4 and reports 1,200. The reply quotes the original datagram’s header, so ip.len can return two entries: outer diagnostic IPv4 length and the quoted original length. Choose the intended layer before interpreting the result.\n\nThe new successful request uses 1,172 data bytes. Adding the 20-byte IPv4 header and eight-byte Echo header gives 1,200 IP bytes. That is an Echo budget, not a general TCP MSS formula. Frames 74 and 75 show the corrected packet size on VLAN 10 and VLAN 20. Comparing TTL and destination distinguishes the routed egress copy from an unrelated packet of the same size."
+        },
+        {
+          "title": "Verify locally · recompute the Echo data budget",
+          "text": "The saved lab shows a packet too large and an explicit MTU reply. The fixture checks that the new Echo payload fits and that one more byte crosses the tested bound. The existing trunk diagram shows the path independently.",
+          "code": "def fits(payload, mtu):\n    return payload + 20 + 8 <= mtu\n\nprint(f'oversized IPv4 fits: {1228 <= 1200}')\nprint(f'maximum Echo data: {1200 - 20 - 8}')\nprint(f'1172 fits: {fits(1172,1200)}')\nprint(f'1173 fits: {fits(1173,1200)}')",
+          "example": {
+            "runtime": "python",
+            "filename": "vlan_routing_fib_check.py",
+            "expected": "oversized IPv4 fits: False\nmaximum Echo data: 1172\n1172 fits: True\n1173 fits: False"
+          }
         }
       ],
-      "exercise": "Run the repository lab networking-labs/inter-vlan-routing/lab.sh on your isolated Linux lab host. Make an evidence table that includes client A’s gateway, the router’s egress interface for client B, and the next-hop IP on each link. Compare two echo request observations from the trunk. Record the VLAN change from 10 to 20, the outgoing MAC rewrite, and the one-hop TTL difference. Follow the script’s three separate failure cases. First add and remove the blackhole for 203.0.113.77/32 and compare the broad route with the more specific discard. Then remove VLAN 20 on the bridge-side trunk. Rerun the router FIB and neighbor checks. Expect the connected route to remain while VLAN 20 delivery fails if the parent and router subinterface stay up. Restore the membership and prove delivery returns. If an ARP entry was already warm, use a fresh address or wait for resolution before writing your conclusion. Trace the reverse path as well. In the final case the router lowers the VLAN 20 IP MTU from 1500 to 1200. A 1172-byte ICMP data probe fills 1200 IPv4 bytes with minimal headers; a larger DF probe crosses that threshold. Compare the small and large probes and identify the reported MTU before the script restores normal operation.",
+      "exercise": "Predict the results before running the verification example (3 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nRead both ip.len values in frame 73 and label outer and quoted. Confirm the corrected size at both frames 74 and 75. Allow about 7 min for this check.\n\nOptional extension outside this estimate: Run the repository lab networking-labs/inter-vlan-routing/lab.sh on your isolated Linux lab host. Make an evidence table that includes client A’s gateway, the router’s egress interface for client B, and the next-hop IP on each link. Compare two echo request observations from the trunk. Record the VLAN change from 10 to 20, the outgoing MAC rewrite, and the one-hop TTL difference. Follow the script’s three separate failure cases. First add and remove the blackhole for 203.0.113.77/32 and compare the broad route with the more specific discard. Then remove VLAN 20 on the bridge-side trunk. Rerun the router FIB and neighbor checks. Expect the connected route to remain while VLAN 20 delivery fails if the parent and router subinterface stay up. Restore the membership and prove delivery returns. If an ARP entry was already warm, use a fresh address or wait for resolution before writing your conclusion. Trace the reverse path as well. In the final case the router lowers the VLAN 20 IP MTU from 1500 to 1200. A 1172-byte ICMP data probe fills 1200 IPv4 bytes with minimal headers; a larger DF probe crosses that threshold. Compare the small and large probes and identify the reported MTU before the script restores normal operation.",
       "references": [
         {
           "title": "RFC 1812 §5.2.4.3 · IPv4 next-hop selection",
@@ -2325,7 +2735,11 @@
           "explanation": "A corresponding ICMP report ties that failed IPv4 probe to MTU. If absent, compare ingress and egress rather than assuming size is the only cause.",
           "answer": 0
         }
-      ]
+      ],
+      "timing": {
+        "study": 14,
+        "practice": 12
+      }
     },
     {
       "id": "network-tcp-flow-loss",
@@ -2333,7 +2747,7 @@
       "level": "advanced",
       "title": "Separate TCP window limits, loss, and reordering",
       "summary": "Read the TCP window, SACK blocks, and sequence ranges; measure loss by combining a receiver-side capture with sender socket metrics.",
-      "minutes": 58,
+      "minutes": 24,
       "skill": "transport-performance",
       "objectives": [
         "Calculate the effective receive window and packet payload from the advertised fields and headers.",
@@ -2344,7 +2758,7 @@
         "network-transport",
         "network-capture-failure-triage"
       ],
-      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions.",
+      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions. Adds a timed verification exercise and an independently checked output fixture.",
       "flow": {
         "title": "Build a prediction and check it against evidence",
         "steps": [
@@ -2393,9 +2807,23 @@
         {
           "title": "Compare TCP, QUIC and SCTP stream behavior",
           "text": "TCP presents an ordered byte stream. When multiple application streams share that byte stream, a missing byte can stall later bytes for every application stream using it. QUIC runs over UDP and provides independently ordered streams. Loss that affects a given stream may delay that stream, while other complete streams can continue delivering data. One lost packet can contain frames for multiple streams. Streams also share connection-level flow control and the path’s congestion capacity. Connection IDs help a peer associate a permitted path change with an existing connection, with path validation applying as specified.\n\nSCTP is a message-oriented transport with an association that can contain multiple streams. An SCTP DATA chunk records stream information in addition to an association-wide Transmission Sequence Number. Do not infer the number of application messages from the number of transport packets in TCP or QUIC, or the number of SCTP messages from the number of IP datagrams. Compare the unit delivered by each API and the unit visible in the capture."
+        },
+        {
+          "title": "Worked trace · Let byte ranges distinguish retransmission from new data",
+          "text": "The controlled TCP lab sends 21 client payload bytes starting at sequence 1. Frames 5 and 6 carry the same sequence and length as frame 4. In a known direction and stream that repetition is consistent with retransmission; the lab’s configured queue impairment and receiver recovery strengthen the claim. On an unknown capture path, duplicated monitor traffic can produce similar packet copies despite no sender retransmission.\n\nThe receiver’s ACK is 22 in frame 7, the first byte after the interval. The receive window reflects capacity offered by the receiver; it is separate from the sender’s congestion window. A single pcap cannot reveal every internal congestion-control variable. Use a specific relative sequence model and separately scoped sender statistics when testing hypotheses about loss, congestion or the receive window."
+        },
+        {
+          "title": "Verify locally · find repeated relative byte ranges in the archive",
+          "text": "Frames 4–6 of tcp-retransmission.pcap are from the same direction. Record each half-open byte range. The later ACK comes from frame 7. Keep ACK and sequence observations tied to the same stream.",
+          "code": "seen = set()\nfor frame, start, length in [(4,1,21), (5,1,21), (6,1,21)]:\n    byte_range = (start, start + length)\n    state = 'repeat' if byte_range in seen else 'first send'\n    seen.add(byte_range)\n    print(f'{frame}: {state} [{byte_range[0]}, {byte_range[1]})')\nassert (1, 22) in seen\nprint('observed next ACK: 22')",
+          "example": {
+            "runtime": "python",
+            "filename": "tcp_flow_loss_check.py",
+            "expected": "4: first send [1, 22)\n5: repeat [1, 22)\n6: repeat [1, 22)\nobserved next ACK: 22"
+          }
         }
       ],
-      "exercise": "Run the private baseline and impaired transfer, retaining the same content length. Record receiver-side sequence intervals, Linux sender RTT, qdisc drops, total bytes, and duration. Verify the file arrives intact. If the trace has a hole, distinguish a retransmission from reordering using the repeated byte range and a matching ACK or SACK. In a separate calculation, compute the effective window for raw 16,000 with a shift of 2, then the payload fit for IPv4 MTU 1500, 20 IP bytes and 32 TCP bytes. Expected calculations: 64,000 window bytes and 1,448 payload bytes. Remove the qdisc and confirm the baseline returns.",
+      "exercise": "Predict the results before running the verification example (3 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nMake one modeled repeat start at 22. Explain its different range and why connection and direction must qualify the comparison. Allow about 6 min for this check.\n\nOptional extension outside this estimate: Run the private baseline and impaired transfer, retaining the same content length. Record receiver-side sequence intervals, Linux sender RTT, qdisc drops, total bytes, and duration. Verify the file arrives intact. If the trace has a hole, distinguish a retransmission from reordering using the repeated byte range and a matching ACK or SACK. In a separate calculation, compute the effective window for raw 16,000 with a shift of 2, then the payload fit for IPv4 MTU 1500, 20 IP bytes and 32 TCP bytes. Expected calculations: 64,000 window bytes and 1,448 payload bytes. Remove the qdisc and confirm the baseline returns.",
       "references": [
         {
           "title": "RFC 9293 §3.1 · TCP header fields",
@@ -2544,7 +2972,11 @@
           "explanation": "Combined sequence, endpoint and interface evidence helps distinguish observed impairment from monitoring loss or offload artifacts.",
           "answer": 1
         }
-      ]
+      ],
+      "timing": {
+        "study": 13,
+        "practice": 11
+      }
     },
     {
       "id": "network-wifi-radio-evidence",
@@ -2552,7 +2984,7 @@
       "level": "beginner",
       "title": "Diagnose Wi-Fi with signal, airtime, and retry evidence",
       "summary": "Use channel, signal, retry and roaming measurements to distinguish radio problems from Ethernet, IP and application symptoms.",
-      "minutes": 53,
+      "minutes": 21,
       "skill": "wireless-diagnostics",
       "objectives": [
         "Compare channel center frequency, channel width, PHY rate, throughput and airtime.",
@@ -2563,7 +2995,7 @@
         "network-l1-links",
         "network-packet-journey"
       ],
-      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions.",
+      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions. Adds a timed verification exercise and an independently checked output fixture.",
       "flow": {
         "title": "Build a prediction and check it against evidence",
         "steps": [
@@ -2611,9 +3043,23 @@
         {
           "title": "Roaming, coverage and a defensible diagnosis",
           "text": "Measure BSSID as well as SSID. An SSID can stay constant while a client changes access point; roam timing and association behavior depend on the devices, policy and available assistance. Use the client timestamps to compare last response, new BSSID, and first response after the roam. If the BSSID changes and the IP address remains valid, an existing TCP connection can yet see a short traffic disruption. If the path crosses a different IP subnet, address or routing state can change too.\n\nFor a small survey, choose two places, an expected quiet-time baseline and one known local service. Repeat under comparable user demand. Preserve pairs of signal, rate, retries and gateway response. Keep the operational recommendation tied to observed behavior. Strong signal and high busy time lead to a different remediation from weak coverage at the edge."
+        },
+        {
+          "title": "Worked trace · Normalize the question before comparing radio values",
+          "text": "RSSI or reported received signal describes received power. On a dBm scale -55 represents considerably stronger power than -85. Noise readings can vary by client, chipset, bandwidth and sampling method; subtract reported noise from received power only when the values represent the same measurement context. The difference, in dB, is an illustrative signal-to-noise ratio, not a portable predictor of throughput. Modulation, channel width, access-point decisions, overlapping airtime usage and retries matter.\n\nCompare location A with received signal -57 dBm, measured noise -91 dBm, and a narrow retry window of two percent, against location B at -57 dBm and -70 dBm noise with 23 percent retries. A “strong signal both places” summary discards the important distinction. Retest on the same band and channel width, record retry changes before and after a controlled low-volume transfer, and compare AP-side counters. Avoid treating the synthetic inputs as a field measurement."
+        },
+        {
+          "title": "Verify locally · calculate comparable SNR and retry fractions",
+          "text": "These synthetic rows are matched windows. Subtract noise from signal and divide retry events by attempts. A radio driver may define its numerator differently, so apply this ratio only when the source counters and aggregation window match.",
+          "code": "for place, signal, noise, retries, attempts in [('A',-57,-91,2,100),('B',-57,-70,23,100)]:\n    print(f'{place}: SNR {signal - noise} dB; retry {(100 * retries / attempts):.0f}%')",
+          "example": {
+            "runtime": "python",
+            "filename": "wifi_radio_evidence_check.py",
+            "expected": "A: SNR 34 dB; retry 2%\nB: SNR 13 dB; retry 23%"
+          }
         }
       ],
-      "exercise": "On a private AP, collect 10-second or longer counter deltas at two locations using one channel and one client. Record BSSID, frequency, signal, optional noise, PHY rate and retry change, plus 10 pings to the local gateway. If noise is present, compute SNR for both observations. If the surveyed busy/active delta is 6.2/10, report 62% airtime busy for that sample, with the device and timestamp. Repeat with no setting changes first so you can distinguish variation from a real change. Write whether each set of evidence supports coverage, contention, a roam interruption, or a higher-layer cause. Where compliant lab hardware is unavailable, do the calculations with the example measurements and keep your operational conclusion explicitly hypothetical.",
+      "exercise": "Predict the results before running the verification example (2 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nLower B noise to -91 and rerun. Explain why an improved modeled SNR does not automatically change the independent retry measurement. Allow about 5 min for this check.\n\nOptional extension outside this estimate: On a private AP, collect 10-second or longer counter deltas at two locations using one channel and one client. Record BSSID, frequency, signal, optional noise, PHY rate and retry change, plus 10 pings to the local gateway. If noise is present, compute SNR for both observations. If the surveyed busy/active delta is 6.2/10, report 62% airtime busy for that sample, with the device and timestamp. Repeat with no setting changes first so you can distinguish variation from a real change. Write whether each set of evidence supports coverage, contention, a roam interruption, or a higher-layer cause. Where compliant lab hardware is unavailable, do the calculations with the example measurements and keep your operational conclusion explicitly hypothetical.",
       "references": [
         {
           "title": "IEEE 802.11-2024 · Wireless LAN MAC and PHY",
@@ -2727,7 +3173,11 @@
           "explanation": "Correlate AP identity and time with the interruption, then check whether IP state also changed.",
           "answer": 1
         }
-      ]
+      ],
+      "timing": {
+        "study": 12,
+        "practice": 9
+      }
     },
     {
       "id": "network-access-link-protocols",
@@ -2735,7 +3185,7 @@
       "level": "intermediate",
       "title": "Read Wi-Fi, EAPOL, PPPoE, and switched link state",
       "summary": "Compare link association, port authorization, encapsulation, and bridge control using exact wire fields and platform-specific evidence.",
-      "minutes": 61,
+      "minutes": 23,
       "skill": "link-protocol-analysis",
       "objectives": [
         "Track 802.11 association and address roles across a wireless-to-wired bridge.",
@@ -2747,7 +3197,7 @@
         "network-lacp",
         "network-wifi-radio-evidence"
       ],
-      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions.",
+      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions. Adds a timed verification exercise and an independently checked output fixture.",
       "flow": {
         "title": "Build a prediction and check it against evidence",
         "steps": [
@@ -2796,9 +3246,23 @@
         {
           "title": "Design a multi-chassis failure case before testing it",
           "text": "MLAG makes links to a pair of switches present a coordinated link aggregation system to the attached host. The peer synchronization path coordinates forwarding state and membership; a separate health path may help determine whether the partner is alive when the peer link fails. Implementation behavior differs by vendor and deployment. If both switches become active independently without synchronized state, loops or blackholes can result. Vendor split-brain protection may suppress selected ports or place them in protocol-down state.\n\nOn Cumulus Linux, review the relevant version’s MLAG operating status with clagctl or the associated NVUE commands. Check consistency, peer link, backup reachability and downstream LACP state before changing any link. In an authorized disposable topology, withdraw one physical member, observe the remaining path, then restore and check state convergence. Keep the peer-link failure as a separate experiment with an agreed safe outcome."
+        },
+        {
+          "title": "Worked trace · Find which encapsulated bytes consume the underlying payload budget",
+          "text": "PPPoE Discovery and Session frames use different Ethernet protocol selectors. Discovery exchanges locate an access concentrator and obtain a session ID. After selection, the session frame carries a PPPoE header and PPP protocol identifier ahead of the IP packet. With a conventional Ethernet payload of 1500, the common session arrangement reserves six bytes for PPPoE and two for the PPP protocol identifier, leaving a 1492-byte IP MTU. Negotiated larger underlying frame/payload systems require explicit support; the 1492 figure describes this base case.\n\nCompare this with port access control. A local 802.1X authenticator can exchange EAPOL before permitting regular data. An admitted port alone does not establish a PPPoE session, and an association with Wi-Fi does not establish either. The engineer should check the failing phase and frame’s protocol selector before attributing a data-path symptom to “bad Ethernet.” No authentication policy, real router credentials or access-concentrator network is used in this activity."
+        },
+        {
+          "title": "Verify locally · identify discovery codes and compute session budget",
+          "text": "The first four inputs are baseline RFC 2516 Discovery values, shown offline. The second operation accounts for session overhead from a 1500-byte Ethernet payload. This fixture verifies interpretation, not an executed access-network session.",
+          "code": "discovery = [(0x09,'PADI'),(0x07,'PADO'),(0x19,'PADR'),(0x65,'PADS')]\nfor code, name in discovery:\n    print(f'0x{code:02x} {name}')\nprint('session IP budget:', 1500 - 6 - 2)",
+          "example": {
+            "runtime": "python",
+            "filename": "access_link_protocols_check.py",
+            "expected": "0x09 PADI\n0x07 PADO\n0x19 PADR\n0x65 PADS\nsession IP budget: 1492"
+          }
         }
       ],
-      "exercise": "Decode three independent examples on an authorized lab topology. Sketch the address roles in a client-to-AP 802.11 data frame. Calculate the EAPOL length of an empty EAPOL-Start and the Ethernet capture length for the 60-byte IP PPPoE example. On a separate Linux switch lab, collect before and after bridge mdb show dev br0 while a receiver joins your own test multicast group, with snooping and a functioning querier. Record the group and port state, and distinguish aged entries from an absent or mis-scoped report. Finally, on a permitted lab Catalyst platform if available, save both ends’ static trunk mode and allowed VLAN evidence. Keep unsupported device checks as predictions.",
+      "exercise": "Predict the results before running the verification example (3 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nCalculate the IP budget at an Ethernet payload limit of 1492. Explain which claims a Discovery response and then an established session can support. Allow about 5 min for this check.\n\nOptional extension outside this estimate: Decode three independent examples on an authorized lab topology. Sketch the address roles in a client-to-AP 802.11 data frame. Calculate the EAPOL length of an empty EAPOL-Start and the Ethernet capture length for the 60-byte IP PPPoE example. On a separate Linux switch lab, collect before and after bridge mdb show dev br0 while a receiver joins your own test multicast group, with snooping and a functioning querier. Record the group and port state, and distinguish aged entries from an absent or mis-scoped report. Finally, on a permitted lab Catalyst platform if available, save both ends’ static trunk mode and allowed VLAN evidence. Keep unsupported device checks as predictions.",
       "references": [
         {
           "title": "IEEE 802.11-2024 · Wireless LAN MAC and PHY",
@@ -2947,7 +3411,11 @@
           "explanation": "Peer-health evidence allows the implementation to make its documented split-brain protection decision when synchronization is lost.",
           "answer": 1
         }
-      ]
+      ],
+      "timing": {
+        "study": 13,
+        "practice": 10
+      }
     },
     {
       "id": "network-multicast-gateway-state",
@@ -2955,7 +3423,7 @@
       "level": "advanced",
       "title": "Trace multicast membership, forwarding, and gateway failover",
       "summary": "Follow IGMP and MLD joins to multicast forwarding, then compare BFD failure detection, VRRP election, and stateful translation.",
-      "minutes": 65,
+      "minutes": 24,
       "skill": "multicast-and-availability",
       "objectives": [
         "Decode IGMPv3 and MLDv2 query or report fields and distinguish local membership from routed tree state.",
@@ -2966,7 +3434,7 @@
         "network-vlan-routing-fib",
         "network-bgp"
       ],
-      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions.",
+      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions. Adds a timed verification exercise and an independently checked output fixture.",
       "flow": {
         "title": "Build a prediction and check it against evidence",
         "steps": [
@@ -3015,9 +3483,23 @@
         {
           "title": "Stateful NAT, port translation and continuity",
           "text": "Traditional network address translation changes endpoint addresses at a boundary. Network address and port translation (NAPT, commonly PAT) also translates transport ports across simultaneous flows. For example 192.0.2.10:51514 can map to 203.0.113.1:40014 for a TCP connection to 198.51.100.20:443. The router associates both directions so a response addressed to the external tuple can reach the originating internal flow. A capture on each side shows which addresses and ports changed. An IPv6 deployment often routes globally scoped addresses and uses explicit firewall policy; IPv6 addressing does not replace that policy. NAT and firewall decisions should be reviewed independently.\n\nAfter a gateway election, new flows can succeed while existing translated connections fail if the new owner lacks the old mappings. Test both a continuing stream and a new connection. Time detection, VRRP ownership, neighbor update, route convergence, and stateful continuity separately. A single aggregate failover time hides which action needs engineering."
+        },
+        {
+          "title": "Worked trace · One successful control protocol is not a multicast data proof",
+          "text": "IGMPv3 and MLDv2 describe what listeners want from IPv4 and IPv6 multicast respectively. A source-specific INCLUDE record identifies source addresses the receiver currently accepts for a group. For an illustrative group, receiving from 192.0.2.8 can be allowed while another source is intentionally absent. A membership record is not a statement that all upstream routers have chosen a valid tree or that a bridge’s snooping table is current.\n\nTroubleshoot in stages: compare desired receiver state and observed membership, then inspect Layer 2 egress membership, PIM and RPF evidence where routing is used, and finally payload delivery. VRRP elects an owner for a shared gateway while BFD can detect reachability changes for another protocol. Neither constitutes proof of multicast group state. Stateful NAT can break active sessions after a gateway transition unless the relevant state survives. Keep listener, path and gateway timer measurements separate in the incident plan."
+        },
+        {
+          "title": "Verify locally · compare INCLUDE cases without sending multicast",
+          "text": "The two source addresses are documentation examples. The membership operation tests presence in a configured INCLUDE set. It does not build a forwarding tree or verify production forwarding. The final independent checks contrast membership with gateway status and data delivery.",
+          "code": "included = {'192.0.2.8'}\nfor sender in ('192.0.2.8','192.0.2.9'):\n    print(f'{sender}: in INCLUDE = {sender in included}')\ncontrols = {'gateway active': True, 'multicast data observed': False}\nfor label, value in controls.items():\n    print(f'{label}: {value}')",
+          "example": {
+            "runtime": "python",
+            "filename": "multicast_gateway_state_check.py",
+            "expected": "192.0.2.8: in INCLUDE = True\n192.0.2.9: in INCLUDE = False\ngateway active: True\nmulticast data observed: False"
+          }
         }
       ],
-      "exercise": "Build an evidence log for receiver 198.51.100.20, sender 192.0.2.10 and group 239.10.20.30 in a private multicast topology. Record membership interface, report type and group, the local bridge MDB, and the router’s RPF and outgoing list. Stop the receiver and compare eventual removal against the configured query and membership timers. Explain whether remaining packets are forwarded by bridge policy or stale state. For a separate VRRP lab exercise, compare timestamps for loss detection, Active role change and first successful ping while a longer TCP transfer is running. Explain why a new TCP connection can succeed even if an established translated one was not preserved. If a lab has no multicast router, verify local membership or calculate the report byte counts and label the routed observations expected.",
+      "exercise": "Predict the results before running the verification example (3 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nSwitch the INCLUDE source to .9. Explain why an active VRRP gateway and a correct membership policy still leave upstream delivery unverified. Allow about 6 min for this check.\n\nOptional extension outside this estimate: Build an evidence log for receiver 198.51.100.20, sender 192.0.2.10 and group 239.10.20.30 in a private multicast topology. Record membership interface, report type and group, the local bridge MDB, and the router’s RPF and outgoing list. Stop the receiver and compare eventual removal against the configured query and membership timers. Explain whether remaining packets are forwarded by bridge policy or stale state. For a separate VRRP lab exercise, compare timestamps for loss detection, Active role change and first successful ping while a longer TCP transfer is running. Explain why a new TCP connection can succeed even if an established translated one was not preserved. If a lab has no multicast router, verify local membership or calculate the report byte counts and label the routed observations expected.",
       "references": [
         {
           "title": "RFC 9776 §4.1 · IGMPv3 membership query",
@@ -3159,7 +3641,11 @@
           "explanation": "The new owner can create fresh mappings and still lack the state needed to continue old translated sessions.",
           "answer": 1
         }
-      ]
+      ],
+      "timing": {
+        "study": 13,
+        "practice": 11
+      }
     },
     {
       "id": "network-session-lifetimes",
@@ -3167,7 +3653,7 @@
       "level": "intermediate",
       "title": "Measure connection, session, and request lifetimes",
       "summary": "Distinguish authenticated sessions, TCP and TLS connections, heartbeats, reconnects and safely repeatable operations.",
-      "minutes": 54,
+      "minutes": 23,
       "skill": "session-diagnostics",
       "objectives": [
         "Identify which event belongs to an IP path, a transport connection, or an application session.",
@@ -3179,7 +3665,7 @@
         "network-services",
         "network-tcp-flow-loss"
       ],
-      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions.",
+      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions. Adds a timed verification exercise and an independently checked output fixture.",
       "flow": {
         "title": "Build a prediction and check it against evidence",
         "steps": [
@@ -3232,9 +3718,23 @@
           "title": "Log independent timings and cap reconnect work",
           "text": "Plan a reconnect policy with a total deadline, capped exponential delay and random jitter. The cap prevents an individual reconnect loop from monopolizing resources, and jitter reduces coordinated spikes across clients. After reconnecting, distinguish restoring application state from merely establishing transport. A service that supports resumable streams can accept a confirmed cursor or sequence marker. Without that contract, explicitly choose whether to restart the subscription or request a fresh snapshot.\n\nUse a known local application and compare the timings below with service-side identifiers. DNS time is available separately where name resolution is relevant. time_connect reports connection establishment, time_appconnect reports secure-handshake completion for an applicable protocol, and time_starttransfer includes time to the first response byte. Different versions and connection reuse can affect interpretation. For this cleartext loopback example focus on connect and first-byte time.",
           "code": "ss -ti\ncurl --silent --show-error --output /dev/null --write-out \"connect=%{time_connect} first_byte=%{time_starttransfer} total=%{time_total} status=%{http_code}\\n\" http://127.0.0.1:8080/"
+        },
+        {
+          "title": "Worked trace · Trace the durable identity across reconnect",
+          "text": "A retry policy needs to know whether a request might already have taken effect. If a TCP connection fails after a client sends a write, the broken socket only shows that the client lacks a successful reply. The server may have completed the durable operation first. Giving that attempt a stable request key, and recording the result at the same transaction boundary as the operation, lets a repeat return the prior result rather than performing it again.\n\nThis differs from TCP retransmission, which carries the same byte positions inside the connection; resending an application request after reconnect can create a second logical operation if no shared protocol state protects it. An idempotence key must also be tied to request content and a defined retention window. Changing the payload under the same key is best reported as a conflict in this model. Test loss before and after the operation independently, rather than declaring every POST safe to repeat."
+        },
+        {
+          "title": "Verify locally · replay a request key after an ambiguous outcome",
+          "text": "The small model stores a request payload/result pair in memory to illustrate the state machine. The first call acts as a request whose response was lost, the second preserves both identity and content, and the third deliberately changes the content. Storage is not durable here; production design must commit the key and effect transactionally.",
+          "code": "saved = {}\ndef apply_operation(key, amount):\n    if key in saved:\n        previous, result = saved[key]\n        if previous != amount:\n            return 'conflict'\n        return f'reused {result}'\n    saved[key] = (amount, amount * 2)\n    return f'applied {amount * 2}'\n\nfor amount in (7, 7, 8):\n    print(apply_operation('job-42',amount))",
+          "example": {
+            "runtime": "python",
+            "filename": "session_lifetimes_check.py",
+            "expected": "applied 14\nreused 14\nconflict"
+          }
         }
       ],
-      "exercise": "Run the example and confirm that the retry keeps the count at one. Add a second key for the same purpose and write a prediction for its ID and the final count. Then draw a timeline with a 2-second request deadline, an 8-second proxy idle timeout and a 60-second application session. Analyze two cases: a lost write response at two seconds and a fresh transport connection after ten quiet seconds. Name the server evidence needed to tell whether the write committed, and explain which timeout can expire even while TCP is usable. For the optional local service check, compare connection and first-byte timing and document whether the chosen client reused its connection.",
+      "exercise": "Predict the results before running the verification example (3 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nRepeat once with job-43. Explain how transport failure and application identity differ, and what would happen if the stored request key expired too early. Allow about 5 min for this check.\n\nOptional extension outside this estimate: Run the example and confirm that the retry keeps the count at one. Add a second key for the same purpose and write a prediction for its ID and the final count. Then draw a timeline with a 2-second request deadline, an 8-second proxy idle timeout and a 60-second application session. Analyze two cases: a lost write response at two seconds and a fresh transport connection after ten quiet seconds. Name the server evidence needed to tell whether the write committed, and explain which timeout can expire even while TCP is usable. For the optional local service check, compare connection and first-byte timing and document whether the chosen client reused its connection.",
       "references": [
         {
           "title": "RFC 1122 §4.2.3.6 · TCP keep-alives",
@@ -3362,7 +3862,11 @@
           "explanation": "Spreading retries over time reduces correlated demand on an already recovering service.",
           "answer": 1
         }
-      ]
+      ],
+      "timing": {
+        "study": 13,
+        "practice": 10
+      }
     },
     {
       "id": "network-bytes-and-tls",
@@ -3370,7 +3874,7 @@
       "level": "intermediate",
       "title": "Read application bytes and verify a TLS channel",
       "summary": "Connect encoding, serialization and TLS record lengths to a safe local certificate and hostname verification exercise.",
-      "minutes": 55,
+      "minutes": 21,
       "skill": "encoding-and-tls",
       "objectives": [
         "Calculate encoded byte lengths and interpret big-endian fields and media-type metadata.",
@@ -3381,7 +3885,7 @@
         "network-transport",
         "network-session-lifetimes"
       ],
-      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions.",
+      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions. Adds a timed verification exercise and an independently checked output fixture.",
       "flow": {
         "title": "Build a prediction and check it against evidence",
         "steps": [
@@ -3435,9 +3939,23 @@
         {
           "title": "Distinguish where TLS ends and where diagnostics belong",
           "text": "If a service terminates TLS at its reverse proxy, the packet capture on the external link shows encrypted records and the backend may use a different connection with its own protection. Verify both segments separately before describing a service as protected end to end. Compare the client’s agreement (version, validated identity, ALPN) with proxy/backend health and any second TLS validation. Where the proxy forwards the request, correlate the request across both segments with an approved request identifier.\n\nPlan checks for certificate replacement and clock validity, including old and new endpoint observations and an independent client at a representative location. Keep CA materials managed through supported tooling. A clean certificate verification does not prove the application schema, media type or authentication succeeded. Use status and known-good content alongside the channel check."
+        },
+        {
+          "title": "Worked trace · Count encoded bytes instead of display characters",
+          "text": "A sender might compose the four characters “café” before encoding. UTF-8 encodes the last character as two bytes, so the result occupies five bytes. If the receiver needs a byte-oriented Content-Length or binary field size, calculate after encoding. JSON may escape non-ASCII code points in another valid representation; the number of bytes depends on the emitted representation rather than a universal “JSON size of that value.”\n\nTLS records carry metadata and protected contents. A trace can reveal observable outer lengths and message directions without exposing all HTTP headers or application bytes. Encryption and record framing may add overhead, combine content or split records; a TLS record length is not the length of one JSON field. For troubleshooting, log the encoded byte count at a trusted endpoint and compare that claim with packet timing and outer framing. Use existing supported TLS libraries, hostname verification and trusted CA settings for endpoint identity."
+        },
+        {
+          "title": "Verify locally · compare a text baseline with UTF-8 bytes",
+          "text": "Each input is encoded to UTF-8. Count characters and bytes at different stages and inspect the actual hex output. No TLS connection is required for this local representation test; protocol identity and capture visibility are separate learning questions.",
+          "code": "for word in ('cafe', 'café'):\n    data = word.encode('utf-8')\n    print(f'{word}: {len(word)} characters, {len(data)} bytes, {data.hex()}')",
+          "example": {
+            "runtime": "python",
+            "filename": "bytes_and_tls_check.py",
+            "expected": "cafe: 4 characters, 4 bytes, 63616665\ncafé: 4 characters, 5 bytes, 636166c3a9"
+          }
         }
       ],
-      "exercise": "Run encoded_body.py, then hand-calculate 16 JSON octets and verify the four-character label occupies five UTF-8 bytes. Write 258 in both two-byte byte orders and explain which order the CBOR example uses. With a disposable localhost TLS endpoint and isolated lab CA available, run the hostname verification commands using the valid and deliberately wrong verify hostname. Keep the listening endpoint unchanged and report agreement, verification status and failure class. For the 20-byte TLS protected record exercise, verify the no-padding calculation gives ciphertext length 37 and record length 42 with the stated 16-byte suite overhead.",
+      "exercise": "Predict the results before running the verification example (2 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nAdd “π”. Predict its byte count and explain whether the outer TLS packet length alone reveals which literal text was sent. Allow about 5 min for this check.\n\nOptional extension outside this estimate: Run encoded_body.py, then hand-calculate 16 JSON octets and verify the four-character label occupies five UTF-8 bytes. Write 258 in both two-byte byte orders and explain which order the CBOR example uses. With a disposable localhost TLS endpoint and isolated lab CA available, run the hostname verification commands using the valid and deliberately wrong verify hostname. Keep the listening endpoint unchanged and report agreement, verification status and failure class. For the 20-byte TLS protected record exercise, verify the no-padding calculation gives ciphertext length 37 and record length 42 with the stated 16-byte suite overhead.",
       "references": [
         {
           "title": "RFC 8259 §8.1 · JSON character encoding",
@@ -3579,7 +4097,11 @@
           "explanation": "There are two connections, potentially with different trust settings and identities; a working frontend handshake does not establish a protected backend hop.",
           "answer": 0
         }
-      ]
+      ],
+      "timing": {
+        "study": 12,
+        "practice": 9
+      }
     },
     {
       "id": "network-application-evidence",
@@ -3587,7 +4109,7 @@
       "level": "intermediate",
       "title": "Diagnose web, remote access, mail, and management conversations",
       "summary": "Follow observable application messages from HTTP through SSH, SMTP and SNMP, and select the right test when the transport is healthy.",
-      "minutes": 61,
+      "minutes": 24,
       "skill": "application-protocol-analysis",
       "objectives": [
         "Interpret HTTP status and cache validation independently from DNS, TCP and TLS results.",
@@ -3599,7 +4121,7 @@
         "network-session-lifetimes",
         "network-bytes-and-tls"
       ],
-      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions.",
+      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions. Adds a timed verification exercise and an independently checked output fixture.",
       "flow": {
         "title": "Build a prediction and check it against evidence",
         "steps": [
@@ -3647,9 +4169,23 @@
           "title": "Run an HTTP positive and negative control on loopback",
           "text": "Create a temporary directory with a file health.txt and give it to Python’s loopback-only teaching server in one terminal. In another terminal request the file, then an absent path. Use HTTP/1.1 from the client explicitly to make the request framing predictable. The standard-library teaching server can send HTTP/1.0 responses by default; log the response version rather than claiming HTTP/1.1 on both halves. The same listening port returns 200 with the file and 404 for the missing path.\n\nKeep the ordinary server log and compare client timings. A healthy connection time with a 404, in this experiment, is direct evidence that an HTTP handler could answer. A stopped server would instead produce a refused loopback connection. For a lab trace, capture only your cleartext localhost HTTP exchange, apply an HTTP filter, and retain method, path and status rather than sharing unrelated packets.",
           "code": "lab_dir=\"$(mktemp -d)\"\nprintf \"ready\\n\" > \"$lab_dir/health.txt\"\npython3 -m http.server 8000 --bind 127.0.0.1 --directory \"$lab_dir\"\n\n# In another terminal:\ncurl --http1.1 -i http://127.0.0.1:8000/health.txt\ncurl --http1.1 -i http://127.0.0.1:8000/missing.txt"
+        },
+        {
+          "title": "Worked trace · A response code answers a request, not the path diagram",
+          "text": "A TCP handshake confirms a connection to a listener at the observed endpoint. Inside that connection, HTTP interprets a target resource, method, headers and response code. The packet-foundations run carries a 200 HTTP status in frame 16. A deliberately modeled 404 on a separate local resource would mean the service spoke HTTP but did not find the requested resource; a 304 on a conditional request instead communicates that a stored representation can be reused. These responses should not all become the same “site unreachable” alarm.\n\nHTTP/1.1 can express a start line and text fields before the body. HTTP/2 and HTTP/3 use different wire framing yet retain semantics for methods and status. If TLS protects application contents, rely on authorized endpoint logs for the code and use capture timing for transmission hypotheses. Preserve the exact response and connection outcome in your report so someone can reproduce the evidence without assuming a particular browser or intermediary."
+        },
+        {
+          "title": "Verify locally · classify HTTP statuses without making outbound requests",
+          "text": "Frame 16 supplies the observed 200 baseline. The other response rows are controlled protocol examples, including conditional reuse and resource absence. The categories use HTTP semantics and make no claim that all codes were observed in the same network capture.",
+          "code": "for case, status in [('observed', 200), ('conditional', 304), ('missing', 404)]:\n    if status == 304:\n        outcome = 'reuse the stored representation'\n    elif status == 404:\n        outcome = 'requested resource was not found'\n    else:\n        outcome = 'successful application response'\n    print(f'{case} {status}: {outcome}')",
+          "example": {
+            "runtime": "python",
+            "filename": "application_evidence_check.py",
+            "expected": "observed 200: successful application response\nconditional 304: reuse the stored representation\nmissing 404: requested resource was not found"
+          }
         }
       ],
-      "exercise": "Run the loopback server and save the status, response HTTP version, first line of the response, and matching server log for the successful and missing file. Use an HTTP trace if your authorized local capture tool is available. Calculate the 44-byte HTTP/1.1 request shown above and the stated HTTP/2 frame’s 21-byte total. Then draft a three-row support checklist that differentiates an SSH subsystem failure after a valid login, an SMTP accepted-queue response, and no SNMP trap despite a polling state change. Stop the local teaching server when finished and remove the temporary data.",
+      "exercise": "Predict the results before running the verification example (3 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nFind HTTP status 200 in frame 16. Explain why a real 404 would still be stronger evidence of live application handling than a TCP SYN+ACK alone. Allow about 6 min for this check.\n\nOptional extension outside this estimate: Run the loopback server and save the status, response HTTP version, first line of the response, and matching server log for the successful and missing file. Use an HTTP trace if your authorized local capture tool is available. Calculate the 44-byte HTTP/1.1 request shown above and the stated HTTP/2 frame’s 21-byte total. Then draft a three-row support checklist that differentiates an SSH subsystem failure after a valid login, an SMTP accepted-queue response, and no SNMP trap despite a polling state change. Stop the local teaching server when finished and remove the temporary data.",
       "references": [
         {
           "title": "RFC 9110 §15 · HTTP status codes",
@@ -3812,7 +4348,11 @@
           "explanation": "Locating where updates become batched is more direct than changing unrelated infrastructure.",
           "answer": 0
         }
-      ]
+      ],
+      "timing": {
+        "study": 13,
+        "practice": 11
+      }
     },
     {
       "id": "network-underlay-overlay-evpn",
@@ -3820,7 +4360,7 @@
       "level": "advanced",
       "title": "Build an underlay-to-overlay evidence chain for VXLAN and EVPN",
       "summary": "Calculate VXLAN and MPLS overhead, map EVPN route types to forwarding jobs, and troubleshoot underlay, tenant, and multihoming state.",
-      "minutes": 69,
+      "minutes": 26,
       "skill": "overlay-engineering",
       "objectives": [
         "Calculate overlay overhead and determine the required routed underlay MTU.",
@@ -3832,7 +4372,7 @@
         "network-bgp",
         "network-multicast-gateway-state"
       ],
-      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions.",
+      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions. Adds a timed verification exercise and an independently checked output fixture.",
       "flow": {
         "title": "Build a prediction and check it against evidence",
         "steps": [
@@ -3880,9 +4420,23 @@
         {
           "title": "Troubleshoot traffic by failure signature and scope",
           "text": "If a small ping between VTEPs works but a full-sized inner packet stalls, check underlay MTU, encapsulation, and whether feedback reaches the sender. A working control peering does not prove VXLAN UDP forwarding. If only one VNI fails, check local VXLAN and bridge membership, endpoint import policy, and observed outer VNI. If known unicast works while ARP or flooded traffic fails, check the Type 3 replication or multicast state and any configured ARP suppression rather than removing working unicast routes.\n\nFor host movement, collect the prior and new EVPN advertisement and compare MAC mobility sequence, next hop and installed destination. For a multihomed endpoint, compare DF state and both attachment interfaces under the single-link failure plan. Distinguish traffic capture absence from an unhealthy tunnel by checking the actual observation port, encapsulation, filtering and direction. Document actual FRR command and release output rather than relying on an illustrative run."
+        },
+        {
+          "title": "Worked trace · Use separate forwarding evidence for UDP reachability and segment membership",
+          "text": "An IPv4 underlay routes the outer IP packet between VTEPs. Inside UDP and VXLAN, the inner Ethernet frame still carries its own addressing context. Frame 6 in the archived static VXLAN lab showed an original 84-byte inner IPv4 datagram, a 134-byte outer IPv4 datagram and 148 captured Ethernet bytes. The 50 additional outer IPv4 bytes are inner Ethernet 14, VXLAN 8, UDP 8 and outer IPv4 20. The 148-byte observation includes another 14 for outer Ethernet and excludes captured FCS.\n\nA normal underlay echo to the VTEP does not guarantee that both VTEPs decapsulate the same VNI, retain sufficient MTU, or learn the same endpoints. The lab broke VNI agreement while underlay connectivity continued, then restored it. This is static VXLAN data-plane evidence. EVPN control-plane claims require additional proof such as advertised and imported MAC/IP or inclusive multicast Ethernet Tag routes and evidence of resulting programming. Keep configured association separate from the observed encapsulation and forwarding result."
+        },
+        {
+          "title": "Verify locally · reconcile archived VXLAN outer lengths and an MTU boundary",
+          "text": "Rows reference frames 6 and 8 of the validated VXLAN capture. No tunnel is created by this code. It computes the same header budget for both observations and identifies which already exceeds an illustrative 1500-byte IPv4 underlay MTU.",
+          "code": "for frame, inner, expected_outer in [(6,84,134),(8,1500,1550)]:\n    outer = inner + 14 + 8 + 8 + 20\n    assert outer == expected_outer\n    print(f'frame {frame}: outer IP {outer}; Ethernet capture {outer + 14}; fits MTU 1500 = {outer <= 1500}')",
+          "example": {
+            "runtime": "python",
+            "filename": "underlay_overlay_evpn_check.py",
+            "expected": "frame 6: outer IP 134; Ethernet capture 148; fits MTU 1500 = True\nframe 8: outer IP 1550; Ethernet capture 1564; fits MTU 1500 = False"
+          }
         }
       ],
-      "exercise": "Calculate the required IPv4 and IPv6 underlay IP MTU for an untagged 1500-byte inner IP packet. Then, in a disposable two-VTEP lab, first verify direct underlay reachability and measure the full outer frame. Compare inner tenant MACs and outer VTEP IPs. Change only the remote side VNI in a lab copy, retain underlay reachability, and verify loss and recovery after restoring the mapping. For the advanced separate EVPN case, capture the route Type 2 or Type 3 advertisement plus the corresponding dataplane table, and if available verify a tenant movement and recovery. Static VXLAN mode provides data-plane evidence only.",
+      "exercise": "Predict the results before running the verification example (3 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nFind both inner and outer ip.len values for frame 8. Compute the inner IP maximum given a 1500-byte underlay and the same header model. Allow about 7 min for this check.\n\nOptional extension outside this estimate: Calculate the required IPv4 and IPv6 underlay IP MTU for an untagged 1500-byte inner IP packet. Then, in a disposable two-VTEP lab, first verify direct underlay reachability and measure the full outer frame. Compare inner tenant MACs and outer VTEP IPs. Change only the remote side VNI in a lab copy, retain underlay reachability, and verify loss and recovery after restoring the mapping. For the advanced separate EVPN case, capture the route Type 2 or Type 3 advertisement plus the corresponding dataplane table, and if available verify a tenant movement and recovery. Static VXLAN mode provides data-plane evidence only.",
       "references": [
         {
           "title": "RFC 7348 §5 · VXLAN frame format",
@@ -4024,7 +4578,11 @@
           "explanation": "A VNI can have unicast entries while its multidestination replication or forwarding path is broken.",
           "answer": 1
         }
-      ]
+      ],
+      "timing": {
+        "study": 14,
+        "practice": 12
+      }
     },
     {
       "id": "network-change-evidence-capstone",
@@ -4032,7 +4590,7 @@
       "level": "advanced",
       "title": "Validate network changes and defend an incident diagnosis",
       "summary": "Plan and verify traffic policy, measure a controlled failure and rollback, and assemble a two-site network capstone with evidence.",
-      "minutes": 76,
+      "minutes": 27,
       "skill": "network-production-operations",
       "objectives": [
         "Measure utilization, error and queue counter changes alongside application signals.",
@@ -4045,7 +4603,7 @@
         "network-underlay-overlay-evpn",
         "network-application-evidence"
       ],
-      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions.",
+      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions. Adds a timed verification exercise and an independently checked output fixture.",
       "flow": {
         "title": "Build a prediction and check it against evidence",
         "steps": [
@@ -4094,9 +4652,23 @@
         {
           "title": "Build a capstone that can be replayed and reviewed",
           "text": "Design two private sites with an explicit requirement: a client in VLAN 10 must reach an approved local service in VLAN 20 while a guest segment is intentionally denied on a separate test. Each site has its own routing domain, plus an inter-site route choice. Draw the management plane independently, define recovery time targets, and pin Linux images or router software. Start from the repository access VLAN, inter-VLAN routing, packet foundations and OSPF labs. Add IPv6, one independent BGP or VRF module, and an EVPN leg only after validating the common underlay. Test STP and LACP separately on environments that implement the named modes.\n\nProduce a topology document with addressed interfaces, a checked config revision, a verification script, an authorized lab trace with boundaries, and a rollback. A reviewer should be able to recreate the test without knowing your laptop state. Include one before/fail/recover sequence and write exact expected versus observed results. Scope every conclusion to the image, scale and failure you actually tested."
+        },
+        {
+          "title": "Worked trace · Predeclare a bounded rollback rule",
+          "text": "Before a change, agree which flows must keep working, which route or policy condition must change, and which failure requires rollback. Use a control flow that should be unaffected as a measurement reference, and a target flow expected to change. Counters need the same interval and identity across both observations. Lost management connectivity is itself a reason to stop when independent access and rollback are unavailable. “No alert yet” is not an acceptance result.\n\nA narrow post-change test can pass even when an unrelated control fails. For example, suppose a priority-class forwarding rule is introduced, the target probe succeeds, but the pre-existing ordinary forwarding control now loses traffic. The planned change did not meet both conditions. Conversely, retain the change when the target condition and its unaffected control meet the documented baseline. Separate what your actual lab proves from the same procedure’s design for hardware where it has not run."
+        },
+        {
+          "title": "Verify locally · decide using a recorded synthetic rollout",
+          "text": "The boolean rule requires target and unaffected control to pass. Both scenarios are synthetic. Add threshold and timer evidence when moving this model to equipment, and test it in an authorized test window before wiring it to an automatic action.",
+          "code": "for case, target_ok, control_ok in [('good transition', True, True), ('regression', True, False)]:\n    decision = 'retain' if target_ok and control_ok else 'roll back'\n    print(f'{case}: {decision}')",
+          "example": {
+            "runtime": "python",
+            "filename": "change_evidence_capstone_check.py",
+            "expected": "good transition: retain\nregression: roll back"
+          }
         }
       ],
-      "exercise": "Create a two-site lab plan with four allowed/denied reachability checks, at least one specified recovery threshold, and a saved baseline of route, interface and service evidence. Reuse the published inter-VLAN and OSPF scenarios for a minimal replayable build. On a disposable copy, withdraw only one route or one blocking-policy exception and record when the control-plane change, forwarding failure and application symptom first occur. Restore the known-good configuration and rerun the identical measurements. Derive 120 Mb/s from the example byte counters and 0xb8 from the example marking. Submit a timeline, a packet and route excerpt, what you tested and which relevant vendor/device behaviors remain unverified.",
+      "exercise": "Predict the results before running the verification example (3 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nAdd a failing target with a healthy control. Describe the two test probes and their thresholds before you touch the configuration. Allow about 8 min for this check.\n\nOptional extension outside this estimate: Create a two-site lab plan with four allowed/denied reachability checks, at least one specified recovery threshold, and a saved baseline of route, interface and service evidence. Reuse the published inter-VLAN and OSPF scenarios for a minimal replayable build. On a disposable copy, withdraw only one route or one blocking-policy exception and record when the control-plane change, forwarding failure and application symptom first occur. Restore the known-good configuration and rerun the identical measurements. Derive 120 Mb/s from the example byte counters and 0xb8 from the example marking. Submit a timeline, a packet and route excerpt, what you tested and which relevant vendor/device behaviors remain unverified.",
       "references": [
         {
           "title": "RFC 2474 §3 · Differentiated Services field",
@@ -4245,7 +4817,11 @@
           "explanation": "Run the same evidence checks after rollback to confirm that forwarding, policy and user-visible health recovered.",
           "answer": 2
         }
-      ]
+      ],
+      "timing": {
+        "study": 14,
+        "practice": 13
+      }
     },
     {
       "id": "network-multisite-evidence-design",
@@ -4253,7 +4829,7 @@
       "summary": "Build a capstone dossier from independent live ITVerse experiments and turn it into an explicit change, measurement and rollback plan.",
       "skill": "Network engineering",
       "level": "advanced",
-      "minutes": 85,
+      "minutes": 28,
       "revision": 1,
       "prerequisites": [
         "network-vlan-routing-fib",
@@ -4316,9 +4892,23 @@
         {
           "title": "Own the distinction between measurement and projection",
           "text": "An evidence row should include claimed behavior, test fixture and version, capture point or CLI scope, baseline, change, recovery, largest observed interval and limits. Section A tests a one-router routed path, B uses two independent two-router stacks and C tests static tunnels with a direct virtual underlay. A combined lab still needs non-overlapping addressing, multiple hops, redundancy failure combinations, authorization checks, realistic queue and load tests, platform feature verification, security review and operational approval. Treat hardware throughput, convergence SLA and multi-vendor feature equivalence as unvalidated until measured on an appropriate deployment."
+        },
+        {
+          "title": "Worked trace · Build the claim from tests that actually cover it",
+          "text": "Suppose one lab proves that an inter-VLAN router selected and installed a remote host route, a second proves that a BGP import change affects a prefix, and a third demonstrates a static VXLAN VNI mismatch with healthy underlay IP reachability. Those are useful cross-checks for designing a multisite rollout. They are separate test environments, so combining their results into a single “all sites passed” claim would overstate the recorded work.\n\nTreat the capstone as a chain of hypotheses. Define expected underlay reachability, BGP or EVPN control state, overlay population and end-host data delivery, along with a change and reversibility plan. Add an explicit integrated lab or test window that checks the cross-product of sites, segments, backup paths and failure modes. Until that integrated evidence exists, present the individual checked behaviors and bounded assumptions, and label additional suite goals in your rollout rubric."
+        },
+        {
+          "title": "Verify locally · separate independent results from an integrated run",
+          "text": "The first row represents three independently verified repository labs. The second reflects a hypothetical recorded integrated run, not a claim that one has been automated or performed. This models when a claim should be limited even if the component evidence is strong.",
+          "code": "case_a = ({'routing','policy','overlay'}, False)\ncase_b = ({'routing','policy','overlay'}, True)\nfor title, (cases, integrated) in [('published',case_a),('hypothetical',case_b)]:\n    valid = {'routing','policy','overlay'} <= cases and integrated\n    print(f'{title}: integrated acceptance = {valid}')",
+          "example": {
+            "runtime": "python",
+            "filename": "multisite_evidence_design_check.py",
+            "expected": "published: integrated acceptance = False\nhypothetical: integrated acceptance = True"
+          }
         }
       ],
-      "exercise": "Submit a four-part design review. Award 25 points for an address/VRF/VNI/route-policy table and forward/return drawings, 30 for four cited lab claims with packets and control/data evidence, 25 for acceptance thresholds and exact rollback/reverification per change, and 20 for a reasoned lab-to-production delta. Demonstrate one route-loss, one rejected BGP route and one VNI mismatch with supplied capture/transcript evidence or fresh runs. For VXLAN calculate the new minimum underlay IPv4 MTU if a four-byte inner VLAN tag is added. In an interview, explain which single piece of new evidence would distinguish a still-Established but missing prefix from a healthy underlay with the wrong VNI.",
+      "exercise": "Predict the results before running the verification example (3 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nChoose a single additional failure test for an integrated topology, with a live outcome, rollback criterion and conflicting observation that would invalidate your conclusion. Allow about 9 min for this check.\n\nOptional extension outside this estimate: Submit a four-part design review. Award 25 points for an address/VRF/VNI/route-policy table and forward/return drawings, 30 for four cited lab claims with packets and control/data evidence, 25 for acceptance thresholds and exact rollback/reverification per change, and 20 for a reasoned lab-to-production delta. Demonstrate one route-loss, one rejected BGP route and one VNI mismatch with supplied capture/transcript evidence or fresh runs. For VXLAN calculate the new minimum underlay IPv4 MTU if a four-byte inner VLAN tag is added. In an interview, explain which single piece of new evidence would distinguish a still-Established but missing prefix from a healthy underlay with the wrong VNI.",
       "references": [
         {
           "title": "ITVerse inter-VLAN and static routing evidence",
@@ -4384,7 +4974,7 @@
           "accessed": "2026-12-26"
         }
       ],
-      "revisionNotes": "First publication. Includes a reproducible example and practice cases.",
+      "revisionNotes": "First publication. Includes a reproducible example and practice cases. Adds a timed verification exercise and an independently checked output fixture.",
       "questions": [
         {
           "id": "network-multisite-evidence-design-q1",
@@ -4464,7 +5054,11 @@
           "answer": 1,
           "explanation": "Rollback restores the service contract, not just a convenient indicator, and independent experiments cannot prove a combined environment."
         }
-      ]
+      ],
+      "timing": {
+        "study": 14,
+        "practice": 14
+      }
     },
     {
       "id": "network-ospfv3-ipv6-adjacency",
@@ -4472,7 +5066,7 @@
       "summary": "Read precise OSPFv3 Hello boundaries, compare OSPFv2, and trace a passive IPv6 loopback from its origin to a Linux forwarding entry.",
       "skill": "Routing",
       "level": "advanced",
-      "minutes": 70,
+      "minutes": 29,
       "revision": 1,
       "prerequisites": [
         "network-ipv4",
@@ -4536,9 +5130,23 @@
           "title": "Verify and troubleshoot each boundary in the lab",
           "text": "Run validate.sh in networking-labs/ospfv3-basics on a private Linux Docker host. The script checks both routers individually, takes r1 eth1 down and waits until both remote /128s disappear, restores the link, verifies both pings between loopbacks, then captures the recovered Ethernet link. Start your inspection with the CLI commands below. Their purpose is independent: the first views adjacency, the second examines area-prefix evidence, the third displays FRR route selection, and the fourth checks the Linux addresses and next hops actually installed.\n\nNo neighbor or an idle state? Check that both ends really have link-local addresses, the interface is up, route announcements are enabled on eth1, version and area match, and both have the same instance and Hello/Dead timers. You can see packets on the wire and still fail the receiver’s acceptance rules. Init with intermittent Hellos can indicate absent reciprocity. If the neighbor reaches Exchange or ExStart and repeats, inspect database-description exchange and MTU handling rather than changing timers blindly. A Full adjacency with an empty route table shifts the investigation toward prefix advertisement, area or route policy. A selected FRR route with no Linux entry shifts it toward Zebra and installation evidence.\n\nAfter recovery look for both Router IDs and verify that each Hello lists its peer in the OSPF neighbor list. The trace is generated only after the checks pass. It supports the specific lab configuration, rather than a claim about production recovery times, EVPN operation, or all OSPFv3 address families.",
           "code": "sudo docker exec clab-itverse-ospfv3-r1 vtysh -c 'show ipv6 ospf6 neighbor'\nsudo docker exec clab-itverse-ospfv3-r1 vtysh -c 'show ipv6 ospf6 database intra-prefix'\nsudo docker exec clab-itverse-ospfv3-r1 vtysh -c 'show ipv6 route ospf6'\nPID=$(sudo docker inspect -f '{{.State.Pid}}' clab-itverse-ospfv3-r1)\nsudo nsenter -t \"$PID\" -n ip -6 addr show dev eth1 scope link\nsudo nsenter -t \"$PID\" -n ip -6 route show exact 2001:db8:1::2/128\ntshark -r ospfv3-link.pcapng -Y 'ipv6 && ospf.version == 3 && ospf.msg == 1'               -T fields -e ipv6.src -e ipv6.dst -e ospf.srcrouter -e ospf.hello.active_neighbor"
+        },
+        {
+          "title": "Worked trace · Read the two lengths against the real follow-up trace",
+          "text": "In frame 2 of the verified OSPFv3 lab, Router ID 198.51.100.1 names the originating process. The separate IPv6 source is scoped to the local Ethernet link. The multicast destination ff02::5, Hop Limit 1 and IPv6 Next Header 89 identify this local routing exchange. Area and Instance ID are both zero in this topology. A newer TShark display may omit a zero-valued instance field from some interpretations, so compare the wire byte in a base-header decoder if the field is not printed.\n\nThe live capture also contains 36-byte OSPF packets of type 5 and IPv6 Neighbor Discovery with Next Header 58. Compare them with the 40-byte Hellos before applying their field offsets. The recovery claim comes from the script’s adjacency, FIB and loopback tests, not just this post-recovery packet snapshot. Names such as Router ID and next hop must remain separate when reading logs for partially recovered links."
+        },
+        {
+          "title": "Verify locally · distinguish live Hello and Link State Acknowledgment lengths",
+          "text": "Use packet type, total OSPF length and frame length for frames 2 and 3. Subtract the 16-byte common header only from the OSPF lengths, and independently check capture overhead against 14 bytes Ethernet and 40 bytes base IPv6. The previously existing worked parser uses modeled bytes; this comparison uses measured archive lengths.",
+          "code": "for frame, packet_type, ospf_bytes, capture_bytes in [(2,1,40,94), (3,5,36,90)]:\n    assert capture_bytes == 14 + 40 + ospf_bytes\n    print(f'{frame}: type {packet_type}; OSPF body {ospf_bytes - 16} bytes')",
+          "example": {
+            "runtime": "python",
+            "filename": "ospfv3_ipv6_adjacency_check.py",
+            "expected": "2: type 1; OSPF body 24 bytes\n3: type 5; OSPF body 20 bytes"
+          }
         }
       ],
-      "exercise": "Run the Python decoder and write the offset rule for the peer list without looking at the loop. In the private lab, save the capture and compare the IPv6 source with the Router ID and advertised IPv6 route. Build a table with initial, link down, and recovered rows. For each row record the local neighbor state and the peer /128 in FRR and the Linux FIB. After the recovered capture, compare one OSPFv3 Hello with the OSPFv2 lab’s one-neighbor Hello. Account for every byte in both headers and explain why the shorter OSPFv3 message has a larger complete captured frame in this case.",
+      "exercise": "Predict the results before running the verification example (3 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nInspect frame 2’s IPv6 source and Router ID. Explain why the link-local next hop needs an interface in the route and why the ID is not a routable IPv6 address. Allow about 7 min for this check.\n\nOptional extension outside this estimate: Run the Python decoder and write the offset rule for the peer list without looking at the loop. In the private lab, save the capture and compare the IPv6 source with the Router ID and advertised IPv6 route. Build a table with initial, link down, and recovered rows. For each row record the local neighbor state and the peer /128 in FRR and the Linux FIB. After the recovered capture, compare one OSPFv3 Hello with the OSPFv2 lab’s one-neighbor Hello. Account for every byte in both headers and explain why the shorter OSPFv3 message has a larger complete captured frame in this case.",
       "references": [
         {
           "title": "RFC 5340 §§2.5, 4.4–4.8 and Appendix A.3 — OSPFv3 identity, LSAs and formats",
@@ -4590,7 +5198,7 @@
           "accessed": "2026-12-26"
         }
       ],
-      "revisionNotes": "First publication. The offline parser is verified independently of the isolated Containerlab exercise.",
+      "revisionNotes": "First publication. The offline parser is verified independently of the isolated Containerlab exercise. Adds a timed verification exercise and an independently checked output fixture.",
       "questions": [
         {
           "id": "network-ospfv3-ipv6-adjacency-q1",
@@ -4670,7 +5278,11 @@
           "answer": 2,
           "explanation": "Compare Zebra and the host route table after proving the control plane has a route. Selected routing state is not proof of installed forwarding."
         }
-      ]
+      ],
+      "timing": {
+        "study": 17,
+        "practice": 12
+      }
     }
   ]
 }

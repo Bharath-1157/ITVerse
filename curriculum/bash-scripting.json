@@ -16,8 +16,18 @@
       "body": [
         {
           "title": "Read a script's arguments",
-          "text": "Run bash --version to confirm Bash is available. Save this script as show-args.sh, then run bash show-args.sh 'two words' '*.txt'. The quotes in the calling command preserve the space and literal asterisk before the script even starts.",
-          "code": "#!/usr/bin/env bash\n\nif (( $# == 0 )); then\n  printf 'Usage: bash show-args.sh VALUE...\\n' >&2\n  exit 2\nfi\n\nfor value in \"$@\"; do\n  printf '<%s>\\n' \"$value\"\ndone"
+          "text": "Run bash show_args.sh \"two words\" \"\" \"100%\". Bash lets the caller use quotes to make a value with a space one argument, and to pass an argument whose value is empty. The script receives values without the caller’s quote characters. $# reports the number of arguments, so the empty argument still counts. With zero arguments the script writes usage to standard error and exits 2. With arguments the loop prints one bracketed value per input.",
+          "code": "#!/usr/bin/env bash\n\nif (( $# == 0 )); then\n  printf 'Usage: bash show_args.sh VALUE...\\n' >&2\n  exit 2\nfi\n\nfor value in \"$@\"; do\n  printf '<%s>\\n' \"$value\"\ndone",
+          "example": {
+            "runtime": "bash",
+            "filename": "show_args.sh",
+            "expected": "<two words>\n<>\n<100%>",
+            "args": [
+              "two words",
+              "",
+              "100%"
+            ]
+          }
         },
         {
           "title": "Quote expansions used as arguments",
@@ -26,9 +36,19 @@
         {
           "title": "Pass text as data",
           "text": "printf uses its first argument as a format. Give printf a constant format, then supply argument text as data. If the incoming value is 100%, the format '<%s>\\n' displays the percent sign literally. The usage message is sent to standard error by >&2."
+        },
+        {
+          "title": "Compare argument boundaries before changing a script",
+          "text": "Use the function as a probe. It displays its argument count and surrounds values with angle brackets so an empty\nentry is visible. Quoted \"$@\" expands each positional parameter as a separate shell word. Quoted \"$*\" joins all\nvalues into one shell word with the first character of IFS, which this example sets to a space. A shell command\nreceiving a filename array generally needs the former behavior. Save and run bash argument_boundaries.sh,\nthen compare the three separate values with the one joined value.",
+          "code": "#!/usr/bin/env bash\n    IFS=' '\n    probe() {\n      printf 'argc=%s\n' \"$#\"\n      for value in \"$@\"; do\n        printf '<%s>\n' \"$value\"\n      done\n    }\n\n    set -- 'two words' '' '100%'\n    printf 'separate\n'\n    probe \"$@\"\n    printf 'joined\n'\n    probe \"$*\"",
+          "example": {
+            "runtime": "bash",
+            "filename": "argument_boundaries.sh",
+            "expected": "separate\nargc=3\n<two words>\n<>\n<100%>\njoined\nargc=1\n<two words  100%>"
+          }
         }
       ],
-      "exercise": "Add a counter so each output line begins with its one-based position. Verify that bash show-args.sh 'two words' '' '100%' prints three rows and displays an empty pair of angle brackets on row two. Run without arguments and inspect the status immediately with printf '%s\\n' \"$?\".",
+      "exercise": "Run bash show_args.sh with the displayed arguments and verify the empty pair of brackets on the middle line. Add a one-based counter and call the script with a literal \"*\" to confirm it does not expand into filenames. Then call without arguments, run printf \"%s\\n\" \"$?\" immediately, and verify status 2. In the second program, replace \"$@\" with \"$*\" for one run and explain the change in argument count.",
       "references": [
         {
           "title": "GNU Bash Reference Manual",
@@ -75,32 +95,49 @@
           "answer": 2,
           "explanation": "A constant format interprets only its own format directives. Quoting the value keeps it together as one argument."
         }
-      ]
+      ],
+      "timing": {
+        "study": 7,
+        "practice": 9
+      }
     },
     {
       "id": "bash-read-input-and-status",
       "revision": 1,
       "title": "Read lines and return useful status",
       "summary": "Use standard input, preserve whitespace, and send a clear usage or input error to the caller.",
-      "minutes": 18,
+      "minutes": 19,
       "skill": "Bash input and exit status",
       "body": [
         {
           "title": "Read standard input one line at a time",
-          "text": "Save the script as count-topic.sh. Pass one search string as its argument. The while loop reads lines from standard input. Set IFS to an empty string for read so that leading and trailing spaces are preserved. Use -r so a backslash stays literal.",
-          "code": "#!/usr/bin/env bash\n\nif (( $# != 1 )); then\n  printf 'Usage: bash count-topic.sh TOPIC < INPUT\\n' >&2\n  exit 2\nfi\n\ntopic=$1\ncount=0\nwhile IFS= read -r line || [[ -n \"$line\" ]]; do\n  if [[ \"$line\" == \"$topic\" ]]; then\n    count=$((count + 1))\n  fi\ndone\n\nprintf '%s\\n' \"$count\""
+          "text": "The topic comes from the first command-line argument and records arrive on standard input. IFS= prevents read from trimming leading or trailing whitespace. -r keeps backslashes literal. At end of file read can return nonzero while still assigning a final nonempty line, so the right side of || keeps that final record. Inside [[ ]], quoting the comparison value makes the right operand literal, including a star. The count goes to stdout and an argument error goes to stderr with status 2.",
+          "code": "#!/usr/bin/env bash\n\nif (( $# != 1 )); then\n  printf 'Usage: bash count_topic.sh TOPIC < INPUT\\n' >&2\n  exit 2\nfi\n\ntopic=$1\ncount=0\nwhile IFS= read -r line || [[ -n \"$line\" ]]; do\n  if [[ \"$line\" == \"$topic\" ]]; then\n    count=$((count + 1))\n  fi\ndone\n\nprintf '%s\\n' \"$count\"",
+          "example": {
+            "runtime": "bash",
+            "filename": "count_topic.sh",
+            "expected": "2",
+            "args": [
+              "SQL"
+            ],
+            "stdin": "SQL\nBash\nSQL"
+          }
         },
         {
           "title": "Test the boundary cases",
-          "text": "Paste this command into Bash from the same directory. The final SQL has no newline. read returns nonzero after reaching the end, but it still assigns the text it found. The second test in the loop condition allows that final line to be processed. The command prints 2.",
-          "code": "printf '%s\\n%s\\n%s' SQL Bash SQL | bash count-topic.sh SQL"
+          "text": "Paste this command into Bash from the same directory. The final SQL has no newline. read returns nonzero after reaching the end, but it still assigns the text it found. The second test in the loop condition allows that final line to be processed. The command prints 2. This invocation intentionally omits the final newline. Write down the count after each read. When SQL arrives as the final record, read returns failure and assigns the text, then the second condition checks it.",
+          "code": "printf '%s\\n%s\\n%s' SQL Bash SQL | bash count_topic.sh SQL"
         },
         {
           "title": "Give callers a dependable result",
           "text": "The script prints the count on standard output and sends an incorrect-usage message to standard error. Zero matches are a successful count. Inside [[ ... ]], quoting the right side of == makes it literal. That matters if a topic contains an asterisk."
+        },
+        {
+          "title": "Read the numeric result and the shell status independently",
+          "text": "A script can complete successfully with a count of zero. When you need status 1 for no matches, print\nthe count first and explicitly choose the status after printing. Capture \"$?\" before another command\ncan overwrite it. In an if command; then ... block, the conditional examines the status, while redirected\nstdout can be saved as a numeric result for a report."
         }
       ],
-      "exercise": "Try a topic containing a literal asterisk as well as a topic with spaces on both ends. Confirm that they match only the exact input line. Then modify the script so it prints the count and exits 1 when no lines match. Use it in an if statement and check both outcomes.",
+      "exercise": "Run the displayed pipeline after saving count_topic.sh. Then pipe in a literal star and a line with spaces at both ends, and verify only the exact target is counted. Remove the right operand of || for one run, verify that the last SQL line disappears, and restore the loop. Add status 1 for no matches while still printing 0 to stdout.",
       "references": [
         {
           "title": "GNU Bash Reference Manual",
@@ -147,14 +184,18 @@
           "answer": 3,
           "explanation": "Standard output is the data channel. Standard error carries diagnostics and an exit status reports success or failure."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 11
+      }
     },
     {
       "id": "bash-tabular-awk",
       "revision": 1,
       "title": "Validate and aggregate tab-separated metrics with awk",
       "summary": "Use awk as a small record processor with a fixed input schema, useful diagnostics, and deterministic output.",
-      "minutes": 35,
+      "minutes": 25,
       "skill": "Shell data pipelines",
       "level": "intermediate",
       "objectives": [
@@ -318,14 +359,18 @@
           "answer": 1,
           "explanation": "The current line and delimiter contract excludes quoted delimiters and multiline records. A richer format needs the corresponding parser semantics."
         }
-      ]
+      ],
+      "timing": {
+        "study": 11,
+        "practice": 14
+      }
     },
     {
       "id": "bash-pipeline-stage-status",
       "revision": 1,
       "title": "Inspect every Bash pipeline stage before trusting its output",
       "summary": "Demonstrate partial output from a failed producer, compare the default status with pipefail, and capture PIPESTATUS without accidentally replacing it.",
-      "minutes": 33,
+      "minutes": 23,
       "skill": "Pipeline failure and testing",
       "level": "advanced",
       "objectives": [
@@ -489,14 +534,18 @@
           "answer": 0,
           "explanation": "A short-reading consumer can intentionally close the pipe. Identify expected behavior without ignoring unrelated or unexpected upstream failures."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 13
+      }
     },
     {
       "id": "bash-traps-atomic-output",
       "revision": 1,
       "title": "Stage a report safely and clean up with EXIT traps",
       "summary": "Create scratch paths safely, keep an old report on simulated failure, and publish replacement bytes with a same-directory rename.",
-      "minutes": 39,
+      "minutes": 28,
       "skill": "Shell operations and cleanup",
       "level": "advanced",
       "objectives": [
@@ -665,13 +714,17 @@
           "answer": 0,
           "explanation": "Atomic visibility governs what readers observe during publication. Durability after a crash depends on data and metadata persistence behavior."
         }
-      ]
+      ],
+      "timing": {
+        "study": 12,
+        "practice": 16
+      }
     },
     {
       "id": "bash-scope-and-expansion",
       "title": "Control Bash scope, quoting and argument arrays",
       "summary": "Predict expansion, keep argument boundaries intact, and deliberately expose variables to child programs.",
-      "minutes": 45,
+      "minutes": 24,
       "skill": "Shell operations and cleanup",
       "revision": 1,
       "level": "intermediate",
@@ -841,13 +894,17 @@
           "explanation": "An external settings file should be parsed as data inside a defined contract."
         }
       ],
-      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+      "revisionNotes": "Initial edition with original examples, practice, and scored review.",
+      "timing": {
+        "study": 10,
+        "practice": 14
+      }
     },
     {
       "id": "bash-bounded-automation",
       "title": "Write idempotent and observable Bash automation",
       "summary": "Practice stable exit statuses, dry-run behavior, bounded retries and scheduled execution.",
-      "minutes": 55,
+      "minutes": 33,
       "skill": "Shell operations and cleanup",
       "revision": 1,
       "level": "advanced",
@@ -1017,13 +1074,17 @@
           "explanation": "Rename protects visibility of the single replacement, not coordination of multiple decisions."
         }
       ],
-      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+      "revisionNotes": "Initial edition with original examples, practice, and scored review.",
+      "timing": {
+        "study": 11,
+        "practice": 22
+      }
     },
     {
       "id": "bash-reconcile-handoffs",
       "title": "Build a validated operational handoff reconciler",
       "summary": "Parse named records, plan without side effects, publish ordinary files atomically and verify edge cases.",
-      "minutes": 55,
+      "minutes": 36,
       "skill": "Shell operations and cleanup",
       "revision": 1,
       "level": "advanced",
@@ -1043,8 +1104,17 @@
         },
         {
           "title": "Work through the complete reconciler",
-          "text": "Save this script as reconcile.sh. Cases that fail input checks must exit before the script creates a candidate. The final line is processed even without a terminating newline. Quoted array handling preserves elements. In apply mode run two times against a private directory to compare updated and unchanged.",
-          "code": "#!/usr/bin/env bash\nset -u\numask 077\nfail() { printf '%s\\n' \"$1\" >&2; return 2; }\nmode=${1-}\ntarget=${2-}\ncase \"$mode\" in\n  --dry-run|--apply) ;;\n  *) fail 'usage: reconcile.sh --dry-run|--apply [output]'; exit 2 ;;\nesac\nif [[ $mode == --apply && -z $target ]]; then\n  fail 'apply requires a destination'\n  exit 2\nfi\ndeclare -a records\nrecords=()\nline_number=0\nwhile IFS= read -r line || [[ -n $line ]]; do\n  line_number=$((line_number + 1))\n  case \"$line\" in ''|\\#*) continue ;; esac\n  if [[ $line != *'|'* ]]; then fail \"invalid record at line $line_number\"; exit 2; fi\n  item=${line%%|*}\n  state=${line#*|}\n  if [[ ! $item =~ ^[a-z][a-z0-9-]{0,19}$ || ( $state != ready && $state != blocked ) ]]; then\n    fail \"invalid record at line $line_number\"\n    exit 2\n  fi\n  records[${#records[@]}]=$item'|'$state\ndone\nif [[ ${#records[@]} -eq 0 ]]; then fail 'no records'; exit 2; fi\nplan() { printf '%s\\n' \"${records[@]}\"; }\nif [[ $mode == --dry-run ]]; then\n  plan\n  exit\nfi\nparent=$(dirname -- \"$target\") || exit 1\nif [[ ! -d $parent || -d $target || -L $target ]]; then\n  fail 'destination must be a regular file in an existing directory'\n  exit 2\nfi\nstage=$(mktemp \"$parent/.handoff.XXXXXXXX\") || exit 1\ntrap 'rm -f -- \"$stage\"' EXIT\nplan > \"$stage\" || exit 1\nif [[ -f $target ]] && cmp -s -- \"$stage\" \"$target\"; then\n  printf 'unchanged\\n'\nelif mv -f -- \"$stage\" \"$target\"; then\n  printf 'updated\\n'\nelse\n  exit 1\nfi"
+          "text": "Save this script as reconcile.sh. Cases that fail input checks must exit before the script creates a candidate. The final line is processed even without a terminating newline. Quoted array handling preserves elements. In apply mode run two times against a private directory to compare updated and unchanged. For a dry-run without an input file, use printf \"%s\\n%s\" \"edge|ready\" \"core|blocked\" | bash reconcile.sh --dry-run. It prints both rows and opens no output path. Repeat with core|unknown and observe nonzero status and no plan.",
+          "code": "#!/usr/bin/env bash\nset -u\numask 077\nfail() { printf '%s\\n' \"$1\" >&2; return 2; }\nmode=${1-}\ntarget=${2-}\ncase \"$mode\" in\n  --dry-run|--apply) ;;\n  *) fail 'usage: reconcile.sh --dry-run|--apply [output]'; exit 2 ;;\nesac\nif [[ $mode == --apply && -z $target ]]; then\n  fail 'apply requires a destination'\n  exit 2\nfi\ndeclare -a records\nrecords=()\nline_number=0\nwhile IFS= read -r line || [[ -n $line ]]; do\n  line_number=$((line_number + 1))\n  case \"$line\" in ''|\\#*) continue ;; esac\n  if [[ $line != *'|'* ]]; then fail \"invalid record at line $line_number\"; exit 2; fi\n  item=${line%%|*}\n  state=${line#*|}\n  if [[ ! $item =~ ^[a-z][a-z0-9-]{0,19}$ || ( $state != ready && $state != blocked ) ]]; then\n    fail \"invalid record at line $line_number\"\n    exit 2\n  fi\n  records[${#records[@]}]=$item'|'$state\ndone\nif [[ ${#records[@]} -eq 0 ]]; then fail 'no records'; exit 2; fi\nplan() { printf '%s\\n' \"${records[@]}\"; }\nif [[ $mode == --dry-run ]]; then\n  plan\n  exit\nfi\nparent=$(dirname -- \"$target\") || exit 1\nif [[ ! -d $parent || -d $target || -L $target ]]; then\n  fail 'destination must be a regular file in an existing directory'\n  exit 2\nfi\nstage=$(mktemp \"$parent/.handoff.XXXXXXXX\") || exit 1\ntrap 'rm -f -- \"$stage\"' EXIT\nplan > \"$stage\" || exit 1\nif [[ -f $target ]] && cmp -s -- \"$stage\" \"$target\"; then\n  printf 'unchanged\\n'\nelif mv -f -- \"$stage\" \"$target\"; then\n  printf 'updated\\n'\nelse\n  exit 1\nfi",
+          "example": {
+            "runtime": "bash",
+            "filename": "reconcile.sh",
+            "expected": "edge|ready\ncore|blocked",
+            "args": [
+              "--dry-run"
+            ],
+            "stdin": "# evening plan\nedge|ready\ncore|blocked"
+          }
         },
         {
           "title": "Separate validation from output and storage",
@@ -1195,7 +1265,11 @@
           "explanation": "Tool choice should match structured parsing and coordination needs."
         }
       ],
-      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+      "revisionNotes": "Initial edition with original examples, practice, and scored review.",
+      "timing": {
+        "study": 12,
+        "practice": 24
+      }
     },
     {
       "id": "bash-pipe-descriptors-visual",
@@ -1204,7 +1278,7 @@
       "summary": "Follow stdout through a pipe, keep stderr separate, and capture pipeline status before the next command replaces it.",
       "skill": "Bash process model",
       "level": "intermediate",
-      "minutes": 42,
+      "minutes": 31,
       "prerequisites": [
         "bash-arguments-and-quoting",
         "bash-pipeline-stage-status"
@@ -1374,7 +1448,11 @@
           "answer": 2,
           "explanation": "Descriptor duplication happens in written order, and later changes to stdout do not redo the earlier duplication."
         }
-      ]
+      ],
+      "timing": {
+        "study": 14,
+        "practice": 17
+      }
     }
   ]
 }

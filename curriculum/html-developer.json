@@ -11,24 +11,29 @@
       "revision": 1,
       "title": "Document structure and semantics",
       "summary": "Write a complete page that gives browsers and readers a useful document structure.",
-      "minutes": 14,
+      "minutes": 17,
       "skill": "Semantic HTML",
       "body": [
         {
-          "title": "Start with a document",
-          "text": "The doctype tells modern browsers to use standards mode. The head contains information about the document, such as its title and character encoding. The body contains the visible document. The lang attribute declares the language for the page."
+          "title": "Identify how the browser enters standards mode",
+          "text": "The doctype is a short instruction at the start of the file. In this HTML document it puts the browser in standards mode. The html element encloses head and body and declares the dominant language through lang. The head stores information the browser consumes, such as the title for the tab, the encoding declaration, and the viewport hint for narrow devices. Most text you read on the page comes from body. Inspect both sections in the developer tools Elements pane.\n\nAn absent tag in source does not guarantee an absent DOM element. The parser can supply some implied nodes. Write the structural elements explicitly while learning so you can line up the file with the browser’s result."
         },
         {
-          "title": "Describe the role of the content",
-          "text": "Save this as study.html and open it in a browser. main identifies the page's main content. Headings organize the reading order, and an anchor with href lets readers navigate. Use a meaningful heading and link text so their purpose stays clear out of context.",
-          "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>Study plan</title>\n</head>\n<body>\n  <header><p>IT Study Notes</p></header>\n  <main>\n    <h1>Study plan for Friday</h1>\n    <section aria-labelledby=\"review-heading\" id=\"review\">\n      <h2 id=\"review-heading\">Review topics</h2>\n      <ul>\n        <li>HTML structure</li>\n        <li>Document headings</li>\n      </ul>\n    </section>\n  </main>\n  <footer><a href=\"#review\">Jump to review topics</a></footer>\n</body>\n</html>"
+          "title": "Open a document with a deliberate reading order",
+          "text": "Save this complete example as study.html and open that file. The page header identifies the site, main contains this page’s unique material, and the footer contains a shortcut to a named section. The h1 introduces the page; the h2 begins its first topic. A section with aria-labelledby references the heading’s id for its accessible name. The link’s href starts with #, making it a same-document reference to an id. Activating it changes the URL fragment to #review and brings the section into view if scrolling is needed.\n\nTo check the relationships, locate each id in source, then inspect its DOM element. Give an id one target. Activate the link by keyboard and confirm that the URL and section agree.",
+          "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>Study plan</title>\n</head>\n<body>\n  <header><p>IT Study Notes</p></header>\n  <main>\n    <h1>Study plan for Friday</h1>\n    <section aria-labelledby=\"review-heading\" id=\"review\">\n      <h2 id=\"review-heading\">Review topics</h2>\n      <ul>\n        <li>HTML structure</li>\n        <li>Document headings</li>\n      </ul>\n    </section>\n  </main>\n  <footer><a href=\"#review\">Jump to review topics</a></footer>\n</body>\n</html>",
+          "filename": "study.html"
         },
         {
-          "title": "Separate structure from appearance",
-          "text": "Choose a heading level based on the content's hierarchy. Use CSS to change its size. Use a button for actions such as applying a filter and a link for navigation such as opening a new lesson."
+          "title": "Add navigable structure before appearance",
+          "text": "Use heading levels to express relationships. If a subtopic belongs inside Review topics, give it h3 instead of choosing h4 because its default font looks smaller. Use CSS for appearance. Keep links for destinations and buttons for actions so their expected keyboard behavior and roles fit the interaction. The body of this example is useful with scripts disabled because the link is an ordinary hyperlink.\n\nTest three views of the same file: the rendered page for order, the Elements pane for nested structure, and the accessibility tree for names and landmarks. Keyboard focus shows reachability. Each view answers a different question."
+        },
+        {
+          "title": "Repair a link with a missing destination",
+          "text": "If clicking the shortcut updates the URL but does not move to content, compare the fragment with all target IDs. A typo changes the requested destination. Search Elements for the ID. If more than one element shares it, give each element a unique ID and update the links and aria-labelledby references together. Verify again using the keyboard."
         }
       ],
-      "exercise": "Create a page for three study projects. Give it one descriptive h1, an h2 for each section, and a link to one of the sections. In the browser, press Tab and then Enter on the link to verify that it moves to the intended section.",
+      "exercise": "1. Open study.html, locate the main landmark, list its h1 and h2 in order, then reach the footer link with Tab and press Enter. Confirm that the address ends in #review.\n\n2. Change the target id to topics without changing href. Observe the broken route, then update href to #topics and retest.\n\n3. Add a second section for practice projects. Give it an h2 and its own unique ID, then add a same-page link with text that describes where it leads.",
       "references": [
         {
           "title": "HTML Living Standard · Sections",
@@ -79,35 +84,50 @@
           "answer": 1,
           "explanation": "A native link exposes its navigation purpose and gives users expected keyboard and browser behavior. CSS can supply its appearance."
         }
-      ]
+      ],
+      "timing": {
+        "study": 7,
+        "practice": 10
+      }
     },
     {
       "id": "html-forms",
       "revision": 1,
       "title": "Forms and input labels",
       "summary": "Give controls clear names, choose useful input types, and understand what is submitted.",
-      "minutes": 18,
+      "minutes": 19,
       "skill": "Accessible HTML forms",
       "body": [
         {
-          "title": "Give every field a label and a name",
-          "text": "A label with for points to the input whose id matches. That links the field to its visible prompt and lets people focus it by selecting the label. The name serves a different purpose. It identifies the field in the submitted request."
+          "title": "Connect the prompt, control, and submitted field",
+          "text": "Read id, for, and name as three roles. id identifies one element in the document. label[for] names the control whose id it matches, so clicking the prompt focuses that control. name identifies the submitted field and need not equal id. A key such as topic can be shared with a server contract even when the local input id is search-topic.\n\nControls with a name can contribute entries to the form data when eligible. For example, a disabled control is omitted and an unchecked checkbox does not contribute its value. The browser checks constraints before a normal submission; required rejects an empty field in this example."
         },
         {
-          "title": "Inspect an actual submission",
-          "text": "Paste this inside the main element of the previous lesson and remove its original content. Save the file and open it locally. Search for arrays and inspect the query string. The form uses GET for a read-only search, so the browser submits topic in the URL. Add a real search handler when serving the page from an application.",
-          "code": "<h1>Search study notes</h1>\n<form method=\"get\">\n  <label for=\"topic\">Topic to find</label>\n  <input id=\"topic\" name=\"topic\" type=\"search\" required>\n  <button type=\"submit\">Search</button>\n</form>"
+          "title": "Preview the exact GET query before sending",
+          "text": "Save the complete file as search.html. Initially click Search with an empty field. The invalid input matches :invalid and the submit event does not reach the preview handler. The browser may show its own message. Then type C & C++ and submit. The local example prevents navigation and separately builds the same kind of URL-encoded query from the form entries. You should see topic=C+%26+C%2B%2B. The spaces become +, the ampersand is escaped, and literal plus signs are escaped as well.\n\nTry again with arrays and expect topic=arrays. Reading encoded text is useful when checking what an app actually sends. This example only previews the query so it works from an offline file.",
+          "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>Search study notes</title>\n</head>\n<body>\n  <main>\n    <h1>Search study notes</h1>\n    <form id=\"search\" method=\"get\">\n      <label for=\"search-topic\">Topic to find</label>\n      <input id=\"search-topic\" name=\"topic\" type=\"search\" required>\n      <button type=\"submit\">Search</button>\n    </form>\n    <p id=\"preview\" role=\"status\"></p>\n  </main>\n  <script>\n    const form = document.querySelector(\"#search\");\n    const preview = document.querySelector(\"#preview\");\n    form.addEventListener(\"submit\", event => {\n      event.preventDefault();\n      const parameters = new URLSearchParams(new FormData(form));\n      preview.textContent = parameters.toString();\n    });\n  </script>\n</body>\n</html>",
+          "filename": "search.html"
         },
         {
-          "title": "Give quick feedback and verify at the destination",
-          "text": "required and suitable input types let a browser flag some missing or malformed values before sending. An application still checks every submitted value before using it. For an action that changes data, such as saving a note, use a POST form and validate it in the server handler."
+          "title": "Place server validation at the receiving boundary",
+          "text": "A real search page can use a GET form whose action points to the search route. The query appears in the URL and can be copied or bookmarked, so keep private information out of it. An operation that changes data, such as saving a note, needs an endpoint designed for a state-changing request. Changing an HTML method alone cannot enforce authorization or validate input. The handler should apply those checks when it reads the request.\n\nTry removing the name attribute. The input still has its label and validation, yet the preview is empty after submitting because the expected named entry is gone. Compare that result with removing required, which changes the browser’s validation path but leaves serialization in place."
+        },
+        {
+          "title": "Diagnose a field by following its entire path",
+          "text": "If a reported field never arrives, check the label/control association for usability, then the actual entries for submission. Confirm that the backend reads the same key and can process a missing or repeated value. Keep each test focused on one failure so you can tell which of those boundaries needs a fix."
         }
       ],
-      "exercise": "Add a labeled select control with name=\"level\" and two choices. Submit arrays with the advanced choice and look for topic=arrays and level=advanced in the URL. Submit with the topic blank to see built-in validation.",
+      "exercise": "1. Test empty and nonempty input. Verify the encoded query for C & C++. Remove name, submit again, and explain why the field is absent even though the label still works.\n\n2. Add a labeled select named level with beginner and advanced options. Submit arrays with advanced and expect topic=arrays&level=advanced in that order if the select comes after the input.\n\n3. Add a checked checkbox with value=yes named only-open and submit again. Uncheck it and compare which entries are present.",
       "references": [
         {
           "title": "HTML Living Standard · Forms",
           "url": "https://html.spec.whatwg.org/multipage/forms.html"
+        },
+        {
+          "title": "HTML Living Standard · Form submission and entry lists",
+          "url": "https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#form-submission-algorithm",
+          "organization": "WHATWG",
+          "authority": "Describes validation before submission and construction of successful form entries."
         }
       ],
       "questions": [
@@ -150,7 +170,11 @@
           "answer": 1,
           "explanation": "Browser checks provide convenience for a form user. The server is responsible for the data it accepts."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 11
+      }
     },
     {
       "id": "html-tables-disclosure",
@@ -161,20 +185,25 @@
       "skill": "Accessible HTML content",
       "body": [
         {
-          "title": "Identify the axis of a table",
-          "text": "Use a table when values relate across rows and columns. The caption names the table. Header cells describe the columns or rows. For a simple table, set scope to col or row to identify the direction each header applies."
+          "title": "Read a value on two axes",
+          "text": "A data table expresses relationships among a row, a column, and a value at their intersection. Read the 3 as “HTML has 3 completed lessons.” The table caption names the overall dataset. th with scope=\"col\" marks a header for the column; th with scope=\"row\" identifies each data row. Put data values in td. Keep each row aligned with the same column pattern.\n\nthead and tbody group rows; they do not identify a data cell’s meaning on their own. For this regular table, each row and column has one clear heading, so explicit scope is sufficient. If a dataset needs several nested header groups, consider rewriting it as smaller tables before adding complex associations."
         },
         {
-          "title": "View a progress table and optional details",
-          "text": "Place this fragment inside the main element of a full HTML document. Try Tab and Space on the summary. The details element opens or closes the optional material without a JavaScript handler.",
-          "code": "<h1>Weekly progress</h1>\n<table>\n  <caption>Lessons completed by topic</caption>\n  <thead>\n    <tr>\n      <th scope=\"col\">Topic</th>\n      <th scope=\"col\">Completed</th>\n    </tr>\n  </thead>\n  <tbody>\n    <tr><th scope=\"row\">HTML</th><td>3</td></tr>\n    <tr><th scope=\"row\">CSS</th><td>2</td></tr>\n  </tbody>\n</table>\n<details>\n  <summary>How the totals are calculated</summary>\n  <p>Each finished lesson counts once.</p>\n</details>"
+          "title": "Open a progress table and its explanatory disclosure",
+          "text": "Save the complete practice example as weekly-progress.html. The table remains visible. The optional counting rule lives inside details. Its first summary is the visible disclosure control. Activating this control toggles the open attribute and the rendering of its remaining contents. Use Tab and Space or Enter without adding any handler.\n\nTo inspect the state, look for details[open] in the DOM after activation. Closing hides the explanation while leaving it in the document. Record two checks: the content opens from the keyboard, and the row and column labels remain available either way.",
+          "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>Weekly progress</title>\n</head>\n<body>\n  <main>\n    <h1>Weekly progress</h1>\n    <table>\n      <caption>Lessons completed by topic</caption>\n      <thead><tr><th scope=\"col\">Topic</th><th scope=\"col\">Completed</th></tr></thead>\n      <tbody>\n        <tr><th scope=\"row\">HTML</th><td>3</td></tr>\n        <tr><th scope=\"row\">CSS</th><td>2</td></tr>\n      </tbody>\n    </table>\n    <details>\n      <summary>How the totals are calculated</summary>\n      <p>Each finished lesson counts once.</p>\n    </details>\n  </main>\n</body>\n</html>",
+          "filename": "weekly-progress.html"
         },
         {
-          "title": "Decide when to reveal information",
-          "text": "Keep information people need to understand or complete their task visible. Use details for supporting explanation that some readers want to consult. Use CSS layout for arranging unrelated regions of a page."
+          "title": "Keep the disclosure tied to optional context",
+          "text": "A useful summary says what further information will appear. Keep units, warnings, and data the learner needs to read a cell next to the table. A short explanation of the counting rules can be expanded separately. Do not put navigation or a form control inside the summary merely to make it available on the same line; allow users to choose whether to expand with a clear independent control."
+        },
+        {
+          "title": "Check the next column and the next input method",
+          "text": "Adding a Goal column changes the meaning of every row. Add one column header and one data cell for each row, then check that a goal still sits under its column. Next inspect using narrow browser width and keyboard navigation. A table that needs more horizontal space can have a scroll container while retaining its table semantics. Check that the document still communicates its meaning when no styles have loaded."
         }
       ],
-      "exercise": "Add a Goals column and one new topic row. Give each heading the correct scope and update the caption to describe the expanded table. Read a cell in its row and column context, then open and close the optional explanation with the keyboard.",
+      "exercise": "1. Read the HTML and CSS values out loud with their row and column labels. Open and close the counting rule using only the keyboard and observe the open attribute.\n\n2. Add a Goal column and a JavaScript row. Fill a goal value for every row and keep the row headers in their original column.\n\n3. Omit one goal cell intentionally and inspect which column values are missing. Restore the cell, then check that the disclosure still behaves independently.",
       "references": [
         {
           "title": "HTML Living Standard · Tabular data",
@@ -225,14 +254,18 @@
           "answer": 3,
           "explanation": "details defines a disclosure widget, and summary supplies its interactive label."
         }
-      ]
+      ],
+      "timing": {
+        "study": 7,
+        "practice": 10
+      }
     },
     {
       "id": "html-form-feedback",
       "revision": 1,
       "title": "Give a form accessible validation feedback",
       "summary": "Associate labels and instructions with controls, keep native validation, and report errors and success in context.",
-      "minutes": 41,
+      "minutes": 23,
       "skill": "HTML form validation and accessibility",
       "level": "intermediate",
       "prerequisites": [
@@ -274,7 +307,8 @@
         {
           "title": "Keep HTML constraints active and add helpful feedback",
           "text": "Save as form-feedback.html and open the file. Leave Email address empty and press Save. The browser should block submission and focus or identify the invalid control. After the error appears, type use@example.com and press Save again. The status reads Sample saved. This local demonstration prevents real submission and does not send addresses to any server. Use synthetic values. The invalid event is captured on the form because it does not bubble from the input.",
-          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Contact preference</title>\n<main>\n  <h1>Contact preference</h1>\n  <form id=\"preferences\" method=\"post\">\n    <label for=\"contact\">Email address</label>\n    <p id=\"contact-help\">Use an example address for this local exercise.</p>\n    <input id=\"contact\" name=\"email\" type=\"email\" required\n           aria-describedby=\"contact-help contact-error\">\n    <p id=\"contact-error\"></p>\n    <button>Save</button>\n  </form>\n  <p id=\"result\" role=\"status\"></p>\n</main>\n<script>\n  const form = document.querySelector('#preferences');\n  const field = document.querySelector('#contact');\n  const error = document.querySelector('#contact-error');\n  form.addEventListener('invalid', (event) => {\n    if (event.target !== field) return;\n    field.setAttribute('aria-invalid', 'true');\n    error.textContent = field.validity.valueMissing\n      ? 'Enter an email address.'\n      : 'Use an address in the form name@example.com.';\n  }, true);\n  field.addEventListener('input', () => {\n    if (field.validity.valid) {\n      field.removeAttribute('aria-invalid');\n      error.textContent = '';\n    }\n  });\n  form.addEventListener('submit', (event) => {\n    event.preventDefault();\n    document.querySelector('#result').textContent = 'Sample saved.';\n  });\n</script>\n</html>"
+          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Contact preference</title>\n<main>\n  <h1>Contact preference</h1>\n  <form id=\"preferences\" method=\"post\">\n    <label for=\"contact\">Email address</label>\n    <p id=\"contact-help\">Use an example address for this local exercise.</p>\n    <input id=\"contact\" name=\"email\" type=\"email\" required\n           aria-describedby=\"contact-help contact-error\">\n    <p id=\"contact-error\"></p>\n    <button>Save</button>\n  </form>\n  <p id=\"result\" role=\"status\"></p>\n</main>\n<script>\n  const form = document.querySelector('#preferences');\n  const field = document.querySelector('#contact');\n  const error = document.querySelector('#contact-error');\n  form.addEventListener('invalid', (event) => {\n    if (event.target !== field) return;\n    field.setAttribute('aria-invalid', 'true');\n    error.textContent = field.validity.valueMissing\n      ? 'Enter an email address.'\n      : 'Use an address in the form name@example.com.';\n  }, true);\n  field.addEventListener('input', () => {\n    if (field.validity.valid) {\n      field.removeAttribute('aria-invalid');\n      error.textContent = '';\n    }\n  });\n  form.addEventListener('submit', (event) => {\n    event.preventDefault();\n    document.querySelector('#result').textContent = 'Sample saved.';\n  });\n</script>\n</html>",
+          "filename": "form-feedback.html"
         },
         {
           "title": "Trace the two control paths independently",
@@ -283,9 +317,13 @@
         {
           "title": "Use observable acceptance checks instead of visual guesses",
           "text": "Verify a malformed address produces a local error and prevents success. Verify that correcting it clears aria-invalid, returns the input to a valid state, and reports success in the existing status region. As a separate test, tab to the field and make sure the visible label and nearby instructions are meaningful even without color. For a production service, return associated field errors after the server rejects a submission, retain values that are safe to redisplay, and provide a form-level summary for several failures. Give the same input reasonable guidance before and after submission so users do not have to infer what the form expects."
+        },
+        {
+          "title": "Read each failure from the validity state",
+          "text": "The control has one label, help shown before submission, and an initially empty error paragraph. Its aria-describedby references both help and error. The capture listener receives invalid because that event does not bubble. When a blank value reaches the native submission check, validity.valueMissing is true and the handler sets a distinct message. A nonempty invalid value such as not-an-address reaches the type-mismatch case. A valid value clears aria-invalid on input and allows the submit handler to set the result status.\n\nCheck what happens when you repair only part of a malformed value. The current demo clears the error after valid input, so an invalid intermediate edit can keep the earlier message until the next submit. If you choose to update on each edit, avoid flooding a learner with messages while they are still typing."
         }
       ],
-      "exercise": "Open the example and use a keyboard to submit a blank value, a value such as not-an-address, and demo@example.com. Record the two distinct inline messages and Sample saved. Duplicate the form in a separate fixture, assign distinct IDs and names where needed, and verify clicking each label focuses the correct input. Do not enter personal data into the local demonstration.",
+      "exercise": "1. Submit blank, enter not-an-address, and submit again. Record the text and aria-invalid state for both failures.\n\n2. Enter demo@example.com and check that the inline error and aria-invalid clear before submitting. Verify the status shows Sample saved. when you submit valid input. Use only test values in this demonstration.\n\nOptional extension after the timed practice\n\nOpen the example and use a keyboard to submit a blank value, a value such as not-an-address, and demo@example.com. Record the two distinct inline messages and Sample saved. Duplicate the form in a separate fixture, assign distinct IDs and names where needed, and verify clicking each label focuses the correct input. Do not enter personal data into the local demonstration.",
       "references": [
         {
           "title": "HTML Standard label element",
@@ -388,14 +426,18 @@
           "answer": 3,
           "explanation": "Useful text and semantic association do not rely on color alone."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 13
+      }
     },
     {
       "id": "html-accessible-svg",
       "revision": 1,
       "title": "Embed an accessible technical diagram with SVG",
       "summary": "Use an SVG viewBox, a visible legend, and a text alternative to explain a simple technical path.",
-      "minutes": 40,
+      "minutes": 22,
       "skill": "HTML diagrams and structured media",
       "level": "intermediate",
       "prerequisites": [
@@ -437,7 +479,8 @@
         {
           "title": "Render a complete standalone figure",
           "text": "Save as packet-path.html and open it in a browser. The page should show one labeled drawing with Client, Router, and Service going left to right. Shrink the viewport and confirm it scales with its container. The same route appears in the caption below. Inspect the accessibility tree and look for an image named Packet path from client to service. If you need more than a simplified drawing, write a separate nested list explaining the actual steps.",
-          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Packet path</title>\n<style>\n  .network-diagram {\n    display: block;\n    inline-size: 100%;\n    max-inline-size: 540px;\n    block-size: auto;\n    background: #f4f7fc;\n    color: #172334;\n  }\n  .node { fill: #fff; stroke: currentColor; }\n  figcaption { margin-block-start: 0.6rem; max-inline-size: 52ch; }\n</style>\n<main>\n  <h1>Read the packet path</h1>\n  <figure>\n    <svg class=\"network-diagram\" width=\"540\" height=\"150\"\n         viewBox=\"0 0 540 150\" role=\"img\"\n         aria-labelledby=\"path-title\" aria-describedby=\"path-desc\">\n      <title id=\"path-title\">Packet path from client to service</title>\n      <desc id=\"path-desc\">The client sends a packet to the router, and the router forwards it to the service.</desc>\n      <g class=\"node\">\n        <rect x=\"12\" y=\"53\" width=\"120\" height=\"48\" rx=\"6\"/>\n        <rect x=\"210\" y=\"53\" width=\"120\" height=\"48\" rx=\"6\"/>\n        <rect x=\"408\" y=\"53\" width=\"120\" height=\"48\" rx=\"6\"/>\n      </g>\n      <g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\">\n        <path d=\"M 132 77 H 205 M 198 70 L 205 77 L 198 84\"/>\n        <path d=\"M 330 77 H 403 M 396 70 L 403 77 L 396 84\"/>\n      </g>\n      <g fill=\"currentColor\" text-anchor=\"middle\">\n        <text x=\"72\" y=\"82\">Client</text>\n        <text x=\"270\" y=\"82\">Router</text>\n        <text x=\"468\" y=\"82\">Service</text>\n      </g>\n    </svg>\n    <figcaption>Client → Router → Service. The client sends, the router selects a next hop, and the service receives.</figcaption>\n  </figure>\n</main>\n</html>"
+          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Packet path</title>\n<style>\n  .network-diagram {\n    display: block;\n    inline-size: 100%;\n    max-inline-size: 540px;\n    block-size: auto;\n    background: #f4f7fc;\n    color: #172334;\n  }\n  .node { fill: #fff; stroke: currentColor; }\n  figcaption { margin-block-start: 0.6rem; max-inline-size: 52ch; }\n</style>\n<main>\n  <h1>Read the packet path</h1>\n  <figure>\n    <svg class=\"network-diagram\" width=\"540\" height=\"150\"\n         viewBox=\"0 0 540 150\" role=\"img\"\n         aria-labelledby=\"path-title\" aria-describedby=\"path-desc\">\n      <title id=\"path-title\">Packet path from client to service</title>\n      <desc id=\"path-desc\">The client sends a packet to the router, and the router forwards it to the service.</desc>\n      <g class=\"node\">\n        <rect x=\"12\" y=\"53\" width=\"120\" height=\"48\" rx=\"6\"/>\n        <rect x=\"210\" y=\"53\" width=\"120\" height=\"48\" rx=\"6\"/>\n        <rect x=\"408\" y=\"53\" width=\"120\" height=\"48\" rx=\"6\"/>\n      </g>\n      <g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\">\n        <path d=\"M 132 77 H 205 M 198 70 L 205 77 L 198 84\"/>\n        <path d=\"M 330 77 H 403 M 396 70 L 403 77 L 396 84\"/>\n      </g>\n      <g fill=\"currentColor\" text-anchor=\"middle\">\n        <text x=\"72\" y=\"82\">Client</text>\n        <text x=\"270\" y=\"82\">Router</text>\n        <text x=\"468\" y=\"82\">Service</text>\n      </g>\n    </svg>\n    <figcaption>Client → Router → Service. The client sends, the router selects a next hop, and the service receives.</figcaption>\n  </figure>\n</main>\n</html>",
+          "filename": "packet-path.html"
         },
         {
           "title": "Choose the embedding form for the interaction",
@@ -446,9 +489,13 @@
         {
           "title": "Debug a diagram as both a picture and a document",
           "text": "If the graphic is clipped, check whether any coordinates or text extend outside the viewBox. If the diagram appears very tall or small, compare the host width, height, and intrinsic aspect ratio. If the label is missing, inspect the accessibility tree and verify each referenced ID exists exactly once on the page. Reusing the snippet twice without changing IDs can make one diagram read the other’s description. For a network class, add protocol details in HTML beside the SVG, such as which device chooses a next hop. Device labels and a text alternative should remain intelligible when the drawing is displayed at a narrow viewport width or printed without color."
+        },
+        {
+          "title": "Connect geometry and the accessible description",
+          "text": "SVG draws three boxes and two arrow paths in the coordinate space defined by viewBox. When the figure’s CSS width shrinks, the same coordinate sequence is scaled. The title and description elements describe the graphic as a single named object through matching ID references. The visible figcaption serves the surrounding document; it also makes the sequence available to someone who cannot perceive the arrow or labels.\n\nAfter duplicating a figure, update the referenced IDs as well as the visible text. An ID collision can cause both figures to refer to the same name or description. In the accessibility pane check the resulting graphic name and description. In the Elements pane check that each reference resolves to its own SVG child."
         }
       ],
-      "exercise": "Resize the example to a narrow viewport and verify all three nodes and the caption remain readable. Add a fourth step in a separate figure with unique title and description IDs, then measure whether nearest labels collide. Update the caption and accessible text to match that figure, and verify each graphic is exposed using its own name.",
+      "exercise": "1. Open the figure at 360px. Read the SVG title and caption, and compare where each box and label appears.\n\n2. Add a copy of the figure with its own title, description, and unique IDs. Confirm each ID reference selects exactly one element. Check whether the caption still communicates the route if labels become too small.\n\nOptional extension after the timed practice\n\nResize the example to a narrow viewport and verify all three nodes and the caption remain readable. Add a fourth step in a separate figure with unique title and description IDs, then measure whether nearest labels collide. Update the caption and accessible text to match that figure, and verify each graphic is exposed using its own name.",
       "references": [
         {
           "title": "SVG 2 description and title elements",
@@ -551,13 +598,17 @@
           "answer": 3,
           "explanation": "The text equivalent keeps the relationship accessible even while improving the visual presentation."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 12
+      }
     },
     {
       "id": "html-progressive-assets",
       "title": "Connect scripts and styles with progressive enhancement",
       "summary": "Use explicit script loading, a safe template boundary and useful metadata without blocking core content.",
-      "minutes": 45,
+      "minutes": 23,
       "skill": "HTML diagrams and structured media",
       "revision": 1,
       "level": "intermediate",
@@ -578,7 +629,8 @@
         {
           "title": "Clone an inert template and set text safely",
           "text": "The template separates an unrendered document fragment from the original list. The button exposes a data-check value, and the script creates an independent clone on each click. Use textContent on the cloned list item since the supplied value is plain text.",
-          "code": "<ul id=\"checks\"><li>Review the switch uplink</li></ul>\n<template id=\"entry\"><li></li></template>\n<button id=\"add\" type=\"button\" data-check=\"Confirm access port\">Add check</button>\n<script type=\"module\">\nconst button = document.querySelector('#add');\nbutton.addEventListener('click', () => {\n  const item = document.querySelector('#entry').content.cloneNode(true);\n  item.querySelector('li').textContent = button.dataset.check;\n  document.querySelector('#checks').append(item);\n});\n</script>"
+          "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>Progressive checklist</title>\n</head>\n<body>\n  <main>\n  <h1>Network checks</h1>\n  <a href=\"#checks\">Jump to initial checks</a>\n  <ul id=\"checks\"><li>Review the switch uplink</li></ul>\n  <template id=\"entry\"><li></li></template>\n  <button id=\"add\" type=\"button\" data-check=\"Confirm access port\">Add check</button>\n  </main>\n<script type=\"module\">\nconst button = document.querySelector('#add');\nbutton.addEventListener('click', () => {\n  const item = document.querySelector('#entry').content.cloneNode(true);\n  item.querySelector('li').textContent = button.dataset.check;\n  document.querySelector('#checks').append(item);\n});\n</script>\n</body>\n</html>",
+          "filename": "progressive-assets.html"
         },
         {
           "title": "Predict execution instead of guessing asset timing",
@@ -591,6 +643,10 @@
         {
           "title": "Check delivered metadata and network behavior",
           "text": "A canonical URL identifies the preferred version of duplicate content. Icons and preview metadata serve consumers that support them. Check asset request paths and types and reload without browser cache at least once. If a module is blocked by loading rules, inspect its URL, content type and origin rather than adding a delay."
+        },
+        {
+          "title": "Trace the base document before the enhancement",
+          "text": "Open the example with JavaScript disabled and observe the initial list. A template stores an inert fragment, so its own rows are not part of the displayed list. When the operator clicks Add, the handler clones template.content, updates the clone, and appends it to the live list. Assigning a string to textContent creates text even if its characters resemble markup; this keeps the enhancement simple for plain labels.\n\nWhen splitting this into real files, record how each resource loads. A module script waits for its dependencies and runs after the parser has built the document for ordinary parser-inserted use. A blocked script file should leave the main document and existing navigation useful. Depending on local file restrictions, serve split modules from localhost rather than relying on file URLs."
         }
       ],
       "flow": {
@@ -618,7 +674,7 @@
           }
         ]
       },
-      "exercise": "Serve a base page, stylesheet and module from localhost. Demonstrate navigation and the initial list with scripts disabled, then append a list item after enabling scripts. Put literal angle brackets in the data attribute and verify the added node has text rather than an extra element.",
+      "exercise": "1. Open the standalone fixture and record the initial list count of one. Click Add and check the second line. Replace the data text with a literal string such as <ready>, then verify the appended text contains the angle brackets.\n\n2. Disable JavaScript and reload. Check that the original document and list remain readable and explain why the template rows do not appear.\n\nOptional extension after the timed practice\n\nServe a base page, stylesheet and module from localhost. Demonstrate navigation and the initial list with scripts disabled, then append a list item after enabling scripts. Put literal angle brackets in the data attribute and verify the added node has text rather than an extra element.",
       "references": [
         {
           "title": "HTML script and template elements",
@@ -715,13 +771,17 @@
           "explanation": "The fallback must remain usable when the enhancement is unavailable."
         }
       ],
-      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+      "revisionNotes": "Initial edition with original examples, practice, and scored review.",
+      "timing": {
+        "study": 10,
+        "practice": 13
+      }
     },
     {
       "id": "html-language-bidi-navigation",
       "title": "Build accessible navigation and mixed-language text",
       "summary": "Use document and local language, isolate unknown direction and verify accessible names and keyboard order.",
-      "minutes": 45,
+      "minutes": 23,
       "skill": "HTML diagrams and structured media",
       "revision": 1,
       "level": "intermediate",
@@ -742,7 +802,8 @@
         {
           "title": "Declare the language and isolate a display name",
           "text": "The root language applies to descendants unless overridden. The quote has its own language and direction. Bdi isolates an untrusted inline display name from adjacent punctuation. The visible time remains readable and datetime provides an exact value.",
-          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<title>Maintenance notice</title>\n<body>\n<a href=\"#main\">Skip to notice</a>\n<nav aria-label=\"Site\"><a href=\"/help\">Help</a></nav>\n<main id=\"main\" tabindex=\"-1\">\n <h1>Maintenance notice</h1>\n <p>From <bdi>ليلى</bdi>: <q lang=\"ar\" dir=\"rtl\">تم التحديث</q></p>\n <p>Next check: <time datetime=\"2030-02-04T08:30:00Z\">4 February, 08:30 UTC</time></p>\n</main>\n</body>\n</html>"
+          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<title>Maintenance notice</title>\n<body>\n<a href=\"#main\">Skip to notice</a>\n<nav aria-label=\"Site\"><a href=\"/help\">Help</a></nav>\n<main id=\"main\" tabindex=\"-1\">\n <h1>Maintenance notice</h1>\n <p>From <bdi>ليلى</bdi>: <q lang=\"ar\" dir=\"rtl\">تم التحديث</q></p>\n <p>Next check: <time datetime=\"2030-02-04T08:30:00Z\">4 February, 08:30 UTC</time></p>\n</main>\n</body>\n</html>",
+          "filename": "incident-language.html"
         },
         {
           "title": "Name controls with semantic markup",
@@ -755,6 +816,10 @@
         {
           "title": "Verify the behavioral result",
           "text": "Try keyboard-only traversal, then check the accessibility tree for landmark names, order and labels. Use a screen reader with appropriate language voices to check pronunciation and skip link arrival. Automated markup checks do not verify whether the particular wording and navigation choices are meaningful."
+        },
+        {
+          "title": "Connect semantic attributes to different browser decisions",
+          "text": "A document can be predominantly English and have an Arabic quotation. lang describes language and can affect pronunciation and other language-sensitive behavior. dir specifies directionality. Use a local lang and dir on the quotation when both are known. bdi isolates a display name whose direction may differ from nearby punctuation. It limits what the embedded sequence can change in the surrounding line.\n\nInspect the DOM for a semantic check, then use a target browser and writing system for a perceptual check. The time element’s machine-readable datetime follows a separate contract: compare the timestamp and its intended offset before interpreting displayed text as local time."
         }
       ],
       "flow": {
@@ -782,7 +847,7 @@
           }
         ]
       },
-      "exercise": "Create an incident summary with a skip link, translated quote, unknown-direction display name and accurate UTC timestamp. Record Tab order and landmark names. Compare screen-reader pronunciation with and without the local language attribute using a platform with the appropriate voices.",
+      "exercise": "1. Open the fixture and follow its skip link using the keyboard. Inspect the main destination, the document language, and the quotation’s local language and direction.\n\n2. Temporarily remove bdi around the display name and compare adjacent punctuation with the original. Try a Latin display name as a second case, then compare the time element’s text with its machine-readable value.\n\nOptional extension after the timed practice\n\nCreate an incident summary with a skip link, translated quote, unknown-direction display name and accurate UTC timestamp. Record Tab order and landmark names. Compare screen-reader pronunciation with and without the local language attribute using a platform with the appropriate voices.",
       "references": [
         {
           "title": "HTML global attributes and DOM",
@@ -893,13 +958,17 @@
           "explanation": "Assistive output must be examined through actual interaction."
         }
       ],
-      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+      "revisionNotes": "Initial edition with original examples, practice, and scored review.",
+      "timing": {
+        "study": 10,
+        "practice": 13
+      }
     },
     {
       "id": "html-validate-rendered-documents",
       "title": "Validate source, rendered DOM and browser behavior",
       "summary": "Trace parser repairs, relative navigation, layout stability and keyboard fallbacks with a reproducible checklist.",
-      "minutes": 45,
+      "minutes": 23,
       "skill": "HTML diagrams and structured media",
       "revision": 1,
       "level": "intermediate",
@@ -920,7 +989,8 @@
         {
           "title": "Compare a misnested paragraph with a valid fragment",
           "text": "Use the first three source lines only as an isolated throwaway diagnostic. HTML parsing closes a paragraph when it encounters a section, and the explicit closer can yield an additional empty paragraph. In the repaired version the paragraph and section are intentional siblings.",
-          "code": "<!-- Diagnostic-only fragment -->\n<p>Before<section>Details</section></p>\n<!-- Valid replacement -->\n<p>Before</p>\n<section aria-labelledby=\"details\"><h2 id=\"details\">Details</h2></section>"
+          "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>Compare parser trees</title>\n</head>\n<body>\n  <main>\n  <h1>Compare parser trees</h1>\n  <!-- Diagnostic-only fragment -->\n  <p>Before<section>Details</section></p>\n  <!-- Valid replacement -->\n  <p>Before</p>\n  <section aria-labelledby=\"details\"><h2 id=\"details\">Details</h2></section>\n  </main>\n</body>\n</html>",
+          "filename": "parser-repair.html"
         },
         {
           "title": "Verify both direct entry and relative navigation",
@@ -933,6 +1003,10 @@
         {
           "title": "Record actual compatibility instead of guesses",
           "text": "Use at least two browser engines when available, test keyboard-only and touch, and repeat at a narrow viewport. Try blocked scripts or optional assets. Write down browser version, CSS viewport, relevant setting and observed behavior. Static validation, DOM inspection and independent browser interaction reveal different defects."
+        },
+        {
+          "title": "Read the browser’s repaired DOM without trusting source alone",
+          "text": "A paragraph may only contain phrasing content. Encountering a section start while the parser is in the right context can implicitly close the paragraph. The resulting DOM can differ from the indentation in source. The diagnostic fixture compares a section the parser places beside its paragraph with valid markup that names that relationship explicitly. A CSS selector such as p > section never matches after this repair.\n\nUse one structural check, one navigation check, and one visual check in a review. The parser can recover and still leave a broken relative link or inaccessible focus order. Keep source validation and browser behavior separate; one does not prove the other."
         }
       ],
       "flow": {
@@ -960,7 +1034,7 @@
           }
         ]
       },
-      "exercise": "Build linked pages inside a nested folder. In a scratch copy misnest one paragraph and remove media dimensions. Compare checker and browser output, then repair it. Verify links, Back, direct entry and keyboard operation at a normal and a 320 CSS-pixel viewport.",
+      "exercise": "1. Open the comparison fixture. In Elements check that the diagnostic section is no longer a child of p. Compare it with the corrected adjacent sibling example.\n\n2. In a scratch copy close the paragraph before the section. Confirm it becomes the sibling you intended, then add one same-page link and reach its target with the keyboard.\n\nOptional extension after the timed practice\n\nBuild linked pages inside a nested folder. In a scratch copy misnest one paragraph and remove media dimensions. Compare checker and browser output, then repair it. Verify links, Back, direct entry and keyboard operation at a normal and a 320 CSS-pixel viewport.",
       "references": [
         {
           "title": "HTML global attributes and DOM",
@@ -1071,13 +1145,17 @@
           "explanation": "Conformance cannot substitute for visual and behavioral evidence."
         }
       ],
-      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+      "revisionNotes": "Initial edition with original examples, practice, and scored review.",
+      "timing": {
+        "study": 10,
+        "practice": 13
+      }
     },
     {
       "id": "html-handoff-document",
       "title": "Publish and verify an accessible service handoff",
       "summary": "Integrate semantic sections, navigation, responsive media, a table and useful form feedback.",
-      "minutes": 55,
+      "minutes": 26,
       "skill": "HTML diagrams and structured media",
       "revision": 1,
       "level": "advanced",
@@ -1098,7 +1176,8 @@
         {
           "title": "Exercise the complete offline handoff",
           "text": "Save this document as handoff.html. Navigate entirely by keyboard and open the System checks fragment. Attempt to preview a blank note, then enter a valid one. The original document serves the system state; the local script only builds a draft. This allows independent verification of the base and enhanced paths.",
-          "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Service handoff</title>\n<style>\nbody { margin: 1rem auto; padding: 0 1rem; max-width: 38rem; font: 1rem/1.6 system-ui; }\n:focus-visible { outline: 3px solid #1453a6; outline-offset: 3px; }\ntable { border-collapse: collapse; }\nth, td { padding: .25rem .5rem; border: 1px solid #596576; }\ninput { box-sizing: border-box; max-width: 100%; }\nsvg { max-width: 100%; height: auto; }\n</style>\n</head>\n<body>\n<a href=\"#main\">Skip to handoff</a>\n<nav aria-label=\"Handoff sections\"><a href=\"#systems\">System checks</a> · <a href=\"#note\">Handoff note</a></nav>\n<main id=\"main\" tabindex=\"-1\">\n<h1>Service handoff</h1>\n<section aria-labelledby=\"systems\">\n<h2 id=\"systems\">System checks</h2>\n<svg viewBox=\"0 0 230 48\" width=\"230\" height=\"48\" role=\"img\" aria-labelledby=\"diagram\">\n<title id=\"diagram\">Client connected to service</title>\n<path d=\"M50 24h130\" stroke=\"#1453a6\" stroke-width=\"5\"></path>\n<circle cx=\"40\" cy=\"24\" r=\"12\" fill=\"#1453a6\"></circle>\n<circle cx=\"190\" cy=\"24\" r=\"12\" fill=\"#24613e\"></circle>\n</svg>\n<table>\n<caption>Acceptance checks</caption>\n<thead><tr><th scope=\"col\">System</th><th scope=\"col\">Status</th></tr></thead>\n<tbody><tr><th scope=\"row\">DNS</th><td>Ready</td></tr><tr><th scope=\"row\">Web</th><td>Monitor</td></tr></tbody>\n</table>\n</section>\n<section aria-labelledby=\"note\">\n<h2 id=\"note\">Handoff note</h2>\n<form id=\"draft\" action=\"#note\" novalidate>\n<label for=\"summary\">Summary</label>\n<input id=\"summary\" aria-describedby=\"summary-tip\">\n<p id=\"summary-tip\">Use at least five characters. This offline form makes a preview only.</p>\n<button id=\"preview\" type=\"submit\">Preview note</button>\n</form>\n<p id=\"response\" role=\"status\"></p>\n<noscript><p>You can copy your note manually with JavaScript disabled.</p></noscript>\n</section>\n</main>\n<script>\nconst form = document.querySelector('#draft');\nconst field = document.querySelector('#summary');\nconst response = document.querySelector('#response');\nform.addEventListener('submit', event => {\n  event.preventDefault();\n  const value = field.value.trim();\n  if (value.length < 5) {\n    field.setAttribute('aria-invalid','true');\n    field.focus();\n    response.textContent = 'Enter at least five characters.';\n    return;\n  }\n  field.removeAttribute('aria-invalid');\n  response.textContent = 'Draft: ' + value;\n});\n</script>\n</body>\n</html>"
+          "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Service handoff</title>\n<style>\nbody { margin: 1rem auto; padding: 0 1rem; max-width: 38rem; font: 1rem/1.6 system-ui; }\n:focus-visible { outline: 3px solid #1453a6; outline-offset: 3px; }\ntable { border-collapse: collapse; }\nth, td { padding: .25rem .5rem; border: 1px solid #596576; }\ninput { box-sizing: border-box; max-width: 100%; }\nsvg { max-width: 100%; height: auto; }\n</style>\n</head>\n<body>\n<a href=\"#main\">Skip to handoff</a>\n<nav aria-label=\"Handoff sections\"><a href=\"#systems\">System checks</a> · <a href=\"#note\">Handoff note</a></nav>\n<main id=\"main\" tabindex=\"-1\">\n<h1>Service handoff</h1>\n<section aria-labelledby=\"systems\">\n<h2 id=\"systems\">System checks</h2>\n<svg viewBox=\"0 0 230 48\" width=\"230\" height=\"48\" role=\"img\" aria-labelledby=\"diagram\">\n<title id=\"diagram\">Client connected to service</title>\n<path d=\"M50 24h130\" stroke=\"#1453a6\" stroke-width=\"5\"></path>\n<circle cx=\"40\" cy=\"24\" r=\"12\" fill=\"#1453a6\"></circle>\n<circle cx=\"190\" cy=\"24\" r=\"12\" fill=\"#24613e\"></circle>\n</svg>\n<table>\n<caption>Acceptance checks</caption>\n<thead><tr><th scope=\"col\">System</th><th scope=\"col\">Status</th></tr></thead>\n<tbody><tr><th scope=\"row\">DNS</th><td>Ready</td></tr><tr><th scope=\"row\">Web</th><td>Monitor</td></tr></tbody>\n</table>\n</section>\n<section aria-labelledby=\"note\">\n<h2 id=\"note\">Handoff note</h2>\n<form id=\"draft\" action=\"#note\" novalidate>\n<label for=\"summary\">Summary</label>\n<input id=\"summary\" aria-describedby=\"summary-tip\">\n<p id=\"summary-tip\">Use at least five characters. This offline form makes a preview only.</p>\n<button id=\"preview\" type=\"submit\">Preview note</button>\n</form>\n<p id=\"response\" role=\"status\"></p>\n<noscript><p>You can copy your note manually with JavaScript disabled.</p></noscript>\n</section>\n</main>\n<script>\nconst form = document.querySelector('#draft');\nconst field = document.querySelector('#summary');\nconst response = document.querySelector('#response');\nform.addEventListener('submit', event => {\n  event.preventDefault();\n  const value = field.value.trim();\n  if (value.length < 5) {\n    field.setAttribute('aria-invalid','true');\n    field.focus();\n    response.textContent = 'Enter at least five characters.';\n    return;\n  }\n  field.removeAttribute('aria-invalid');\n  response.textContent = 'Draft: ' + value;\n});\n</script>\n</body>\n</html>",
+          "filename": "handoff.html"
         },
         {
           "title": "Make error and success match the action",
@@ -1111,6 +1190,10 @@
         {
           "title": "Prepare an evidence packet for release review",
           "text": "Validate the saved bytes, inspect the actual table and figure names, and check keyboard and screen-reader reading order. At a narrow viewport and zoom, confirm controls stay in view and all state feedback remains perceivable. Document a normal and invalid case, full environment and constraints of the offline prototype."
+        },
+        {
+          "title": "Define what the offline handoff actually proves",
+          "text": "A handoff page can present incident context, table headers, and an optional preview without any live persistence. In the fixture, preview requires an adequately long note. The success message includes the literal text of the draft; it is not a saved record. Test that entering markup-looking text does not produce a child element inside the response. If a later implementation stores the draft, add a server contract and status that reports persistence only after the server confirms it.\n\nVerify the useful base content independently from the enhancement. Turning off scripts should preserve reading order, links, and native disclosure and table structures, even though the preview button cannot execute its local handler. Distinguish that expected limitation from a page that is unreadable without the enhancement."
         }
       ],
       "flow": {
@@ -1138,7 +1221,7 @@
           }
         ]
       },
-      "exercise": "Build a linked second document. Record results for blank, accepted and literal markup-looking note values. Repeat with scripts disabled, confirm no note was persisted, and document table headers, figure label, focus sequence and browser width.",
+      "exercise": "1. Test blank notes, a short note, and the literal value <b>Confirm</b>. Check the draft message and confirm there is no b child in the response.\n\n2. Reload without scripts and inspect the table header meanings, figure caption, and keyboard order. Record which features continue working and which require the handler.\n\nOptional extension after the timed practice\n\nBuild a linked second document. Record results for blank, accepted and literal markup-looking note values. Repeat with scripts disabled, confirm no note was persisted, and document table headers, figure label, focus sequence and browser width.",
       "references": [
         {
           "title": "HTML global attributes and DOM",
@@ -1249,14 +1332,18 @@
           "explanation": "Durable changes require a server execution contract."
         }
       ],
-      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+      "revisionNotes": "Initial edition with original examples, practice, and scored review.",
+      "timing": {
+        "study": 11,
+        "practice": 15
+      }
     },
     {
       "id": "html-dom-rendering-trace",
       "revision": 1,
       "title": "Trace HTML bytes into a DOM and painted page",
       "summary": "Follow parsing, DOM relationships, style calculation and a local DOM update, with two complete browser examples.",
-      "minutes": 40,
+      "minutes": 21,
       "skill": "HTML parsing and browser rendering",
       "level": "intermediate",
       "prerequisites": [
@@ -1275,7 +1362,8 @@
         {
           "title": "Open the first complete document",
           "text": "Save this as dom-trace.html and open it locally. The main element contains a heading, two paragraphs and a button. The class hidden applies display:none to one paragraph. Click Update status and the visible status text changes to Ready without reloading. In DevTools Elements inspect both paragraphs. The hidden paragraph remains in the DOM even when it generates no visible box.",
-          "code": "<!doctype html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>DOM trace</title>\n<style>.hidden { display: none; } p { color: rgb(0, 80, 120); }</style></head>\n<body><main><h1>Service status</h1><p id=\"status\">Starting</p>\n<p class=\"hidden\" id=\"hidden\">Hidden content</p>\n<button id=\"update\">Update status</button></main>\n<script>\n  const status = document.querySelector('#status');\n  document.querySelector('#update').addEventListener('click', () => {\n    status.textContent = 'Ready';\n  });\n</script></body></html>"
+          "code": "<!doctype html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>DOM trace</title>\n<style>.hidden { display: none; } p { color: rgb(0, 80, 120); }</style></head>\n<body><main><h1>Service status</h1><p id=\"status\">Starting</p>\n<p class=\"hidden\" id=\"hidden\">Hidden content</p>\n<button id=\"update\">Update status</button></main>\n<script>\n  const status = document.querySelector('#status');\n  document.querySelector('#update').addEventListener('click', () => {\n    status.textContent = 'Ready';\n  });\n</script></body></html>",
+          "filename": "dom-trace.html"
         },
         {
           "title": "Walk through each important line",
@@ -1288,7 +1376,8 @@
         {
           "title": "Try invalid nesting and inspect recovery",
           "text": "Save this independent file as repair.html. A paragraph cannot contain a section element. Inspect the DOM generated by the browser: the paragraph ends before the section. The parser recovers a tree from erroneous markup, so the DOM in Elements can differ from the exact source. Use a validator and fix the markup to make the intended relationships explicit.",
-          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Parser repair</title></head>\n<body><main><p>Before<section><h1>Service</h1></section>After</p></main></body></html>"
+          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Parser repair</title></head>\n<body><main><p>Before<section><h1>Service</h1></section>After</p></main></body></html>",
+          "filename": "repair.html"
         },
         {
           "title": "Stylesheets, scripts and layout timing",
@@ -1297,9 +1386,13 @@
         {
           "title": "Practical diagnosis",
           "text": "For an invisible label first check that the element exists, then inspect computed display and visibility, its geometry and overlays. For unexpected text inspect the live DOM and compare it with View Source. For slow updates use the Performance panel and reduce unnecessary repeated layout reads and writes. Use a semantic button so keyboard activation has a native behavior."
+        },
+        {
+          "title": "Change one representation before inspecting the next",
+          "text": "In the fixture the hidden paragraph is still a DOM node, but display: none means it generates no box for regular rendering. Toggle only that declaration and see what changes. Next click the update button and inspect the status text in Elements before considering the pixel result. The handler changes the DOM property textContent; CSS and layout then decide how that content appears. This split helps separate event-dispatch issues from presentation issues."
         }
       ],
-      "exercise": "Add a second button that restores Starting using textContent. Check the hidden paragraph in the DOM, then remove its class in DevTools and observe it. Fix repair.html by closing the paragraph before the section, validate the saved document, and describe its resulting tree.",
+      "exercise": "1. Verify that the hidden paragraph is in the DOM and measure its computed display. Remove its class in DevTools and check the result without modifying its text.\n\n2. Click Update and read the new status text. Open the parsing fixture and confirm its section’s actual parent. Then change the source in a copy and compare the new tree.\n\nOptional extension after the timed practice\n\nAdd a second button that restores Starting using textContent. Check the hidden paragraph in the DOM, then remove its class in DevTools and observe it. Fix repair.html by closing the paragraph before the section, validate the saved document, and describe its resulting tree.",
       "references": [
         {
           "title": "WHATWG HTML · Parsing HTML documents",
@@ -1424,14 +1517,18 @@
           }
         ]
       },
-      "revisionNotes": "First publication. The visual model identifies the specified runtime and simplifies implementation details for learning."
+      "revisionNotes": "First publication. The visual model identifies the specified runtime and simplifies implementation details for learning.",
+      "timing": {
+        "study": 9,
+        "practice": 12
+      }
     },
     {
       "id": "html-form-constraint-flow",
       "revision": 1,
       "title": "Trace an accessible form through validation and submission",
       "summary": "Follow labels, constraints, feedback, focus and successful controls using two standalone browser forms.",
-      "minutes": 40,
+      "minutes": 21,
       "skill": "HTML forms and accessible feedback",
       "level": "intermediate",
       "prerequisites": [
@@ -1445,7 +1542,8 @@
         {
           "title": "Run the validation example",
           "text": "Save as report-validation.html and open it in a browser. The form uses novalidate so this demonstration can handle submission itself while still reading the control’s ValidityState. Submit empty, and the handler prevents navigation, marks the field invalid, gives a clear message, and focuses the field. Enter east and submit. The invalid attribute is removed and the message becomes Preview: east. This example produces a local preview, not a saved report.",
-          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Report validation</title></head>\n<body><main><h1>Service report</h1><form id=\"report\" novalidate>\n<label for=\"site\">Site name</label>\n<input id=\"site\" name=\"site\" minlength=\"3\" required aria-describedby=\"help error\">\n<p id=\"help\">Use at least three characters.</p>\n<p id=\"error\" role=\"status\"></p><button>Preview</button></form>\n<script>\nconst form = document.querySelector('#report');\nconst field = document.querySelector('#site');\nconst feedback = document.querySelector('#error');\nform.addEventListener('submit', event => {\n  event.preventDefault();\n  if (!field.validity.valid) {\n    field.setAttribute('aria-invalid', 'true');\n    feedback.textContent = 'Enter at least three characters.';\n    field.focus();\n    return;\n  }\n  field.removeAttribute('aria-invalid');\n  feedback.textContent = 'Preview: ' + field.value;\n});\n</script></main></body></html>"
+          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Report validation</title></head>\n<body><main><h1>Service report</h1><form id=\"report\" novalidate>\n<label for=\"site\">Site name</label>\n<input id=\"site\" name=\"site\" minlength=\"3\" required aria-describedby=\"help error\">\n<p id=\"help\">Use at least three characters.</p>\n<p id=\"error\" role=\"status\"></p><button>Preview</button></form>\n<script>\nconst form = document.querySelector('#report');\nconst field = document.querySelector('#site');\nconst feedback = document.querySelector('#error');\nform.addEventListener('submit', event => {\n  event.preventDefault();\n  if (!field.validity.valid) {\n    field.setAttribute('aria-invalid', 'true');\n    feedback.textContent = 'Enter at least three characters.';\n    field.focus();\n    return;\n  }\n  field.removeAttribute('aria-invalid');\n  feedback.textContent = 'Preview: ' + field.value;\n});\n</script></main></body></html>",
+          "filename": "report-validation.html"
         },
         {
           "title": "Walk through the handler",
@@ -1454,7 +1552,8 @@
         {
           "title": "Group mutually exclusive values",
           "text": "Save as region.html and choose East or West. A fieldset groups the related radios and legend names the group. Both controls share name=region, so only one can be selected. The browser requires one selection before normal submission because one radio in the group is required. On a normal GET submission the chosen successful value is encoded into the destination URL.",
-          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Pick a route</title></head>\n<body><main><h1>Select a deployment</h1><form action=\"#result\" method=\"get\">\n<fieldset><legend>Region</legend>\n<label><input type=\"radio\" name=\"region\" value=\"east\" required> East</label>\n<label><input type=\"radio\" name=\"region\" value=\"west\"> West</label>\n</fieldset><button>Continue</button></form><section id=\"result\"><h2>Result</h2></section>\n</main></body></html>"
+          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Pick a route</title></head>\n<body><main><h1>Select a deployment</h1><form action=\"#result\" method=\"get\">\n<fieldset><legend>Region</legend>\n<label><input type=\"radio\" name=\"region\" value=\"east\" required> East</label>\n<label><input type=\"radio\" name=\"region\" value=\"west\"> West</label>\n</fieldset><button>Continue</button></form><section id=\"result\"><h2>Result</h2></section>\n</main></body></html>",
+          "filename": "region.html"
         },
         {
           "title": "Understand the browser and server boundary",
@@ -1467,9 +1566,13 @@
         {
           "title": "Investigate validation surprises",
           "text": "Browser minlength behavior can depend on how a value was entered, so test actual input and submission. Check willValidate and validity, then confirm there is no novalidate attribute or preventDefault call altering expected behavior. Run the page at narrow widths and confirm guidance and focus indicators remain visible."
+        },
+        {
+          "title": "Observe the validation event and the eventual request separately",
+          "text": "An invalid interactive submission can be rejected before a submit handler runs. In this lesson, the custom feedback example deliberately controls its own reporting. Review where the validity rule is evaluated and which attribute the script changes. The radio example shows another level of constraint: related options share one name and the required flag applies to selection within that group. Use a legend to communicate the group prompt and keep distinct labels for the options."
         }
       ],
-      "exercise": "Add a named text field for a ticket ID, include a label and concise help, and require a nonempty value. Extend the preview handler so failure messages identify the affected field. Test empty and valid submissions with a keyboard. For region.html inspect the query string after selecting West.",
+      "exercise": "1. Run the first fixture, press submit with an empty name, then enter east and resubmit. Observe both the inline message and aria-invalid before and after.\n\n2. Open the radio fixture. Check its group name and each option label, then submit without choosing an option and compare that outcome with choosing one.\n\nOptional extension after the timed practice\n\nAdd a named text field for a ticket ID, include a label and concise help, and require a nonempty value. Extend the preview handler so failure messages identify the affected field. Test empty and valid submissions with a keyboard. For region.html inspect the query string after selecting West.",
       "references": [
         {
           "title": "HTML Living Standard · Constraint validation",
@@ -1599,7 +1702,11 @@
           }
         ]
       },
-      "revisionNotes": "First publication. The diagram is a conceptual teaching model with explicit example assumptions."
+      "revisionNotes": "First publication. The diagram is a conceptual teaching model with explicit example assumptions.",
+      "timing": {
+        "study": 9,
+        "practice": 12
+      }
     }
   ]
 }

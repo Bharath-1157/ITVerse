@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtemp, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -99,12 +99,14 @@ test('learner can study, save progress, take a quiz and manage their account', a
   const cConversions = await learner.get('/lessons/c-types-conversions');
   assert.equal(cConversions.status, 200);
   assert.match(cConversions.body, /12 min with practice/);
-  assert.match(cConversions.body, /About 5 min to read and trace, plus 7 min/);
+  assert.match(cConversions.body, /About 5 min to read and trace, plus 7 min for hands-on practice/);
   assert.match(cConversions.body, /division\.c/);
   assert.match(cConversions.body, /progress\.c/);
   assert.match(cConversions.body, /Expected program output/);
   assert.doesNotMatch(cConversions.body, /23 min/);
   assert.equal((await learner.get('/visuals/c-conversion-order')).status, 200);
+  assert.match((await learner.get('/lessons/network-services')).body,
+    /networking-labs\/dns-tcp-fallback/);
   assert.match((await learner.get('/lessons/network-switch-forwarding')).body, /data-switch-lab/);
   assert.equal((await learner.get('/switch-lab.js')).status, 200);
   const protocolIndex = await learner.get('/protocols?q=LACP');
@@ -276,13 +278,28 @@ test('each published lesson has traceable references and a quiz at every level',
   }
 });
 
-test('every published course has a concept inventory and visual teaching evidence', () => {
+test('every published lesson has a timing breakdown, a walkthrough, and an executable exercise', async () => {
+  const browserExamplesUrl = new URL('../curriculum/verification/browser-lessons.json', import.meta.url);
+  const browserExamples = JSON.parse(await readFile(browserExamplesUrl, 'utf8'));
+  const browserLessonIds = new Set();
+  for (const example of browserExamples) {
+    const lesson = getLesson(example.lessonId);
+    assert.ok(lesson?.body.some(section => section.title === example.title && section.code),
+      example.lessonId + ' browser example must resolve to a section with source code');
+    assert.ok(example.checks.length > 0, example.lessonId + ' browser example checks');
+    browserLessonIds.add(lesson.id);
+  }
   for (const track of tracks) {
     const evidence = trackEvidence(track.id);
     assert.ok(evidence, track.id + ' concept inventory');
     assert.equal(evidence.modules.length, getSyllabus(track.id).modules.length);
     assert.ok(evidence.identified > evidence.modules.length);
     assert.ok(evidence.written > 0 && evidence.written <= evidence.identified);
-    assert.ok(track.lessons.some(lesson => visualsForLesson(lesson.id).length > 0), track.id + ' lesson walkthrough');
+    for (const lesson of track.lessons) {
+      assert.ok(lesson.timing, lesson.id + ' study and practice timing');
+      assert.ok(visualsForLesson(lesson.id).length > 0, lesson.id + ' walkthrough');
+      assert.ok(lesson.body.some(section => section.example) || browserLessonIds.has(lesson.id),
+        lesson.id + ' executable lesson fixture');
+    }
   }
 });

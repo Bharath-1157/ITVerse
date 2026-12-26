@@ -1,0 +1,931 @@
+[
+  {
+    "id": "go-functions-and-errors-walkthrough",
+    "lessonId": "go-functions-and-errors",
+    "title": "Tell successful zero apart from failure",
+    "summary": "Trace both return values in a caller.",
+    "frames": [
+      {
+        "title": "Accept zero lessons",
+        "caption": "A zero quantity is a usable total when there are no lessons to count.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Call",
+            "detail": "0 lessons, 15 minutes",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "Validation",
+            "detail": "valid input",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Return",
+            "detail": "0, nil",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      },
+      {
+        "title": "Reject a negative input",
+        "caption": "The numeric zero alone is ambiguous. The caller handles the error before using the first result.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Call",
+            "detail": "−1 lesson, 15 minutes",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "Validation",
+            "detail": "invalid count",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Return",
+            "detail": "0, non-nil error",
+            "kind": "warning",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Use the error value to decide whether the numeric result applies."
+    ]
+  },
+  {
+    "id": "go-slices-and-maps-walkthrough",
+    "lessonId": "go-slices-and-maps",
+    "title": "Separate slice sharing from map presence",
+    "summary": "Follow a write through a slice view and two map lookups.",
+    "frames": [
+      {
+        "title": "Update through a slice view",
+        "caption": "Reslicing shares the array. Index zero of this view refers to index one of base.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "base",
+            "detail": "10, 20, 30",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "view := base[1:3]",
+            "detail": "view[0] becomes 25",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "base",
+            "detail": "10, 25, 30",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      },
+      {
+        "title": "Read an absent key",
+        "caption": "The zero value alone cannot detect an absent key when zero can be stored. Read the presence boolean.",
+        "nodes": [
+          {
+            "id": "map",
+            "label": "Map contents",
+            "detail": "go stores 0; sql absent",
+            "kind": "active",
+            "x": 36,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "go",
+            "label": "Lookup go",
+            "detail": "0, true",
+            "kind": "success",
+            "x": 510,
+            "y": 58,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "sql",
+            "label": "Lookup sql",
+            "detail": "0, false",
+            "kind": "muted",
+            "x": 510,
+            "y": 192,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "map",
+            "to": "go",
+            "label": "stored zero"
+          },
+          {
+            "from": "map",
+            "to": "sql",
+            "label": "absent key"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Slice positions refer to the backing array; map keys do not."
+    ]
+  },
+  {
+    "id": "go-interface-boundaries-walkthrough",
+    "lessonId": "go-interface-boundaries",
+    "title": "Preserve a returned error through an interface",
+    "summary": "Trace the call and the effect of wrapping its result.",
+    "frames": [
+      {
+        "title": "Report the stored value",
+        "caption": "A valid zero is distinct from an absent measurement. The returned error conveys that distinction.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Source interface",
+            "detail": "concrete lookup implementation",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "Lookup",
+            "detail": "value 0, error nil",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Report",
+            "detail": "prints valid zero",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      },
+      {
+        "title": "Wrap a failed lookup",
+        "caption": "Wrapping retains the cause for errors.Is and attaches context. Formatting via %v can preserve the text while losing this relationship.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Source interface",
+            "detail": "concrete lookup implementation",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "Lookup",
+            "detail": "missing entry error",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Report",
+            "detail": "wraps with %w",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The caller can use errors.Is to recognize a sentinel below contextual wrapping."
+    ]
+  },
+  {
+    "id": "go-cancellable-channel-walkthrough",
+    "lessonId": "go-cancellable-channel",
+    "title": "Coordinate a producer and its consumer at cancellation",
+    "summary": "Trace normal output and the early stop branch.",
+    "frames": [
+      {
+        "title": "Produce a running total",
+        "caption": "An unbuffered results channel delivers a value when the consumer is ready and the send branch wins.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Worker",
+            "detail": "has next total",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "select",
+            "detail": "send or cancellation",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Consumer",
+            "detail": "receives value",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      },
+      {
+        "title": "Stop the worker",
+        "caption": "A worker blocked on output can still notice cancellation if the send is inside a select with a cancellation case.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Consumer",
+            "detail": "cancels context",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "select",
+            "detail": "observes Done",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Worker",
+            "detail": "exits and closes output",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Use a deadline while waiting for shutdown in tests."
+    ]
+  },
+  {
+    "id": "go-http-handler-contracts-walkthrough",
+    "lessonId": "go-http-handler-contracts",
+    "title": "Validate from method and path to parsed query",
+    "summary": "Compare a usable request with malformed input.",
+    "frames": [
+      {
+        "title": "Accept a route",
+        "caption": "The request meets the method and query contracts, so the handler can serialize a body.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Request",
+            "detail": "GET /health?name=go",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "Handler",
+            "detail": "parse method and fields",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Response",
+            "detail": "200 with JSON",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      },
+      {
+        "title": "Reject a malformed query",
+        "caption": "Treat malformed encoding as input rejection. Continuing with only partial values could accept the wrong request.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Request",
+            "detail": "invalid percent escape",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "ParseQuery",
+            "detail": "returns error",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Response",
+            "detail": "400",
+            "kind": "warning",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "httptest drives the handler without calling any public target."
+    ]
+  },
+  {
+    "id": "go-strict-stream-contracts-walkthrough",
+    "lessonId": "go-strict-stream-contracts",
+    "title": "Decide where one record ends",
+    "summary": "Compare one successful decode with an extra document.",
+    "frames": [
+      {
+        "title": "Read one JSON value",
+        "caption": "A follow-up decode reaching EOF shows that no other JSON value remains beyond allowed whitespace.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Input",
+            "detail": "valid expected object",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "Decoder",
+            "detail": "checks fields",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Follow-up decode",
+            "detail": "EOF",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      },
+      {
+        "title": "Reject remaining content",
+        "caption": "The first success alone does not enforce a single-record contract. Reject the extra value before using the result.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Input",
+            "detail": "two JSON values",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "First decode",
+            "detail": "only first consumed",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Follow-up decode",
+            "detail": "another value",
+            "kind": "warning",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Decoder and scanner each enforce their own boundaries."
+    ]
+  },
+  {
+    "id": "go-tests-benchmarks-observability-walkthrough",
+    "lessonId": "go-tests-benchmarks-observability",
+    "title": "Build performance evidence after behavior tests",
+    "summary": "Trace a fixture and a benchmark across one change.",
+    "frames": [
+      {
+        "title": "Check invariants",
+        "caption": "The tests verify the implementation's contract before comparing its speed.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Cases",
+            "detail": "valid and invalid inputs",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "go test",
+            "detail": "run behavior checks",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Result",
+            "detail": "correctness evidence",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      },
+      {
+        "title": "Measure a change",
+        "caption": "Compare several runs before interpreting differences. A CPU or allocation profile can narrow down which work contributed.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Same workload",
+            "detail": "baseline and variant",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "Benchmark",
+            "detail": "time and allocations",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Profile",
+            "detail": "locate observed cost",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Keep tool versions and workload fixed when comparing runs."
+    ]
+  },
+  {
+    "id": "go-reflection-abi-boundaries-walkthrough",
+    "lessonId": "go-reflection-abi-boundaries",
+    "title": "Check a dynamic type and a C boundary explicitly",
+    "summary": "Separate a Go metadata lookup from an ABI call.",
+    "frames": [
+      {
+        "title": "Inspect the tag",
+        "caption": "Resolve an expected struct and field before using metadata. A nil or unexpected type requires a separate outcome.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Dynamic input",
+            "detail": "concrete type at runtime",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "reflect.Type",
+            "detail": "check kind and field",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Tag",
+            "detail": "read only after checks",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      },
+      {
+        "title": "Cross the ABI",
+        "caption": "An ABI needs agreement on width and calling convention. Pointer inputs would also need explicit liveness and ownership rules.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Go numeric input",
+            "detail": "supported range",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "C wrapper",
+            "detail": "convert declared width",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Go result",
+            "detail": "convert back",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The ABI is a declared cross-language contract about argument and return representations."
+    ]
+  },
+  {
+    "id": "go-bounded-http-capstone-walkthrough",
+    "lessonId": "go-bounded-http-capstone",
+    "title": "Accept only a bounded and complete request",
+    "summary": "Compare a normal request with one blocked by a request guard.",
+    "frames": [
+      {
+        "title": "Validate the body",
+        "caption": "Only after checking the input shape and limits should the handler use the requested count.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Request",
+            "detail": "one supported JSON object",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "Decoder",
+            "detail": "schema and size checks",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Handler",
+            "detail": "computes response",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      },
+      {
+        "title": "Stop at a boundary",
+        "caption": "A syntactically valid prefix is insufficient. Bound the read and check for extra content before calling dependencies.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Request",
+            "detail": "extra object or oversize",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "Guard",
+            "detail": "returns error",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Handler",
+            "detail": "rejects before work",
+            "kind": "warning",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The tests construct requests locally with deadlines and controlled sizes."
+    ]
+  }
+]

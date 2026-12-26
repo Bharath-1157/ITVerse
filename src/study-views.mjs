@@ -114,7 +114,7 @@ const programmingFiletypes = {
 };
 
 export function codeWorkspace(section, track, id) {
-  const filename = section.example?.filename ?? 'example.' + (programmingFiletypes[track.id] ?? 'txt');
+  const filename = section.example?.filename ?? section.filename ?? 'example.' + (programmingFiletypes[track.id] ?? 'txt');
   const lines = section.code.trimEnd().split('\n');
   return `<section class="code-workspace" data-code-workspace data-filename="${html(filename)}" aria-label="${html(section.title)} code example">
     <div class="workspace-toolbar">

@@ -15,24 +15,45 @@
       "skill": "JavaScript fundamentals",
       "body": [
         {
-          "title": "Run your first script",
-          "text": "Install Node.js and check it with node --version. Save the example as minutes.mjs, then run node minutes.mjs. Node runs JavaScript in a terminal. A browser can run the same JavaScript expressions, and also provides tools for interacting with a page."
+          "title": "Run a module and read its result",
+          "text": "Save the first example as values.mjs and run node values.mjs. A .mjs file tells Node it is an ECMAScript module, so the code in the file runs as a module when Node loads it. console.log is a host API that writes a line to the terminal here. A browser provides its own console and additional APIs such as document. Neither environment changes the arithmetic or function rules in these examples.\n\nDistinguish four things while tracing a program. A literal such as 3 is source notation. Its value has a type such as number. A declaration gives the value a binding that later expressions can read. A function call evaluates its arguments, gives their values to parameters, and returns a result or throws."
         },
         {
-          "title": "Choose a value and a binding",
-          "text": "The number 3 and the string \"3\" carry different types. The plus operator adds two numbers and can concatenate strings. Use === when checking both value and type without a conversion. Declare a binding with const when you will keep the same assigned value, or let when you need to reassign it."
+          "title": "Predict the type before predicting the sum",
+          "text": "In this experiment 3 + 2 is numeric addition. With a string operand, + converts the other operand to a string and concatenates, so \"3\" + 2 gives \"32\". The strict equality comparison rejects a number and a string even if their printed characters match. JSON.stringify in the first loop makes the quotes visible for string values.\n\nconst stops reassignment of the binding, while let allows it. They both introduce a binding scoped to the surrounding block. Use a const for a value the current block does not reassign. Type checking at an input boundary is independent of the declaration keyword.",
+          "code": "for (const value of [3 + 2, \"3\" + 2, 3 === \"3\"]) {\n  console.log(typeof value, JSON.stringify(value));\n}\n\nlet planned = 3;\nplanned += 2;\nconsole.log(\"updated:\", planned);",
+          "example": {
+            "runtime": "javascript",
+            "filename": "values.mjs",
+            "expected": "number 5\nstring \"32\"\nboolean false\nupdated: 5"
+          }
         },
         {
-          "title": "Check input before calculating",
-          "text": "A parameter gives the function a name for its input. A return statement hands a value back to the caller. This function rejects invalid or negative counts before calculating a result. The example prints 75.",
-          "code": "function studyMinutes(lessonCount, minutesPerLesson) {\n  if (!Number.isInteger(lessonCount) || lessonCount < 0) {\n    throw new Error(\"Lesson count must be a nonnegative integer\");\n  }\n  if (!Number.isFinite(minutesPerLesson) || minutesPerLesson < 0) {\n    throw new Error(\"Minutes per lesson must be nonnegative\");\n  }\n  return lessonCount * minutesPerLesson;\n}\n\nconst plannedMinutes = studyMinutes(5, 15);\nconsole.log(plannedMinutes);"
+          "title": "Validate before multiplying",
+          "text": "Here studyMinutes receives two values. Number.isInteger does not coerce a string, so \"3\" fails as a lesson count. Number.isFinite also rejects NaN and Infinity. Either failed guard throws immediately and execution leaves the function before it reaches return. The multiplication produces a normal result for zero, so zero needs neither a special return value nor an exception.\n\nRun node minutes.mjs and compare the five lines in order. In this harness each argument pair has its own try block so a failure is visible and the later cases still run. In applications the caller may instead catch at the request or input boundary and show an action the learner can take.",
+          "code": "function studyMinutes(lessonCount, minutesPerLesson) {\n  if (!Number.isInteger(lessonCount) || lessonCount < 0) {\n    throw new Error(\"invalid lesson count\");\n  }\n  if (!Number.isFinite(minutesPerLesson) || minutesPerLesson < 0) {\n    throw new Error(\"invalid lesson duration\");\n  }\n  return lessonCount * minutesPerLesson;\n}\n\nfor (const [count, duration] of [[5, 15], [0, 15], [\"3\", 15], [-1, 15], [5, Infinity]]) {\n  try {\n    console.log(studyMinutes(count, duration));\n  } catch (error) {\n    console.log(error.message);\n  }\n}",
+          "example": {
+            "runtime": "javascript",
+            "filename": "minutes.mjs",
+            "expected": "75\n0\ninvalid lesson count\ninvalid lesson count\ninvalid lesson duration"
+          }
+        },
+        {
+          "title": "Decide explicitly where input becomes a number",
+          "text": "A form input initially exposes a string value even if the interface shows digits. If a caller wants to accept typed text, make parsing a separate step and define what blank text, whitespace, and decimals mean. Number(\"\") is 0, so converting first without checking for blank entries can produce an unintended valid-looking result. For large counts, Number.isSafeInteger can express the additional requirement that integer arithmetic remains exact within the safe range."
         }
       ],
-      "exercise": "Write breakMinutes(studyBlocks) to return five minutes per block. Check that 0 returns 0, 3 returns 15, and -1 throws an error. Call it with the string \"3\" and explain why the check rejects it.",
+      "exercise": "1. Predict each line of values.mjs. Replace \"3\" with Number(\"3\") in the addition expression and verify that line now prints number 5. Explain where the conversion moved.\n\n2. Add [5, 0] and [1.5, 15] to minutes.mjs. Forecast zero for the first and a count error for the second. Run the fixture and compare.\n\n3. Extract a breakMinutes(blocks) function that returns five minutes per block. Test 0, 3, -1 and \"3\". Document which inputs the function accepts and where a form caller would convert text.",
       "references": [
         {
           "title": "MDN JavaScript Guide",
           "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide"
+        },
+        {
+          "title": "ECMAScript §13.15 · Additive operators",
+          "url": "https://tc39.es/ecma262/multipage/ecmascript-language-expressions.html#sec-additive-operators",
+          "organization": "Ecma International / TC39",
+          "authority": "Specifies the steps for addition and string concatenation."
         }
       ],
       "questions": [
@@ -75,31 +96,50 @@
           "answer": 0,
           "explanation": "An explicit boundary keeps the calculation and its expected input type clear. An empty string, for example, needs deliberate handling because Number(\"\") produces 0."
         }
-      ]
+      ],
+      "timing": {
+        "study": 6,
+        "practice": 10
+      }
     },
     {
       "id": "js-array-objects",
       "revision": 1,
       "title": "Arrays and objects",
       "summary": "Represent a set of records, then select, transform, and summarize it.",
-      "minutes": 18,
+      "minutes": 17,
       "skill": "JavaScript data transformations",
       "body": [
         {
-          "title": "Represent a record",
-          "text": "An object holds related properties. An array holds a sequence of values. Here each record has a title, a duration, and a completion flag. An index is useful for a position and a property name is useful for a field."
+          "title": "Use arrays for position and objects for fields",
+          "text": "The outer array records an order. Its elements are objects that group the title, minutes, and completed flag for each lesson. The expression lessons[1].title first selects an element using a zero-based index, then reads a named property. If index 1 were missing, the first step would produce undefined and the second step would throw. Where an element might be absent, check it before reading a field or use optional chaining with a meaning for the missing case."
         },
         {
-          "title": "Make a data pipeline",
-          "text": "Use filter to retain matching elements and map to transform elements. Use reduce when you want a single result such as a total. Provide an initial accumulator so the empty case is defined. This program prints ['Arrays', 'Promises'], then 35.",
-          "code": "const lessons = [\n  { title: \"Values\", minutes: 10, complete: true },\n  { title: \"Arrays\", minutes: 15, complete: false },\n  { title: \"Promises\", minutes: 20, complete: false }\n];\n\nconst pending = lessons.filter(lesson => !lesson.complete);\nconst titles = pending.map(lesson => lesson.title);\nconst totalMinutes = pending.reduce((sum, lesson) => sum + lesson.minutes, 0);\n\nconsole.log(titles);\nconsole.log(totalMinutes);"
+          "title": "Trace filter, map and reduce on one dataset",
+          "text": "Run node pending.mjs. filter runs a predicate and retains items whose result is truthy. The condition !lesson.complete excludes the completed entry. map creates one output per retained input; the result here is a list of titles. reduce then uses the numeric minutes to produce a single total. Start reduce with an explicit 0 so an empty list returns 0 and the accumulator begins as a number even when the array contains records.\n\nFor a new lesson with complete: false and minutes: 0, the row still appears among pending titles. Completion answers whether the record is included; duration only affects the total. Separating those decisions keeps the later boundary case predictable.",
+          "code": "function summarize(lessons) {\n  const pending = lessons.filter(lesson => !lesson.complete);\n  return {\n    titles: pending.map(lesson => lesson.title),\n    minutes: pending.reduce((sum, lesson) => sum + lesson.minutes, 0),\n  };\n}\n\nconst lessons = [\n  { title: \"Values\", minutes: 10, complete: true },\n  { title: \"Arrays\", minutes: 15, complete: false },\n  { title: \"Promises\", minutes: 20, complete: false },\n];\nfor (const course of [lessons, []]) {\n  const { titles, minutes } = summarize(course);\n  console.log(JSON.stringify(titles), minutes);\n}",
+          "example": {
+            "runtime": "javascript",
+            "filename": "pending.mjs",
+            "expected": "[\"Arrays\",\"Promises\"] 35\n[] 0"
+          }
         },
         {
-          "title": "Watch what is shared",
-          "text": "filter returns a new array. If its elements are objects, the new array still refers to the same objects as the original. Create a new object when you want to edit top-level fields without changing the previous record."
+          "title": "Follow the shared reference after filtering",
+          "text": "Run node lesson-copy.mjs. The first comparison asks whether both variables refer to the same array, which they do not. The second asks whether the two element references point to the same lesson object, which they do. Assigning shared[0].complete changes the object visible through both arrays. To create an independent updated top-level record, use object spread before assigning its new field.\n\nA copy with {...record} is shallow. If the record stores a nested tags array, both copies still share that tags array unless you copy the nested value as well. Make copies around the exact fields a later step will change.",
+          "code": "const lessons = [{ title: \"Arrays\", complete: false, tags: [\"js\"] }];\nconst shared = lessons.filter(lesson => !lesson.complete);\nconst independent = { ...shared[0], tags: [...shared[0].tags] };\n\nconsole.log(lessons === shared, lessons[0] === shared[0]);\nshared[0].complete = true;\nindependent.tags.push(\"objects\");\nconsole.log(lessons[0].complete, independent.complete);\nconsole.log(lessons[0].tags.join(\",\"), independent.tags.join(\",\"));",
+          "example": {
+            "runtime": "javascript",
+            "filename": "lesson-copy.mjs",
+            "expected": "false true\ntrue false\njs js,objects"
+          }
+        },
+        {
+          "title": "Make a small snapshot safe to display",
+          "text": "Before writing a change, name the collection that should see the updated record. A list of pending views can use a derived title string without copying every object, because the view only reads it. If an editor allows changing tags in a draft, give the draft its own tags array and commit a replacement only after the learner saves it. Test the original and the draft after a write to find accidental sharing."
         }
       ],
-      "exercise": "Make a function that returns titles of lessons lasting at least 15 minutes. Test the example list and an empty list. Add a 15-minute lesson and verify the boundary is included.",
+      "exercise": "1. Add a completed 90-minute lesson and a pending zero-minute lesson to pending.mjs. Verify that only the second adds a title and the total stays 35.\n\n2. Write titlesAtLeast(lessons, minimum) using filter and map. Check a lesson exactly at the threshold, one just below, and an empty input.\n\n3. Change the copy program to spread the record without copying tags. Predict which two outputs change, run it, and restore the nested copy. Explain why creating a new array alone did not isolate the original record.",
       "references": [
         {
           "title": "ECMAScript specification · Array objects",
@@ -146,7 +186,11 @@
           "answer": 0,
           "explanation": "Array filtering copies references to selected objects. Updating one property changes the object viewed through either array."
         }
-      ]
+      ],
+      "timing": {
+        "study": 7,
+        "practice": 10
+      }
     },
     {
       "id": "js-promises",
@@ -157,20 +201,35 @@
       "skill": "JavaScript asynchronous programming",
       "body": [
         {
-          "title": "Reason about the caller",
-          "text": "An async function returns a promise. It fulfills with a returned value or rejects when the function throws. await pauses its surrounding async function until an awaited promise settles. Other work can run while that function waits."
+          "title": "Read a promise as a result handle",
+          "text": "Calling an async function always returns a promise. A returned value fulfills that promise and an unhandled throw rejects it. Inside the function, await evaluates its operand and suspends the surrounding async execution until the awaited value can continue. Other code still runs. Treat a promise as representing the eventual result of an operation; calling the function that creates it starts the source work.\n\nA promise is pending until it is fulfilled or rejected. Settlement is final. A rejection reason is usually an Error but JavaScript permits other values. This lesson controls the source and uses Error so the caller has a clear message."
         },
         {
-          "title": "Handle success and rejection",
-          "text": "Save as summary.mjs and run node summary.mjs. The timer simulates a slow read. The first message is Request started, followed by completed: 8. Calling loadCount(false) instead exercises the rejection path.",
-          "code": "function loadCount(available) {\n  return new Promise((resolve, reject) => {\n    setTimeout(() => {\n      if (available) resolve(8);\n      else reject(new Error(\"Count unavailable\"));\n    }, 50);\n  });\n}\n\nasync function showSummary() {\n  try {\n    const completed = await loadCount(true);\n    console.log(\"completed:\", completed);\n  } catch (error) {\n    console.log(\"Could not load:\", error.message);\n  }\n}\n\nconst summary = showSummary();\nconsole.log(\"Request started\");\nawait summary;"
+          "title": "Observe rejection and resumption",
+          "text": "Run node summary.mjs. In showSummary the try block surrounds await, so the rejecting input reaches catch. The log immediately after calling showSummary runs first. The timer callback later settles the promise, and the async continuation prints either the count or the reason. An early log and a final log make the boundary observable without asserting a timer deadline.",
+          "code": "function loadCount(available) {\n  return new Promise((resolve, reject) => {\n    setTimeout(() => {\n      if (available) resolve(8);\n      else reject(new Error(\"count unavailable\"));\n    }, 0);\n  });\n}\n\nasync function showSummary(available) {\n  try {\n    console.log(\"completed:\", await loadCount(available));\n  } catch (error) {\n    console.log(\"fallback:\", error.message);\n  }\n}\n\nconst summary = showSummary(true);\nconsole.log(\"request started\");\nawait summary;\nawait showSummary(false);",
+          "example": {
+            "runtime": "javascript",
+            "filename": "summary.mjs",
+            "expected": "request started\ncompleted: 8\nfallback: count unavailable"
+          }
         },
         {
-          "title": "Wait for independent work together",
-          "text": "When two operations do not depend on each other, start both and await Promise.all. It fulfills with results in input order, even if the operations complete in a different order. It rejects when an input rejects and does not cancel the other operations."
+          "title": "Join independent results in input order",
+          "text": "Run node joined.mjs. Store each resolver in a separate variable so the fixtures can settle requests in either order without relying on timer precision. The second input settles first; Promise.all still produces results in input order. In the failing case Promise.all rejects and the other operation can continue. A caller who needs each outcome can use Promise.allSettled and branch on each item's status.",
+          "code": "function deferred() {\n  let resolve;\n  const promise = new Promise(done => { resolve = done; });\n  return { promise, resolve };\n}\n\nconst first = deferred();\nconst second = deferred();\nconst joined = Promise.all([first.promise, second.promise]);\nsecond.resolve(\"second\");\nfirst.resolve(\"first\");\nconsole.log((await joined).join(\",\"));\n\nconst late = deferred();\nconst failed = Promise.all([late.promise, Promise.reject(new Error(\"missing\"))]);\ntry {\n  await failed;\n} catch (error) {\n  console.log(\"join failed:\", error.message);\n}\nlate.resolve(\"still resolved\");\nconsole.log(await late.promise);",
+          "example": {
+            "runtime": "javascript",
+            "filename": "joined.mjs",
+            "expected": "first,second\njoin failed: missing\nstill resolved"
+          }
+        },
+        {
+          "title": "Choose where to report a failure",
+          "text": "If a result is needed for the next operation, await it before starting that dependent operation. If independent summaries can appear with separate statuses, handle them independently or use allSettled. If one source becomes obsolete, the join alone cannot stop it; cancellation must reach an API that supports it, such as an abortable request. Report the partial outcome in the caller rather than silently converting every failure into a valid-looking zero."
         }
       ],
-      "exercise": "Call loadCount for two independent sections using Promise.all and print the sum. Expect 16 when both calls use true. Make the second fail and print a fallback message from catch.",
+      "exercise": "1. Predict the three lines from summary.mjs and run it. Move the request started log after await summary and note the new order.\n\n2. In joined.mjs switch the order of the two resolve calls. The returned array should still show first,second. Then swap the promises in the array and observe the output change.\n\n3. Replace the failed join with Promise.allSettled. Resolve late before awaiting the join, then print the status for each result. Check that the first entry is fulfilled and the second is rejected.",
       "references": [
         {
           "title": "ECMAScript specification · Promise objects",
@@ -217,14 +276,18 @@
           "answer": 2,
           "explanation": "Starting both before awaiting allows their waits to overlap. Handle rejection in the caller or choose another aggregation strategy if partial results are useful."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 12
+      }
     },
     {
       "id": "js-closure-listeners",
       "revision": 1,
       "title": "Use closures to keep and release listener state",
       "summary": "Connect lexical scope, reusable event handlers, and cleanup for browser controls that can be mounted more than once.",
-      "minutes": 40,
+      "minutes": 23,
       "skill": "JavaScript closures and events",
       "level": "intermediate",
       "prerequisites": [
@@ -276,14 +339,19 @@
         {
           "title": "Mount the factory around a real button",
           "text": "Save as control-lifecycle.html and open it locally. Press Sample twice to reach Sample count 2 in the status region. Press Remove listener and then Sample again. The event target still exists, but the old handler no longer operates. The remove control keeps working because it has an independent handler. Native buttons provide keyboard activation and a clear accessible name without a manual role or a duplicated keydown listener.",
-          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<title>Control lifecycle</title>\n<main>\n  <h1>Control lifecycle</h1>\n  <button id=\"sample\" type=\"button\">Sample</button>\n  <button id=\"remove\" type=\"button\">Remove listener</button>\n  <p id=\"report\" role=\"status\">Sample count 0</p>\n</main>\n<script type=\"module\">\n  function mount(button, report) {\n    let count = 0;\n    function sample() {\n      count++;\n      report.textContent = 'Sample count ' + count;\n    }\n    button.addEventListener('click', sample);\n    return () => button.removeEventListener('click', sample);\n  }\n\n  const cleanup = mount(\n    document.querySelector('#sample'),\n    document.querySelector('#report')\n  );\n  document.querySelector('#remove').addEventListener('click', cleanup, {once: true});\n</script>\n</html>"
+          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<title>Control lifecycle</title>\n<main>\n  <h1>Control lifecycle</h1>\n  <button id=\"sample\" type=\"button\">Sample</button>\n  <button id=\"remove\" type=\"button\">Remove listener</button>\n  <p id=\"report\" role=\"status\">Sample count 0</p>\n</main>\n<script type=\"module\">\n  function mount(button, report) {\n    let count = 0;\n    function sample() {\n      count++;\n      report.textContent = 'Sample count ' + count;\n    }\n    button.addEventListener('click', sample);\n    return () => button.removeEventListener('click', sample);\n  }\n\n  const cleanup = mount(\n    document.querySelector('#sample'),\n    document.querySelector('#report')\n  );\n  document.querySelector('#remove').addEventListener('click', cleanup, {once: true});\n</script>\n</html>",
+          "filename": "control-lifecycle.html"
         },
         {
           "title": "Find duplicate handlers and retained resources",
           "text": "When a single click performs an operation twice, follow the mount and unmount path. A listener defined in a new closure is a new function object, even if its source code looks like the previous callback. Passing a fresh equivalent arrow to removeEventListener will not find the registered callback. The event type, function, and capture setting must agree. For a group of listeners, an AbortController signal can express one shared cleanup step where supported. Scope a controller to one mounted component and create a new one when you mount again, since an aborted signal stays aborted. Keep closures focused on the state they use so a long-lived target does not unnecessarily retain heavy state from a previous screen."
+        },
+        {
+          "title": "Trace mount, event, cleanup and remount",
+          "text": "Imagine the same UI mounts twice during client-side navigation. Each call to mount creates a different lexical environment and a new sample function. The count in one mount is independent of the other. But if both mounts register on one button without removing the old handler, one click now invokes both independently. Store the cleanup from the previous mount and call it before replacing it. The old function and state then become eligible for collection once nothing else keeps them reachable.\n\nIn listener-scope.mjs, dispatchEvent calls listeners synchronously. After a remove call the following synchronous dispatch will not reach that removed callback. In the HTML version the browser dispatches a user-generated click, yet the underlying registration rule is similar. Keep target, event type, callback reference, and capture flag together when unregistering a listener."
         }
       ],
-      "exercise": "Run listener-scope.mjs and predict all four lines before checking the output. Add a third EventTarget named access, dispatch two sample events, remove it, then dispatch one more. Confirm access 1 and access 2 appear exactly once each. Extend the HTML example with a remount control that attaches exactly one new listener and resets the visible count to zero.",
+      "exercise": "1. Predict edge 1, core 1, edge 2, and core 2 before running the Node example. Compare it with the HTML example by clicking Sample twice, Remove listener once, then Sample again. The visible count should remain 2.\n\n2. Add one remount button to the HTML. Keep the active cleanup function, call it when replacing the mount, and reset the visible count. After two remounts, one sample click must display 1.\n\nOptional extension after the timed practice\n\nRun listener-scope.mjs and predict all four lines before checking the output. Add a third EventTarget named access, dispatch two sample events, remove it, then dispatch one more. Confirm access 1 and access 2 appear exactly once each. Extend the HTML example with a remount control that attaches exactly one new listener and resets the visible count to zero.",
       "references": [
         {
           "title": "JavaScript closures guide",
@@ -379,14 +447,18 @@
           "answer": 1,
           "explanation": "Fresh per-instance state gives each mounted listener its own counter."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 13
+      }
     },
     {
       "id": "js-microtask-cancellation",
       "revision": 1,
       "title": "Trace promise reactions and cancel obsolete work",
       "summary": "Distinguish synchronous work, promise reactions, and timer callbacks, then design an explicit cancellation path.",
-      "minutes": 47,
+      "minutes": 24,
       "skill": "JavaScript scheduling and cancellation",
       "level": "advanced",
       "prerequisites": [
@@ -448,9 +520,13 @@
         {
           "title": "Separate cancellation, timeout, and ignoring an old result",
           "text": "Rejecting or settling a wrapper promise does not cancel the underlying operation by itself. Promise.race can stop a particular caller from waiting, but the operation it was waiting for may still use CPU, hold a socket, or write a later result unless that operation supports and receives a cancellation signal. For a search box, abort work from a superseded request and track the latest request identifier at the update boundary so a stale completion cannot replace the current results. Reuse a controller only for work that should cancel as a group. A new search normally needs a new controller. Use a performance trace and small fixtures to decide where the delay originates rather than assuming every promise callback runs ahead of all I/O."
+        },
+        {
+          "title": "Trace work, continuation, and cancellation independently",
+          "text": "In the scheduling fixture, the first script runs to its end before callbacks scheduled by Promise.then or queueMicrotask execute. The promise reaction and explicitly queued microtask enter the queue in registration order. When a running microtask queues another one, it appends work; it does not start a nested callback immediately. The timer task runs after those microtasks under this fixture’s ordering.\n\nIn the timer fixture, the abort event reaches an operation that supports the supplied signal. Distinguish that source cancellation from a promise that merely stops being awaited. A UI may additionally use an ownership token to prevent an obsolete result from committing even when the source cannot cancel. In tests, queue the work deterministically and assert the result rather than treating a millisecond delay as an ordering guarantee."
         }
       ],
-      "exercise": "Move the direct queueMicrotask call above Promise.resolve().then and verify direct precedes promise. Then add a microtask inside direct and predict how both nested callbacks are ordered. In cancel-timer.mjs, remove controller.abort, reduce the delay to 10 ms, and verify outdated report is printed before ready for the next report. Restore cancellation when finished.",
+      "exercise": "1. Draw the queue after the synchronously printed start and end. Run schedule-trace.mjs, then reverse the two registration lines and compare the queue trace.\n\n2. Run cancel-timer.mjs normally. Change its delay to 10ms and omit the abort call, then compare the outcome with the original two lines. Restore cancellation afterward.\n\nOptional extension after the timed practice\n\nMove the direct queueMicrotask call above Promise.resolve().then and verify direct precedes promise. Then add a microtask inside direct and predict how both nested callbacks are ordered. In cancel-timer.mjs, remove controller.abort, reduce the delay to 10 ms, and verify outdated report is printed before ready for the next report. Restore cancellation when finished.",
       "references": [
         {
           "title": "HTML Standard event loops and microtasks",
@@ -553,13 +629,17 @@
           "answer": 3,
           "explanation": "Use the appropriate host event-loop model and measure the APIs actually involved."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 14
+      }
     },
     {
       "id": "js-module-contracts",
       "title": "Build a JavaScript package with an explicit boundary",
       "summary": "Separate stable exports, lazy work and host-specific APIs in a package that builds and tests predictably.",
-      "minutes": 45,
+      "minutes": 24,
       "skill": "JavaScript scheduling and cancellation",
       "revision": 1,
       "level": "intermediate",
@@ -598,6 +678,10 @@
         {
           "title": "Make builds reproducible and failures traceable",
           "text": "Check in the lockfile, define build and test scripts, and make CI use npm ci. Separate build-time flags from runtime secrets. An environment value included by the bundler becomes visible to users. For a minified failure, check that served bytes and source maps come from the same release. Smoke-test the actual produced artifact because transformed module graphs can behave differently from the development server."
+        },
+        {
+          "title": "Check specifier identity at the import boundary",
+          "text": "Follow the module URL rather than the text of the import statement. When two imports resolve to the same ESM URL, they share its module instance. Exported bindings are live: an importing statement observes the exporting module’s reassignment when it reads the binding later. A destructured local copy of a primitive stores the value it read at that instant. A static import creates a dependency before module body evaluation. A dynamic import returns a promise and lets the caller select the point at which an optional adapter is requested.\n\nThe data-URL example isolates this behavior in one file. In a real package, read package exports and the consumer’s import specifier together. Package exports affects what an external consumer can resolve; the source file merely being present does not make it a public package entry."
         }
       ],
       "flow": {
@@ -625,7 +709,7 @@
           }
         ]
       },
-      "exercise": "Build two ordinary ESM files. Share a fixture counter and normalizeName function, and use dynamic import for a reporting adapter only for --report. Demonstrate one successful report, rejected blank input, and no report initialization on the ordinary path. Write a package exports entry and verify npm ci consumes the lockfile.",
+      "exercise": "1. Run module-binding.mjs and label each logged value as a read before update, a read after update, or module identity. Add a local const snapshot of the counter before the update and check whether it changes.\n\n2. Import the same source using a different data URL with equivalent code by appending an encoded newline. Verify whether it shares run state and explain what the loader resolved.\n\nOptional extension after the timed practice\n\nBuild two ordinary ESM files. Share a fixture counter and normalizeName function, and use dynamic import for a reporting adapter only for --report. Demonstrate one successful report, rejected blank input, and no report initialization on the ordinary path. Write a package exports entry and verify npm ci consumes the lockfile.",
       "references": [
         {
           "title": "Node.js package entry points and module format",
@@ -647,6 +731,12 @@
           "organization": "MDN",
           "accessed": "2026-12-26",
           "authority": "Reference for static imports, live bindings and host resolution."
+        },
+        {
+          "title": "Node.js ESM · URLs and module resolution",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/esm.html#urls",
+          "organization": "Node.js",
+          "authority": "Documents URL-based module resolution and reuse."
         }
       ],
       "questions": [
@@ -729,13 +819,17 @@
           "explanation": "The lock fixes dependency selection and the artifact behaves as the deployment will."
         }
       ],
-      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+      "revisionNotes": "Initial edition with original examples, practice, and scored review.",
+      "timing": {
+        "study": 11,
+        "practice": 13
+      }
     },
     {
       "id": "js-stream-service",
       "title": "Build a bounded Node HTTP handler",
       "summary": "Validate request boundaries, move bulk data with backpressure, and shut down predictably.",
-      "minutes": 55,
+      "minutes": 27,
       "skill": "JavaScript scheduling and cancellation",
       "revision": 1,
       "level": "advanced",
@@ -774,6 +868,10 @@
         {
           "title": "Drain work and prove the process can exit",
           "text": "Mark readiness false on shutdown, stop accepting new connections and allow ordinary in-flight requests to finish inside a bounded grace period. Upgraded sockets, background jobs and other dependencies may need independent cleanup. Observe completion and interruption separately so operators can account for work that exceeded the deadline."
+        },
+        {
+          "title": "Measure bytes, writes and failure separately",
+          "text": "A chunk emitted by a stream is a transport or buffering unit. It need not contain a complete application record, and splitting a UTF-8 sequence across byte chunks can break independent decoding of each chunk. Accumulate an explicitly bounded amount of bytes before parsing a small JSON document, or use a streaming decoder and protocol-aware parser for larger input. The fixture measures bytes on the source and sink ends of pipeline; a slow sink can apply backpressure rather than causing the entire input to remain queued.\n\nKeep the response decision until bounded input is parsed and domain validation succeeds. If the sink errors, pipeline rejects and normal completion should not be logged. In a shutdown reproduction distinguish a request still consuming a stream from new connections, then compare what your documented timeout policy does."
         }
       ],
       "flow": {
@@ -801,7 +899,7 @@
           }
         ]
       },
-      "exercise": "Build POST /totals on 127.0.0.1. Accept JSON with up to 20 nonnegative integers and at most 4096 bytes. Return the count and sum. Exercise a valid request, truncated JSON, a wrong media type and an oversized chunked body. Hold one request in flight while closing the server and verify the shutdown policy.",
+      "exercise": "1. Run stream-totals.mjs and label seen=11 written=11 as two observations. Add a multibyte string as a source chunk and compare its Buffer.byteLength with its JavaScript string length before changing counters.\n\n2. Make the sink call its callback with an Error on one write. Wrap the pipeline call in try/catch and print only a failure outcome when it rejects.\n\nOptional extension after the timed practice\n\nBuild POST /totals on 127.0.0.1. Accept JSON with up to 20 nonnegative integers and at most 4096 bytes. Return the count and sum. Exercise a valid request, truncated JSON, a wrong media type and an oversized chunked body. Hold one request in flight while closing the server and verify the shutdown policy.",
       "references": [
         {
           "title": "Node.js HTTP request and response objects",
@@ -816,6 +914,12 @@
           "organization": "Node.js",
           "accessed": "2026-12-26",
           "authority": "Maintainer definitions of readable and writable flow, pipeline and stream errors."
+        },
+        {
+          "title": "Node.js streams · Promise pipeline",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/stream.html#streampipelinesource-transforms-destination-options",
+          "organization": "Node.js",
+          "authority": "Defines the pipeline handoff, completion, and error-propagation contract."
         }
       ],
       "questions": [
@@ -898,13 +1002,17 @@
           "explanation": "A restart needs evidence at both the load-balancer boundary and in-flight work lifecycle."
         }
       ],
-      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+      "revisionNotes": "Initial edition with original examples, practice, and scored review.",
+      "timing": {
+        "study": 11,
+        "practice": 16
+      }
     },
     {
       "id": "js-test-observable-boundaries",
       "title": "Test cancellation and time without sleep-based assertions",
       "summary": "Model injected time and network results, then use browser and performance evidence to investigate regressions.",
-      "minutes": 45,
+      "minutes": 23,
       "skill": "JavaScript scheduling and cancellation",
       "revision": 1,
       "level": "intermediate",
@@ -943,6 +1051,10 @@
         {
           "title": "Document reproducible budgets",
           "text": "Name the test workload, hardware class, warm-up and number of observations. Compare checkpoints on matching inputs before changing an algorithm. Keep deterministic response tests separate from flaky machine-level measurements. Correlate state transitions with request IDs so a slow previous response does not get mistaken for an empty new one."
+        },
+        {
+          "title": "Assert ownership under two completion orders",
+          "text": "A single successful request says little about stale result behavior. Run the first and second requests without immediately settling either. When second resolves first it owns the state because it is newest. When first resolves later it loses the ownership check. Repeat the exercise with a stale rejection. Its error should follow the same ownership rule as a stale success, or it can overwrite a correct result with an irrelevant failure.\n\nAssert the outward state the UI cares about. A test that only spies on when fetch was called cannot tell whether the UI published an obsolete result afterward. If the UI shows a pending status, observe the newer request finishing while the older one remains unsettled and verify that the old request does not re-enable or disable unrelated controls."
         }
       ],
       "flow": {
@@ -970,7 +1082,7 @@
           }
         ]
       },
-      "exercise": "Move the selection fixture into Node’s built-in test runner. Add tests for empty results, obsolete rejection and a result arriving after cancellation. Pass all cases without sleeps. Add one browser integration test checking that a user can submit twice, hear or see the latest status, and keep keyboard focus on the original control.",
+      "exercise": "1. Run search-fixture.mjs; mark the active request ID before each resolve call. Move the older resolve ahead of the newer one and check that the final commit remains the newest result.\n\n2. Introduce one additional stale request whose promise rejects. Catch or route its rejection through the same ownership rule. Assert that current status still reports the active request.\n\nOptional extension after the timed practice\n\nMove the selection fixture into Node’s built-in test runner. Add tests for empty results, obsolete rejection and a result arriving after cancellation. Pass all cases without sleeps. Add one browser integration test checking that a user can submit twice, hear or see the latest status, and keep keyboard focus on the original control.",
       "references": [
         {
           "title": "Node.js test runner and mocking",
@@ -1067,13 +1179,17 @@
           "explanation": "Retained listeners and their object graphs can survive repeated routes and appear in heap comparisons."
         }
       ],
-      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+      "revisionNotes": "Initial edition with original examples, practice, and scored review.",
+      "timing": {
+        "study": 10,
+        "practice": 13
+      }
     },
     {
       "id": "js-search-delivery",
       "title": "Deliver a tested searchable catalog",
       "summary": "Build a bounded JSON search boundary and design browser states around it.",
-      "minutes": 55,
+      "minutes": 27,
       "skill": "JavaScript scheduling and cancellation",
       "revision": 1,
       "level": "advanced",
@@ -1112,6 +1228,10 @@
         {
           "title": "Prepare a portfolio walkthrough",
           "text": "Start with one scan and a sort of the matching subset. Compare a per-kind index only once you know the workload and memory cost. Show a call that finishes late and loses ownership. Explain why a prototype lookup differs from an own property if you later represent filters as object-shaped records. Record the ordering choice and whether it is locale-sensitive."
+        },
+        {
+          "title": "Separate lookup, input policy, and presentation failures",
+          "text": "Before exercising the browser, classify each case for the search core. A known kind with no matches is a successful empty result. An unknown kind violates the query contract. Excess bytes violate the transport or input limit. Keep those categories separate so adapters can select appropriate response behavior and the UI can distinguish no results from a retryable failure.\n\nIn catalog-search.mjs the assertion for an empty result also checks that broad fallback behavior did not match every catalog record. In a UI, publish the new result only once the latest request owns it. A count of four passing assertions covers the included cases. To expand the portfolio evidence, record a second named scenario such as a slow result arriving after a newer successful request."
         }
       ],
       "flow": {
@@ -1139,7 +1259,7 @@
           }
         ]
       },
-      "exercise": "Run the downloadable project cases. Serve a local form with a bounded POST adapter. Record results for invalid kind, no matches, two overlapping submissions and a recoverable failure. Include a locale-sensitive fixture to explain the difference between code unit and user-facing sort order.",
+      "exercise": "1. Run catalog-search.mjs and identify what each assertion proves. Add a known filter with no matches and an unknown filter, then assert each distinct outcome.\n\n2. Add a query that matches exactly one record and a label with a non-ASCII character. Verify the exact result list and compare character length with byte length where the contract limits bytes.\n\nOptional extension after the timed practice\n\nRun the downloadable project cases. Serve a local form with a bounded POST adapter. Record results for invalid kind, no matches, two overlapping submissions and a recoverable failure. Include a locale-sensitive fixture to explain the difference between code unit and user-facing sort order.",
       "references": [
         {
           "title": "Node.js HTTP request and response objects",
@@ -1250,14 +1370,18 @@
           "explanation": "Choose added complexity based on the observed scale and budgets."
         }
       ],
-      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+      "revisionNotes": "Initial edition with original examples, practice, and scored review.",
+      "timing": {
+        "study": 11,
+        "practice": 16
+      }
     },
     {
       "id": "js-event-loop-closure-trace",
       "revision": 1,
       "title": "Trace closures, promise jobs, and a timer",
       "summary": "Follow a returned function’s retained binding and the browser task and microtask checkpoints with independently runnable traces.",
-      "minutes": 40,
+      "minutes": 21,
       "skill": "JavaScript execution and async debugging",
       "level": "intermediate",
       "prerequisites": [
@@ -1308,9 +1432,13 @@
         {
           "title": "Apply the model to a search field",
           "text": "A search request can finish after a later request. Store a generation number in a closure and compare it when the result arrives, or use an AbortController where supported. Handle failed requests and cancellation explicitly. Scheduling order alone cannot guarantee responses arrive in input order."
+        },
+        {
+          "title": "Use identities to explain seemingly inconsistent logs",
+          "text": "The two counters come from two factory invocations, so their closed-over variables have separate identities even if they start at the same number. Assigning one returned function to an alias does not create a new closure environment: both references still call the same function and update the same binding. This gives a controlled contrast to test before tracing browser tasks. Inside the separate event-loop fixture, each callback registration is an observable event, and the initial script has to finish before queued continuation code runs."
         }
       ],
-      "exercise": "Modify the counter factory to return increment and reset methods that share exactly one binding. Explain the trace for a(), b(), a() and test reset. Add a nested promise reaction to the ordering example and write the expected output before running it.",
+      "exercise": "1. Run both scripts. Add const alias = a in counters.mjs and call it after the current trace. Forecast its number based on the last value reached by a.\n\n2. Add a top-level synchronous print immediately after registering the timer. Record where it appears relative to the promise callback and the timer before running.\n\nOptional extension after the timed practice\n\nModify the counter factory to return increment and reset methods that share exactly one binding. Explain the trace for a(), b(), a() and test reset. Add a nested promise reaction to the ordering example and write the expected output before running it.",
       "references": [
         {
           "title": "HTML Living Standard · Event loops",
@@ -1435,14 +1563,18 @@
           }
         ]
       },
-      "revisionNotes": "First publication. The visual model identifies the specified runtime and simplifies implementation details for learning."
+      "revisionNotes": "First publication. The visual model identifies the specified runtime and simplifies implementation details for learning.",
+      "timing": {
+        "study": 9,
+        "practice": 12
+      }
     },
     {
       "id": "js-prototype-and-function-identity",
       "revision": 1,
       "title": "Trace property lookup and callback identity",
       "summary": "Inspect an object’s prototype chain, shadowing, and the identity required to remove a listener.",
-      "minutes": 40,
+      "minutes": 21,
       "skill": "JavaScript object and function identity",
       "level": "intermediate",
       "prerequisites": [
@@ -1488,9 +1620,13 @@
         {
           "title": "Consider accessors and ordinary assignment",
           "text": "The example uses an ordinary writable data property inherited from defaults, so assigning through service creates an own property. Inherited setters or nonwritable descriptors can change assignment behavior. Inspect a descriptor with Object.getOwnPropertyDescriptor before generalizing from this one case."
+        },
+        {
+          "title": "Inspect the object and handler reference separately",
+          "text": "A lookup follows the receiver’s own properties before its prototype chain. Deleting an own property can reveal an inherited value while leaving that inherited record untouched. Add a sample check using Object.hasOwn and the in operator on the same receiver: in searches the prototype chain, so an inherited property can produce true for in and false for Object.hasOwn. EventTarget removal is an identity problem of another kind: the callback reference must match the one stored in that registration, and the capture flag belongs to the removal key."
         }
       ],
-      "exercise": "Create a defaults object with timeout 5, then make two services with Object.create. Override only one timeout. Predict the own-property checks and values before and after delete. Register a stored handler on an EventTarget, remove it, and verify an otherwise identical new function cannot remove the original.",
+      "exercise": "1. Trace the prototype fixture before and after deleting the override. Add an own-property check and an in check after deletion and explain why the two answers differ.\n\n2. In the callback fixture assign the first function to an alias, remove using that alias, and test another dispatch. Compare with removing using a newly constructed function with the same body.\n\nOptional extension after the timed practice\n\nCreate a defaults object with timeout 5, then make two services with Object.create. Override only one timeout. Predict the own-property checks and values before and after delete. Register a stored handler on an EventTarget, remove it, and verify an otherwise identical new function cannot remove the original.",
       "references": [
         {
           "title": "ECMAScript · Ordinary object internal methods",
@@ -1620,7 +1756,11 @@
           }
         ]
       },
-      "revisionNotes": "First publication. The diagram is a conceptual teaching model with explicit example assumptions."
+      "revisionNotes": "First publication. The diagram is a conceptual teaching model with explicit example assumptions.",
+      "timing": {
+        "study": 9,
+        "practice": 12
+      }
     }
   ]
 }

@@ -6,9 +6,10 @@ const difficultyLevels = ['beginner', 'advanced', 'interview'];
 const lessonLevels = ['beginner', 'intermediate', 'advanced'];
 const languageExtensions = {
   bash: 'sh', c: 'c', cpp: 'cpp', go: 'go', java: 'java', javascript: 'mjs',
-  postgres: 'sql', python: 'py', rust: 'rs', typescript: 'ts',
+  postgres: 'sql', python: 'py', rust: 'rs', sqlite: 'sql', typescript: 'ts',
 };
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const filenamePattern = /^[a-zA-Z][a-zA-Z0-9_-]*\.[a-z]+$/;
 const rfcNumberPattern = /^[1-9][0-9]*$/;
 const tracksById = new Map();
 const lessonsById = new Map();
@@ -133,17 +134,27 @@ function validateLesson(lesson, context) {
     requiredText(section.title, `${location}.title`);
     requiredText(section.text, `${location}.text`);
     if (section.code !== undefined) requiredText(section.code, `${location}.code`);
+    if (section.filename !== undefined) {
+      checked(typeof section.filename === 'string' && filenamePattern.test(section.filename),
+        location, 'invalid example filename');
+      requiredText(section.code, location + '.code');
+    }
     if (section.example !== undefined) {
       const example = section.example;
       object(example, location + '.example');
       const extension = Object.hasOwn(languageExtensions, example.runtime) && languageExtensions[example.runtime];
-      checked(extension && /^[a-zA-Z][a-zA-Z0-9_-]*\.[a-z]+$/.test(example.filename) &&
+      checked(extension && typeof example.filename === 'string' && filenamePattern.test(example.filename) &&
         example.filename.endsWith('.' + extension), location, 'invalid runnable example runtime or filename');
       const allowed = example.runtime === 'cpp' ? ['c++17', 'c++20'] :
         example.runtime === 'rust' ? ['2021'] : example.runtime === 'c' ? ['c17'] : [];
       checked(example.standard === undefined || allowed.includes(example.standard), location, 'unsupported example standard');
       checked(example.testCount === undefined || (example.runtime === 'rust' &&
         Number.isInteger(example.testCount) && example.testCount > 0), location, 'invalid embedded test count');
+      if (example.args !== undefined) {
+        list(example.args, location + '.example.args', 0);
+        checked(example.args.every(arg => typeof arg === 'string' && !arg.includes('\0')), location, 'invalid example arguments');
+      }
+      checked(example.stdin === undefined || typeof example.stdin === 'string', location, 'invalid example input');
       requiredText(section.code, location + '.code');
       requiredText(example.expected, location + '.example.expected');
     }

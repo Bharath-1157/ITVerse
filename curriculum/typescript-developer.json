@@ -15,20 +15,35 @@
       "skill": "TypeScript fundamentals",
       "body": [
         {
-          "title": "Run the checker",
-          "text": "Start with a JavaScript function you understand. To check the example, save it as progress.ts and run tsc --strict --noEmit progress.ts using the TypeScript compiler. The checker can report errors before you run the program."
+          "title": "Mark the contract in a familiar function",
+          "text": "TypeScript checks source and can emit JavaScript. The runtime takes the emitted values and does not consult the TypeScript annotation. An object type describes the properties the function expects at its call sites. In this example title and completed are required. target? allows the property to be absent and a read can be undefined. Strict checking makes this possibility visible.\n\nSave each file with the shown name and run tsc --strict --noEmit --target ES2022 FILE.ts to check it. To run a local example, compile with tsc --strict --target ES2022 FILE.ts, then use node FILE.js. The normal and rejected calls in the lesson exercise different checkpoints, compiler diagnostics for authored calls and runtime outcomes for data."
         },
         {
-          "title": "Describe the input",
-          "text": "TypeScript infers many local variable types from their initializers. An annotation describes what another part of the program can rely on. Here the function requires a title and a number of completed lessons. With strict checking, the optional target may be undefined, so the function supplies a default.",
-          "code": "type Progress = {\n  title: string;\n  completed: number;\n  target?: number;\n};\n\nfunction describeProgress(progress: Progress): string {\n  const target = progress.target ?? 10;\n  return progress.title + \": \" + progress.completed + \"/\" + target;\n}\n\nconst summary = describeProgress({ title: \"JavaScript\", completed: 3 });\nconsole.log(summary);"
+          "title": "Default an optional field without overwriting zero",
+          "text": "Trace both calls before running progress.ts. The first call omits target, so the read is undefined and nullish coalescing falls back to 10. The second passes the number 0. The ?? operator only takes its fallback for null or undefined, so the explicit zero appears in the returned summary. A default used here should reflect your domain. If target 0 were invalid, use a guard against it and explain the error instead of silently replacing it.",
+          "code": "type Progress = {\n  title: string;\n  completed: number;\n  target?: number;\n};\n\nfunction describeProgress(progress: Progress): string {\n  const target = progress.target ?? 10;\n  return progress.title + \": \" + progress.completed + \"/\" + target;\n}\n\nconsole.log(describeProgress({ title: \"JavaScript\", completed: 3 }));\nconsole.log(describeProgress({ title: \"Archive\", completed: 0, target: 0 }));",
+          "example": {
+            "runtime": "typescript",
+            "filename": "progress.ts",
+            "expected": "JavaScript: 3/10\nArchive: 0/0"
+          }
         },
         {
-          "title": "Check values that come from outside",
-          "text": "Types help you check code. They do not verify an incoming JSON payload at runtime. Read and validate the actual fields before treating the payload as a Progress object."
+          "title": "Check fields from an untrusted input boundary",
+          "text": "Run progress-input.ts after checking it. The parameter starts as unknown, so the decoder cannot read properties freely. First establish that it is a non-null object, then use in checks to establish that fields exist. typeof checks their actual values. Return a smaller validated object to the rest of the program. The type annotation gives callers useful information because the decoder has performed the runtime checks.\n\nThe second payload uses the string \"3\"; the decoder rejects it. An assertion written as input as Progress would give the compiler a different view of that value without modifying the runtime payload. Keep required field checks where the data arrives.",
+          "code": "type Reading = { title: string; completed: number };\n\nfunction decode(input: unknown): Reading | null {\n  if (typeof input !== \"object\" || input === null ||\n      !(\"title\" in input) || !(\"completed\" in input)) {\n    return null;\n  }\n  if (typeof input.title !== \"string\" || typeof input.completed !== \"number\" ||\n      !Number.isInteger(input.completed) || input.completed < 0) {\n    return null;\n  }\n  return { title: input.title, completed: input.completed };\n}\n\nfor (const reading of [\n  { title: \"JavaScript\", completed: 3 }, { title: \"JavaScript\", completed: \"3\" }, null,\n]) {\n  const progress = decode(reading);\n  console.log(progress ? progress.title + \": \" + progress.completed : \"invalid reading\");\n}",
+          "example": {
+            "runtime": "typescript",
+            "filename": "progress-input.ts",
+            "expected": "JavaScript: 3\ninvalid reading\ninvalid reading"
+          }
+        },
+        {
+          "title": "Locate the checkpoint that should fail",
+          "text": "When you call a typed function with completed: \"3\", the source checker can flag the incompatible argument. When a local file or request provides the same value, only runtime validation can see what arrived. Keep compiler checks and runtime fixtures alongside each other so you can demonstrate failure at both boundaries. Use the type checker to follow the checked shape once a decoder returns it."
         }
       ],
-      "exercise": "Add an optional note to Progress and include it in the returned string only when present. Check a record without a note and one with a note. Then temporarily pass completed: \"3\" and confirm the compiler reports the mismatch.",
+      "exercise": "1. Add an optional note field to Progress. Display it only when present, then run the example with present, empty, and omitted notes. Explain which meaning you choose for an empty string.\n\n2. Temporarily set completed: \"3\" in progress.ts and verify that strict checking reports a mismatch. Restore the call, then add a negative completed value to progress-input.ts and verify that the decoder rejects it at runtime.\n\n3. Add a check for a blank title to the decoder and try \"\" and \" \". Decide whether the returned title should preserve whitespace for nonblank input.",
       "references": [
         {
           "title": "TypeScript handbook · Everyday types",
@@ -75,31 +90,50 @@
           "answer": 2,
           "explanation": "Annotations and assertions are used by the checker. Runtime validation inspects data the program actually receives."
         }
-      ]
+      ],
+      "timing": {
+        "study": 7,
+        "practice": 11
+      }
     },
     {
       "id": "ts-narrowing-state",
       "revision": 1,
       "title": "Union types and narrowing",
       "summary": "Represent loading, success, and error as separate states with distinct fields.",
-      "minutes": 20,
+      "minutes": 19,
       "skill": "TypeScript state modeling",
       "body": [
         {
-          "title": "Give each state its own shape",
-          "text": "A union describes a value that can take one of several types. Each shape below defines kind with a different string literal. A switch on that field narrows the union so only the matching branch uses fields specific to that state."
+          "title": "Represent each stage with its own data",
+          "text": "The request UI has three states. Loading has no payload, success owns lesson titles, and error owns a message. Each object carries a kind field typed as a different string literal. This shared discriminant lets the compiler relate a test on kind to the other fields. A single interface with optional titles and message would allow combinations that the renderer cannot use, such as a successful state with no titles field."
         },
         {
-          "title": "Check that all cases are handled",
-          "text": "Run tsc --strict --noEmit state.ts after saving the example. The never assignment in the default branch lets the checker flag any new variant that lacks its own branch.",
-          "code": "type LoadState =\n  | { kind: \"loading\" }\n  | { kind: \"success\"; titles: string[] }\n  | { kind: \"error\"; message: string };\n\nfunction statusText(state: LoadState): string {\n  switch (state.kind) {\n    case \"loading\":\n      return \"Loading lessons\";\n    case \"success\":\n      return \"Lessons: \" + state.titles.join(\", \");\n    case \"error\":\n      return \"Error: \" + state.message;\n    default: {\n      const unhandled: never = state;\n      return unhandled;\n    }\n  }\n}\n\nconsole.log(statusText({ kind: \"success\", titles: [\"Functions\", \"Arrays\"] }));"
+          "title": "Trace all branches through a renderer",
+          "text": "Save and check load-state.ts. In the success arm the type has narrowed to the member with titles; the error arm has a message. The default branch contains an assignment to never. In a checked exhaustive switch every member was handled, so no possible member reaches that assignment. A newly added member changes this check and points to the incomplete renderer.\n\nThe throw after the assignment is defensive if an unchecked runtime caller passes a different kind. It does not turn the function into a validator: objects with a kind of success still need a valid titles array at the data boundary.",
+          "code": "type LoadState =\n  | { kind: \"loading\" }\n  | { kind: \"success\"; titles: readonly string[] }\n  | { kind: \"error\"; message: string };\n\nfunction statusText(state: LoadState): string {\n  switch (state.kind) {\n    case \"loading\": return \"Loading lessons\";\n    case \"success\": return \"Lessons: \" + state.titles.join(\", \");\n    case \"error\": return \"Error: \" + state.message;\n    default: {\n      const unhandled: never = state;\n      throw new Error(\"unhandled state: \" + String(unhandled));\n    }\n  }\n}\n\nconsole.log(statusText({ kind: \"loading\" }));\nconsole.log(statusText({ kind: \"success\", titles: [\"Functions\", \"Arrays\"] }));\nconsole.log(statusText({ kind: \"error\", message: \"Unavailable\" }));",
+          "example": {
+            "runtime": "typescript",
+            "filename": "load-state.ts",
+            "expected": "Loading lessons\nLessons: Functions, Arrays\nError: Unavailable"
+          }
         },
         {
-          "title": "Use the narrowest useful check",
-          "text": "A field existence check, typeof comparison, or short branch can establish what values are possible. A truthiness check can drop valid values such as an empty string. Compare to the value you actually need to exclude."
+          "title": "Compare an explicit absence check with truthiness",
+          "text": "This fixture uses string | undefined. The truthiness branch treats undefined and \"\" alike. The explicit comparison drops only undefined, so the second branch knows the value is a string and can describe an empty string as deliberately empty. Similar bugs occur with the number 0 when a guard uses if (count). First name the missing condition, then write the test that expresses it.",
+          "code": "function classify(value: string | undefined): string {\n  const coarse = value ? \"present\" : \"missing\";\n  const precise = value === undefined ? \"missing\" : \"length \" + value.length;\n  return coarse + \" / \" + precise;\n}\n\nfor (const value of [undefined, \"\", \"DNS\"]) {\n  console.log(classify(value));\n}",
+          "example": {
+            "runtime": "typescript",
+            "filename": "presence.ts",
+            "expected": "missing / missing\nmissing / length 0\npresent / length 3"
+          }
+        },
+        {
+          "title": "Test what the type checker cannot know about data",
+          "text": "Use the union for a state the application constructed or decoded. An external response with kind: \"success\" and titles: 17 could still reach JavaScript at runtime. Use a separate decoder to reject that response and decide which valid state to construct, such as { kind: \"error\", message: \"Invalid payload\" }. Then let control-flow analysis handle the valid union in the renderer."
         }
       ],
-      "exercise": "Add an empty state with kind: \"empty\" and no additional properties. Run the checker before editing statusText to observe the exhaustiveness error. Then add a branch that returns \"No lessons yet\" and check it again.",
+      "exercise": "1. Predict the three branches in load-state.ts and run them. Then add kind: \"empty\" to LoadState. Run tsc --strict --noEmit --target ES2022 load-state.ts before adding its branch to see the error in the never assignment.\n\n2. Handle empty with \"No lessons yet\" and add a fixture call. Verify that all four states now check and render.\n\n3. Add a whitespace-only string to presence.ts. Record the exact difference between missing, empty, and blank if this field represents a user-entered label.",
       "references": [
         {
           "title": "TypeScript handbook · Narrowing",
@@ -146,31 +180,50 @@
           "answer": 3,
           "explanation": "One discriminant represents one current state and makes that variant's fields available to the checker."
         }
-      ]
+      ],
+      "timing": {
+        "study": 7,
+        "practice": 12
+      }
     },
     {
       "id": "ts-generics",
       "revision": 1,
       "title": "Generics and reusable functions",
       "summary": "Preserve useful relationships between function inputs and outputs.",
-      "minutes": 20,
+      "minutes": 18,
       "skill": "TypeScript generics",
       "body": [
         {
-          "title": "Keep the element type",
-          "text": "A type parameter describes a relationship that works across many types. firstOr chooses the first element when one exists and a fallback otherwise. The signature accepts a read-only array so the caller need not provide permission to modify it."
+          "title": "Preserve one type relationship across a call",
+          "text": "A type parameter is a named placeholder for the types at a call site. firstOr<T> accepts an array of T and a fallback T, and returns T. At one call T can be string; at another it can be number. The body has one implementation because it reads an element or returns the fallback and neither decision requires knowing what the element represents.\n\nreadonly on the input array says the implementation will not write through that parameter. A caller can provide a normal array or a readonly array. The return value may still be a mutable object if T is an object type. readonly at this level describes the array reference, not all the values reachable through it."
         },
         {
-          "title": "Connect two values with one type parameter",
-          "text": "Save as first.ts and run tsc --strict --noEmit first.ts. The first call uses strings and the second uses numbers. The same body works for both cases.",
-          "code": "function firstOr<T>(items: readonly T[], fallback: T): T {\n  for (const item of items) {\n    return item;\n  }\n  return fallback;\n}\n\nconst nextTitle = firstOr<string>([\"Arrays\", \"Objects\"], \"No lesson\");\nconst nextScore = firstOr<number>([], 0);\nconsole.log(nextTitle, nextScore);"
+          "title": "Run the same generic function on two domains",
+          "text": "Check first.ts with tsc --strict --noEmit --target ES2022 first.ts, then emit with --target ES2022 and run first.js. The nonempty call returns \"Arrays\". The empty numeric call returns 0. An explicit firstOr<number>([], \"none\") would be rejected. In the inferred case, TypeScript uses the arguments to infer a suitable T. Use an explicit type argument when the caller needs to pin a domain and surface a mismatch.",
+          "code": "function firstOr<T>(items: readonly T[], fallback: T): T {\n  for (const item of items) return item;\n  return fallback;\n}\n\nconst title: string = firstOr([\"Arrays\", \"Objects\"], \"No lesson\");\nconst score: number = firstOr<number>([], 0);\nconsole.log(title);\nconsole.log(score);",
+          "example": {
+            "runtime": "typescript",
+            "filename": "first.ts",
+            "expected": "Arrays\n0"
+          }
         },
         {
-          "title": "Use a constraint when the body needs it",
-          "text": "A generic implementation can only rely on operations available to the type parameter. Adding a constraint such as T extends { id: string } lets the body read id and still preserves extra fields on the returned value."
+          "title": "Add a constraint for a property the body uses",
+          "text": "In by-id.ts the body does need a property: it checks each item’s id. T extends { id: string } tells the checker that every candidate has that field while preserving any additional fields in T. find can return undefined, so the caller handles no match before reading minutes. A return type of just { id: string } | undefined would lose the useful connection to the exact element type.",
+          "code": "function byId<T extends { id: string }>(items: readonly T[], id: string): T | undefined {\n  return items.find(item => item.id === id);\n}\n\nconst lessons = [\n  { id: \"arrays\", minutes: 15 },\n  { id: \"objects\", minutes: 20 },\n];\nconsole.log(byId(lessons, \"objects\")?.minutes ?? \"missing\");\nconsole.log(byId(lessons, \"promises\")?.minutes ?? \"missing\");",
+          "example": {
+            "runtime": "typescript",
+            "filename": "by-id.ts",
+            "expected": "20\nmissing"
+          }
+        },
+        {
+          "title": "Describe the constrained part and keep the rest visible",
+          "text": "If the function uses item.id, add the smallest useful constraint. Demanding every caller have a minutes field would reject records that satisfy the lookup operation. If every caller really shares one record type and the return never needs extra detail, a regular function can be simpler. Ask which input and output types need to remain connected before adding another type parameter."
         }
       ],
-      "exercise": "Write a lastOr<T>(items: readonly T[], fallback: T): T function that returns the last item when the input is nonempty. Test it with numbers and strings, then check that lastOr<number>([], \"none\") produces a type error.",
+      "exercise": "1. Write lastOr<T>(items: readonly T[], fallback: T): T and test a populated string list, an empty numeric list, and a readonly tuple. Temporarily call lastOr<number>([], \"none\") and read the diagnostic.\n\n2. Add a device record { id: \"r1\", online: false } to a separate byId call. Check that the result preserves online. Then change id to a number and verify the checker rejects it.\n\n3. Introduce two rows with the same id and explain which row find returns. Decide whether this caller should preserve that policy or reject duplicates before lookup.",
       "references": [
         {
           "title": "TypeScript handbook · Generics",
@@ -217,14 +270,18 @@
           "answer": 1,
           "explanation": "The generic lets the compiler connect return and argument types without discarding the object's known shape."
         }
-      ]
+      ],
+      "timing": {
+        "study": 7,
+        "practice": 11
+      }
     },
     {
       "id": "ts-generic-key-projections",
       "revision": 1,
       "title": "Preserve property types through generic projections",
       "summary": "Use keyof, indexed access, and a mapped return shape to express exactly which properties a caller selects.",
-      "minutes": 45,
+      "minutes": 23,
       "skill": "TypeScript generic type composition",
       "level": "advanced",
       "prerequisites": [
@@ -265,7 +322,7 @@
         },
         {
           "title": "Infer a number from the latency property",
-          "text": "Save as read-fields.ts and run node read-fields.ts on Node.js 24. Also use tsc --strict --noEmit --target ES2022 read-fields.ts to check the static contract directly. The string-literal key selects one property. decimal calls toFixed on the exact returned number, and lowercasing device remains valid for the string result. To check the constraint yourself, add a call to readField with the key missing, run tsc, and remove that deliberate compile error before trying Node again.",
+          "text": "Save as read-fields.ts and run node read-fields.ts on Node.js 24. Also use tsc --strict --noEmit --target ES2022 --target ES2022 read-fields.ts to check the static contract directly. The string-literal key selects one property. decimal calls toFixed on the exact returned number, and lowercasing device remains valid for the string result. To check the constraint yourself, add a call to readField with the key missing, run tsc, and remove that deliberate compile error before trying Node again.",
           "code": "function readField<T, K extends keyof T>(value: T, key: K): T[K] {\n  return value[key];\n}\n\nconst reading = {device: 'EDGE-1', latency: 12.45, healthy: true};\nconst latency = readField(reading, 'latency');\nconst device = readField(reading, 'device');\nconsole.log(device.toLowerCase());\nconsole.log(latency.toFixed(2));",
           "example": {
             "runtime": "typescript",
@@ -286,9 +343,13 @@
         {
           "title": "Distinguish a type projection from runtime filtering",
           "text": "Structural typing permits an object with more properties to be assigned to a shape requiring fewer properties in many situations. For example, annotating an existing reading object as a public view does not remove its existing keys. This matters when a program serializes an object to send it to another service. To omit unwanted values, construct a separate object at runtime and check the serializer’s output against a fixture. For module boundaries, export the shape with export type and import it with import type when callers need only the contract. This explicitly keeps the type-only dependency out of executable JavaScript and avoids mixing compile-time references with runtime dependencies."
+        },
+        {
+          "title": "Check the runtime keys as carefully as the type",
+          "text": "K extends keyof T means the key parameter ranges over keys known to T. T[K] is the value type selected by that key. Hover the inferred result for a string-valued key and then a number-valued key. If the key’s type is a union, the result can be the corresponding union because either property might be selected. A Pick type names a compile-time shape; JavaScript values can still carry extra fields. Check Object.keys of the actual public object to prove the projection took place."
         }
       ],
-      "exercise": "Add a sample with a boolean field and verify readField returns a boolean understood by the TypeScript checker. Add the public view field timestamp to the Pick union without updating the object and observe the missing-property compiler error. Then add that field consistently and verify Object.keys prints device,latency,timestamp while operatorNote still does not appear.",
+      "exercise": "1. Run the two fixtures and annotate all printed fields. Add an invalid key to read-fields.ts and check the diagnostic before restoring the example.\n\n2. Add a boolean to the reading object and pass its key to readField. In reading-view.ts compare an assignment typed as Pick with the explicit object projection by inspecting Object.keys.\n\nOptional extension after the timed practice\n\nAdd a sample with a boolean field and verify readField returns a boolean understood by the TypeScript checker. Add the public view field timestamp to the Pick union without updating the object and observe the missing-property compiler error. Then add that field consistently and verify Object.keys prints device,latency,timestamp while operatorNote still does not appear.",
       "references": [
         {
           "title": "TypeScript Handbook generics",
@@ -398,14 +459,18 @@
           "answer": 3,
           "explanation": "Type-only imports communicate that the name should not introduce a runtime dependency."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 13
+      }
     },
     {
       "id": "ts-runtime-status-decoding",
       "revision": 1,
       "title": "Decode unknown input into an exhaustive result",
       "summary": "Narrow unknown data using runtime checks, keep success and failure distinct, and make missing cases fail at compile time.",
-      "minutes": 46,
+      "minutes": 25,
       "skill": "TypeScript runtime validation",
       "level": "advanced",
       "prerequisites": [
@@ -447,7 +512,7 @@
         },
         {
           "title": "Decode a device reading and display only safe data",
-          "text": "Save as decode-reading.ts. Run node decode-reading.ts under Node.js 24, then tsc --strict --noEmit --target ES2022 decode-reading.ts to check static guarantees. Casting the result is unnecessary. Assigning JSON.parse to unknown prevents its permissive result type from spreading. The decoder copies accepted fields into a new object. For arbitrary live objects with unusual prototypes or accessors, define whether inherited properties are allowed and use stronger own-property checks as appropriate. This example consumes values from JSON text.",
+          "text": "Save as decode-reading.ts. Run node decode-reading.ts under Node.js 24, then tsc --strict --noEmit --target ES2022 --target ES2022 decode-reading.ts to check static guarantees. Casting the result is unnecessary. Assigning JSON.parse to unknown prevents its permissive result type from spreading. The decoder copies accepted fields into a new object. For arbitrary live objects with unusual prototypes or accessors, define whether inherited properties are allowed and use stronger own-property checks as appropriate. This example consumes values from JSON text.",
           "code": "type Reading = {device: string; latency: number};\ntype Result =\n  | {ok: true; value: Reading}\n  | {ok: false; reason: string};\n\nfunction decode(input: unknown): Result {\n  if (typeof input !== 'object' || input === null) {\n    return {ok: false, reason: 'expected an object'};\n  }\n  if (!('device' in input) || typeof input.device !== 'string' || input.device.trim() === '') {\n    return {ok: false, reason: 'invalid device'};\n  }\n  if (!('latency' in input) || typeof input.latency !== 'number' ||\n      !Number.isFinite(input.latency) || input.latency < 0) {\n    return {ok: false, reason: 'invalid latency'};\n  }\n  return {ok: true, value: {device: input.device, latency: input.latency}};\n}\n\nfor (const text of ['{\"device\":\"core\",\"latency\":7}', '{\"device\":\"edge\",\"latency\":\"4\"}', 'null']) {\n  const input: unknown = JSON.parse(text);\n  const result = decode(input);\n  console.log(result.ok ? result.value.device + ' ' + result.value.latency : result.reason);\n}",
           "example": {
             "runtime": "typescript",
@@ -468,9 +533,13 @@
         {
           "title": "Review the failure policy with actual fixtures",
           "text": "Distinguish malformed JSON text from valid JSON with rejected fields. The fixtures all contain valid JSON; syntax errors would arise before decode runs. Handle syntax failures at the parsing boundary and report them separately when callers need that distinction. In older JavaScript, a code path may intentionally accept numeric strings. For this contract keep validation exact so new optional conversions do not silently loosen behavior. Add fixtures for zero latency, a negative number, an empty device, a missing field, and extra fields. The decoder should accept zero, reject invalid required fields, and copy only the fields the application needs. Tests should also confirm the successful formatting path uses a real numeric value."
+        },
+        {
+          "title": "Assign failures to parsing, validation, or display",
+          "text": "JSON parsing builds values from input text. A syntax exception means there is no parsed value to decode. Successful parsing can still yield null, arrays, strings, or objects that violate the reading contract. The decoder should report its reason before building the display state. Treat latency 0 as a valid numeric value if the range permits it; a truthy check would accidentally reject it. In the view switch, add cases only for valid state variants the application may create."
         }
       ],
-      "exercise": "Add {\"device\":\"access\",\"latency\":0} and verify access 0. Add a sample with a blank device and verify invalid device. Add a syntax-error case caught distinctly from decoder failure. Then introduce the stalled state in status-view.ts, run a strict compiler check, implement its branch, and add an exact output line.",
+      "exercise": "1. Run decode-reading.ts and classify the observed failures as the object boundary or the numeric rule. Add a zero-latency input and a non-object input and write their exact expected lines.\n\n2. Run status-view.ts, then add a new tag without a render case. Observe the compiler error and repair it with an explicit view message.\n\nOptional extension after the timed practice\n\nAdd {\"device\":\"access\",\"latency\":0} and verify access 0. Add a sample with a blank device and verify invalid device. Add a syntax-error case caught distinctly from decoder failure. Then introduce the stalled state in status-view.ts, run a strict compiler check, implement its branch, and add an exact output line.",
       "references": [
         {
           "title": "TypeScript Handbook narrowing",
@@ -566,13 +635,17 @@
           "answer": 1,
           "explanation": "Parsing and semantic validation have separate scopes and should produce distinct evidence when the caller needs it."
         }
-      ]
+      ],
+      "timing": {
+        "study": 11,
+        "practice": 14
+      }
     },
     {
       "id": "ts-class-module-boundaries",
       "title": "Design TypeScript classes and package boundaries",
       "summary": "Use class contracts, runtime-private state and matching declarations to build an interface consumers can trust.",
-      "minutes": 45,
+      "minutes": 24,
       "skill": "TypeScript runtime validation",
       "revision": 1,
       "level": "intermediate",
@@ -611,6 +684,10 @@
         {
           "title": "Investigate broken package combinations",
           "text": "If a consumer can import a type but construction throws, inspect emitted JavaScript and package exports separately. If a type appears to vanish, inspect declaration generation, conditions and consumer module mode. Pair the emitted entry and declaration for each supported path and avoid exposing build internals as path aliases."
+        },
+        {
+          "title": "Compare capability typing with runtime implementation",
+          "text": "The Reader contract lets callers ask for a label. A caller holding that type can use read without knowing the class’s storage or mutating it through unsupported members. Use a type-only import when the name is needed only in the checker. Runtime imports must resolve to published values in the executable module; a declaration beside a missing export can mislead consumers until runtime.\n\nThe storage-boundary.ts fixture demonstrates a missing label with undefined and a fallback in the consumer. Decide whether an empty label is a useful value before changing that fallback to a truthiness test. A constructor that makes a copy of initial data can also prevent a caller from modifying the instance’s private store indirectly."
         }
       ],
       "flow": {
@@ -638,7 +715,7 @@
           }
         ]
       },
-      "exercise": "Extract Reader and MemoryLabels to separate modules, then write one type-only import and one runtime import. Build declarations and inspect the two generated files. Run a pack/install smoke test against a consumer with strict checking, test existing and missing labels, and demonstrate a failure caused by omitting the actual constructor export.",
+      "exercise": "1. Run storage-boundary.ts. Add a known label with no text and check how the reader handles it. Compare the behavior with an absent key.\n\n2. Add a second small class that satisfies Reader with a constant fallback. Pass it to the same consumer and verify that it uses the contract without a storage dependency.\n\nOptional extension after the timed practice\n\nExtract Reader and MemoryLabels to separate modules, then write one type-only import and one runtime import. Build declarations and inspect the two generated files. Run a pack/install smoke test against a consumer with strict checking, test existing and missing labels, and demonstrate a failure caused by omitting the actual constructor export.",
       "references": [
         {
           "title": "TypeScript handbook on classes",
@@ -742,13 +819,17 @@
           "explanation": "Testing the packed artifact probes both generated deliverables together."
         }
       ],
-      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+      "revisionNotes": "Initial edition with original examples, practice, and scored review.",
+      "timing": {
+        "study": 10,
+        "practice": 14
+      }
     },
     {
       "id": "ts-compiler-contracts",
       "title": "Verify TypeScript source, declarations and emitted JavaScript",
       "summary": "Design compiler settings and separate type experiments, artifact execution and compatibility checks.",
-      "minutes": 55,
+      "minutes": 24,
       "skill": "TypeScript runtime validation",
       "revision": 1,
       "level": "advanced",
@@ -787,6 +868,10 @@
         {
           "title": "Make verification part of the release contract",
           "text": "Install with the lockfile, use a pinned compiler in CI, run no-emit type tests and execute runtime tests against the output, then package and test a consumer when publishing a library. Measure cold and repeated compile times separately. If a dependency update changes overload resolution, a focused type assertion can localize the contract change earlier than a whole-project runtime error."
+        },
+        {
+          "title": "Prove a diagnostic really protects a contract",
+          "text": "A compile-only negative case can use @ts-expect-error immediately before a line intentionally rejected by the checker. If the line becomes accepted, the directive itself produces a diagnostic. Keep its scope narrow so it documents one known rejected input. Do not execute intentionally broken type examples merely to get the output of a valid fixture. Place compile-only test inputs on code paths which never execute or in a dedicated checker-only file.\n\nDistinguish artifacts from policy in a build. noEmit checks type contracts without publishing any files. Declaration emission creates data for other TypeScript consumers. A JavaScript file is what the runtime loads. In a workspace, make the build configuration and dependency graph produce all required outputs before the package claims to be usable."
         }
       ],
       "flow": {
@@ -814,7 +899,7 @@
           }
         ]
       },
-      "exercise": "Build two TypeScript packages in a workspace. Give the model package declaration output and reference it from the adapter. Add a compile-only expected rejection and a runtime assertion that checks an invalid payload. Record cold and warm builds, then test the generated entry with a clean workspace and no stale outputs.",
+      "exercise": "1. Run the checker on configuration-contract.ts. Remove the expected-error comment briefly and observe the actual type error. Restore it, then make the invalid line valid to see that the directive catches a weakened check.\n\n2. Compile the original fixture and inspect the emitted JavaScript alongside its source. Identify which declarations disappeared and which checks, if any, remain at runtime.\n\nOptional extension after the timed practice\n\nBuild two TypeScript packages in a workspace. Give the model package declaration output and reference it from the adapter. Add a compile-only expected rejection and a runtime assertion that checks an invalid payload. Record cold and warm builds, then test the generated entry with a clean workspace and no stale outputs.",
       "references": [
         {
           "title": "TypeScript compiler options",
@@ -918,13 +1003,17 @@
           "explanation": "Production execution depends on runtime environment and emitted module graph."
         }
       ],
-      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+      "revisionNotes": "Initial edition with original examples, practice, and scored review.",
+      "timing": {
+        "study": 10,
+        "practice": 14
+      }
     },
     {
       "id": "ts-validated-events",
       "title": "Build a typed event boundary and consumer tests",
       "summary": "Decode untrusted values, model failure and success, and verify exhaustive rendering.",
-      "minutes": 55,
+      "minutes": 27,
       "skill": "TypeScript runtime validation",
       "revision": 1,
       "level": "advanced",
@@ -963,6 +1052,10 @@
         {
           "title": "Discuss type relationships without obscuring code",
           "text": "Result<T> separates a canonical error shape from payload type. State what callers can safely substitute if you pass producer or consumer callbacks. Demonstrate how a function that only handles latency cannot safely replace a callback expected to handle every event. Explain which properties are erased and which tests actually exercise runtime trust."
+        },
+        {
+          "title": "Trace one accepted event and one failed decode",
+          "text": "An external event begins as unknown. Identify a known event kind, then check the fields that kind requires. A link-down event needs its allowed identifier, while latency should also require a finite number meeting the stated range. The decoder returns a trusted union only after those checks. The renderer can then focus on deterministic mapping from the trusted members to text.\n\nWhen you add a new event, test the decode and render decisions together and independently. A trusted render fixture can exercise each valid arm directly. A malformed external event should fail before any arm is reached or any state is committed. Check the public API’s return value rather than assuming that an exhaustive switch proves all input had the expected shape."
         }
       ],
       "flow": {
@@ -990,7 +1083,7 @@
           }
         ]
       },
-      "exercise": "Run the fixtures and add a third event type. Observe the compile-time failure at the never check while the renderer has only two variants, then fill in the branch and add both accepted and rejected inputs. Test a consumer that imports emitted JavaScript and matching declarations.",
+      "exercise": "1. Run typed-events.ts and map each line to a decoder result or rendered variant. Add one malformed latency payload with a string value and confirm the decoder fails before rendering.\n\n2. Introduce one new tag and run the checker before adding all implementation branches. Implement the new arm, then add an accepted fixture and a rejected fixture for its payload.\n\nOptional extension after the timed practice\n\nRun the fixtures and add a third event type. Observe the compile-time failure at the never check while the renderer has only two variants, then fill in the branch and add both accepted and rejected inputs. Test a consumer that imports emitted JavaScript and matching declarations.",
       "references": [
         {
           "title": "TypeScript narrowing and discriminated unions",
@@ -1094,14 +1187,18 @@
           "explanation": "Substitution must respect every input that the caller may pass."
         }
       ],
-      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+      "revisionNotes": "Initial edition with original examples, practice, and scored review.",
+      "timing": {
+        "study": 11,
+        "practice": 16
+      }
     },
     {
       "id": "ts-narrowing-control-flow",
       "revision": 1,
       "title": "Follow TypeScript narrowing across control flow",
       "summary": "Use runtime guards to refine unknown input, trace discriminated unions, and separate compile-time checking from validation.",
-      "minutes": 40,
+      "minutes": 21,
       "skill": "TypeScript type narrowing",
       "level": "intermediate",
       "prerequisites": [
@@ -1119,7 +1216,7 @@
         },
         {
           "title": "Run a discriminated union",
-          "text": "Save as reading.ts. Run tsc --strict --noEmit --target ES2022 reading.ts, then run node reading.ts on Node 24 or compile before executing. Line 1 declares two variants. Lines 2–4 branch on kind and access only the property present in that branch. The calls print the successful value and the error message. Try using reading.message in the ok branch and verify the compiler diagnostic.",
+          "text": "Save as reading.ts. Run tsc --strict --noEmit --target ES2022 --target ES2022 reading.ts, then run node reading.ts on Node 24 or compile before executing. Line 1 declares two variants. Lines 2–4 branch on kind and access only the property present in that branch. The calls print the successful value and the error message. Try using reading.message in the ok branch and verify the compiler diagnostic.",
           "code": "type Reading = { kind: 'ok'; value: number } | { kind: 'error'; message: string };\nfunction describe(reading: Reading): string {\n  if (reading.kind === 'ok') return `value=${reading.value}`;\n  return `error=${reading.message}`;\n}\nconsole.log(describe({ kind: 'ok', value: 4 }));\nconsole.log(describe({ kind: 'error', message: 'missing' }));",
           "example": {
             "runtime": "typescript",
@@ -1152,9 +1249,13 @@
         {
           "title": "Debug and test the boundary",
           "text": "Use strict mode and test valid, missing, null, negative and wrong-type inputs. Test unexpected keys according to your interface policy. Avoid value as Reading as a substitute for validation: a type assertion changes what the compiler assumes, not the supplied data. For security-sensitive uses check own properties and define size limits at the boundary."
+        },
+        {
+          "title": "Explain narrowing after a return and after assignment",
+          "text": "The decoder’s early return removes an invalid possibility from later reachable code. When the remaining branch can only see an object with a count field, another check narrows count itself to number. A later assignment can introduce a value with a different type, so do not assume an earlier test describes values after reassignment. If callbacks need a stable narrowed value, store the checked value in a local binding and pass that value explicitly. Guard inherited records separately when the contract requires own properties."
         }
       ],
-      "exercise": "Extend decode to require an own count property, reject non-finite values, and return a tagged error reason. Write tests for null, an inherited count, a fraction, a valid integer, and a string. Explain which checks run after compilation.",
+      "exercise": "1. Run reading.ts and decode.ts. Add unknown inputs null and { count: 0 }; forecast the output based on the existing checks before editing any guard.\n\n2. Add a check for finite integer counts after numeric narrowing and run inputs with Infinity, 1.5, and 4. Explain which rejection each extra test exercises.\n\nOptional extension after the timed practice\n\nExtend decode to require an own count property, reject non-finite values, and return a tagged error reason. Write tests for null, an inherited count, a fraction, a valid integer, and a string. Explain which checks run after compilation.",
       "references": [
         {
           "title": "TypeScript Handbook · Narrowing",
@@ -1272,14 +1373,18 @@
           }
         ]
       },
-      "revisionNotes": "First publication. The visual model identifies the specified runtime and simplifies implementation details for learning."
+      "revisionNotes": "First publication. The visual model identifies the specified runtime and simplifies implementation details for learning.",
+      "timing": {
+        "study": 9,
+        "practice": 12
+      }
     },
     {
       "id": "ts-mapped-conditional-types",
       "revision": 1,
       "title": "Build mapped and conditional TypeScript types",
       "summary": "Transform an object shape and unwrap a promise type while tracing type-level behavior and runtime code.",
-      "minutes": 40,
+      "minutes": 22,
       "skill": "TypeScript type composition",
       "level": "intermediate",
       "prerequisites": [
@@ -1292,7 +1397,7 @@
         },
         {
           "title": "Build a readonly partial patch",
-          "text": "Save as patch.ts, run tsc --strict --noEmit --target ES2022 patch.ts and then node patch.ts on Node 24. Patch maps every key K of T to an optional readonly property with the original value type T[K]. Device has a string name and numeric ports. update supplies only ports. The first output is 4; the missing name triggers the nullish fallback. Try update.ports = 5 and observe a compile error.",
+          "text": "Save as patch.ts, run tsc --strict --noEmit --target ES2022 --target ES2022 patch.ts and then node patch.ts on Node 24. Patch maps every key K of T to an optional readonly property with the original value type T[K]. Device has a string name and numeric ports. update supplies only ports. The first output is 4; the missing name triggers the nullish fallback. Try update.ports = 5 and observe a compile error.",
           "code": "type Patch<T> = { readonly [K in keyof T]?: T[K] };\ntype Device = { name: string; ports: number };\nconst update: Patch<Device> = { ports: 4 };\nconsole.log(update.ports);\nconsole.log(update.name ?? 'unchanged');",
           "example": {
             "runtime": "typescript",
@@ -1325,9 +1430,13 @@
         {
           "title": "Debug excessive type machinery",
           "text": "Start with a small test type and inspect the compiler’s inferred result. Check union distribution, optional modifiers and generic constraints one at a time. Avoid deeply recursive mapped conditional types when a simpler domain type expresses the actual contract, since maintainability and compiler performance matter too."
+        },
+        {
+          "title": "Compare distributive and whole-union checks",
+          "text": "A conditional with a naked type parameter on the left of extends distributes when given a union. Follow both branches by substituting one member at a time, then union the outputs. Wrapping both sides in a one-element tuple instead asks a single question about the whole union. For mapped types, select keys from the source object and decide which property modifiers change. The transformation is a source-level rule. Creating a readonly patch type does not freeze a JavaScript object."
         }
       ],
-      "exercise": "Define Patch<T>, then use it for a service with name and timeout. Confirm a string timeout is rejected by tsc. Write UnwrapPromise<Promise<number> | string> and a function accepting its resulting type. Verify both a number and a string compile, then implement runtime input validation separately.",
+      "exercise": "1. Run patch.ts and unwrap.ts. Add UnwrapPromise<Promise<number> | string> to a compile-only assertion and verify that both a string and a number are accepted.\n\n2. Introduce a second alias whose condition uses [T] extends [Promise<infer U>]. Verify that the mixed union now takes the false branch as a whole. Write down the resulting type before checking it.\n\nOptional extension after the timed practice\n\nDefine Patch<T>, then use it for a service with name and timeout. Confirm a string timeout is rejected by tsc. Write UnwrapPromise<Promise<number> | string> and a function accepting its resulting type. Verify both a number and a string compile, then implement runtime input validation separately.",
       "references": [
         {
           "title": "TypeScript Handbook · Mapped types",
@@ -1450,7 +1559,11 @@
           }
         ]
       },
-      "revisionNotes": "First publication. The diagram is a conceptual teaching model with explicit example assumptions."
+      "revisionNotes": "First publication. The diagram is a conceptual teaching model with explicit example assumptions.",
+      "timing": {
+        "study": 10,
+        "practice": 12
+      }
     }
   ]
 }

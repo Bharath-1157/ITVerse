@@ -1,0 +1,1035 @@
+[
+  {
+    "id": "cpp-build-values-walkthrough",
+    "lessonId": "cpp-build-values",
+    "title": "Compare a value result and a borrowed name",
+    "summary": "Track the independent string and the reference across one write.",
+    "frames": [
+      {
+        "title": "Bind a reference",
+        "caption": "Copy initialization gives copy its own string. A const reference binds to original for reading.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "original",
+            "detail": "Go",
+            "kind": "active",
+            "x": 36,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "copy",
+            "detail": "independent string",
+            "kind": "default",
+            "x": 510,
+            "y": 58,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "view",
+            "detail": "refers to original",
+            "kind": "success",
+            "x": 510,
+            "y": 192,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation",
+            "label": "copy"
+          },
+          {
+            "from": "start",
+            "to": "result",
+            "label": "bind"
+          }
+        ]
+      },
+      {
+        "title": "Append to original",
+        "caption": "Mutating original changes what the reference sees. The independent copied string retains its value.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "original",
+            "detail": "Go and C++!",
+            "kind": "active",
+            "x": 36,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "copy",
+            "detail": "still Go",
+            "kind": "muted",
+            "x": 510,
+            "y": 58,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "view",
+            "detail": "Go and C++!",
+            "kind": "success",
+            "x": 510,
+            "y": 192,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "result",
+            "label": "alias observes change"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The copy and reference start from the same original string."
+    ]
+  },
+  {
+    "id": "cpp-vectors-algorithms-walkthrough",
+    "lessonId": "cpp-vectors-algorithms",
+    "title": "Reacquire a valid range after changing a vector",
+    "summary": "Trace the half-open range passed into sort and count_if.",
+    "frames": [
+      {
+        "title": "Append before acquiring iterators",
+        "caption": "Appending can reallocate the storage. Take iterators for the current four elements after mutation.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Initial vector",
+            "detail": "25, 10, 18",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "push_back",
+            "detail": "append 20",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "New range",
+            "detail": "four live elements",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      },
+      {
+        "title": "Scan the sorted range",
+        "caption": "An algorithm receives a start and exclusive stop, and applies the condition once to each element. It does not dereference end.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "begin",
+            "detail": "10, 18, 20, 25",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "Predicate ≥ 18",
+            "detail": "false, true, true, true",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "end",
+            "detail": "count 3",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The end iterator marks the exclusive stop position."
+    ]
+  },
+  {
+    "id": "cpp-raii-streams-walkthrough",
+    "lessonId": "cpp-raii-streams",
+    "title": "Follow a stream across success and failure",
+    "summary": "Separate parsing state from scope-based resource release.",
+    "frames": [
+      {
+        "title": "Read one token",
+        "caption": "The loop body runs only when extraction succeeds. The stream object remains alive for the next extraction.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "ifstream",
+            "detail": "owns an open stream",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "Extraction",
+            "detail": "token obtained",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Loop",
+            "detail": "process token",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      },
+      {
+        "title": "Leave the scope",
+        "caption": "State checks determine whether a read ended cleanly. Leaving the scope releases the stream regardless of which branch produced the return.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Failed extraction",
+            "detail": "check eof, fail, bad",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "Return",
+            "detail": "leave owning scope",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Destructor",
+            "detail": "release stream",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The examples trace local scope ownership and controlled stream flags."
+    ]
+  },
+  {
+    "id": "cpp-move-ownership-walkthrough",
+    "lessonId": "cpp-move-ownership",
+    "title": "Transfer a unique owner into a new handle",
+    "summary": "Observe the source and destination after a successful move.",
+    "frames": [
+      {
+        "title": "Before move",
+        "caption": "std::move itself is a cast. The receiving unique_ptr move construction performs the transfer.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "active",
+            "detail": "owns allocated Job",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "std::move(active)",
+            "detail": "permits move operation",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "completed",
+            "detail": "next owner",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      },
+      {
+        "title": "After move",
+        "caption": "The Job is accessed through the destination. The emptied source can be assigned again, but dereferencing it would be invalid.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "active",
+            "detail": "empty",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "completed",
+            "detail": "owns same Job",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Scope exit",
+            "detail": "one owner releases",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "This guarantee applies to the moved-from unique_ptr shown here."
+    ]
+  },
+  {
+    "id": "cpp-generic-projections-walkthrough",
+    "lessonId": "cpp-generic-projections",
+    "title": "Compare records by their projected keys",
+    "summary": "Trace how the same selection works with a different supplied key.",
+    "frames": [
+      {
+        "title": "Select by latency",
+        "caption": "The comparator ranks the extracted keys. The chosen output still includes the original service and measurement.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Reading",
+            "detail": "service plus latency",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "Projection",
+            "detail": "extract latency",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Selection",
+            "detail": "returns original record",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      },
+      {
+        "title": "Select by name length",
+        "caption": "Changing the projection changes the order criterion. The selection loop and record type do not need to change.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Same readings",
+            "detail": "service plus latency",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "Projection",
+            "detail": "extract service length",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Selection",
+            "detail": "possibly another record",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Projection returns the quantity an algorithm compares, without replacing the record."
+    ]
+  },
+  {
+    "id": "cpp-ranges-invalidation-walkthrough",
+    "lessonId": "cpp-ranges-invalidation",
+    "title": "Sort stably, then find with valid iterators",
+    "summary": "Compare preserved tie order with the storage boundary.",
+    "frames": [
+      {
+        "title": "Preserve tie order",
+        "caption": "Stable sorting preserves relative order among equal keys. Adding a secondary ID key would define a different comparison.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Original tickets",
+            "detail": "31 then 42 share priority",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "stable_sort",
+            "detail": "compare priority",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Output",
+            "detail": "31 still precedes 42",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      },
+      {
+        "title": "Use current storage",
+        "caption": "When reserve reallocates, reacquire both iterators before searching. A failed search returns the new exclusive stop.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Vector",
+            "detail": "capacity grows",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "Old iterators",
+            "detail": "no longer valid",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "find",
+            "detail": "start from new begin/end",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Equal keys and reallocation are separate properties."
+    ]
+  },
+  {
+    "id": "cpp-safe-worker-counts-walkthrough",
+    "lessonId": "cpp-safe-worker-counts",
+    "title": "Publish partial results only after join",
+    "summary": "Trace independent worker writes followed by one reduction.",
+    "frames": [
+      {
+        "title": "Run the workers",
+        "caption": "Separate writes avoid a conflicting increment on one shared plain int.",
+        "nodes": [
+          {
+            "id": "tasks",
+            "label": "Main dispatches work",
+            "detail": "weights 2 and 3",
+            "kind": "active",
+            "x": 36,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "first",
+            "label": "Worker 1",
+            "detail": "local sum 200",
+            "kind": "default",
+            "x": 510,
+            "y": 58,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "second",
+            "label": "Worker 2",
+            "detail": "local sum 300",
+            "kind": "default",
+            "x": 510,
+            "y": 192,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "tasks",
+            "to": "first",
+            "label": "thread 1"
+          },
+          {
+            "from": "tasks",
+            "to": "second",
+            "label": "thread 2"
+          }
+        ]
+      },
+      {
+        "title": "Join and reduce",
+        "caption": "Successful join orders each worker's writes before the main thread reads its slot. Begin reduction after every relevant join.",
+        "nodes": [
+          {
+            "id": "first",
+            "label": "Worker 1 finishes",
+            "detail": "assigns partial_a = 200",
+            "kind": "active",
+            "x": 36,
+            "y": 58,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "second",
+            "label": "Worker 2 finishes",
+            "detail": "assigns partial_b = 300",
+            "kind": "active",
+            "x": 36,
+            "y": 192,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "main",
+            "label": "Main reduces",
+            "detail": "200 + 300 = 500",
+            "kind": "success",
+            "x": 510,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "first",
+            "to": "main",
+            "label": "first.join()"
+          },
+          {
+            "from": "second",
+            "to": "main",
+            "label": "second.join()"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Each worker in the reduction writes one distinct result slot."
+    ]
+  },
+  {
+    "id": "cpp-boundary-tests-walkthrough",
+    "lessonId": "cpp-boundary-tests",
+    "title": "Read the parser status and end pointer together",
+    "summary": "Compare a valid decimal with an accepted prefix plus invalid suffix.",
+    "frames": [
+      {
+        "title": "Accept the full token",
+        "caption": "A success status and position equal to the token end show the whole field converted.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Input",
+            "detail": "42",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "from_chars",
+            "detail": "no error, end reached",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Test",
+            "detail": "status and value match",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      },
+      {
+        "title": "Reject the suffix",
+        "caption": "Success from the conversion call can still describe only a prefix. Compare the returned pointer with the expected end.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Input",
+            "detail": "42x",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "from_chars",
+            "detail": "parsed 42, points at x",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Test",
+            "detail": "reject incomplete field",
+            "kind": "warning",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The deliberate policy accepts full decimal tokens within the target range."
+    ]
+  },
+  {
+    "id": "cpp-invariants-polymorphism-walkthrough",
+    "lessonId": "cpp-invariants-polymorphism",
+    "title": "Validate a value and dispatch a runtime policy",
+    "summary": "Follow class construction and a separate virtual call.",
+    "frames": [
+      {
+        "title": "Protect the ratio",
+        "caption": "Callers can use a constructed ratio knowing the denominator condition has been checked.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Operands",
+            "detail": "numerator and denominator",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "Constructor",
+            "detail": "check denominator",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Ratio",
+            "detail": "valid object or exception",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      },
+      {
+        "title": "Pick the policy",
+        "caption": "Callers can retain one Filter interface and choose different implementations. A lambda can express the same predicate when it is known at the call site.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Filter reference",
+            "detail": "points to Minimum",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "Virtual call",
+            "detail": "dispatch by object type",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Result",
+            "detail": "accept or reject input",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The constructor's invariant and the chosen filter's behavior are independent."
+    ]
+  },
+  {
+    "id": "cpp-streaming-inventory-capstone-walkthrough",
+    "lessonId": "cpp-streaming-inventory-capstone",
+    "title": "Commit an inventory record after it is validated",
+    "summary": "Trace a row across parsing and the aggregate map.",
+    "frames": [
+      {
+        "title": "Accept a row",
+        "caption": "A well-formed row reaches the accumulator after both parsing and arithmetic checks.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Input",
+            "detail": "SKU and decimal count",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "Validate",
+            "detail": "delimiter and numeric token",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Map",
+            "detail": "add count to SKU",
+            "kind": "success",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      },
+      {
+        "title": "Reject an update",
+        "caption": "The bound check is evaluated before adding. The failed row cannot silently replace a valid running total with a wrapped count.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Existing count",
+            "detail": "near unsigned maximum",
+            "kind": "active",
+            "x": 20,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "operation",
+            "label": "Overflow guard",
+            "detail": "reject excessive addition",
+            "kind": "default",
+            "x": 288,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          },
+          {
+            "id": "result",
+            "label": "Map",
+            "detail": "no wrapped value stored",
+            "kind": "warning",
+            "x": 556,
+            "y": 122,
+            "w": 222,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "result"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Success also depends on handling overflow and bad streams."
+    ]
+  }
+]

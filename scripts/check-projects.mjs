@@ -49,7 +49,11 @@ async function checkBrowserExamples(examples) {
   }
   try {
     for (const example of examples) {
-      const context = await browser.newContext({ viewport: example.verification.viewport, serviceWorkers: 'block' });
+      const context = await browser.newContext({
+        viewport: example.verification.viewport,
+        reducedMotion: example.verification.reducedMotion,
+        serviceWorkers: 'block',
+      });
       try {
         // Project files are standalone and may not load remote assets.
         await context.route('**/*', route => route.abort());

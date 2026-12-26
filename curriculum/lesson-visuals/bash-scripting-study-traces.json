@@ -1,0 +1,842 @@
+[
+  {
+    "id": "bash-arguments-and-quoting-trace",
+    "lessonId": "bash-arguments-and-quoting",
+    "title": "See how the caller forms arguments",
+    "summary": "Count shell words without counting spaces.",
+    "frames": [
+      {
+        "title": "Preserve each argument",
+        "caption": "The caller makes three arguments, including one empty value.",
+        "line": "probe \"$@\"",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Positional values",
+            "detail": "\"two words\", \"\", \"100%\"",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Quoted \"$@\"",
+            "detail": "One word per parameter",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "probe argv",
+            "detail": "argc=3",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Join the arguments",
+        "caption": "The first character of IFS fills the two joins. The third positional value is part of a single argument now.",
+        "line": "probe \"$*\"",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Same values",
+            "detail": "Three original parameters",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Quoted \"$*\"",
+            "detail": "Join with spaces",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "probe argv",
+            "detail": "argc=1",
+            "kind": "warning",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "An empty quoted argument has length zero but still occupies a position."
+    ]
+  },
+  {
+    "id": "bash-read-input-and-status-trace",
+    "lessonId": "bash-read-input-and-status",
+    "title": "Trace the final record to EOF",
+    "summary": "Watch read status and line contents independently.",
+    "frames": [
+      {
+        "title": "Read a line with a terminator",
+        "caption": "read succeeds, assigns SQL, and the equality check counts it.",
+        "line": "IFS= read -r line",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Input bytes",
+            "detail": "SQL followed by newline",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "read returns 0",
+            "detail": "line=SQL",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Match",
+            "detail": "count becomes 1",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Process an unterminated line",
+        "caption": "read returns nonzero at EOF while line still contains SQL. The fallback expression saves the last record.",
+        "line": "read -r line || [[ -n \"$line\" ]]",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Final input",
+            "detail": "SQL without newline",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "read returns 1",
+            "detail": "line still contains SQL",
+            "kind": "warning",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Fallback matches",
+            "detail": "count becomes 2",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "If EOF arrives with an empty buffer, the nonempty check is false and the loop stops."
+    ]
+  },
+  {
+    "id": "bash-tabular-awk-trace",
+    "lessonId": "bash-tabular-awk",
+    "title": "Follow one TSV row into a report",
+    "summary": "Separate record validation from publication.",
+    "frames": [
+      {
+        "title": "Accept a well-formed row",
+        "caption": "Three fields and valid values let awk update the event count and duration for its service.",
+        "line": "api    ERROR    20",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Input record",
+            "detail": "Three tab-separated fields",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Validate fields",
+            "detail": "Accept service and duration",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Aggregate api",
+            "detail": "1 more error, +20 ms",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Reject an invalid row",
+        "caption": "A bad input state stops the report. The malformed field is diagnosed before any complete report is published.",
+        "line": "api    WARN    20",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Input record",
+            "detail": "Status WARN",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Validation",
+            "detail": "Reject unknown status",
+            "kind": "warning",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "No report",
+            "detail": "Call sees failure",
+            "kind": "warning",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Use a tab delimiter and validate field count before indexing fields."
+    ]
+  },
+  {
+    "id": "bash-pipeline-stage-status-trace",
+    "lessonId": "bash-pipeline-stage-status",
+    "title": "See the data and status paths diverge",
+    "summary": "Read the producer status even after its text reached the consumer.",
+    "frames": [
+      {
+        "title": "Use default pipeline status",
+        "caption": "The consumer reports two rows and succeeds. Bash gives the pipeline the last command’s status.",
+        "line": "produce | count_rows",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Producer",
+            "detail": "emits 2 rows, exit 7",
+            "kind": "warning",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Consumer",
+            "detail": "counts 2, exit 0",
+            "kind": "active",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Pipeline",
+            "detail": "status 0",
+            "kind": "muted",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Enable pipefail",
+        "caption": "The same text reaches the consumer. The rightmost failure is now returned as the pipeline status.",
+        "line": "set -o pipefail",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Stages",
+            "detail": "PIPESTATUS: 7, 0",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Aggregation",
+            "detail": "Select rightmost nonzero",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Pipeline",
+            "detail": "status 7",
+            "kind": "warning",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Capture the pipeline status and PIPESTATUS before running any diagnostic command."
+    ]
+  },
+  {
+    "id": "bash-traps-atomic-output-trace",
+    "lessonId": "bash-traps-atomic-output",
+    "title": "Follow the candidate during failure and commit",
+    "summary": "Locate the final name and temporary file.",
+    "frames": [
+      {
+        "title": "Fail before publication",
+        "caption": "The renderer returns status 9. The EXIT trap removes its temporary area and the old report remains visible.",
+        "line": "render > \"$stage\"",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Old report",
+            "detail": "Visible at destination",
+            "kind": "muted",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Candidate",
+            "detail": "Renderer exits 9",
+            "kind": "warning",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Cleanup",
+            "detail": "Remove staged data",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Publish on success",
+        "caption": "Only successful work reaches the rename, which replaces the file visible at the destination.",
+        "line": "mv -- \"$stage\" \"$target\"",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Validated candidate",
+            "detail": "Complete report",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Rename",
+            "detail": "Switch destination entry",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Destination",
+            "detail": "New report visible",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Capture the original exit status at trap entry before commands in the trap change it."
+    ]
+  },
+  {
+    "id": "bash-scope-and-expansion-trace",
+    "lessonId": "bash-scope-and-expansion",
+    "title": "Trace expansion before a command receives values",
+    "summary": "Compare defaults with argv behavior.",
+    "frames": [
+      {
+        "title": "Select a default",
+        "caption": "The colon form treats an empty string and an unset variable as needing the default value.",
+        "line": "${tag:-default}",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "tag",
+            "detail": "Set but empty",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Colon operator",
+            "detail": "Use default if null",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "One value",
+            "detail": "default",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Keep argv elements intact",
+        "caption": "The quoted array passes three elements even when a value is empty or contains an asterisk.",
+        "line": "\"${ports[@]}\"",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Array",
+            "detail": "[\"gateway west\", \"\", \"*\"]",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Quoted expansion",
+            "detail": "Preserve element boundaries",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Child argv",
+            "detail": "Three literal values",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Map the caller’s expansion separately from what the child sees in its environment."
+    ]
+  },
+  {
+    "id": "bash-bounded-automation-trace",
+    "lessonId": "bash-bounded-automation",
+    "title": "Trace retry and stop decisions",
+    "summary": "Separate a temporary failure from the operation’s desired state.",
+    "frames": [
+      {
+        "title": "Retry the temporary failure",
+        "caption": "The known temporary status is eligible for a bounded retry, and the second attempt succeeds.",
+        "line": "run_with_retry worker",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Attempt 1",
+            "detail": "Transient failure",
+            "kind": "warning",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Retry budget",
+            "detail": "Another attempt allowed",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Attempt 2",
+            "detail": "Success",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Rerun a completed operation",
+        "caption": "The job compares desired and existing state and can report that there is nothing to publish.",
+        "line": "reconcile desired existing",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Desired state",
+            "detail": "Candidate bytes",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Compare",
+            "detail": "Identical to existing state",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Outcome",
+            "detail": "Unchanged",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Choose which exit codes are temporary before writing retries."
+    ]
+  },
+  {
+    "id": "bash-reconcile-handoffs-trace",
+    "lessonId": "bash-reconcile-handoffs",
+    "title": "Follow the handoff through validation and apply",
+    "summary": "The same input leads to a plan, update, or no-op.",
+    "frames": [
+      {
+        "title": "Preview the plan",
+        "caption": "An apply flag is not needed to review validated canonical rows.",
+        "line": "bash reconcile.sh --dry-run",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Input",
+            "detail": "edge|ready, core|blocked",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Validate all rows",
+            "detail": "Names and states",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Dry run",
+            "detail": "Print two records",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Apply a second time",
+        "caption": "Matching staged and current bytes means the desired state is already present.",
+        "line": "bash reconcile.sh --apply output.tsv",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Candidate",
+            "detail": "Two validated records",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "cmp -s",
+            "detail": "Stage and target match",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Outcome",
+            "detail": "unchanged",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Apply in a private directory. Malformed input never reaches the staging step."
+    ]
+  }
+]

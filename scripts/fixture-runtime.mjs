@@ -12,6 +12,7 @@ const probes = {
   postgres: ['psql', '--version'],
   python: ['python3', '--version'],
   rust: ['rustc', '--version'],
+  sqlite: ['sqlite3', '--version'],
   typescript: ['tsc', '--version'],
 };
 const availability = new Map();
@@ -64,6 +65,7 @@ export function prepareFixture(example, cwd) {
       build(['tsc', '--strict', '--noEmit', '--target', 'ES2022', file], cwd);
       return [process.execPath, file];
     case 'postgres': return ['psql', postgres, '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-f', file];
+    case 'sqlite': return ['sqlite3', '-batch', '-bail', '-init', file, ':memory:', '.quit'];
     case 'rust': {
       const compiler = ['rustc', '--edition=' + (example.standard ?? '2021'), '-D', 'warnings', file];
       build([...compiler, '-o', 'example'], cwd);

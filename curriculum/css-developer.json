@@ -11,24 +11,29 @@
       "revision": 1,
       "title": "Stylesheets, cascade, and the box model",
       "summary": "Link a stylesheet, predict which declaration wins, and size an element with padding.",
-      "minutes": 18,
+      "minutes": 19,
       "skill": "CSS fundamentals",
       "body": [
         {
-          "title": "Connect structure and style",
-          "text": "Save a regular HTML document as index.html. Put <link rel=\"stylesheet\" href=\"styles.css\"> in its head and add <article class=\"card\">Study notes</article> inside its main. Save the example style rules beside it as styles.css and open the HTML file in a browser."
+          "title": "Match the declaration to the element",
+          "text": "A selector identifies candidates and a declaration proposes one property value. In this example .card matches both articles, while .card.content belongs only to the second. Compare each property separately: a rule can win color without declaring width. In the same origin, importance, and layer, greater specificity wins; source order breaks a tie. Factor origin, importance, and layer in before comparing specificity in a larger stylesheet."
         },
         {
-          "title": "Predict which rule applies",
-          "text": "The cascade chooses a value when multiple declarations match. Among normal author rules in the same layer, greater selector specificity wins. When specificity is equal, the later rule wins. Keep selectors simple so changes remain easy to reason about."
+          "title": "Measure two boxes with the same declared width",
+          "text": "Save as card-box.html and open it in the browser at a viewport wider than 400 CSS pixels. With the root font fixed at 16px, 20rem is 320px. On #border, border-box includes 16px of padding and a 1px border on each horizontal side inside that 320px. Its content area is 286px. On #content, content-box assigns 320px to the content and puts the same padding and borders outside it. The measured outer width is 354px.\n\nBoth .card color rules have the same specificity, so the later #15314a value wins. The computed color is rgb(21, 49, 74). Select each article in DevTools and compare its box model with these calculations. The computed width property for the content-box example reports the content width, so use the box model or getBoundingClientRect().width to measure the border box.",
+          "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>Card sizing</title>\n  <style>\n    html { font-size: 16px; }\n    body { margin: 12px; font: 1rem/1.5 system-ui, sans-serif; }\n    .card {\n      box-sizing: border-box;\n      width: 20rem;\n      max-width: 100%;\n      padding: 1rem;\n      border: 1px solid #637a90;\n      margin-block: 1rem;\n      color: #214469;\n    }\n    .card { color: #15314a; }\n    .card.content {\n      box-sizing: content-box;\n      max-width: calc(100% - 2rem - 2px);\n    }\n  </style>\n</head>\n<body>\n  <main>\n    <h1>Study cards</h1>\n    <article class=\"card\" id=\"border\">Border-box card</article>\n    <article class=\"card content\" id=\"content\">Content-box card</article>\n  </main>\n</body>\n</html>",
+          "filename": "card-box.html"
         },
         {
-          "title": "Account for content, padding, and border",
-          "text": "With box-sizing: border-box, the declared width includes padding and border. Margin adds space outside. In a wide viewport, this card's border box is 20rem wide. A max-inline-size keeps it within the available space on narrower screens.",
-          "code": "* {\n  box-sizing: border-box;\n}\n\nbody {\n  font: 1rem/1.5 system-ui, sans-serif;\n}\n\n.card {\n  inline-size: 20rem;\n  max-inline-size: 100%;\n  padding: 1rem;\n  border: 1px solid #637a90;\n  margin-block: 1rem;\n  color: #214469;\n}\n\n.card {\n  color: #15314a;\n}"
+          "title": "Work out what happens below the preferred width",
+          "text": "At a 300px viewport, the 12px body margins leave 276px of content width. The border-box card caps its whole width at 276px. The content-box card’s max-width subtracts the 34px extra padding and border so its outer width also fits. Temporarily removing the subtraction while retaining max-width: 100% makes the content-box card wider than the container.\n\nmargin sits outside either box-sizing calculation. If you add horizontal margins, account for them separately when checking for overflow."
+        },
+        {
+          "title": "Debug the winner and the measurement separately",
+          "text": "Use the Styles pane to locate crossed-out declarations and the Computed pane to locate the value actually applied. For sizes, state which box you measure. A computed width of 320px can correspond to two different outside edges when the box-sizing values differ. If changing selector order fixes a color, it does not change that sizing decision."
         }
       ],
-      "exercise": "Inspect the card in browser developer tools. Predict the color and border-box width before looking. Move the second .card rule above the first and compare the result. Temporarily set box-sizing: content-box on the card and observe how padding affects its total width.",
+      "exercise": "1. At a wide viewport, write down the expected content and border-box widths for both cards. Confirm them in DevTools. Move the later .card color declaration above its peer and verify the computed color changes.\n\n2. Set the viewport to 300px. Remove the second card’s max-width override and inspect its outside edge. Restore the subtraction to keep the edge within its container.\n\n3. Increase the border to 3px on both sides. Update the max-width calculation and verify the two cards fit at narrow width again.",
       "references": [
         {
           "title": "CSS Cascading and Inheritance",
@@ -79,32 +84,40 @@
           "answer": 0,
           "explanation": "The declared 200px includes 24px of horizontal padding and 2px of borders. The remaining content width is 174px."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 11
+      }
     },
     {
       "id": "css-flex-grid",
       "revision": 1,
       "title": "Flexbox and Grid layout",
       "summary": "Use Flexbox for a row of controls and Grid for a collection of cards.",
-      "minutes": 20,
+      "minutes": 19,
       "skill": "CSS layout",
       "body": [
         {
-          "title": "Build a compact practice layout",
-          "text": "In a full HTML document, add the markup inside main. Link a stylesheet in head and copy the CSS from the next step into that file. Resize the browser to see how the toolbar and cards respond.",
-          "code": "<div class=\"toolbar\">\n  <h1>Study tracks</h1>\n  <a href=\"#tracks\">Jump to tracks</a>\n</div>\n<div class=\"tracks\" id=\"tracks\">\n  <article>HTML</article>\n  <article>CSS</article>\n  <article>JavaScript</article>\n</div>"
+          "title": "Choose layout based on the alignment problem",
+          "text": "The toolbar needs one main axis: a heading and link share a row when they fit, and can wrap otherwise. Flexbox distributes available space on that main axis. align-items controls the cross axis, so the toolbar items align in height within a row. The card area needs consistent column tracks across rows. Grid creates those tracks first and arranges cards into them.\n\nSet the document order before placing any item. It determines the default reading order and keyboard traversal for links. Visually rearranging a card using order or grid placement can leave keyboard focus moving in a different sequence."
         },
         {
-          "title": "Lay out the toolbar and the cards",
-          "text": "Flexbox arranges items along a main axis such as a row. flex-wrap lets the toolbar continue on a new line. Grid defines track sizes and positions. The card grid creates as many columns as fit at a minimum of 12rem, or at 100% of the container when it is narrower.",
-          "code": ".toolbar {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  flex-wrap: wrap;\n  gap: 0.75rem;\n}\n\n.tracks {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));\n  gap: 1rem;\n}\n\n.tracks article {\n  padding: 1rem;\n  border: 1px solid #637a90;\n}"
+          "title": "Measure the column threshold in a runnable page",
+          "text": "Save as tracks.html. Each track has a minimum of 12rem, which is 192px when the root uses 16px. The gap is 16px. Two tracks require 192 + 16 + 192 = 400px. Three tracks need 608px. The 16px body margin on each side means the available grid width is the viewport width minus 32px in this example. At 640px the available 608px is just enough for three tracks. At 420px only 388px is available, so the cards form one column.\n\nmin(100%, 12rem) keeps one track from demanding 192px when the container is narrower than that. 1fr shares leftover space among the tracks after gaps. auto-fit collapses empty repeated tracks, which lets occupied tracks use the freed space if there are fewer cards than potential columns.",
+          "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>Study tracks</title>\n  <style>\n    html { font-size: 16px; }\n    body { margin: 16px; font-family: system-ui, sans-serif; }\n    .toolbar {\n      display: flex;\n      align-items: center;\n      justify-content: space-between;\n      flex-wrap: wrap;\n      gap: 0.75rem;\n    }\n    .tracks {\n      display: grid;\n      grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));\n      gap: 1rem;\n    }\n    .tracks article {\n      padding: 1rem;\n      border: 1px solid #637a90;\n      overflow-wrap: anywhere;\n    }\n  </style>\n</head>\n<body>\n  <main>\n    <div class=\"toolbar\">\n      <h1>Study tracks</h1>\n      <a href=\"#tracks\">Jump to tracks</a>\n    </div>\n    <div class=\"tracks\" id=\"tracks\">\n      <article><a href=\"#html\">HTML</a></article>\n      <article><a href=\"#css\">CSS</a></article>\n      <article><a href=\"#js\">JavaScript</a></article>\n    </div>\n    <h2 id=\"html\">HTML practice</h2>\n    <h2 id=\"css\">CSS practice</h2>\n    <h2 id=\"js\">JavaScript practice</h2>\n  </main>\n</body>\n</html>",
+          "filename": "tracks.html"
         },
         {
-          "title": "Keep source order meaningful",
-          "text": "The order of elements in the document affects how people read the page and move through its focusable controls. Define a meaningful source order first and let layout controls handle spacing and alignment."
+          "title": "Test the source order as well as the tracks",
+          "text": "Turn on the grid overlay to inspect each track and gap. Tab through the toolbar link, then HTML, CSS, and JavaScript. Resize to one column and repeat. The link order should stay meaningful at both widths. Add one long token inside a card and check whether it can form extra lines. Overflow still depends on the item’s contents, not just the grid track calculation."
+        },
+        {
+          "title": "Trace an unexpected wrap",
+          "text": "When a new row appears, read the container’s width first. Subtract the gaps and compare it with the minimum sizes, rather than changing an arbitrary breakpoint. Check whether the item’s content or toolbar dimensions caused the wrap. The toolbar and grid have separate layout algorithms even though they use the same available width."
         }
       ],
-      "exercise": "Create five cards and try multiple window widths. Increase the grid minimum from 12rem to 16rem and observe when numbers of columns change. Use Tab to verify that the toolbar link is still reachable.",
+      "exercise": "1. Try 640px and 420px viewports. Predict the number of tracks before turning on the grid overlay. Compare it with the measured available width.\n\n2. Raise the track minimum to 16rem. Calculate the new two-column threshold including the gap and body margins, then find it empirically.\n\n3. Add two linked cards and an identifier without spaces. Check the new rows, confirm all links remain keyboard reachable in source order, and see whether the long label wraps.",
       "references": [
         {
           "title": "CSS Flexible Box Layout",
@@ -155,31 +168,40 @@
           "answer": 2,
           "explanation": "The order users see and the order they tab through can diverge. Keep the document order meaningful and consistent with the design."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 11
+      }
     },
     {
       "id": "css-responsive-focus",
       "revision": 1,
       "title": "Responsive design and visible focus",
       "summary": "Use a flexible narrow layout first, then enhance it when more width is available.",
-      "minutes": 20,
+      "minutes": 19,
       "skill": "Responsive CSS and accessibility",
       "body": [
         {
-          "title": "Give the content room to reflow",
-          "text": "Include <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"> in the HTML head. Place a div with class=\"lesson-layout\" in main and add an article and aside inside it. Put at least one link in each region so you can test keyboard focus."
+          "title": "Use available width to choose the reading layout",
+          "text": "The complete example begins with a one-column grid. Giving the layout an inline size that leaves gutters keeps text away from the viewport edges. The max of 70rem limits the overall measure on wide screens. At 48rem of viewport width, the media query introduces a second column. Media queries evaluate the viewport; the grid still uses its own smaller available width after the gutters.\n\nHere minmax(0, 1fr) allows the main track to shrink within its available space, and minmax(12rem, 18rem) gives the aside lower and upper track bounds. long unbroken text may still overflow an item, so overflow-wrap: anywhere allows the content to wrap without clipping it."
         },
         {
-          "title": "Make the two-column layout conditional",
-          "text": "Start with a single column. At 48rem of viewport width, the media query changes grid-template-columns. The reading column can grow, while the sidebar has a bounded size. Visible focus makes it easier to see which link will respond to Enter.",
-          "code": ".lesson-layout {\n  display: grid;\n  gap: 1.5rem;\n  inline-size: min(100% - 2rem, 70rem);\n  margin-inline: auto;\n  overflow-wrap: anywhere;\n}\n\n:focus-visible {\n  outline: 3px solid #206bb5;\n  outline-offset: 3px;\n}\n\n@media (min-width: 48rem) {\n  .lesson-layout {\n    grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem);\n  }\n}"
+          "title": "Measure both layouts and traverse every link",
+          "text": "Save as reading-layout.html. At 360px, the 32px gutters leave a 328px single track. At 900px, the layout is 868px wide. With the 24px gap and 288px sidebar, the main column occupies 556px. Use the layout overlay, then Tab to the summary link and next to the supporting link. The focus-visible rule draws an outline when focus is treated as needing a visible indicator, as it is for ordinary keyboard navigation.\n\nThe responsive layout does not alter reading or focus order. Keep the article first in the source when it is the main task, and avoid hiding the only path to a key action in a layout-specific region.",
+          "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>Reading layout</title>\n  <style>\n    html { font-size: 16px; }\n    body { margin: 0; font: 1rem/1.5 system-ui, sans-serif; }\n    .lesson-layout {\n      display: grid;\n      gap: 1.5rem;\n      inline-size: min(100% - 2rem, 70rem);\n      margin-inline: auto;\n      overflow-wrap: anywhere;\n    }\n    :focus-visible {\n      outline: 3px solid #206bb5;\n      outline-offset: 3px;\n    }\n    @media (min-width: 48rem) {\n      .lesson-layout {\n        grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem);\n      }\n    }\n  </style>\n</head>\n<body>\n  <main>\n    <div class=\"lesson-layout\">\n      <article>\n        <h1>Read the routing guide</h1>\n        <p>edgecoreveryspecificandlonglinkidentifier01514009</p>\n        <a href=\"#summary\">Go to summary</a>\n        <p id=\"summary\">Review the forwarding choice.</p>\n      </article>\n      <aside aria-label=\"Supporting notes\">\n        <h2>Supporting notes</h2>\n        <a href=\"#practice\">Go to practice</a>\n        <p id=\"practice\">Compare two paths.</p>\n      </aside>\n    </div>\n  </main>\n</body>\n</html>",
+          "filename": "reading-layout.html"
         },
         {
-          "title": "Measure with real content",
-          "text": "Use browser responsive tools to inspect the layout at several widths and zoom levels. Try a long title or code identifier. Use Tab to move between the links and check that the outline remains visible. Pick a breakpoint where the content fits comfortably."
+          "title": "Debug at a boundary width with long content",
+          "text": "Check just below and above the breakpoint and also try text zoom. The breakpoint should be chosen around the space the content actually needs. Look for horizontal overflow and clipped outlines. If the item’s long identifier extends past its own box, inspect both track sizing and the item’s wrapping rules. If focus is missing, inspect the actual focused element first, then the matching outline rule and any clipping ancestor."
+        },
+        {
+          "title": "Keep the browser’s original interaction intact",
+          "text": "A link remains a link even when CSS rearranges surrounding boxes. Verify that Enter reaches the target and that the visible indicator follows focus. Pair layout measurements with keyboard tests so one success does not hide an issue in the other. Measure at the actual zoom and width where a problem occurs instead of assuming a layout labeled mobile is always wide enough."
         }
       ],
-      "exercise": "Test your layout just below and above its breakpoint. Add an unusually long identifier to the article and check for horizontal scrolling. Use the keyboard to reach every link around both widths.",
+      "exercise": "1. Check a 360px and a 900px viewport. Confirm the measured tracks and use Tab to reach both links. Verify where Enter goes at each width.\n\n2. Toggle overflow-wrap off and increase the identifier length until it extends beyond its text area. Restore wrapping and verify it fits again.\n\n3. Try 767px and 768px with the browser’s default initial font size set to 16px. Record when the second track appears and whether both outlines remain visible.",
       "references": [
         {
           "title": "Media Queries",
@@ -230,14 +252,18 @@
           "answer": 0,
           "explanation": "A visible indicator lets keyboard users tell which control they are about to activate. A hover-only effect does not supply this information."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 11
+      }
     },
     {
       "id": "css-layered-responsive-cards",
       "revision": 1,
       "title": "Build responsive cards with a deliberate cascade",
       "summary": "Combine cascade layers and fluid Grid tracks so component styles remain predictable across different viewport widths.",
-      "minutes": 45,
+      "minutes": 24,
       "skill": "CSS component architecture and Grid",
       "level": "advanced",
       "prerequisites": [
@@ -280,19 +306,25 @@
         {
           "title": "Build and inspect an adaptive service-status panel",
           "text": "Save as layered-cards.html. The caution card uses the overrides layer for a visible status border alongside a text label. Shrink the viewport until only one column fits, then widen it and watch the cards distribute the space. The min expression lets a card fit even when the available space is narrower than the preferred 16rem. Inspect the caution border in the computed-style panel to see which declaration won.",
-          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Layered service cards</title>\n<style>\n  @layer defaults, components, overrides;\n  @layer defaults {\n    * { box-sizing: border-box; }\n    body {\n      margin: 1rem;\n      font: 1rem/1.5 system-ui, sans-serif;\n      color: #172334;\n      background: #f5f7fb;\n    }\n  }\n\n  @layer components {\n    .cards {\n      display: grid;\n      grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));\n      gap: 1rem;\n      max-inline-size: 62rem;\n    }\n    .card {\n      min-inline-size: 0;\n      overflow-wrap: anywhere;\n      padding: 1rem;\n      border: 3px solid #5e7597;\n      border-radius: 0.5rem;\n      background: white;\n    }\n    .card h2 { margin-block: 0 0.5rem; }\n  }\n\n  @layer overrides {\n    .caution { border-color: #a85006; }\n  }\n</style>\n<main>\n  <h1>Service status</h1>\n  <div class=\"cards\">\n    <article class=\"card\"><h2>Switch inventory</h2><p>Status: ready</p></article>\n    <article class=\"card caution\"><h2>Equipment sync</h2><p>Status: delayed</p></article>\n    <article class=\"card\"><h2>Incident log</h2><p>Status: ready</p></article>\n  </div>\n</main>\n</html>"
+          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Layered service cards</title>\n<style>\n  @layer defaults, components, overrides;\n  @layer defaults {\n    * { box-sizing: border-box; }\n    body {\n      margin: 1rem;\n      font: 1rem/1.5 system-ui, sans-serif;\n      color: #172334;\n      background: #f5f7fb;\n    }\n  }\n\n  @layer components {\n    .cards {\n      display: grid;\n      grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));\n      gap: 1rem;\n      max-inline-size: 62rem;\n    }\n    .card {\n      min-inline-size: 0;\n      overflow-wrap: anywhere;\n      padding: 1rem;\n      border: 3px solid #5e7597;\n      border-radius: 0.5rem;\n      background: white;\n    }\n    .card h2 { margin-block: 0 0.5rem; }\n  }\n\n  @layer overrides {\n    .caution { border-color: #a85006; }\n  }\n</style>\n<main>\n  <h1>Service status</h1>\n  <div class=\"cards\">\n    <article class=\"card\"><h2>Switch inventory</h2><p>Status: ready</p></article>\n    <article class=\"card caution\"><h2>Equipment sync</h2><p>Status: delayed</p></article>\n    <article class=\"card\"><h2>Incident log</h2><p>Status: ready</p></article>\n  </div>\n</main>\n</html>",
+          "filename": "layered-cards.html"
         },
         {
           "title": "Make the winning declaration observable",
-          "text": "To see the layer boundary, append an unlayered .caution { border-color: #2058aa; } rule to the style block. The normal unlayered declaration should win against the normal layered one. Put that rule inside the defaults layer and observe the overrides layer take precedence again. Remove the experiment to restore the original appearance. This checks the actual cascade rather than adding more specificity until the screen happens to look correct.",
-          "code": "/* Temporary diagnostic outside all named layers. */\n.caution { border-color: #2058aa; }"
+          "text": "Save this complete second version as layered-cards-unlayered.html. The last style declaration is deliberately outside the named layers and changes the caution border to blue. Move that declaration into defaults for one run and observe the overrides layer take precedence again. Then return to the original fixture.",
+          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Layered service cards</title>\n<style>\n  @layer defaults, components, overrides;\n  @layer defaults {\n    * { box-sizing: border-box; }\n    body {\n      margin: 1rem;\n      font: 1rem/1.5 system-ui, sans-serif;\n      color: #172334;\n      background: #f5f7fb;\n    }\n  }\n\n  @layer components {\n    .cards {\n      display: grid;\n      grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));\n      gap: 1rem;\n      max-inline-size: 62rem;\n    }\n    .card {\n      min-inline-size: 0;\n      overflow-wrap: anywhere;\n      padding: 1rem;\n      border: 3px solid #5e7597;\n      border-radius: 0.5rem;\n      background: white;\n    }\n    .card h2 { margin-block: 0 0.5rem; }\n  }\n\n  @layer overrides {\n    .caution { border-color: #a85006; }\n  }\n  .caution { border-color: #2058aa; }\n</style>\n<main>\n  <h1>Service status</h1>\n  <div class=\"cards\">\n    <article class=\"card\"><h2>Switch inventory</h2><p>Status: ready</p></article>\n    <article class=\"card caution\"><h2>Equipment sync</h2><p>Status: delayed</p></article>\n    <article class=\"card\"><h2>Incident log</h2><p>Status: ready</p></article>\n  </div>\n</main>\n</html>",
+          "filename": "layered-cards-unlayered.html"
         },
         {
           "title": "Find intrinsic sizing and overflow problems in a real layout",
           "text": "Turn on the browser Grid overlay and count tracks as the component shrinks. Inspect a long unbroken equipment label. Grid items can overflow when their intrinsic minimum is wider than the chosen track. Give the item a min-inline-size of zero where it should be shrinkable and use overflow-wrap for content that can break across lines. Check important case pairs rather than one comfortable window. Test a wide desktop, narrow viewport, browser zoom, and long labels. A painted border or color is optional decoration; keep the textual status so the domain meaning survives high contrast settings and a monochrome printout."
+        },
+        {
+          "title": "Verify layer priority and a narrow grid independently",
+          "text": "The normal caution declaration uses the overrides layer. It wins the border color over the components declaration even though both selectors are simple class selectors. The standalone diagnostic adds a normal unlayered declaration. Observe its blue border, then move the rule into defaults to see the later overrides layer regain precedence. Keep this color experiment separate from changes to the grid geometry.\n\nAt 320 CSS pixels, body gutters leave 288px, enough for one 16rem track. The card’s text must still wrap when the device identifier is longer than its available measure. Verify computed track sizes and test a genuinely unbroken identifier before deciding the layout is safe."
         }
       ],
-      "exercise": "Open the fixture at a wide viewport, then at 320 CSS pixels, and record the visible column count. Replace Equipment sync with an unbroken 60-character device identifier and confirm the card can wrap it without horizontal page scrolling. Run the unlayered override diagnostic, inspect the winning layer, then restore the original status border.",
+      "exercise": "1. Open layered-cards.html at 320px and an 880px viewport. Measure the tracks and record the caution border color.\n\n2. Open the unlayered version and compare side by side. Move the last declaration into defaults, then inspect which color actually wins. Test a long identifier with the original panel restored.\n\nOptional extension after the timed practice\n\nOpen the fixture at a wide viewport, then at 320 CSS pixels, and record the visible column count. Replace Equipment sync with an unbroken 60-character device identifier and confirm the card can wrap it without horizontal page scrolling. Run the unlayered override diagnostic, inspect the winning layer, then restore the original status border.",
       "references": [
         {
           "title": "CSS cascade layers",
@@ -388,14 +420,18 @@
           "answer": 1,
           "explanation": "The browser’s computed style and matched rules identify which declaration actually wins."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 14
+      }
     },
     {
       "id": "css-reduced-motion-states",
       "revision": 1,
       "title": "Design interaction states that work without motion",
       "summary": "Use visible keyboard focus, a low-cost transition, and a reduced-motion override without hiding essential information.",
-      "minutes": 41,
+      "minutes": 23,
       "skill": "CSS interaction design and performance",
       "level": "intermediate",
       "prerequisites": [
@@ -437,7 +473,8 @@
         {
           "title": "Build a usable link panel with an optional translation",
           "text": "Save as motion-states.html. Press Tab until Open forwarding notes receives focus and check the outline. Activate it with Enter and look for the destination heading. In your operating system settings or browser developer tools, enable or emulate prefers-reduced-motion: reduce. Focus again and verify the outline remains while the translation does not occur. Some browsers decide when focus-visible matches based on input modality, so test with a keyboard instead of clicking the link before inspecting its style.",
-          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Motion preference demo</title>\n<style>\n  body {\n    margin: 1.25rem;\n    font: 1rem/1.5 system-ui, sans-serif;\n    background: #f5f7fb;\n    color: #172334;\n  }\n  .jump {\n    display: inline-block;\n    padding: 0.65rem 0.85rem;\n    border: 2px solid #1b4c85;\n    border-radius: 0.4rem;\n    color: #173e70;\n    background: #fff;\n    transition: transform 120ms ease-out;\n  }\n  .jump:is(:hover, :focus-visible) {\n    transform: translateY(-2px);\n  }\n  .jump:focus-visible {\n    outline: 3px solid #132b4d;\n    outline-offset: 3px;\n  }\n  .jump:active {\n    text-decoration-thickness: 0.2em;\n  }\n  @media (prefers-reduced-motion: reduce) {\n    .jump { transition: none; }\n    .jump:is(:hover, :focus-visible) { transform: none; }\n  }\n</style>\n<main>\n  <h1>Layer 2 reference</h1>\n  <a class=\"jump\" href=\"#notes\">Open forwarding notes</a>\n  <section id=\"notes\">\n    <h2>Forwarding notes</h2>\n    <p>Switches learn from source MAC addresses.</p>\n  </section>\n</main>\n</html>"
+          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Motion preference demo</title>\n<style>\n  body {\n    margin: 1.25rem;\n    font: 1rem/1.5 system-ui, sans-serif;\n    background: #f5f7fb;\n    color: #172334;\n  }\n  .jump {\n    display: inline-block;\n    padding: 0.65rem 0.85rem;\n    border: 2px solid #1b4c85;\n    border-radius: 0.4rem;\n    color: #173e70;\n    background: #fff;\n    transition: transform 120ms ease-out;\n  }\n  .jump:is(:hover, :focus-visible) {\n    transform: translateY(-2px);\n  }\n  .jump:focus-visible {\n    outline: 3px solid #132b4d;\n    outline-offset: 3px;\n  }\n  .jump:active {\n    text-decoration-thickness: 0.2em;\n  }\n  @media (prefers-reduced-motion: reduce) {\n    .jump { transition: none; }\n    .jump:is(:hover, :focus-visible) { transform: none; }\n  }\n</style>\n<main>\n  <h1>Layer 2 reference</h1>\n  <a class=\"jump\" href=\"#notes\">Open forwarding notes</a>\n  <section id=\"notes\">\n    <h2>Forwarding notes</h2>\n    <p>Switches learn from source MAC addresses.</p>\n  </section>\n</main>\n</html>",
+          "filename": "motion-states.html"
         },
         {
           "title": "Check scope and use a performance trace when it matters",
@@ -446,9 +483,13 @@
         {
           "title": "Verify more than a screenshot",
           "text": "Check the link with a keyboard at rest, with focus, and during activation. Check reduced motion separately, including the computed transition and transform values. At a zoomed or narrow width, verify the focus outline is not clipped by a parent overflow rule and the link text wraps if necessary. Nav links should not jump away from the pointer while activating. If the action changes page content, the label and destination should remain usable even when every animation is disabled. Record the browser, motion preference, input method, and observed behavior when reporting a regression."
+        },
+        {
+          "title": "Keep feedback present when movement is removed",
+          "text": "The focused link has a 3px outline regardless of the motion preference. With normal motion enabled, a small transform can provide an additional change, and the transition uses transform. Under reduced motion, the media query turns off that transition and translation. The keyboard focus indicator is still present and Enter still follows the link. Test the components as three independent observations: movement styling, focus styling, and navigation.\n\nInspect the resolved transition duration rather than expecting a screenshot to capture motion. A transition can be active for only a fraction of a second. Choose the computed transform assertion for the reduced branch, where the expected value is none as soon as the link has focus."
         }
       ],
-      "exercise": "Open motion-states.html and test Tab and Enter without a mouse. Toggle reduced motion and record the computed transform and transition with the link focused. Replace the small transform with a margin animation only in a local copy, inspect both in the performance panel, and restore the original. Add a second link and make sure its focus remains visible at a narrow viewport.",
+      "exercise": "1. Tab to the link using ordinary motion settings. Inspect the computed transition and outline, then press Enter to reach the notes.\n\n2. Emulate reduced motion, reload, and Tab back to the link. Verify the outline stays 3px, the transition duration is 0s, and computed transform is none. Repeat the navigation check.\n\nOptional extension after the timed practice\n\nOpen motion-states.html and test Tab and Enter without a mouse. Toggle reduced motion and record the computed transform and transition with the link focused. Replace the small transform with a margin animation only in a local copy, inspect both in the performance panel, and restore the original. Add a second link and make sure its focus remains visible at a narrow viewport.",
       "references": [
         {
           "title": "prefers-reduced-motion",
@@ -470,6 +511,12 @@
           "organization": "Google web.dev",
           "accessed": "2026-12-26",
           "authority": "Explains comparing layout, paint, and compositing work when profiling animated properties."
+        },
+        {
+          "title": "Media Queries Level 5 · prefers-reduced-motion",
+          "url": "https://www.w3.org/TR/mediaqueries-5/#prefers-reduced-motion",
+          "organization": "W3C CSS Working Group",
+          "authority": "Defines the user preference used in the reduced-motion fixture."
         }
       ],
       "questions": [
@@ -551,13 +598,17 @@
           "answer": 2,
           "explanation": "Focus must remain visible independently of motion preferences."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 13
+      }
     },
     {
       "id": "css-readable-type-surfaces",
       "title": "Design readable typography and surface treatments",
       "summary": "Build fallback-aware font stacks, resilient line lengths and contrast that survives real backgrounds.",
-      "minutes": 45,
+      "minutes": 23,
       "skill": "CSS interaction design and performance",
       "revision": 1,
       "level": "intermediate",
@@ -578,7 +629,8 @@
         {
           "title": "Preserve long values and visible focus",
           "text": "The example caps article width but allows shrinking. Ordinary prose wraps normally, with overflow-wrap anywhere as a fallback for a long route identifier. The focus outline sits outside the control and does not alter box measurement. Test pointer, keyboard and user text scaling.",
-          "code": "<style>\narticle { max-inline-size: 62ch; margin-inline: auto; font: 1rem/1.6 system-ui, sans-serif; color: #182637; background: #f5f8fc; padding: 1rem; }\narticle p { overflow-wrap: anywhere; }\narticle a { color: #0b447e; text-underline-offset: .2em; }\narticle a:focus-visible { outline: 3px solid #0b447e; outline-offset: 3px; }\n</style>\n<article><h1>Router inventory</h1><p>Record edge-west-3-012345678901234567890123456789.</p>\n<p><a href=\"#next\">Next check</a></p><h2 id=\"next\">Interface status</h2></article>"
+          "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>Router inventory</title>\n  <style>\n    article { max-inline-size: 62ch; margin-inline: auto; font: 1rem/1.6 system-ui, sans-serif; color: #182637; background: #f5f8fc; padding: 1rem; }\n    article p { overflow-wrap: anywhere; }\n    article a { color: #0b447e; text-underline-offset: .2em; }\n    article a:focus-visible { outline: 3px solid #0b447e; outline-offset: 3px; }\n  </style>\n</head>\n<body>\n  <main>\n  <article><h1>Router inventory</h1><p>Record edge-west-3-012345678901234567890123456789.</p>\n  <p><a href=\"#next\">Next check</a></p><h2 id=\"next\">Interface status</h2></article>\n  </main>\n</body>\n</html>",
+          "filename": "readable-type.html"
         },
         {
           "title": "Choose and measure loading policy",
@@ -591,6 +643,10 @@
         {
           "title": "Measure text and failure cases",
           "text": "Check normal text against the WCAG contrast threshold relevant to its size, and verify focus indication and significant shapes separately. Use browser zoom and user default fonts. Watch for fixed heights that hide text after substitution. Treat single-line ellipsis as a constrained preview and offer a route to the complete value."
+        },
+        {
+          "title": "Keep the same information visible with fallback fonts",
+          "text": "A system fallback can have different glyph widths from a web font, which changes wrapping even when font size and line height stay fixed. Test a long identifier, a heading, and a short heading alternative with the font loaded and blocked. Use readable line length limits and an overflow-wrap rule where breaking a token is acceptable. Avoid fixing a single screenshot by forcing every label into one line.\n\nCompare focus and contrast where the text actually renders. A decorative surface can change behind text while preserving the need for sufficient contrast. Use computed properties and the platform’s forced-colors behavior for separate checks, especially if focus depends on background fill alone."
         }
       ],
       "flow": {
@@ -618,7 +674,7 @@
           }
         ]
       },
-      "exercise": "Build a long label fixture using system and remote font alternatives (or simulate fallback locally). Measure line count and compare a narrow viewport before and after loading. Check link contrast, keyboard focus, forced colors and a route name with no spaces. Document what still renders if the font fetch fails.",
+      "exercise": "1. Open the fixture at 320px and record whether the long interface name wraps. Toggle overflow-wrap and observe how the affected paragraph changes.\n\n2. Tab to its link and verify a visible focus state. Change the font stack to a local fallback and compare wrapping at the same width.\n\nOptional extension after the timed practice\n\nBuild a long label fixture using system and remote font alternatives (or simulate fallback locally). Measure line count and compare a narrow viewport before and after loading. Check link contrast, keyboard focus, forced colors and a route name with no spaces. Document what still renders if the font fetch fails.",
       "references": [
         {
           "title": "CSS Fonts Level 4",
@@ -722,13 +778,17 @@
           "explanation": "A preview may be constrained, but necessary content must remain accessible."
         }
       ],
-      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+      "revisionNotes": "Initial edition with original examples, practice, and scored review.",
+      "timing": {
+        "study": 10,
+        "practice": 13
+      }
     },
     {
       "id": "css-debug-layout-evidence",
       "title": "Debug responsive layout with computed evidence",
       "summary": "Use computed values, feature queries and layout tools to diagnose overflow and accessibility regressions.",
-      "minutes": 45,
+      "minutes": 24,
       "skill": "CSS interaction design and performance",
       "revision": 1,
       "level": "intermediate",
@@ -749,7 +809,8 @@
         {
           "title": "Debug one grid whose child has a long token",
           "text": "Start with the single-column base, enhance with grid, then toggle minmax(0,1fr) to ordinary 1fr and disable overflow-wrap. Inspect tracks and child measurements while the long token is present, then restore the constraints. Test the base without the feature query rule so older browsers remain readable.",
-          "code": "<style>\n.tiles > * + * { margin-block-start: .5rem; }\n.tiles > * { overflow-wrap: anywhere; }\n@supports (display: grid) {\n .tiles { display: grid; grid-template-columns: minmax(0,1fr) 7rem; gap: .5rem; }\n .tiles > * + * { margin-block-start: 0; }\n}\n</style>\n<div class=\"tiles\"><p>edge-0123456789012345678901234567890123456789</p><p>Investigating</p></div>"
+          "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>Layout debug</title>\n  <style>\n    .tiles > * + * { margin-block-start: .5rem; }\n    .tiles > * { overflow-wrap: anywhere; }\n    @supports (display: grid) {\n     .tiles { display: grid; grid-template-columns: minmax(0,1fr) 7rem; gap: .5rem; }\n     .tiles > * + * { margin-block-start: 0; }\n    }\n  </style>\n</head>\n<body>\n  <main>\n  <h1>Layout debug</h1>\n  <div class=\"tiles\"><p>edge-0123456789012345678901234567890123456789</p><p>Investigating</p></div>\n  </main>\n</body>\n</html>",
+          "filename": "layout-debug.html"
         },
         {
           "title": "Do not confuse parsed support with correct behavior",
@@ -762,6 +823,10 @@
         {
           "title": "Follow layout, paint and compositing symptoms",
           "text": "If frames stutter, measure a recording. Geometry writes followed by layout reads may trigger repeated synchronous layout. Paint flashing helps show regions redrawn, while layer composition has memory and scaling costs. Transform or opacity can allow composited changes but verify the actual trace. Correct layout and interaction first, then quantify the optimization."
+        },
+        {
+          "title": "Locate the smallest rendered box that crosses the edge",
+          "text": "Start by comparing document scrollWidth with clientWidth, then inspect overflowing descendants. A grid column that appears too wide can have a large minimum because its content is a long token or an image with intrinsic dimensions. Verify the computed tracks and item sizes before changing them. In this fixture, the long identifier should remain visible without forcing the card past the narrow viewport. Alter only the wrapping rule in your first test so the cause is easier to see.\n\nFeature queries answer whether a declaration is supported well enough to parse. They do not prove that a component can fit its content, that focus indicators remain visible, or that your chosen layout meets user needs. Test those rendered outcomes in the supported path and the fallback."
         }
       ],
       "flow": {
@@ -789,7 +854,7 @@
           }
         ]
       },
-      "exercise": "Create a responsive grid with one long unbroken string, two short labels and a focusable control. Record original and repaired track sizes at 320 and 768 CSS pixels. Test keyboard focus and forced colors, disable the feature enhancement, and capture one before/after performance trace for a genuine redraw issue.",
+      "exercise": "1. Open the example at 320px, record the grid columns and check that the long edge label wraps. Remove its wrapping rule and inspect which box starts crossing its boundary.\n\n2. Restore the wrapping rule, then disable the feature-query declarations. Record which layout is used as fallback and whether its text remains reachable.\n\nOptional extension after the timed practice\n\nCreate a responsive grid with one long unbroken string, two short labels and a focusable control. Record original and repaired track sizes at 320 and 768 CSS pixels. Test keyboard focus and forced colors, disable the feature enhancement, and capture one before/after performance trace for a genuine redraw issue.",
       "references": [
         {
           "title": "CSS Conditional Rules Level 3",
@@ -900,13 +965,17 @@
           "explanation": "Actual focus rendering under settings exposes contrast-dependent failures."
         }
       ],
-      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+      "revisionNotes": "Initial edition with original examples, practice, and scored review.",
+      "timing": {
+        "study": 10,
+        "practice": 14
+      }
     },
     {
       "id": "css-shift-review-interface",
       "title": "Build a responsive operations review interface",
       "summary": "Create a semantic card layout with resilient sizing, focus, theme choices and an evidence-backed release review.",
-      "minutes": 55,
+      "minutes": 26,
       "skill": "CSS interaction design and performance",
       "revision": 1,
       "level": "advanced",
@@ -927,7 +996,8 @@
         {
           "title": "Run a standalone design fixture",
           "text": "Save the HTML, then resize it across the breakpoint. The grid has one flexible track at phone width and two at a wider width. Minimum track and child sizes prevent a long unbroken operational identifier from imposing a horizontal viewport. The theme toggle exposes its state and the native details element works with keyboard or pointer.",
-          "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Shift review</title>\n<style>\n:root { font-family: system-ui, sans-serif; line-height: 1.55; }\nbody { margin:0; color:#14253b; background:#f0f4f9; }\nbody.night { color:#eef4ff; background:#172439; }\nmain { margin-inline:auto; max-width:66rem; padding:1rem; }\nbutton { font:inherit; padding:.45rem .75rem; color:inherit; background:transparent; border:1px solid currentColor; }\n:focus-visible { outline:3px solid currentColor; outline-offset:3px; }\n.cards { display:grid; gap:1rem; grid-template-columns:minmax(0,1fr); }\n@media (min-width:44rem) { .cards { grid-template-columns:repeat(2,minmax(0,1fr)); } }\n.card { min-width:0; border:1px solid currentColor; border-radius:.4rem; padding:1rem; overflow-wrap:anywhere; }\n.card h2 { font-size:1.25rem; margin-block:0 .5rem; }\ncode { white-space:normal; overflow-wrap:anywhere; }\n[aria-pressed=\"true\"] { border-width:2px; }\n@media (prefers-reduced-motion:reduce) { * { animation:none; transition:none; } }\n@media (forced-colors:active) { .card, button { border-color:CanvasText; } }\n</style>\n</head>\n<body>\n<main>\n<h1>Shift review</h1>\n<button id=\"theme\" type=\"button\" aria-pressed=\"false\">Dark theme</button>\n<p id=\"theme-status\" role=\"status\">Light theme active</p>\n<div class=\"cards\">\n <section class=\"card\"><h2>Route summary</h2><p id=\"endpoint\"><code>gateway-west-provisioning-0123456789012345678901234567890123456789</code></p></section>\n <section class=\"card\"><h2>Change notes</h2><details id=\"notes\"><summary>Review note</summary><p>Keep the previous path available during recovery.</p></details></section>\n</div>\n</main>\n<script>\nconst button = document.querySelector('#theme');\nconst status = document.querySelector('#theme-status');\nbutton.addEventListener('click', () => {\n const active = document.body.classList.toggle('night');\n button.setAttribute('aria-pressed', String(active));\n status.textContent = active ? 'Dark theme active' : 'Light theme active';\n});\n</script>\n</body>\n</html>"
+          "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Shift review</title>\n<style>\n:root { font-family: system-ui, sans-serif; line-height: 1.55; }\nbody { margin:0; color:#14253b; background:#f0f4f9; }\nbody.night { color:#eef4ff; background:#172439; }\nmain { margin-inline:auto; max-width:66rem; padding:1rem; }\nbutton { font:inherit; padding:.45rem .75rem; color:inherit; background:transparent; border:1px solid currentColor; }\n:focus-visible { outline:3px solid currentColor; outline-offset:3px; }\n.cards { display:grid; gap:1rem; grid-template-columns:minmax(0,1fr); }\n@media (min-width:44rem) { .cards { grid-template-columns:repeat(2,minmax(0,1fr)); } }\n.card { min-width:0; border:1px solid currentColor; border-radius:.4rem; padding:1rem; overflow-wrap:anywhere; }\n.card h2 { font-size:1.25rem; margin-block:0 .5rem; }\ncode { white-space:normal; overflow-wrap:anywhere; }\n[aria-pressed=\"true\"] { border-width:2px; }\n@media (prefers-reduced-motion:reduce) { * { animation:none; transition:none; } }\n@media (forced-colors:active) { .card, button { border-color:CanvasText; } }\n</style>\n</head>\n<body>\n<main>\n<h1>Shift review</h1>\n<button id=\"theme\" type=\"button\" aria-pressed=\"false\">Dark theme</button>\n<p id=\"theme-status\" role=\"status\">Light theme active</p>\n<div class=\"cards\">\n <section class=\"card\"><h2>Route summary</h2><p id=\"endpoint\"><code>gateway-west-provisioning-0123456789012345678901234567890123456789</code></p></section>\n <section class=\"card\"><h2>Change notes</h2><details id=\"notes\"><summary>Review note</summary><p>Keep the previous path available during recovery.</p></details></section>\n</div>\n</main>\n<script>\nconst button = document.querySelector('#theme');\nconst status = document.querySelector('#theme-status');\nbutton.addEventListener('click', () => {\n const active = document.body.classList.toggle('night');\n button.setAttribute('aria-pressed', String(active));\n status.textContent = active ? 'Dark theme active' : 'Light theme active';\n});\n</script>\n</body>\n</html>",
+          "filename": "shift-review.html"
         },
         {
           "title": "Defend the behavior of each mode",
@@ -940,6 +1010,10 @@
         {
           "title": "Explain and verify the release tradeoffs",
           "text": "Compare a stacked and a dense layout at the same size. Explain why content order remains stable and how the grid prevents a token from sizing the viewport. Gather representative measurements from the actual release. Treat any untested browsing mode as an outstanding check, not demonstrated support."
+        },
+        {
+          "title": "Record layout, theme, and native disclosure as distinct claims",
+          "text": "A narrow viewport check should record the number of computed tracks and whether the cards stay in order. A theme toggle is a separate state change; test its visible or announced status. The details control is native, so verify it opens on Enter independent of theme. Exercising those state changes one at a time makes a failing screen easier to diagnose.\n\nAdd one more card and compare track growth at narrow and wide sizes. If a long label can change a card’s layout, identify where the line breaks before adjusting column values. Use one release check for each affected behavior and record viewport, preference, and observed value."
         }
       ],
       "flow": {
@@ -967,7 +1041,7 @@
           }
         ]
       },
-      "exercise": "Run the project checks, add a third card and a wide-viewport assertion for two grid tracks. Record narrow and wide passes, both theme states, reduced-motion and forced-colors inspection. Describe results with the tested browser version and one layout tradeoff.",
+      "exercise": "1. Run the standalone fixture at 375px. Open the disclosure using Enter, then close it. Toggle theme twice and record both status messages.\n\n2. Add one card with a long uninterrupted label. Compare the grid at narrow and wide sizes. Record measured tracks, verify the label remains visible, and repeat the disclosure check.\n\nOptional extension after the timed practice\n\nRun the project checks, add a third card and a wide-viewport assertion for two grid tracks. Record narrow and wide passes, both theme states, reduced-motion and forced-colors inspection. Describe results with the tested browser version and one layout tradeoff.",
       "references": [
         {
           "title": "CSS Grid Level 2",
@@ -1078,14 +1152,18 @@
           "explanation": "The narrow viewport with the offending token reproduces intrinsic overflow."
         }
       ],
-      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+      "revisionNotes": "Initial edition with original examples, practice, and scored review.",
+      "timing": {
+        "study": 11,
+        "practice": 15
+      }
     },
     {
       "id": "css-flex-grid-sizing-trace",
       "revision": 1,
       "title": "Calculate box sizes in Flexbox and Grid",
       "summary": "Measure width allocation from the box model, flex basis, gaps and grid fractions with two standalone browser fixtures.",
-      "minutes": 40,
+      "minutes": 23,
       "skill": "CSS layout sizing",
       "level": "intermediate",
       "prerequisites": [
@@ -1104,7 +1182,8 @@
         {
           "title": "Measure an equal flex split",
           "text": "Save this complete file as flex-sizing.html and open it. The row has a 320px content width. One 20px gap leaves 300px for two flex items with equal flex-grow factors and a zero basis. Each item receives 150px of outer border-box width. With 10px padding and a 5px border on both sides, its content area is 120px. In DevTools inspect the rendered boxes and verify those numbers.",
-          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Flex sizing</title><style>\n* { box-sizing: border-box; }\nbody { margin: 0; }\n.row { display: flex; width: 320px; gap: 20px; }\n.row > article { flex: 1 1 0; min-width: 0; padding: 10px; border: 5px solid; overflow-wrap: anywhere; }\n</style></head><body><main class=\"row\">\n<article><h1>Service</h1><p>edge-01234567890123456789</p></article>\n<article><h2>Checks</h2><p>ready</p></article>\n</main></body></html>"
+          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Flex sizing</title><style>\n* { box-sizing: border-box; }\nbody { margin: 0; }\n.row { display: flex; width: 320px; gap: 20px; }\n.row > article { flex: 1 1 0; min-width: 0; padding: 10px; border: 5px solid; overflow-wrap: anywhere; }\n</style></head><body><main class=\"row\">\n<article><h1>Service</h1><p>edge-01234567890123456789</p></article>\n<article><h2>Checks</h2><p>ready</p></article>\n</main></body></html>",
+          "filename": "flex-sizing.html"
         },
         {
           "title": "Read each relevant declaration",
@@ -1113,7 +1192,8 @@
         {
           "title": "Track a different fractional split in Grid",
           "text": "Save this second standalone file as grid-sizing.html. With a 320px grid and a 20px gap, 300px remains. The two flexible tracks receive one and two fractions, so the simple resolved sizes are 100px and 200px. minmax(0, 1fr) and minmax(0, 2fr) allow the tracks to shrink below their automatic content minimums in this example. Inspect computed grid-template-columns and each paragraph’s width.",
-          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Grid sizing</title>\n<style>* { box-sizing: border-box; } body { margin: 0; }\n.grid { width: 320px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 20px; }\n.grid > p { margin: 0; min-width: 0; overflow-wrap: anywhere; }</style></head>\n<body><main class=\"grid\"><p>one</p><p>edge-01234567890123456789</p></main></body></html>"
+          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Grid sizing</title>\n<style>* { box-sizing: border-box; } body { margin: 0; }\n.grid { width: 320px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 20px; }\n.grid > p { margin: 0; min-width: 0; overflow-wrap: anywhere; }</style></head>\n<body><main class=\"grid\"><p>one</p><p>edge-01234567890123456789</p></main></body></html>",
+          "filename": "grid-sizing.html"
         },
         {
           "title": "Intrinsic size and automatic minimums",
@@ -1126,9 +1206,13 @@
         {
           "title": "Debug by changing one constraint",
           "text": "At a narrow viewport, use the layout overlay to check the actual container width and gaps. Inspect computed min-width, white-space, overflow-wrap, and box-sizing on the overflowing child. Test with a longer value and keyboard focus at 200% zoom. If a container is inside a horizontal writing mode, logical min-inline-size can express the same intent across writing directions."
+        },
+        {
+          "title": "Recompute sizes after changing the fixed deductions",
+          "text": "In the flex fixture, each item starts with equal flex criteria and fits within the available width after subtracting the gap. The content area is smaller than its border box by padding and border. In the 1fr/2fr grid example, first subtract fixed gaps, then use one third and two thirds of the remaining width for the two tracks. A long token can change an intrinsic minimum in real layouts, so test it as a separate case to learn when the idealized arithmetic applies."
         }
       ],
-      "exercise": "Change the flex row to 400px and its gap to 40px. Predict each outer border box and content width before measuring. In the grid example change the gap to 40px and predict the two track sizes. Add a long identifier and verify it wraps without requiring horizontal scrolling.",
+      "exercise": "1. Measure the initial flex and grid fixtures. Change flex to 400px with a 40px gap and compute 180px per flex border box before measuring its two sides.\n\n2. Keep the original 320px grid width and change its gap to 40px. Expect track sizes near 93.33px and 186.67px. Check for device-independent subpixel rounding and restore the gap.\n\nOptional extension after the timed practice\n\nChange the flex row to 400px and its gap to 40px. Predict each outer border box and content width before measuring. In the grid example change the gap to 40px and predict the two track sizes. Add a long identifier and verify it wraps without requiring horizontal scrolling.",
       "references": [
         {
           "title": "CSS Flexible Box Layout · Resolving flexible lengths",
@@ -1253,14 +1337,18 @@
           }
         ]
       },
-      "revisionNotes": "First publication. The visual model identifies the specified runtime and simplifies implementation details for learning."
+      "revisionNotes": "First publication. The visual model identifies the specified runtime and simplifies implementation details for learning.",
+      "timing": {
+        "study": 10,
+        "practice": 13
+      }
     },
     {
       "id": "css-cascade-container-trace",
       "revision": 1,
       "title": "Trace cascade layers and container queries",
       "summary": "Resolve competing layered declarations and measure a component as its container changes size.",
-      "minutes": 40,
+      "minutes": 23,
       "skill": "CSS cascade and component sizing",
       "level": "intermediate",
       "prerequisites": [
@@ -1274,7 +1362,8 @@
         {
           "title": "Observe two named layers",
           "text": "Save as layered.html and open it. The layer order statement declares base before components. Each layer gives the same selector .status a normal color declaration. For these declarations the later components layer wins, producing rgb(0, 90, 60). Reverse the layer names in the first @layer statement and observe the red base declaration win.",
-          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Layered card</title>\n<style>\n@layer base, components;\n@layer base { .status { color: rgb(160, 0, 0); } }\n@layer components { .status { color: rgb(0, 90, 60); } }\n</style></head><body><p class=\"status\">Ready</p></body></html>"
+          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Layered card</title>\n<style>\n@layer base, components;\n@layer base { .status { color: rgb(160, 0, 0); } }\n@layer components { .status { color: rgb(0, 90, 60); } }\n</style></head><body><p class=\"status\">Ready</p></body></html>",
+          "filename": "layered.html"
         },
         {
           "title": "Account for unlayered and important rules",
@@ -1283,7 +1372,8 @@
         {
           "title": "Query the component container",
           "text": "Save as container-cards.html. The shell establishes an inline-size query container. At 320px the inner .cards element uses one column. In DevTools change the shell width to 420px and the @container rule applies two 205px tracks with a 10px gap. The rule styles a descendant of the query container, so a component can respond to its allocated width rather than the whole viewport.",
-          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Container cards</title>\n<style>\n* { box-sizing: border-box; } body { margin: 0; }\n.shell { container-type: inline-size; width: 320px; }\n.cards { display: grid; gap: 10px; grid-template-columns: 1fr; }\n@container (min-width: 400px) { .cards { grid-template-columns: 1fr 1fr; } }\n.cards > p { margin: 0; }\n</style></head><body><main class=\"shell\"><div class=\"cards\"><p>east</p><p>west</p></div></main>\n</body></html>"
+          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Container cards</title>\n<style>\n* { box-sizing: border-box; } body { margin: 0; }\n.shell { container-type: inline-size; width: 320px; }\n.cards { display: grid; gap: 10px; grid-template-columns: 1fr; }\n@container (min-width: 400px) { .cards { grid-template-columns: 1fr 1fr; } }\n.cards > p { margin: 0; }\n</style></head><body><main class=\"shell\"><div class=\"cards\"><p>east</p><p>west</p></div></main>\n</body></html>",
+          "filename": "container-cards.html"
         },
         {
           "title": "Trace the size calculation",
@@ -1296,9 +1386,13 @@
         {
           "title": "Accessibility and performance checks",
           "text": "A layout change must preserve meaningful source and keyboard order. Test the component inside narrow and wide containers, under zoom and with long labels. Prefer changes that fit the content. When investigating rendering performance use a browser performance trace to distinguish style, layout and paint activity; a visual effect alone does not establish the cost."
+        },
+        {
+          "title": "Change the query container without changing the viewport",
+          "text": "A named layer sets precedence among declarations. A size query sets applicability of rules as the ancestor container crosses its threshold. To isolate the two mechanisms, keep viewport fixed and vary the container’s width. Check the actual container’s computed inline size and track widths before adjusting the query. Altering the viewport may also change container dimensions, but that is a separate measurement and can hide which boundary caused the rule to apply."
         }
       ],
-      "exercise": "Add a third normal layer called utilities and make .status blue there. Predict the final color, then measure it in DevTools. Change the container to 380px and 500px, calculate the track sizes for each state, and verify that the DOM reading order remains east then west.",
+      "exercise": "1. Inspect the computed status color in the layered fixture. Add a later utilities layer for a blue status, then move its declaration within the layer order and compare the winner.\n\n2. At the same viewport, set the query container to 380px then 500px. Record the number of tracks, subtract the gap once when there are two tracks, and confirm east still precedes west in the DOM.\n\nOptional extension after the timed practice\n\nAdd a third normal layer called utilities and make .status blue there. Predict the final color, then measure it in DevTools. Change the container to 380px and 500px, calculate the track sizes for each state, and verify that the DOM reading order remains east then west.",
       "references": [
         {
           "title": "CSS Cascade Level 5 · Cascade layers",
@@ -1428,7 +1522,11 @@
           }
         ]
       },
-      "revisionNotes": "First publication. The diagram is a conceptual teaching model with explicit example assumptions."
+      "revisionNotes": "First publication. The diagram is a conceptual teaching model with explicit example assumptions.",
+      "timing": {
+        "study": 10,
+        "practice": 13
+      }
     }
   ]
 }

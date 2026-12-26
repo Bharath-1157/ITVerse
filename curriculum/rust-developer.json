@@ -11,24 +11,37 @@
       "revision": 1,
       "title": "Ownership and string borrowing",
       "summary": "Pass a borrowed string slice to read a value while the caller retains ownership.",
-      "minutes": 22,
+      "minutes": 19,
       "skill": "Rust ownership",
       "body": [
         {
-          "title": "Run a Rust program",
-          "text": "Verify rustc --version. Save the code as main.rs and compile it with rustc main.rs. Run ./main on macOS or Linux, or .\\main.exe on Windows. A String owns its text. An &str borrows text, so the function can read it without taking ownership.",
-          "code": "fn label_bytes(label: &str) -> usize {\n    label.len()\n}\n\nfn main() {\n    let title = String::from(\"Network lab\");\n    let bytes = label_bytes(&title);\n    println!(\"{title} uses {bytes} bytes\");\n}"
+          "title": "Choose an ownership relationship at the boundary",
+          "text": "A String owns a growable UTF-8 buffer. A shared &str provides a view of valid UTF-8 bytes within\nstorage owned elsewhere. A function that only examines text should usually accept &str so callers\ncan pass a String borrow, a literal or a slice. Rust can coerce &String to &str for this call.\nThe borrow gives the function read access for that use while ownership stays with the caller.\n\nPassing a String by value moves it if the parameter takes ownership. An owning parameter can store,\nmutate or drop the value according to the function’s contract. After a move the old binding cannot\nprovide the value. An explicit clone creates independent owned data and can allocate and copy, so\nuse it when you need that independent lifetime."
         },
         {
-          "title": "Choose ownership to match intent",
-          "text": "If label_bytes took a String and you called it with title, the function would take ownership. The original variable could no longer be used afterward. Borrowing solves that problem here, and accepting &str also lets the function take a string literal."
+          "title": "Distinguish bytes from Unicode scalar values",
+          "text": "Save as label_counts.rs. Run rustc --edition=2021 -D warnings label_counts.rs and then ./label_counts.\nThe function takes a borrowed label as &str. The literal \"rack\" has an ASCII scalar per byte, while\nthe accented é in café requires two UTF-8 bytes. chars counts Unicode scalar values. A combining\naccent can occupy its own scalar while appearing as part of one user-perceived character.",
+          "code": "fn label_counts(label: &str) -> (usize, usize) {\n    (label.len(), label.chars().count())\n}\n\nfn main() {\n    let title = String::from(\"café\");\n    let (bytes, scalars) = label_counts(&title);\n    println!(\"{title}: bytes={bytes}, scalars={scalars}\");\n    let (bytes, scalars) = label_counts(\"rack\");\n    println!(\"rack: bytes={bytes}, scalars={scalars}\");\n    println!(\"still owned by main: {title}\");\n}",
+          "example": {
+            "runtime": "rust",
+            "filename": "label_counts.rs",
+            "expected": "café: bytes=5, scalars=4\nrack: bytes=4, scalars=4\nstill owned by main: café",
+            "standard": "2021"
+          }
         },
         {
-          "title": "Name what length means",
-          "text": "String and string slice len() report bytes. The text café uses five bytes in UTF-8. If you want to count Unicode scalar values instead, use chars().count(). A user-visible character can contain more than one scalar value, so even that count is not always the display length."
+          "title": "Move the owner only after its last borrowed use",
+          "text": "Save as borrow_and_move.rs and compile it the same way. describe borrows and returns a number.\ngive_label takes ownership of the String by value. Uncommenting the last line tries to use the old\nbinding after that move and causes a compiler error. To keep main as the owner, give_label would\nneed to borrow instead, or main would have to pass a clone.",
+          "code": "fn describe(label: &str) {\n    println!(\"borrowed: {label}\");\n}\n\nfn give_label(label: String) {\n    println!(\"new owner: {label}\");\n}\n\nfn main() {\n    let label = String::from(\"edge-1\");\n    describe(&label);\n    give_label(label);\n    // println!(\"{label}\");\n}",
+          "example": {
+            "runtime": "rust",
+            "filename": "borrow_and_move.rs",
+            "expected": "borrowed: edge-1\nnew owner: edge-1",
+            "standard": "2021"
+          }
         }
       ],
-      "exercise": "Replace Network lab with café. Confirm the function returns five bytes. Add a second function that counts Unicode scalar values and prints four. Pass both a String borrow and a string literal to the functions.",
+      "exercise": "Compile and run both programs. Try the decomposed spelling cafe\\u{301} in the Rust source, predict six UTF-8 bytes and five Unicode scalars, then check the output. Uncomment the final line of borrow_and_move.rs and identify the move and later-use spans in the diagnostic. Restore the program and change give_label to accept &str.",
       "references": [
         {
           "title": "The Rust Programming Language · What is ownership?",
@@ -83,31 +96,42 @@
           "answer": 0,
           "explanation": "A borrow fits a read-only operation and works with both literals and borrowed String text."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 11
+      }
     },
     {
       "id": "rust-result-and-input",
       "revision": 1,
       "title": "Validate input with Result",
       "summary": "Propagate a parse error, reject an invalid range, and handle success and failure explicitly.",
-      "minutes": 23,
+      "minutes": 20,
       "skill": "Rust error handling",
       "body": [
         {
-          "title": "Represent failure in the return type",
-          "text": "A Result<T, E> is either Ok with a T value or Err with an E value. Reading a number from text can fail. The example converts parse errors to a user-friendly message, then checks whether the parsed minute count fits the allowed range.",
-          "code": "fn parse_minutes(raw: &str) -> Result<u16, &'static str> {\n    let value = raw\n        .trim()\n        .parse::<u16>()\n        .map_err(|_| \"enter a whole number of minutes\")?;\n\n    if !(1..=240).contains(&value) {\n        return Err(\"minutes must be between 1 and 240\");\n    }\n\n    Ok(value)\n}\n\nfn main() {\n    for raw in [\" 30 \", \"0\", \"break\"] {\n        match parse_minutes(raw) {\n            Ok(minutes) => println!(\"Planned: {minutes} minutes\"),\n            Err(message) => println!(\"Input {raw:?}: {message}\"),\n        }\n    }\n}"
+          "title": "Represent success and failure in the return value",
+          "text": "Result<u16, &'static str> describes two outcomes. Ok carries an unsigned whole number and Err carries\na diagnostic string. It works here because the return type explicitly includes failure. The caller's\nmatch handles both variants, giving valid input a plan and invalid input a message. Reserve panic for\ninvariants that the program cannot reasonably recover from.\n\nFirst trim input and parse it as u16. map_err turns the parser’s error into the lesson’s short message.\nThe question mark returns Err from parse_minutes immediately if parsing failed. When parsing succeeds,\ncheck the business range of 1 through 240. A valid u16 such as 241 can fail this second rule."
         },
         {
-          "title": "Propagate one kind of error",
-          "text": "The ? operator takes the value from Ok so execution can continue. On Err, it returns the compatible error from the surrounding function. The call to map_err changes the integer parser's error to the error type chosen for our function."
+          "title": "Exercise both branches and bind the range edges",
+          "text": "Compile with rustc --edition=2021 -D warnings parse_minutes.rs and run ./parse_minutes. Predict which\noutput has a numeric answer, which has a valid integer outside the allowed range, and which never\nreaches that range check. To verify the test target, run rustc --edition=2021 --test parse_minutes.rs\n-o parse_tests and ./parse_tests. The tests check both inclusive edges and one case from each failure stage.",
+          "code": "fn parse_minutes(raw: &str) -> Result<u16, &'static str> {\n    let value = raw\n        .trim()\n        .parse::<u16>()\n        .map_err(|_| \"enter a whole number of minutes\")?;\n\n    if !(1..=240).contains(&value) {\n        return Err(\"minutes must be between 1 and 240\");\n    }\n\n    Ok(value)\n}\n\nfn main() {\n    for raw in [\" 30 \", \"0\", \"240\", \"241\", \"3.5\"] {\n        match parse_minutes(raw) {\n            Ok(minutes) => println!(\"Planned: {minutes} minutes\"),\n            Err(message) => println!(\"Input {raw:?}: {message}\"),\n        }\n    }\n}\n\n\n#[cfg(test)]\nmod tests {\n    use super::parse_minutes;\n\n    #[test]\n    fn accepts_inclusive_limits() {\n        assert_eq!(parse_minutes(\"1\"), Ok(1));\n        assert_eq!(parse_minutes(\"240\"), Ok(240));\n    }\n\n    #[test]\n    fn parses_before_checking_range() {\n        assert_eq!(parse_minutes(\"3.5\"), Err(\"enter a whole number of minutes\"));\n        assert_eq!(parse_minutes(\"241\"), Err(\"minutes must be between 1 and 240\"));\n    }\n}",
+          "example": {
+            "runtime": "rust",
+            "filename": "parse_minutes.rs",
+            "expected": "Planned: 30 minutes\nInput \"0\": minutes must be between 1 and 240\nPlanned: 240 minutes\nInput \"241\": minutes must be between 1 and 240\nInput \"3.5\": enter a whole number of minutes",
+            "standard": "2021",
+            "testCount": 2
+          }
         },
         {
-          "title": "Keep parsing separate from presentation",
-          "text": "The function returns an error without deciding where to show it. The caller matches the two cases and chooses how to present the result. That separation also lets you test parsing and range checks without comparing printed text."
+          "title": "Keep the presentation decision at the caller",
+          "text": "A function that prints its own error becomes harder to reuse in tests and another user interface.\nThis parser describes a failure without asking the caller how to report it. The binary can print a\nmessage. A command-line program can return a nonzero exit code. A form might mark a field. A larger\nprogram can replace the strings with an enum and let callers match structured causes."
         }
       ],
-      "exercise": "Test the function with inputs 1, 240, 241, and 3.5. The first two should succeed. Confirm that 241 reports a range error and 3.5 reports a whole-number error. Change the allowed maximum to 120 and rerun your checks with the new boundary.",
+      "exercise": "Run the binary and the test target. Add 1, 65535, and 65536 to the main input list. Predict which error comes from parsing u16 and which comes from the 1–240 range check. Lower the maximum to 120 and update the upper-bound test to check both 120 and 121.",
       "references": [
         {
           "title": "The Rust Programming Language · Recoverable errors with Result",
@@ -158,14 +182,18 @@
           "answer": 3,
           "explanation": "Validation logic can return the failure while callers decide how to report or recover from it."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 12
+      }
     },
     {
       "id": "rust-borrowed-lifetimes",
       "revision": 1,
       "title": "Return borrowed text with precise lifetimes",
       "summary": "Keep a view tied to the data it borrows, even if the search key goes out of scope.",
-      "minutes": 43,
+      "minutes": 24,
       "skill": "Rust ownership",
       "level": "intermediate",
       "objectives": [
@@ -324,14 +352,18 @@
           "answer": 3,
           "explanation": "More restrictive lifetime relationships can rule out callers that do not actually need to preserve both inputs."
         }
-      ]
+      ],
+      "timing": {
+        "study": 11,
+        "practice": 13
+      }
     },
     {
       "id": "rust-trait-dispatch",
       "revision": 1,
       "title": "Choose Rust trait bounds and dynamic dispatch",
       "summary": "Design a rule interface, then decide when to use generics and when to store different implementations together.",
-      "minutes": 48,
+      "minutes": 29,
       "skill": "Rust generic APIs",
       "level": "advanced",
       "objectives": [
@@ -490,14 +522,18 @@
           "answer": 2,
           "explanation": "Dynamic dispatch erases the concrete type at the storage boundary while preserving the shared behavior."
         }
-      ]
+      ],
+      "timing": {
+        "study": 12,
+        "practice": 17
+      }
     },
     {
       "id": "rust-typed-error-boundaries",
       "revision": 1,
       "title": "Preserve the meaning of Rust parser errors",
       "summary": "Classify malformed records with an error enum, propagate the original parse failure, and let callers select a recovery policy.",
-      "minutes": 43,
+      "minutes": 25,
       "skill": "Rust error handling",
       "level": "intermediate",
       "objectives": [
@@ -657,14 +693,18 @@
           "answer": 3,
           "explanation": "The enum wraps ParseIntError only for numeric conversion failures."
         }
-      ]
+      ],
+      "timing": {
+        "study": 11,
+        "practice": 14
+      }
     },
     {
       "id": "rust-test-boundaries",
       "revision": 1,
       "title": "Write Rust tests around boundaries and invariants",
       "summary": "Test a small monitoring function using deterministic inputs, distinct boundary cases, and Rust's built-in test harness.",
-      "minutes": 43,
+      "minutes": 24,
       "skill": "Rust verification",
       "level": "intermediate",
       "objectives": [
@@ -817,14 +857,18 @@
           "answer": 1,
           "explanation": "Independent deterministic fixtures do not require execution ordering or shared mutable state."
         }
-      ]
+      ],
+      "timing": {
+        "study": 11,
+        "practice": 13
+      }
     },
     {
       "id": "rust-bounded-channels",
       "revision": 1,
       "title": "Use Rust channels for bounded work and clean shutdown",
       "summary": "Build a producer, worker, and consumer that circulate owned values through limited queues and terminate without ambiguous sentinel values.",
-      "minutes": 51,
+      "minutes": 30,
       "skill": "Rust concurrency",
       "level": "advanced",
       "objectives": [
@@ -991,7 +1035,11 @@
           "answer": 1,
           "explanation": "A result ID expresses the desired order; the queue alone does not reconstruct the input order across workers."
         }
-      ]
+      ],
+      "timing": {
+        "study": 13,
+        "practice": 17
+      }
     },
     {
       "id": "rust-cargo-types-control-flow",
@@ -999,7 +1047,7 @@
       "summary": "Use crate layout, bindings, expressions, loops and checked conversions in a small measurement program.",
       "skill": "Rust",
       "level": "beginner",
-      "minutes": 40,
+      "minutes": 27,
       "revision": 1,
       "prerequisites": [],
       "objectives": [
@@ -1164,7 +1212,11 @@
           "answer": 1,
           "explanation": "A repeated let can introduce a distinct binding even when the name repeats."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 17
+      }
     },
     {
       "id": "rust-binary-layout-and-ffi",
@@ -1172,7 +1224,7 @@
       "summary": "Decode explicit byte order, distinguish layout from wire representation and practice a small C-compatible interface.",
       "skill": "Rust",
       "level": "advanced",
-      "minutes": 48,
+      "minutes": 35,
       "revision": 1,
       "prerequisites": [
         "rust-cargo-types-control-flow",
@@ -1341,7 +1393,11 @@
           "answer": 1,
           "explanation": "A working local Rust caller does not exercise native linker and foreign ABI behavior on other targets."
         }
-      ]
+      ],
+      "timing": {
+        "study": 12,
+        "practice": 23
+      }
     },
     {
       "id": "rust-checked-declarative-macros",
@@ -1349,7 +1405,7 @@
       "summary": "Implement repetition and caller expression semantics, then document supported, rejected and procedural-macro uses.",
       "skill": "Rust",
       "level": "advanced",
-      "minutes": 46,
+      "minutes": 28,
       "revision": 1,
       "prerequisites": [
         "rust-cargo-types-control-flow",
@@ -1512,7 +1568,11 @@
           "answer": 1,
           "explanation": "External callers can expose scoping and hygiene assumptions hidden by in-crate tests."
         }
-      ]
+      ],
+      "timing": {
+        "study": 12,
+        "practice": 16
+      }
     },
     {
       "id": "rust-bounded-state-import",
@@ -1520,7 +1580,7 @@
       "summary": "Stream bounded records, model valid states explicitly and preserve typed errors until the CLI boundary.",
       "skill": "Rust",
       "level": "advanced",
-      "minutes": 52,
+      "minutes": 33,
       "revision": 1,
       "prerequisites": [
         "rust-typed-error-boundaries",
@@ -1687,7 +1747,11 @@
           "answer": 1,
           "explanation": "A controlled comparison and equivalent behavior support a defensible performance claim."
         }
-      ]
+      ],
+      "timing": {
+        "study": 13,
+        "practice": 20
+      }
     },
     {
       "id": "rust-borrow-regions-visual",
@@ -1696,7 +1760,7 @@
       "summary": "Trace String moves, shared and exclusive borrows, and the point where a borrowed slice is no longer used.",
       "skill": "Rust ownership model",
       "level": "intermediate",
-      "minutes": 45,
+      "minutes": 30,
       "prerequisites": [
         "rust-ownership-and-borrowing",
         "rust-borrowed-lifetimes"
@@ -1873,7 +1937,11 @@
           "answer": 3,
           "explanation": "Owning the retained value separates its lifetime from the temporary input buffer."
         }
-      ]
+      ],
+      "timing": {
+        "study": 14,
+        "practice": 16
+      }
     }
   ]
 }

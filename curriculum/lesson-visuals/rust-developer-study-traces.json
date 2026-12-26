@@ -1,0 +1,1157 @@
+[
+  {
+    "id": "rust-ownership-and-borrowing-trace",
+    "lessonId": "rust-ownership-and-borrowing",
+    "title": "Follow borrowed access and the owning move",
+    "summary": "Track who can use the buffer at each call.",
+    "frames": [
+      {
+        "title": "Read through a shared borrow",
+        "caption": "The function can observe the bytes while ownership stays with main.",
+        "line": "describe(&label)",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "main owns String",
+            "detail": "edge-1 UTF-8 bytes",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "&str view",
+            "detail": "Read-only access",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Function returns",
+            "detail": "Owner still main",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Transfer ownership",
+        "caption": "Passing the String by value moves it. Main cannot use the old label binding afterward.",
+        "line": "give_label(label)",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "main binding",
+            "detail": "Owned String",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Move",
+            "detail": "Transfer ownership",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "give_label",
+            "detail": "Owns the String",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "No allocation or byte copy is required to take a shared &str view."
+    ]
+  },
+  {
+    "id": "rust-result-and-input-trace",
+    "lessonId": "rust-result-and-input",
+    "title": "Distinguish parsing from a business rule",
+    "summary": "Follow two different failures to the caller.",
+    "frames": [
+      {
+        "title": "Parse succeeds but range fails",
+        "caption": "241 fits u16 and reaches the business check, which rejects it.",
+        "line": "parse_minutes(\"241\")",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Input text",
+            "detail": "\"241\"",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "u16 parser",
+            "detail": "Ok(241)",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Range check",
+            "detail": "Err: outside 1–240",
+            "kind": "warning",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Parsing itself fails",
+        "caption": "3.5 is not a whole-number representation. The ? returns the mapped error before any range check occurs.",
+        "line": "parse_minutes(\"3.5\")",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Input text",
+            "detail": "\"3.5\"",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "u16 parser",
+            "detail": "Err: invalid integer",
+            "kind": "warning",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Caller match",
+            "detail": "Err: enter whole number",
+            "kind": "warning",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Changing the allowed maximum does not change what the u16 parser can represent."
+    ]
+  },
+  {
+    "id": "rust-borrowed-lifetimes-trace",
+    "lessonId": "rust-borrowed-lifetimes",
+    "title": "Follow a slice back to the record owner",
+    "summary": "Look for the storage that sustains the returned reference.",
+    "frames": [
+      {
+        "title": "Borrow and split",
+        "caption": "Split views the separator and returns a slice over the existing record bytes.",
+        "line": "lookup(&record, \"site\")",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Caller owns record",
+            "detail": "CSV-like field text",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Borrowed input",
+            "detail": "Find site field",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Borrowed result",
+            "detail": "\"lab-a\"",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Need an independent lifetime",
+        "caption": "Copying the matched text into a String lets that new owned value remain after the record drops.",
+        "line": "map(str::to_owned)",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Borrowed slice",
+            "detail": "Valid while owner lives",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Own the selected text",
+            "detail": "Copy bytes",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Independent String",
+            "detail": "Can outlive record",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "A lifetime annotation documents relationships and does not extend runtime storage duration."
+    ]
+  },
+  {
+    "id": "rust-trait-dispatch-trace",
+    "lessonId": "rust-trait-dispatch",
+    "title": "Choose the dispatch boundary",
+    "summary": "Compare a generic call with two trait-object entries.",
+    "frames": [
+      {
+        "title": "Call with one concrete type",
+        "caption": "The generic definition applies to multiple types. At this call the compiler knows it is a Ceiling.",
+        "line": "describe_static(&ceiling, 24)",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Ceiling",
+            "detail": "Concrete rule",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Generic bound",
+            "detail": "Rule known at build time",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Result",
+            "detail": "high",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Use a heterogeneous rule list",
+        "caption": "References converted to &dyn Rule provide a common interface for different concrete types.",
+        "line": "rules: [&dyn Rule; 2]",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Ceiling and Band",
+            "detail": "Two concrete rule types",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Trait objects",
+            "detail": "Call via shared interface",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Output",
+            "detail": "high and inside",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Use the workload and measurement to justify an optimization choice."
+    ]
+  },
+  {
+    "id": "rust-typed-error-boundaries-trace",
+    "lessonId": "rust-typed-error-boundaries",
+    "title": "Follow a typed parser error to its caller",
+    "summary": "Keep failed conversion distinct from an out-of-range count.",
+    "frames": [
+      {
+        "title": "Preserve a numeric cause",
+        "caption": "An invalid u16 spelling produces a parser error and preserves the conversion cause.",
+        "line": "parse(\"queue,bad\")",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Text fields",
+            "detail": "queue and bad",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "u16 conversion",
+            "detail": "ParseIntError",
+            "kind": "warning",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Structured error",
+            "detail": "Conversion with cause",
+            "kind": "warning",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Name the business error",
+        "caption": "1001 fits in u16. The parser’s contract rejects it without a conversion error as the source.",
+        "line": "parse(\"queue,1001\")",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Text fields",
+            "detail": "queue and 1001",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "u16 conversion",
+            "detail": "Ok(1001)",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Structured error",
+            "detail": "OutOfRange(1001)",
+            "kind": "warning",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Match the variant for program logic. Format a diagnostic separately when presenting it."
+    ]
+  },
+  {
+    "id": "rust-test-boundaries-trace",
+    "lessonId": "rust-test-boundaries",
+    "title": "Trace a threshold edge into the summary",
+    "summary": "Check the difference between above and equal to the limit.",
+    "frames": [
+      {
+        "title": "Keep a boundary equal to the limit",
+        "caption": "With > as the threshold, a reading equal to the limit does not increase the alert count.",
+        "line": "reading > limit",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Sample",
+            "detail": "value=0, limit=0",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Compare",
+            "detail": "0 > 0 is false",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Summary",
+            "detail": "0 alerts, peak Some(0)",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Expose a boundary regression",
+        "caption": "Changing > to >= counts the equal sample and breaks the expected behavior.",
+        "line": "reading >= limit",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Same sample",
+            "detail": "value=0, limit=0",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Compare",
+            "detail": "0 >= 0 is true",
+            "kind": "warning",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Regression",
+            "detail": "1 alert instead of 0",
+            "kind": "warning",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Distinguish no observations from a measured peak of zero."
+    ]
+  },
+  {
+    "id": "rust-bounded-channels-trace",
+    "lessonId": "rust-bounded-channels",
+    "title": "Find which endpoint owns shutdown",
+    "summary": "Follow work and completion cues through bounded channels.",
+    "frames": [
+      {
+        "title": "Move a job through the worker",
+        "caption": "The value flows into the worker and its square comes back as a result.",
+        "line": "sender.send(2)",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Input queue",
+            "detail": "One job: 2",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Worker",
+            "detail": "Square the input",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Result channel",
+            "detail": "4",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Close the input and finish",
+        "caption": "Dropping all input senders lets the worker observe closure after draining queued work.",
+        "line": "drop(sender)",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Producer done",
+            "detail": "Drop input senders",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Worker drains",
+            "detail": "No future jobs remain",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Join",
+            "detail": "pipeline finished",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "A full bounded queue can block a sender. Arrange consumption so that results can drain."
+    ]
+  },
+  {
+    "id": "rust-cargo-types-control-flow-trace",
+    "lessonId": "rust-cargo-types-control-flow",
+    "title": "Trace range conversion before lane selection",
+    "summary": "Read representability and application scope as two checks.",
+    "frames": [
+      {
+        "title": "Accept a represented lane",
+        "caption": "2 fits u8 and also matches an assigned lane in the application.",
+        "line": "u8::try_from(2)",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Input",
+            "detail": "2",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Conversion",
+            "detail": "Ok(2)",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "match",
+            "detail": "lane 2",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Fail before matching",
+        "caption": "256 cannot be stored in a u8, so the caller records a conversion failure.",
+        "line": "u8::try_from(256)",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Input",
+            "detail": "256",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Conversion",
+            "detail": "Err: outside u8",
+            "kind": "warning",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Outcome",
+            "detail": "No lane match",
+            "kind": "muted",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "A successful conversion still leaves the domain rule to check."
+    ]
+  },
+  {
+    "id": "rust-binary-layout-and-ffi-trace",
+    "lessonId": "rust-binary-layout-and-ffi",
+    "title": "Read binary fields before considering ABI layout",
+    "summary": "Separate a wire representation from the in-memory API.",
+    "frames": [
+      {
+        "title": "Decode a full wire record",
+        "caption": "Group bytes into specified fields and convert each field using big-endian order.",
+        "line": "u16::from_be_bytes([...])",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "4 input bytes",
+            "detail": "2 bytes per field",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Decode widths",
+            "detail": "Use declared byte order",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Reading",
+            "detail": "channel=7 mv=1500",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Stop at a truncated boundary",
+        "caption": "Three bytes cannot represent both fields. The parser rejects the whole record.",
+        "line": "read_record(Cursor::new([0, 7, 5]))",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "3 input bytes",
+            "detail": "Second field incomplete",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Length check",
+            "detail": "Need 4 bytes",
+            "kind": "warning",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Outcome",
+            "detail": "Truncated error",
+            "kind": "warning",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "repr(C) describes a selected type’s ABI layout. Wire offsets and byte order still belong to the parser."
+    ]
+  },
+  {
+    "id": "rust-checked-declarative-macros-trace",
+    "lessonId": "rust-checked-declarative-macros",
+    "title": "Track expansion and expression evaluation",
+    "summary": "Look for whether the generated code duplicates the caller’s work.",
+    "frames": [
+      {
+        "title": "Bind evaluated input once",
+        "caption": "The macro expands to an expression containing a local binding per input. A caller effect runs when that expression evaluates.",
+        "line": "checked_values!({ loads += 1; 11 }, 4, )",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Caller input",
+            "detail": "load() plus 4",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Macro expansion",
+            "detail": "Bind each evaluated input",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Fixture result",
+            "detail": "[11, 4], loads=1",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Reject a nonpositive value",
+        "caption": "The generated validation sees an input outside the contract and chooses the error.",
+        "line": "checked_values!(0, 7)",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Caller input",
+            "detail": "0 and 4",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Runtime check",
+            "detail": "0 fails the rule",
+            "kind": "warning",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Result",
+            "detail": "Nonpositive value error",
+            "kind": "warning",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Expansion substitutes syntax. Runtime behavior is determined by the code the macro emits."
+    ]
+  },
+  {
+    "id": "rust-bounded-state-import-trace",
+    "lessonId": "rust-bounded-state-import",
+    "title": "Follow size checking and record parsing",
+    "summary": "Catch oversized input before reporting state totals.",
+    "frames": [
+      {
+        "title": "Read a bounded stream",
+        "caption": "By allowing a check for one extra byte the reader can tell full valid input from truncation.",
+        "line": "(&mut input).take((MAX_ROW + 1) as u64).read_until(...)",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Input stream",
+            "detail": "Expected bounded bytes",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Read to limit + 1",
+            "detail": "Detect overflow",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Output buffer",
+            "detail": "Ready for decoding",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Aggregate valid link rows",
+        "caption": "Validated records contribute to one of the two state counters.",
+        "line": "summarize(reader)",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Decoded rows",
+            "detail": "Three link records",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Classify state",
+            "detail": "up or down",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Report",
+            "detail": "up=2 down=1",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "A successful read establishes size and availability. Decoding and business validation are further checks."
+    ]
+  }
+]

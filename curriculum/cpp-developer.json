@@ -11,7 +11,7 @@
       "revision": 1,
       "title": "Compile C++ and pass values clearly",
       "summary": "Build a C++17 program with initialized values, strings, and a read-only reference parameter.",
-      "minutes": 17,
+      "minutes": 15,
       "skill": "C++ fundamentals",
       "body": [
         {
@@ -21,14 +21,35 @@
         {
           "title": "Use a value to carry data",
           "text": "The function builds and returns a new string, which owns its text. It receives the input string by const reference, so it borrows the existing value for this call and cannot modify it through that reference. Passing a small int by value gives the function its own copy.",
-          "code": "#include <iostream>\n#include <string>\n\nstd::string progress_label(const std::string& topic, int lessons) {\n    return topic + \": \" + std::to_string(lessons) + \" lessons\";\n}\n\nint main() {\n    const std::string topic{\"C++\"};\n    const int lessons{3};\n    std::cout << progress_label(topic, lessons) << '\\n';\n}"
+          "code": "#include <iostream>\n#include <string>\n\nstd::string progress_label(const std::string& topic, int lessons) {\n    return topic + \": \" + std::to_string(lessons) + \" lessons\";\n}\n\nint main() {\n    const std::string topic{\"C++\"};\n    const int lessons{3};\n    std::cout << progress_label(topic, lessons) << '\\n';\n}",
+          "example": {
+            "runtime": "cpp",
+            "filename": "progress.cpp",
+            "expected": "C++: 3 lessons",
+            "standard": "c++17"
+          }
+        },
+        {
+          "title": "Compare an independent value with a borrowed parameter",
+          "text": "In progress_label, lessons is an int passed by value. The function receives its own copy, so changing that parameter would leave the caller's value untouched. topic is a const std::string&. It refers to the caller's string, avoiding an extra string copy for an argument that is read only. Its lifetime only needs to cover this call because the function returns an independent string.\n\nIn the return expression, std::to_string builds text for 3. Concatenation builds the result from the topic, separator, number, and unit label. std::cout then consumes the string. Keeping the format outside the numeric value allows another caller to change the display without changing how the numeric input is stored.\n\nTreat a reference return differently from a value return. A reference to a local would dangle when the function returns. A returned std::string owns its resulting characters independently of the function's local variables. The second example copies one string and observes another through a const reference before and after editing the source."
         },
         {
           "title": "Choose parameter types by purpose",
           "text": "Use a reference when the function needs to work with an existing object. Use a const reference when the caller’s object should stay unchanged. A plain non-const reference expresses that a call may mutate the object. For small numbers, copying by value is clear and usually inexpensive."
+        },
+        {
+          "title": "Observe a copy and a reference after a write",
+          "text": "original owns a string. The value called copy holds an independent string. The const reference called view can read original and sees later changes made through the mutable variable.",
+          "code": "#include <iostream>\n#include <string>\n\nint main() {\n    std::string original{\"Go\"};\n    const std::string copy{original};\n    const std::string& view = original;\n    original += \" and C++\";\n    original += \"!\";\n    std::cout << \"copy=\" << copy << '\\n';\n    std::cout << \"view=\" << view << '\\n';\n}",
+          "example": {
+            "runtime": "cpp",
+            "filename": "value_or_alias.cpp",
+            "expected": "copy=Go\nview=Go and C++!",
+            "standard": "c++17"
+          }
         }
       ],
-      "exercise": "Extend progress_label to take a second count for completed lessons. For the topic C++, 2 completed, and 3 total, print C++: 2 of 3 complete. Then test the result for 0 of 3.",
+      "exercise": "1. Save progress.cpp, build with c++ -std=c++17 -Wall -Wextra -pedantic progress.cpp -o progress_label, then run ./progress_label. Change the topic and count to C and 0. Predict the result.\n\n2. Build value_or_alias.cpp. Change the second append to a different suffix and predict the two strings before running it.\n\n3. Change the label to use lesson for one and lessons for every other count. Run with 0, 1 and 2. Keep the count typed as int until the label is created.",
       "references": [
         {
           "title": "Clang command guide · Language selection",
@@ -79,14 +100,18 @@
           "answer": 1,
           "explanation": "A returned string value safely carries the text to the caller. References or pointers into the local string would outlive it."
         }
-      ]
+      ],
+      "timing": {
+        "study": 7,
+        "practice": 8
+      }
     },
     {
       "id": "cpp-vectors-algorithms",
       "revision": 1,
       "title": "Work with vectors and standard algorithms",
       "summary": "Choose a growable sequence and express the operation with standard algorithms.",
-      "minutes": 20,
+      "minutes": 17,
       "skill": "C++ containers and algorithms",
       "body": [
         {
@@ -96,14 +121,35 @@
         {
           "title": "Use a half-open range",
           "text": "Algorithms take the first iterator and the one-past-the-end iterator. Sorting the range changes the vector itself. count_if counts only values that make the predicate true. The threshold is captured by value in the lambda so the check uses a copy of the required number.",
-          "code": "#include <algorithm>\n#include <iostream>\n#include <vector>\n\nint main() {\n    std::vector<int> minutes{25, 10, 18};\n    minutes.push_back(20);\n    std::sort(minutes.begin(), minutes.end());\n    int threshold{18};\n    const auto count = std::count_if(minutes.begin(), minutes.end(),\n        [threshold](int value) { return value >= threshold; });\n    std::cout << count << \" sessions of at least \" << threshold << \" minutes\\n\";\n    for (int value : minutes) {\n        std::cout << value << '\\n';\n    }\n}"
+          "code": "#include <algorithm>\n#include <iostream>\n#include <vector>\n\nint main() {\n    std::vector<int> minutes{25, 10, 18};\n    minutes.push_back(20);\n    std::sort(minutes.begin(), minutes.end());\n    int threshold{18};\n    const auto count = std::count_if(minutes.begin(), minutes.end(),\n        [threshold](int value) { return value >= threshold; });\n    std::cout << count << \" sessions of at least \" << threshold << \" minutes\\n\";\n    for (int value : minutes) {\n        std::cout << value << '\\n';\n    }\n}",
+          "example": {
+            "runtime": "cpp",
+            "filename": "vector_count.cpp",
+            "expected": "3 sessions of at least 18 minutes\n10\n18\n20\n25",
+            "standard": "c++17"
+          }
+        },
+        {
+          "title": "Trace a half-open range and its storage",
+          "text": "A vector tracks its active element count and manages contiguous storage for this int example. After push_back the size has grown from three to four. std::sort receives [begin, end), with begin pointing at the first element and end marking a position after the last element. It can visit or swap the four elements without touching the sentinel. For an empty vector the same range has begin == end.\n\nAfter sorting, the elements are 10, 18, 20, 25. The lambda captures threshold by value when it is created. Each time count_if calls it, one vector value is compared to the captured 18. The values 18, 20, and 25 pass. Sorting is unnecessary for that count, though it creates the later ordered display.\n\nA push can reallocate a vector when its capacity is insufficient. References or iterators into the old storage would then no longer be usable. This code acquires begin and end after the append. If an algorithm needs part of an already stable range, use an iterator found by a search and reacquire positions after structural changes."
         },
         {
           "title": "Make mutation deliberate",
           "text": "The example reports three qualifying sessions and prints 10, 18, 20, 25 in order. Sorting is unnecessary when you only need the count. If you must preserve the original order as well as display a sorted version, sort a separate copy. For indexed access, at() checks bounds and throws std::out_of_range on an invalid index."
+        },
+        {
+          "title": "Find a boundary in sorted data",
+          "text": "lower_bound detects the first element at least 18 in the sorted range. std::distance gives the length of the suffix. A threshold larger than every element yields end itself and a suffix length of zero.",
+          "code": "#include <algorithm>\n#include <iostream>\n#include <iterator>\n#include <vector>\n\nint main() {\n    const std::vector<int> minutes{10, 18, 20, 25};\n    auto first = std::lower_bound(minutes.begin(), minutes.end(), 18);\n    std::cout << \"at least 18: \" << std::distance(first, minutes.end()) << '\\n';\n    first = std::lower_bound(minutes.begin(), minutes.end(), 26);\n    std::cout << \"at least 26: \" << std::distance(first, minutes.end()) << '\\n';\n}",
+          "example": {
+            "runtime": "cpp",
+            "filename": "sorted_boundary.cpp",
+            "expected": "at least 18: 3\nat least 26: 0",
+            "standard": "c++17"
+          }
         }
       ],
-      "exercise": "Change the program to report the number of sessions strictly shorter than 20 minutes without sorting them first. For {25, 10, 18, 20}, expect 2. Repeat with an empty vector and expect 0.",
+      "exercise": "1. Build vector_count.cpp and sorted_boundary.cpp with c++ -std=c++17 -Wall -Wextra -pedantic FILE.cpp -o demo. Compare the four sorted values and three matches.\n\n2. Change the threshold to 20 then 26. Expect two matches and zero matches. Use an empty vector in the second example and check the boundary equals the end.\n\n3. Move the count_if call before sort in vector_count.cpp. It should produce the same count. Move the print loop before sort as well and explain the changed display order.",
       "references": [
         {
           "title": "C++ standard draft · vector",
@@ -154,14 +200,18 @@
           "answer": 2,
           "explanation": "Counting only reads the range and makes one pass. It does not require sorting or copying."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 9
+      }
     },
     {
       "id": "cpp-raii-streams",
       "revision": 1,
       "title": "Own resources with RAII",
       "summary": "Open a local file with a stream object, handle input errors, and release the resource automatically.",
-      "minutes": 22,
+      "minutes": 20,
       "skill": "C++ resource management",
       "body": [
         {
@@ -170,15 +220,51 @@
         },
         {
           "title": "Check the state after opening and reading",
-          "text": "Save as report.cpp and build with the same C++17 flags. Before running it, create study.txt in the same directory with “vectors lists” on the first line and “files” on the second line. The program prints 3 topic names. A missing file reports an open error. Formatted string extraction skips whitespace and reads one token at a time.",
-          "code": "#include <fstream>\n#include <iostream>\n#include <string>\n\nint main() {\n    std::ifstream input{\"study.txt\"};\n    if (!input) {\n        std::cerr << \"Cannot open study.txt\\n\";\n        return 1;\n    }\n    std::size_t count{0};\n    std::string topic;\n    while (input >> topic) {\n        ++count;\n    }\n    if (input.bad() || !input.eof()) {\n        std::cerr << \"Could not read study.txt completely\\n\";\n        return 1;\n    }\n    std::cout << count << \" topic names\\n\";\n}"
+          "text": "Save as report.cpp and build with the same C++17 flags. Before running it, create study.txt in the same directory with “vectors lists” on the first line and “files” on the second line. The program prints 3 topic names. A missing file reports an open error. Formatted string extraction skips whitespace and reads one token at a time.\n\nWith no arguments this reads study.txt. Pass a filename to open a different file or - to borrow std::cin. In the file case the std::ifstream owns the resource.",
+          "code": "#include <fstream>\n#include <iostream>\n#include <string>\n\nint main(int argc, char* argv[]) {\n    const std::string path = argc == 2 ? argv[1] : \"study.txt\";\n    const bool use_stdin = path == \"-\";\n    std::ifstream file;\n    if (!use_stdin) {\n        file.open(path);\n    }\n    std::istream& input = use_stdin ? std::cin : file;\n    if (!input) {\n        std::cerr << \"Cannot open \" << path << '\\n';\n        return 1;\n    }\n    std::size_t count{0};\n    std::string topic;\n    while (input >> topic) {\n        ++count;\n    }\n    if (input.bad() || !input.eof()) {\n        std::cerr << \"Could not read study.txt completely\\n\";\n        return 1;\n    }\n    std::cout << count << \" topic names\\n\";\n}",
+          "example": {
+            "runtime": "cpp",
+            "filename": "topic_reader.cpp",
+            "expected": "3 topic names",
+            "standard": "c++17",
+            "args": [
+              "-"
+            ],
+            "stdin": "RAII streams\nC++\n"
+          }
+        },
+        {
+          "title": "Reason about extraction and scope independently",
+          "text": "An ifstream can be opened as part of construction or later with open(path). Here the file stream acquires its own handle only in the file path. The selected input reference names either that file stream or std::cin. The if (!input) test checks stream state before the loop. Each successful formatted extraction obtains one whitespace-separated topic. Use the extraction itself as the loop condition since checking eof before extracting can allow one extra iteration with stale data.\n\nThe destructor runs when the constructed object leaves scope through a normal return, early return, or exception unwinding. Failure to extract a token and release of the resource are independent events: while detects extraction state, and scope handles cleanup. A close error matters particularly for output streams that may write buffered data; handle it explicitly if the application needs that guarantee.\n\nAn extraction into std::string ends at whitespace or input end. An extraction into int can also fail at an invalid token. The second example reads from memory to isolate this distinction. The third models an observable guard's lifetime so you can see the destructor run before the caller receives the return value."
         },
         {
           "title": "Distinguish ownership from borrowing",
           "text": "The function’s local input stream owns the file. A helper accepting std::istream& can borrow it for parsing and also accept a test stream backed by a string. The caller remains responsible for opening the resource and keeping it in scope during the call."
+        },
+        {
+          "title": "Distinguish a malformed field from normal end of input",
+          "text": "Compile read_state.cpp and predict which input stops at a word. A failed formatted extraction sets failbit; the associated eofbit distinguishes these two controlled streams. badbit can indicate a more serious failure on an external stream.",
+          "code": "#include <iostream>\n#include <sstream>\n\nvoid describe(const char* text) {\n    std::istringstream input{text};\n    int value{};\n    int count{};\n    while (input >> value) {\n        ++count;\n    }\n    std::cout << \"count=\" << count << \" eof=\" << input.eof()\n              << \" fail=\" << input.fail() << '\\n';\n}\n\nint main() {\n    describe(\"20 30\");\n    describe(\"20 bad 30\");\n}",
+          "example": {
+            "runtime": "cpp",
+            "filename": "read_state.cpp",
+            "expected": "count=2 eof=1 fail=1\ncount=1 eof=0 fail=1",
+            "standard": "c++17"
+          }
+        },
+        {
+          "title": "Watch a scope owner release on both return paths",
+          "text": "The guard prints a diagnostic in its destructor to expose the order of operations. This is a teaching model for scope ownership; the file stream keeps actual handle management within its standard-library implementation.",
+          "code": "#include <iostream>\n\nstruct Guard {\n    Guard() { std::cout << \"enter\\n\"; }\n    ~Guard() { std::cout << \"release\\n\"; }\n};\n\nbool process(bool valid) {\n    const Guard owner{};\n    if (!valid) {\n        return false;\n    }\n    std::cout << \"use\\n\";\n    return true;\n}\n\nint main() {\n    const bool first = process(true);\n    std::cout << \"accepted=\" << first << '\\n';\n    const bool second = process(false);\n    std::cout << \"accepted=\" << second << '\\n';\n}",
+          "example": {
+            "runtime": "cpp",
+            "filename": "scope_exit.cpp",
+            "expected": "enter\nuse\nrelease\naccepted=1\nenter\nrelease\naccepted=0",
+            "standard": "c++17"
+          }
         }
       ],
-      "exercise": "Extract the token-reading loop into a function that accepts std::istream& and returns the count. Keep the open and read-state checks in main. Verify three cases: a file with three tokens, an empty file, and a missing file.",
+      "exercise": "1. Save topic_reader.cpp and build with c++ -std=c++17 -Wall -Wextra -pedantic topic_reader.cpp -o topic-reader. Create the sample with printf 'RAII streams\\nC++\\n' > study.txt, then run ./topic-reader. Expect three names.\n\n2. Run the program from a directory without study.txt. Check the error status. Compile read_state.cpp and replace bad with 7, then compare the new count and EOF flag.\n\n3. Build scope_exit.cpp and reverse its input flags. Confirm the destructor precedes the caller's status print on each path.",
       "references": [
         {
           "title": "C++ Core Guidelines · Resource management",
@@ -229,14 +315,18 @@
           "answer": 3,
           "explanation": "Both file streams and string streams can be accessed through the base stream interface without transferring ownership."
         }
-      ]
+      ],
+      "timing": {
+        "study": 9,
+        "practice": 11
+      }
     },
     {
       "id": "cpp-move-ownership",
       "revision": 1,
       "title": "Reason about ownership, copies, and moves",
       "summary": "Follow the lifetime of a C++ resource through construction, observation, ownership transfer, and cleanup.",
-      "minutes": 40,
+      "minutes": 20,
       "skill": "C++ ownership and value semantics",
       "level": "intermediate",
       "prerequisites": [
@@ -302,7 +392,7 @@
           "text": "If a compiler rejects an assignment between two unique_ptr values, inspect whether you intended to give up ownership or to construct an independent copy of the underlying Job. Adding std::move changes the ownership contract. If both callers need the same live resource, first see whether a clear lifetime can support a borrowed reference. Shared ownership adds reference counting and does not make concurrent mutation safe. Prefer the rule of zero for ordinary data structures. Compose strings, vectors, and smart pointers whose destructors already express the resource policy, and let those members determine whether the aggregate copies or moves. This also avoids manual cleanup paths that diverge when code exits by exception."
         }
       ],
-      "exercise": "Add a function accept that takes std::unique_ptr<Job> by value and returns it after incrementing retries. Call auto completed = accept(std::move(active)), verify the old handle is empty, then verify the final line reads report retries=3. Add a branch that passes an empty unique_ptr and make accept return empty without a dereference.",
+      "exercise": "Core practice. Compile each fixture with C++17 and strict warnings. Write the owner names before and after the move. Inspect and compare the printed states, and add an explicit branch for an empty unique_ptr without dereferencing it.\n\nOptional extension. Add a function accept that takes std::unique_ptr<Job> by value and returns it after incrementing retries. Call auto completed = accept(std::move(active)), verify the old handle is empty, then verify the final line reads report retries=3. Add a branch that passes an empty unique_ptr and make accept return empty without a dereference.",
       "references": [
         {
           "title": "std::move",
@@ -405,14 +495,18 @@
           "answer": 3,
           "explanation": "Resource-managing members express cleanup already. Define extra special operations only if the type needs a different policy."
         }
-      ]
+      ],
+      "timing": {
+        "study": 9,
+        "practice": 11
+      }
     },
     {
       "id": "cpp-generic-projections",
       "revision": 1,
       "title": "Build a reusable algorithm with templates and projections",
       "summary": "Use type deduction and an explicit projection to reuse one search algorithm without hiding its contract.",
-      "minutes": 42,
+      "minutes": 22,
       "skill": "C++ generic algorithms",
       "level": "intermediate",
       "prerequisites": [
@@ -478,7 +572,7 @@
           "text": "The max_position algorithm expects an element readable through a const reference and a projection whose two outputs support the chosen comparison. A C++17 template can express this contract in documentation and report an error when its body is instantiated with an incompatible callable. In C++20, a requires clause or named concept can reject calls earlier with a more direct diagnostic. That check verifies whether expressions are well formed, but it cannot guarantee that a comparison behaves consistently across repeated calls. A projection that changes a global counter on each access defeats the reasoning about the winner. Choose a deterministic projection and add independent cases for an empty collection, one item, equal scores, and the maximum at the end."
         }
       ],
-      "exercise": "Add two rows with the same highest latency and verify the earlier one wins. Then search an empty std::vector<Reading> and print none when the result is empty. Replace the projection with one returning service.size() and verify you can reuse the same algorithm without changing the template.",
+      "exercise": "Core practice. Build and run both examples. Draw the original records beside their projected latency keys. Give two readings the same largest result and verify which record is returned. Change only the projection to return a different key and retrace the comparison.\n\nOptional extension. Add two rows with the same highest latency and verify the earlier one wins. Then search an empty std::vector<Reading> and print none when the result is empty. Replace the projection with one returning service.size() and verify you can reuse the same algorithm without changing the template.",
       "references": [
         {
           "title": "Template argument deduction",
@@ -574,14 +668,18 @@
           "answer": 1,
           "explanation": "Syntactic constraints help at compile time, while semantic guarantees also require a clear contract and tests."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 12
+      }
     },
     {
       "id": "cpp-ranges-invalidation",
       "revision": 1,
       "title": "Sort records with ranges and handle invalidation",
       "summary": "Use a C++20 ranges algorithm, preserve ties deliberately, and distinguish a stable ID from a borrowed location.",
-      "minutes": 44,
+      "minutes": 22,
       "skill": "Modern C++ standard library",
       "level": "advanced",
       "prerequisites": [
@@ -647,7 +745,7 @@
           "text": "Two symptoms can look similar. A capacity increase can leave an old address invalid because the former elements were destroyed during reallocation. Sorting an existing vector can leave a position usable but holding a different record value because values have been rearranged in that storage. Track both questions in review. Is the address valid now, and does the value there still mean the same thing to the application? For dashboards and queues, pass the record ID across operations and resolve the current value when needed. Checking a stable sort with only unique priorities misses the most important feature, so include equivalent keys in a fixture."
         }
       ],
-      "exercise": "Add a fourth ticket with ID 10 and priority 2, run the stable sort and predict the three equal-priority IDs. Then implement a second sort that compares priority followed by ID and verifies 10 precedes 31 and 42. In the second example, remove the matching item and print missing when find returns end.",
+      "exercise": "Core practice. Build the two fixtures with their displayed standards. Predict the original tie order, confirm it after the stable sort, and add a new tied item. In reserve-find.cpp, reacquire the range after reserve and verify a missing search yields end.\n\nOptional extension. Add a fourth ticket with ID 10 and priority 2, run the stable sort and predict the three equal-priority IDs. Then implement a second sort that compares priority followed by ID and verifies 10 precedes 31 and 42. In the second example, remove the matching item and print missing when find returns end.",
       "references": [
         {
           "title": "std::ranges::stable_sort",
@@ -743,14 +841,18 @@
           "answer": 1,
           "explanation": "A position may stay in range while the values are rearranged. A stable record identifier addresses that problem."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 12
+      }
     },
     {
       "id": "cpp-safe-worker-counts",
       "revision": 1,
       "title": "Coordinate worker threads without races",
       "summary": "Protect a shared update with a scoped lock, join workers before observing results, and compare a local reduction.",
-      "minutes": 48,
+      "minutes": 22,
       "skill": "C++ threads and synchronization",
       "level": "advanced",
       "prerequisites": [
@@ -816,7 +918,7 @@
           "text": "A joinable std::thread must be joined or otherwise handled before destruction. The short examples show the successful path only. Production code should use a lifetime strategy that remains correct if later worker creation fails. On C++20 implementations that support std::jthread, its destructor requests stop and joins an owned worker. Each worker still needs to cooperate with a stop request. A worker that throws an exception through its entry function terminates the program, so use a future or explicitly transport failure to the joining thread when failure is part of the contract. Measure elapsed time under realistic input before assuming extra workers help. Startup and locking can dominate very small workloads, and the local reduction only fits tasks where independent partial results can be combined correctly."
         }
       ],
-      "exercise": "Change the two weights to 4 and 7 and verify both designs report total 1100. Add an independent third partial with weight 1. Predict and confirm total 1200. Explain what errors could arise if main read a destination before its worker joined without attempting that unsafe change.",
+      "exercise": "Core practice. Build both examples with -pthread. Trace which data each thread writes and where main joins both threads. Change each weight, calculate the expected result for 100 iterations, and verify both designs agree.\n\nOptional extension. Change the two weights to 4 and 7 and verify both designs report total 1100. Add an independent third partial with weight 1. Predict and confirm total 1200. Explain what errors could arise if main read a destination before its worker joined without attempting that unsafe change.",
       "references": [
         {
           "title": "std::mutex",
@@ -919,14 +1021,18 @@
           "answer": 0,
           "explanation": "A safe lifecycle strategy covers exceptional exits as well as the intended sequence."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 12
+      }
     },
     {
       "id": "cpp-boundary-tests",
       "revision": 1,
       "title": "Test a parser at numeric and lexical boundaries",
       "summary": "Read a precise parser contract, build an independent test table, and connect diagnostics to the build that produced them.",
-      "minutes": 41,
+      "minutes": 22,
       "skill": "C++ engineering and tests",
       "level": "intermediate",
       "prerequisites": [
@@ -992,7 +1098,7 @@
           "text": "Compiler warnings help locate suspicious conversions and discarded values. A warning that becomes an error under a strict build should be read before it is silenced. A finite set of tests establishes behavior only for its cases, and a static warning establishes a compiler observation rather than the program’s full contract. On supported Clang installations, an additional build with -g -fsanitize=address,undefined can instrument memory accesses and selected undefined behavior. Run it against the same legitimate cases and use its stack trace to locate the reported source line. This remains complementary to assertion of expected output, since a program can be memory-safe and still accept an invalid page size."
         }
       ],
-      "exercise": "Add cases named space and plus that reject \" 42\" and \"+42\", and a leading zeros case that accepts \"0042\" as 42. Confirm ten parser checks passed. Change the expected result for maximum to an incorrect value and verify the harness prints FAIL maximum and returns 1, then restore the case.",
+      "exercise": "Core practice. Build both examples, compare their outputs, and use the short trace to explain why an accepted numeric prefix can still be rejected. Add one first-overflow case and deliberately change one expected row to verify the harness can fail before restoring it.\n\nOptional extension. Add cases named space and plus that reject \" 42\" and \"+42\", and a leading zeros case that accepts \"0042\" as 42. Confirm ten parser checks passed. Change the expected result for maximum to an incorrect value and verify the harness prints FAIL maximum and returns 1, then restore the case.",
       "references": [
         {
           "title": "std::from_chars",
@@ -1095,7 +1201,11 @@
           "answer": 2,
           "explanation": "A focused regression case records the exact failure and protects the promised contract."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 12
+      }
     },
     {
       "id": "cpp-invariants-polymorphism",
@@ -1103,7 +1213,7 @@
       "summary": "Model an invariant in a value class, then compare dynamic dispatch to a callable template.",
       "skill": "C++",
       "level": "intermediate",
-      "minutes": 45,
+      "minutes": 24,
       "revision": 1,
       "prerequisites": [
         "cpp-move-ownership",
@@ -1165,7 +1275,7 @@
           "text": "Test equality with 1/2 and 2/4 and reject 2/1. Deleting through a base pointer exercises both ownership and dynamic dispatch; a test double can accumulate calls or set a destruction marker. For the template test, pass one callable that rejects every item and one that accepts all. Let tests observe behavior, not the private field names of the concrete strategy."
         }
       ],
-      "exercise": "Compile both programs using C++17 and strict warnings. Implement Maximum as a Filter with an inclusive bound. Verify that Maximum(3) accepts 2 and 3 and rejects 4. Then implement the same policy as a captured lambda for kept. Include a unit test of a ratio with a zero denominator, and explain which policy implementation you would use for a command-line flag selecting a runtime rule.",
+      "exercise": "Core practice. Build both examples. Compare at least three inputs through the original runtime filter and its callable counterpart. Change one inclusive bound and verify the two implementations agree on the endpoint. Confirm invalid construction still follows its exception path.\n\nOptional extension. Compile both programs using C++17 and strict warnings. Implement Maximum as a Filter with an inclusive bound. Verify that Maximum(3) accepts 2 and 3 and rejects 4. Then implement the same policy as a captured lambda for kept. Include a unit test of a ratio with a zero denominator, and explain which policy implementation you would use for a command-line flag selecting a runtime rule.",
       "references": [
         {
           "title": "C++ working draft [class.virtual] — Virtual functions",
@@ -1262,7 +1372,11 @@
           "answer": 1,
           "explanation": "Equivalent and unequal domain values expose precision-losing arithmetic or representation-based equality."
         }
-      ]
+      ],
+      "timing": {
+        "study": 11,
+        "practice": 13
+      }
     },
     {
       "id": "cpp-streaming-inventory-capstone",
@@ -1270,7 +1384,7 @@
       "summary": "Produce a deterministic report only after validating every row. Explain range-based parsing, iterator lifetimes and tradeoffs.",
       "skill": "C++",
       "level": "advanced",
-      "minutes": 52,
+      "minutes": 27,
       "revision": 1,
       "prerequisites": [
         "cpp-invariants-polymorphism",
@@ -1330,7 +1444,7 @@
           "text": "A map gives an ordered report without a separate sort and costs roughly O(log k) per update for k distinct items. A hash map often gives expected constant-cost updates, but the final order requires a sort and its collision behavior and iterator invalidation rules differ. Keeping a function parameter for the input stream is a stable test seam. To support new formatting backends, compare a callable template chosen by clients to a runtime polymorphic formatter chosen by configuration. Verify changes with the same sorted reference report before comparing timing."
         }
       ],
-      "exercise": "Build inventory_audit.cpp and run the normal and --invalid fixtures. Add cases for a missing separator, a final line with no newline, and a total exceeding the build's std::numeric_limits<unsigned>::max(). Extract a pure test that compares the returned map to an expected map. Then implement the hash-map alternative plus ordered emission, benchmark several input sizes with the same keys and include the final sort in both timing boundaries.",
+      "exercise": "Core practice. Build inventory_audit.cpp and run both fixture modes. Trace an accepted duplicate SKU and an invalid row up to the first map update. Add one case accepted without a trailing newline and one case rejected for a missing separator.\n\nOptional extension. Add a case for a total exceeding the build's std::numeric_limits<unsigned>::max(). Extract a pure test that compares the returned map to an expected map. Then implement the hash-map alternative plus ordered emission, benchmark several input sizes with the same keys and include the final sort in both timing boundaries.",
       "references": [
         {
           "title": "C++ working draft [charconv.from.chars] — Numeric input conversion",
@@ -1427,7 +1541,11 @@
           "answer": 1,
           "explanation": "An invalid record after valid work exercises the exact partial-output risk."
         }
-      ]
+      ],
+      "timing": {
+        "study": 12,
+        "practice": 15
+      }
     },
     {
       "id": "cpp-raii-unwinding-visual",
@@ -1436,7 +1554,7 @@
       "summary": "Trace scoped owners, move a unique_ptr, and observe which constructed objects are destroyed after failure.",
       "skill": "C++ resource lifetime",
       "level": "intermediate",
-      "minutes": 44,
+      "minutes": 26,
       "prerequisites": [
         "cpp-build-values",
         "cpp-raii-streams"
@@ -1509,7 +1627,7 @@
           "text": "After second.reset(), any raw pointer or reference to its former pointee must stop being used. Setting an owner to empty cannot update arbitrary copies of observing addresses. Draw every observer arrow and mark which operation invalidates it. Use compiler warnings and AddressSanitizer for executed misuse cases, while code review covers paths a fixture does not run. Test normal scope exit, ownership transfer, early return, and a throw after each acquisition. A failure test should assert the original logical state and the expected cleanup events, rather than deliberately dereferencing a freed object."
         }
       ],
-      "exercise": "Run both exact traces. Add a third Part and predict cleanup after a throw in the constructor body. Then make the second Part constructor throw before it finishes and compare which destructor messages disappear. Build a small vector-based loader that validates into a temporary vector and swaps only after complete success. Test that a malformed final record leaves the caller’s original vector unchanged. Explain the lifetime of any string_view or pointer returned from that loader.",
+      "exercise": "Core practice. Run both fixtures and compare destructor output with the ownership walkthrough. Change one constructor to fail after its first member completes, then predict and verify the cleanup sequence.\n\nOptional extension. Add a third Part and predict cleanup after a throw in the constructor body. Then make the second Part constructor throw before it finishes and compare which destructor messages disappear. Build a small vector-based loader that validates into a temporary vector and swaps only after complete success. Test that a malformed final record leaves the caller’s original vector unchanged. Explain the lifetime of any string_view or pointer returned from that loader.",
       "references": [
         {
           "title": "C++ working draft · Stack unwinding [except.ctor]",
@@ -1613,7 +1731,11 @@
           "answer": 2,
           "explanation": "A non-owning observer does not keep a unique_ptr-managed object alive."
         }
-      ]
+      ],
+      "timing": {
+        "study": 12,
+        "practice": 14
+      }
     }
   ]
 }

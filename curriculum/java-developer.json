@@ -21,14 +21,33 @@
         {
           "title": "Start with a typed method",
           "text": "The JVM launcher calls main in this example. The static method totalMinutes belongs to the class and can run without a Main instance. The enhanced for loop visits each item in the int array in order. The program prints Total: 45 minutes.",
-          "code": "public class Main {\n    static int totalMinutes(int[] durations) {\n        int total = 0;\n        for (int minutes : durations) {\n            total += minutes;\n        }\n        return total;\n    }\n\n    public static void main(String[] args) {\n        int[] durations = {15, 20, 10};\n        System.out.println(\"Total: \" + totalMinutes(durations) + \" minutes\");\n    }\n}"
+          "code": "public class Main {\n    static int totalMinutes(int[] durations) {\n        int total = 0;\n        for (int minutes : durations) {\n            total += minutes;\n        }\n        return total;\n    }\n\n    public static void main(String[] args) {\n        int[] durations = {15, 20, 10};\n        System.out.println(\"Total: \" + totalMinutes(durations) + \" minutes\");\n    }\n}",
+          "example": {
+            "runtime": "java",
+            "filename": "Main.java",
+            "expected": "Total: 45 minutes"
+          }
+        },
+        {
+          "title": "Distinguish source checking, startup, and a method call",
+          "text": "javac --release 17 Main.java checks the source and emits class bytes. java Main asks the launcher to start the class named Main using the current class path. Run from the directory that contains Main.class. The JVM initializes the class and invokes main, which then constructs the int array and calls totalMinutes. The method is static, so calling it does not create a Main object.\n\nFor the values 15, 20, and 10, the enhanced for loop reads one int at a time. The accumulator progresses through 0, 15, 35, and 45. Returning the total passes 45 to the caller, which decides how to display it. An empty array leaves the total at zero. Null would break the current input contract, since there is no array to iterate.\n\nWhen a method takes an array, Java passes a copy of the array reference. Assigning a different array to the parameter only changes the local reference. Writing through the reference can mutate the original array. The second example distinguishes these operations without depending on any specific memory address."
         },
         {
           "title": "Trace edge cases",
           "text": "With an empty array, the loop body does not run, so the result is the initial zero. An int has a fixed range, so summing very large counts calls for a larger numeric type or a checked operation such as Math.addExact. For ordinary small lesson durations the int sum is adequate."
+        },
+        {
+          "title": "Reassign a parameter and then modify an element",
+          "text": "The first call only updates the local parameter. The second writes through a reference to the array also named by main. The output reflects only the second operation.",
+          "code": "public final class ArrayReference {\n    private static void reassign(int[] values) {\n        values = new int[] {99};\n        System.out.println(\"inside reassign: \" + values[0]);\n    }\n\n    private static void mutate(int[] values) {\n        values[0] = 25;\n    }\n\n    public static void main(String[] args) {\n        int[] values = {15};\n        reassign(values);\n        System.out.println(\"after reassign: \" + values[0]);\n        mutate(values);\n        System.out.println(\"after mutate: \" + values[0]);\n    }\n}",
+          "example": {
+            "runtime": "java",
+            "filename": "ArrayReference.java",
+            "expected": "inside reassign: 99\nafter reassign: 15\nafter mutate: 25"
+          }
         }
       ],
-      "exercise": "Write countLongSessions(int[] durations, int minimum) that counts entries at least minimum. With {15, 20, 10} and 15, expect 2. Repeat with an empty array and expect 0.",
+      "exercise": "1. Save Main.java, run javac --release 17 Main.java, then java Main. Trace the accumulator on paper. Change the array to empty and expect zero.\n\n2. Compile ArrayReference.java and run java ArrayReference. Predict the new output if mutate writes an index of 1 instead of 0 with a two-element array.\n\n3. Record the compiler error when totalMinutes is called with a single int in place of an int array. Restore the correct input and recompile.",
       "references": [
         {
           "title": "Dev.java · Your first steps in Java",
@@ -75,14 +94,18 @@
           "answer": 0,
           "explanation": "Math.addExact throws ArithmeticException if the mathematical sum does not fit the return type."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 9
+      }
     },
     {
       "id": "java-classes-invariants",
       "revision": 1,
       "title": "Protect data with a class",
       "summary": "Use private fields and a constructor that keeps invalid records out of the program.",
-      "minutes": 19,
+      "minutes": 17,
       "skill": "Java classes and objects",
       "body": [
         {
@@ -92,14 +115,33 @@
         {
           "title": "Provide useful behavior",
           "text": "Save and compile the following example as Main.java. The nested class keeps this example in a single file. Its summary method gets the fields from the object on which it was called. Constructing a record of zero minutes throws an IllegalArgumentException before the caller receives an object.",
-          "code": "public class Main {\n    static final class StudySession {\n        private final String topic;\n        private final int minutes;\n\n        StudySession(String topic, int minutes) {\n            if (topic == null || topic.isBlank()) {\n                throw new IllegalArgumentException(\"Topic is required\");\n            }\n            if (minutes <= 0) {\n                throw new IllegalArgumentException(\"Minutes must be positive\");\n            }\n            this.topic = topic;\n            this.minutes = minutes;\n        }\n\n        String summary() {\n            return topic + \": \" + minutes + \" minutes\";\n        }\n    }\n\n    public static void main(String[] args) {\n        StudySession session = new StudySession(\"Java classes\", 25);\n        System.out.println(session.summary());\n    }\n}"
+          "code": "public class Main {\n    static final class StudySession {\n        private final String topic;\n        private final int minutes;\n\n        StudySession(String topic, int minutes) {\n            if (topic == null || topic.isBlank()) {\n                throw new IllegalArgumentException(\"Topic is required\");\n            }\n            if (minutes <= 0) {\n                throw new IllegalArgumentException(\"Minutes must be positive\");\n            }\n            this.topic = topic;\n            this.minutes = minutes;\n        }\n\n        String summary() {\n            return topic + \": \" + minutes + \" minutes\";\n        }\n    }\n\n    public static void main(String[] args) {\n        StudySession session = new StudySession(\"Java classes\", 25);\n        System.out.println(session.summary());\n    }\n}",
+          "example": {
+            "runtime": "java",
+            "filename": "Main.java",
+            "expected": "Java classes: 25 minutes"
+          }
+        },
+        {
+          "title": "Reject invalid inputs before callers can use the instance",
+          "text": "A class invariant is a condition every reachable instance is expected to maintain. StudySession requires a topic containing some non-whitespace text and a positive duration. The constructor checks both constraints before assigning fields. Throwing prevents the new expression from returning a usable session. Callers can handle IllegalArgumentException at the input boundary and report the relevant failure.\n\nFields are private to keep assignments inside the class. final prevents changing the initialized field in ordinary code, but a final reference alone does not make the object it refers to immutable. Here both the int and String state have no mutable subobject exposed to callers. A final List field would need an additional design decision such as copying incoming contents before storing them.\n\nA method like summary relies on the constructor's guarantee, so it can format the values without duplicating the validation. A later method that updates the duration, if you choose to add one, must also preserve the invariant or return a fresh checked instance. The boundary test below separates the valid path from two rejected inputs."
         },
         {
           "title": "Separate construction from input handling",
           "text": "This example targets Java 17 or later. The constructor enforces the rules for every caller. A user interface should catch the invalid-input exception where it can explain the problem meaningfully. Keep reporting and other presentation decisions out of the data class."
+        },
+        {
+          "title": "Run constructor tests at the valid and invalid edges",
+          "text": "Compile with javac --release 17 ConstructorCases.java and run java ConstructorCases. The record syntax defines accessors for the components. Its compact constructor checks the same invariant before the component assignments complete.",
+          "code": "public final class ConstructorCases {\n    private record Session(String topic, int minutes) {\n        private Session {\n            if (topic == null || topic.isBlank() || minutes < 1) {\n                throw new IllegalArgumentException(\"Invalid session\");\n            }\n        }\n    }\n\n    private static void check(String topic, int duration) {\n        try {\n            Session result = new Session(topic, duration);\n            System.out.println(\"accepted \" + result.minutes());\n        } catch (IllegalArgumentException rejected) {\n            System.out.println(\"rejected\");\n        }\n    }\n\n    public static void main(String[] args) {\n        check(\"Java\", 1);\n        check(\" \", 20);\n        check(\"SQL\", 0);\n    }\n}",
+          "example": {
+            "runtime": "java",
+            "filename": "ConstructorCases.java",
+            "expected": "accepted 1\nrejected\nrejected"
+          }
         }
       ],
-      "exercise": "Add a boolean meetsGoal(int goalMinutes) method. For 25 minutes, expect true for a goal of 25 and false for 30. Try constructing a session with a blank topic and confirm that validation fails.",
+      "exercise": "1. Save the first block as Main.java and build with javac --release 17 Main.java. Run java Main and identify the point where the constructor accepts both inputs.\n\n2. Build ConstructorCases.java and add tests for null, one minute, and tabs only. Predict the outcomes before running.\n\n3. In Main.java add a helper method that creates a new session with an adjusted duration. Verify the original summary is unchanged and the replacement fails for zero minutes.",
       "references": [
         {
           "title": "Dev.java · Classes and objects",
@@ -146,14 +188,18 @@
           "answer": 1,
           "explanation": "Every creation path uses the constructor, which gives the rule consistent enforcement."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 9
+      }
     },
     {
       "id": "java-maps-input-errors",
       "revision": 1,
       "title": "Count with maps and handle input errors",
       "summary": "Accumulate counts by topic and distinguish malformed input from valid records.",
-      "minutes": 22,
+      "minutes": 18,
       "skill": "Java collections and exceptions",
       "body": [
         {
@@ -163,14 +209,33 @@
         {
           "title": "Validate at the parsing boundary",
           "text": "Each line is topic:minutes. Process the records one at a time, skip malformed input, and keep all valid counts. split(\":\", 2) limits splitting to two parts. parseInt throws NumberFormatException if the numeric part is invalid. The sample outputs two Java sessions and one SQL session, preserving their first occurrence order.",
-          "code": "import java.util.LinkedHashMap;\nimport java.util.Map;\n\npublic class Main {\n    static Map<String, Integer> countSessions(String[] rows) {\n        Map<String, Integer> counts = new LinkedHashMap<>();\n        for (String row : rows) {\n            String[] fields = row.split(\":\", 2);\n            if (fields.length != 2 || fields[0].isBlank()) {\n                continue;\n            }\n            try {\n                if (Integer.parseInt(fields[1].strip()) <= 0) {\n                    continue;\n                }\n            } catch (NumberFormatException error) {\n                continue;\n            }\n            String topic = fields[0].strip();\n            counts.put(topic, counts.getOrDefault(topic, 0) + 1);\n        }\n        return counts;\n    }\n\n    public static void main(String[] args) {\n        String[] rows = {\"Java:20\", \"SQL:15\", \"Java:30\", \"SQL:bad\"};\n        countSessions(rows).forEach((topic, count) ->\n            System.out.println(topic + \": \" + count));\n    }\n}"
+          "code": "import java.util.LinkedHashMap;\nimport java.util.Map;\n\npublic class Main {\n    static Map<String, Integer> countSessions(String[] rows) {\n        Map<String, Integer> counts = new LinkedHashMap<>();\n        for (String row : rows) {\n            String[] fields = row.split(\":\", 2);\n            if (fields.length != 2 || fields[0].isBlank()) {\n                continue;\n            }\n            try {\n                if (Integer.parseInt(fields[1].strip()) <= 0) {\n                    continue;\n                }\n            } catch (NumberFormatException error) {\n                continue;\n            }\n            String topic = fields[0].strip();\n            counts.put(topic, counts.getOrDefault(topic, 0) + 1);\n        }\n        return counts;\n    }\n\n    public static void main(String[] args) {\n        String[] rows = {\"Java:20\", \"SQL:15\", \"Java:30\", \"SQL:bad\"};\n        countSessions(rows).forEach((topic, count) ->\n            System.out.println(topic + \": \" + count));\n    }\n}",
+          "example": {
+            "runtime": "java",
+            "filename": "Main.java",
+            "expected": "Java: 2\nSQL: 1"
+          }
+        },
+        {
+          "title": "Separate parse rejection from the count update",
+          "text": "Each row must have a topic, a colon, and a positive integer duration. split with a limit of two returns at most two fields, so an extra colon ends up in the duration field and is rejected by Integer.parseInt. strip trims the exterior whitespace before parsing. parseInt throws for invalid text and for values outside int range; a valid negative or zero duration is rejected separately.\n\nTrace Java:20, SQL:15, Java:30, SQL:bad. The first two rows create keys Java and SQL with count 1. The third gets Java's current value and stores 2. The last row throws inside the parsing block and reaches continue before updating SQL. LinkedHashMap then iterates in insertion order, so its output remains Java followed by SQL.\n\nBe clear about the difference between absence and a stored value of zero. The original counter never stores zero, which makes a zero default suitable. In another application where null is a meaningful map value, get alone may not tell you whether a key is present. The second example uses containsKey to make that distinction observable."
         },
         {
           "title": "Separate parsing failures from application failures",
           "text": "Silently skipping rows is the rule of this small program. For an import tool, report invalid rows after processing so the user can fix them. Catch the specific parsing exception near the conversion because an unrelated exception may indicate a bug that should be surfaced. This example targets Java 17 or later."
+        },
+        {
+          "title": "Distinguish a stored null from a missing key",
+          "text": "MapPresence uses a mutable map type that permits null values. Both lookups return null; containsKey detects which key was explicitly stored. In a simple frequency map, keeping null out of the values makes counting logic easier to reason about.",
+          "code": "import java.util.HashMap;\nimport java.util.Map;\n\npublic final class MapPresence {\n    public static void main(String[] args) {\n        Map<String, Integer> counts = new HashMap<>();\n        counts.put(\"pending\", null);\n        for (String key : new String[] {\"missing\", \"pending\"}) {\n            System.out.printf(\"%s present=%s value=%s%n\",\n                key, counts.containsKey(key), counts.get(key));\n        }\n    }\n}",
+          "example": {
+            "runtime": "java",
+            "filename": "MapPresence.java",
+            "expected": "missing present=false value=null\npending present=true value=null"
+          }
         }
       ],
-      "exercise": "Modify the function to return total minutes per topic instead of the count. The sample should produce Java: 50 and SQL: 15. Add records Java:0, :5, and Java: 10 and verify that only the final one changes a total.",
+      "exercise": "1. Save the first file as Main.java, compile javac --release 17 Main.java, and run java Main. Trace the map after each row.\n\n2. Add Java:2147483648 and SQL:0. Predict which guard rejects each and confirm both counts are unchanged. Add a valid row with spaces around the topic and duration.\n\n3. Build MapPresence.java and compare absent and pending. Add a lookup after replacing pending with 0, then explain which three cases the map can represent.",
       "references": [
         {
           "title": "Java 21 API · Map",
@@ -221,14 +286,18 @@
           "answer": 3,
           "explanation": "A specific failure report is actionable and lets unexpected failures stay visible."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 10
+      }
     },
     {
       "id": "java-streams-resource-lifetime",
       "revision": 1,
       "title": "Process a stream while its source is open",
       "summary": "Build a lazy data pipeline, close its source predictably, and distinguish processing failures from cleanup failures.",
-      "minutes": 44,
+      "minutes": 22,
       "skill": "Java streams and resource management",
       "level": "intermediate",
       "prerequisites": [
@@ -292,7 +361,7 @@
           "text": "Returning reader.lines() from inside a try scope leaves a stream whose backing resource has already been closed by the time the caller consumes it. One safer design returns an immutable materialized result. Another makes the caller explicitly responsible for opening and closing the stream that represents a file. In a long file, materialization may consume more memory than the task needs. A single incremental reduction can use constant extra memory for a total, while sorting often requires holding elements before emitting them. The toList result is unmodifiable, so callers who need to mutate a copy can construct a new ArrayList. Pick an ordering, error policy, and result type that represent the real use of the report."
         }
       ],
-      "exercise": "Add transit,3 and verify the sorted output access,core,transit. Replace access,2 with access,bad and confirm the parser stops with NumberFormatException. Extend parse to reject negative counts with a specific IllegalArgumentException and create a second fixture that catches it and prints the input line that failed. Keep terminal consumption inside the reader scope.",
+      "exercise": "Core practice. Compile both fixtures using javac --release 17. Identify the terminal stream operation and the reader scope. Run the fixtures, change a valid row, then insert one malformed row to verify the exception path while the reader is still in scope.\n\nOptional extension. Add transit,3 and verify the sorted output access,core,transit. Replace access,2 with access,bad and confirm the parser stops with NumberFormatException. Extend parse to reject negative counts with a specific IllegalArgumentException and create a second fixture that catches it and prints the input line that failed. Keep terminal consumption inside the reader scope.",
       "references": [
         {
           "title": "BufferedReader lines",
@@ -395,14 +464,18 @@
           "answer": 3,
           "explanation": "A count summarizes matches without needing a result list for every accepted line."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 12
+      }
     },
     {
       "id": "java-executors-futures",
       "revision": 1,
       "title": "Return worker results and failures with futures",
       "summary": "Use a bounded worker pool for a fixed task batch, retrieve results deliberately, and shut down the executor.",
-      "minutes": 47,
+      "minutes": 23,
       "skill": "Java concurrency",
       "level": "advanced",
       "prerequisites": [
@@ -466,7 +539,7 @@
           "text": "On a real service request, choose a timeout measured against the time available to the caller. A timeout from Future.get does not stop the task. If the deadline makes the result irrelevant, separately request cancellation and ensure the worker cooperates with interruption or another stop signal. Avoid catching an interruption and continuing a loop as if nothing happened. Decide whether the layer owns the policy or should propagate the signal. Clean shutdown usually begins with shutdown to stop accepting work, then waits for submitted work within a specified budget. A final shutdownNow is a best-effort attempt to interrupt still-running tasks and does not promise immediate termination. In this small example all checked futures complete before cleanup."
         }
       ],
-      "exercise": "Add a Callable that reports 8 and include its Future result in the total. Confirm total 35 still appears before task missing measurement. Add a standalone check that prints the cause class as IllegalStateException. In AtomicEventCount, change each worker to 75 increments and verify events 150.",
+      "exercise": "Core practice. Compile and run both fixtures on Java 17. Confirm the future reports a result and an explicit failed task cause. Modify both atomic counter loops to 75 increments each and explain why joining the workers is required before comparing to 150.\n\nOptional extension. Add a Callable that reports 8 and include its Future result in the total. Confirm total 35 still appears before task missing measurement. Add a standalone check that prints the cause class as IllegalStateException. In AtomicEventCount, change each worker to 75 increments and verify events 150.",
       "references": [
         {
           "title": "ExecutorService",
@@ -569,14 +642,18 @@
           "answer": 1,
           "explanation": "Returning independent values separates work ownership and supports deterministic aggregation."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 13
+      }
     },
     {
       "id": "java-parser-test-matrix",
       "revision": 1,
       "title": "Build a table-driven test for a Java contract",
       "summary": "Keep a Java parser testable, compile with explicit diagnostics, and make checks reliable with or without assertions enabled.",
-      "minutes": 43,
+      "minutes": 22,
       "skill": "Java engineering and verification",
       "level": "intermediate",
       "prerequisites": [
@@ -640,7 +717,7 @@
           "text": "Use a known language and target release instead of relying on a developer’s default JDK. javac --release 17 targets Java 17 language rules and platform APIs. Strict warnings are a useful policy in small teaching examples where you can investigate every reported issue. A compiler finding and a failed test are different signals. The compiler checks source-level rules, while the test checks observed behavior against an expectation. When a parser bug appears in production, turn one sanitized example of the bad input into a regression row before fixing it. A larger project can move the same cases into a test framework, keeping the parser unchanged and using the framework to isolate methods and report multiple failures."
         }
       ],
-      "exercise": "Add whitespace and sign cases that reject \" 4\" and \"+4\". Add a leading zero policy case that accepts \"04\" as 4 and verify ten checks pass. Then change the expected result of the maximum row temporarily and confirm the process fails with Mismatch for maximum even when you run java without -ea. Restore the correct row afterward.",
+      "exercise": "Core practice. Compile and run both examples on Java 17. Add a leading-zero case and a case containing a leading space. Deliberately break one expected value and check that the explicit test still fails with assertions disabled; restore the original case.\n\nOptional extension. Add whitespace and sign cases that reject \" 4\" and \"+4\". Add a leading zero policy case that accepts \"04\" as 4 and verify ten checks pass. Then change the expected result of the maximum row temporarily and confirm the process fails with Mismatch for maximum even when you run java without -ea. Restore the correct row afterward.",
       "references": [
         {
           "title": "Integer.parseInt",
@@ -743,14 +820,18 @@
           "answer": 3,
           "explanation": "Explicit release selection makes the compiler check the shared target rather than whatever features happen to be installed."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 12
+      }
     },
     {
       "id": "java-class-initialization",
       "revision": 1,
       "title": "Trace what triggers JVM class initialization",
       "summary": "Follow source code into bytecode and identify when static initializers run or a compile-time constant can be inlined.",
-      "minutes": 50,
+      "minutes": 22,
       "skill": "JVM runtime and diagnostics",
       "level": "advanced",
       "prerequisites": [
@@ -814,7 +895,7 @@
           "text": "Run javap -c -p ClassInitTrace after compiling the first example. Locate the code corresponding to constant 4 and compare it with the invokestatic instruction invoking Settings.limit. Exact constant-pool indexes vary between builds, so follow symbolic method names and instruction roles. Compile with a compatible target because incompatible class file versions can fail before initialization. Bytecode inspection can also tell you whether a client performs a runtime field or method lookup or captured a copied constant from a prior build. Keep static initialization focused on cheap, deterministic setup. Hidden network or file work in an initializer can delay startup or surface a failure at the first active use in a surprising place."
         }
       ],
-      "exercise": "Change the first println to use Settings.BOXED_LIMIT and predict that initialize settings moves before the first output line. Compile and verify. Then restore the original and inspect javap -c -p ClassInitTrace to find the static method call. Remove new Service() from ClassLiteralTrace and verify only metadata Service appears in a fresh invocation.",
+      "exercise": "Core practice. Run each fixture in a fresh JVM and note the first initializer message. Then replace the first constant access with the boxed value and predict where the initializer runs before rerunning.\n\nOptional extension. Change the first println to use Settings.BOXED_LIMIT and predict that initialize settings moves before the first output line. Compile and verify. Then restore the original and inspect javap -c -p ClassInitTrace to find the static method call. Remove new Service() from ClassLiteralTrace and verify only metadata Service appears in a fresh invocation.",
       "references": [
         {
           "title": "Java Language Specification, execution and class initialization",
@@ -910,14 +991,18 @@
           "answer": 1,
           "explanation": "The emitted bytecode shows the constant load or invokestatic operation."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 12
+      }
     },
     {
       "id": "java-loopback-http-service",
       "revision": 1,
       "title": "Test a loopback HTTP service contract",
       "summary": "Start a JDK HTTP service on an ephemeral loopback port and verify methods, paths, response sizes, and shutdown.",
-      "minutes": 53,
+      "minutes": 24,
       "skill": "Java service development",
       "level": "advanced",
       "prerequisites": [
@@ -982,7 +1067,7 @@
           "text": "A connection error indicates the client never reached a listening endpoint, whereas an HTTP 404 or 405 proves a server returned an application-layer answer. First check host, port, and timeout. Then record path, method, response headers, and status. Check the Content-Type and body independently. More realistic deployment tests must cover proxy behavior, supported methods, path normalization, slow clients, expected traffic, error recovery, metrics, and shutdown sequencing. A liveness route answers whether the process is responsive. A readiness route may need to represent whether the service can accept work, which depends on the application’s dependencies and should have its own explicit contract."
         }
       ],
-      "exercise": "Change the GET message to \"café\\n\" using a Unicode escape in the source, update the test expectation, and verify the client still reads the exact string. Add a request with GET /health/ and confirm it returns 404 under the exact-path contract. Temporarily remove the timeout from one request and explain why an end-to-end test should retain a deadline even on loopback.",
+      "exercise": "Core practice. Build and run both fixtures using JDK 17. Compare response byte counts for ASCII and one non-ASCII string. Add a local GET with a trailing slash to test the stated exact-path behavior.\n\nOptional extension. Change the GET message to \"café\\n\" using a Unicode escape in the source, update the test expectation, and verify the client still reads the exact string. Add a request with GET /health/ and confirm it returns 404 under the exact-path contract. Temporarily remove the timeout from one request and explain why an end-to-end test should retain a deadline even on loopback.",
       "references": [
         {
           "title": "HttpServer",
@@ -1085,7 +1170,11 @@
           "answer": 2,
           "explanation": "Finally executes even when response verification or request processing throws."
         }
-      ]
+      ],
+      "timing": {
+        "study": 11,
+        "practice": 13
+      }
     },
     {
       "id": "java-versioned-inventory-capstone",
@@ -1093,7 +1182,7 @@
       "summary": "Model immutable snapshots, implement an optimistic update and connect request preconditions to repeatable tests.",
       "skill": "Java",
       "level": "advanced",
-      "minutes": 55,
+      "minutes": 27,
       "revision": 1,
       "prerequisites": [
         "java-classes-invariants",
@@ -1160,7 +1249,7 @@
           "text": "Use two threads or executor tasks and a start barrier. Both use the same original version, and the assertion requires one success, one failure and exactly one appended item. A normal fixture is also important: the second fresh revision should commit. Profile a workload that appends to a representative size for enough time to collect useful signals. Record Java version, input size, warmup, time and Flight Recorder settings. Compare allocation and CPU before and after batching or changing the data model. A JFR signal, an algorithm discussion and a concurrent correctness test answer different questions."
         }
       ],
-      "exercise": "Compile VersionedInventory.java and SnapshotIsolation.java separately with javac --release 17 -Xlint:all -Werror. Run normal and --invalid inventory fixtures. Add the two-writer barrier test, run it for many repetitions, then wrap reads and conditional writes in a local HTTP exercise, returning the revision and expected 412 on stale writes. Record one JFR observation and a tradeoff against a conditional SQL update across multiple instances.",
+      "exercise": "Core practice. Run the inventory command in both modes and run SnapshotIsolation. Write down the revision held by a reader, the revision after a successful write, and the revision that rejects the stale write. Add one attempted stale update and verify it leaves the inventory and expected version unchanged.\n\nOptional extension. Add the two-writer barrier test, run it for many repetitions, then wrap reads and conditional writes in a local HTTP exercise, returning the revision and expected 412 on stale writes. Record one JFR observation and a tradeoff against a conditional SQL update across multiple instances.",
       "references": [
         {
           "title": "Java SE 17 — Record classes",
@@ -1271,7 +1360,11 @@
           "answer": 1,
           "explanation": "Measure hot allocations and latency under a credible workload before changing the model."
         }
-      ]
+      ],
+      "timing": {
+        "study": 12,
+        "practice": 15
+      }
     },
     {
       "id": "java-jvm-frames-publication-visual",
@@ -1280,7 +1373,7 @@
       "summary": "Follow copied references through method calls and distinguish per-thread frames from shared objects and visibility guarantees.",
       "skill": "Java runtime model",
       "level": "intermediate",
-      "minutes": 46,
+      "minutes": 26,
       "prerequisites": [
         "java-build-methods",
         "java-classes-invariants"
@@ -1353,7 +1446,7 @@
           "text": "Removing join makes the main-thread read race the worker write. A thousand successful runs cannot prove the racy version correct. Add the appropriate synchronization instead of a delay. With several incrementing workers, value++ is a read-modify-write sequence, so one join at the end does not make each concurrent increment atomic. Choose a lock, AtomicInteger or a design in which each worker returns an independent value. Thread dumps help identify blocked work; allocation profiles and heap dumps identify retention. Keep test output focused on guaranteed ordering and compare a proposed happens-before edge with the actual code."
         }
       ],
-      "exercise": "Predict and run both traces. Extend ReferenceFrames so two caller variables initially alias the original object, then reassign one caller variable and draw which object each reaches. Add two JoinedReading workers that compute separate result objects and join both before summing. Compare that correct design with an explicitly labeled racy shared increment in a design review. State which code edge publishes each result. Capture a private thread dump while a worker waits on a CountDownLatch and identify the worker stack.",
+      "exercise": "Core practice. Run the two traces. Add a second reference to the original object in the parameter example and predict which value it can observe after reassignment. In the publication example, identify the join before the main thread reads the worker output.\n\nOptional extension. Add two JoinedReading workers that compute separate result objects and join both before summing. Compare that correct design with an explicitly labeled racy shared increment in a design review. State which code edge publishes each result. Capture a private thread dump while a worker waits on a CountDownLatch and identify the worker stack.",
       "references": [
         {
           "title": "JVM specification Java SE 17 · Runtime data areas and frames",
@@ -1457,7 +1550,11 @@
           "answer": 1,
           "explanation": "Use try-with-resources or an explicit close contract for external resources."
         }
-      ]
+      ],
+      "timing": {
+        "study": 12,
+        "practice": 14
+      }
     }
   ]
 }

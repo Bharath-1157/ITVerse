@@ -435,7 +435,7 @@ function lessonPage(model) {
           <p class="eyebrow">Lesson ${index + 1} of ${track.lessons.length} <span aria-hidden="true">·</span> ${lessonDuration(lesson)}${lesson.level ? ' · ' + escapeHtml(lesson.level) : ''}</p>
           <h1>${escapeHtml(lesson.title)}</h1>
           <p class="lede">${escapeHtml(lesson.summary)}</p>
-          ${lesson.timing ? `<p class="small muted lesson-timing">About ${lesson.timing.study} min to read and trace, plus ${lesson.timing.practice} min to run and modify the examples. Compiler setup and the quiz are separate.</p>` : ''}
+          ${lesson.timing ? `<p class="small muted lesson-timing">About ${lesson.timing.study} min to read and trace, plus ${lesson.timing.practice} min for hands-on practice. Initial setup, optional extensions, and the quiz are separate.</p>` : ''}
           ${alerts(model)}
           ${model.user ? `<div class="button-row">
             ${completed ? '<span class="status success-text">✓ Lesson complete</span>' : postButton(model, baseUrl + '/complete', 'Mark complete')}

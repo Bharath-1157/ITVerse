@@ -1,0 +1,947 @@
+[
+  {
+    "id": "sql-select-filter-trace",
+    "lessonId": "sql-select-filter",
+    "title": "Trace rows through filtering and sorting",
+    "summary": "Read a result’s contents and order separately.",
+    "frames": [
+      {
+        "title": "Keep sessions without a completion date",
+        "caption": "Rows 2 and 3 satisfy IS NULL. Completed rows 1 and 4 do not.",
+        "line": "WHERE completed_on IS NULL",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Table scan result",
+            "detail": "Rows 1, 2, 3, 4",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Filter predicate",
+            "detail": "True for IDs 2 and 3",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Eligible rows",
+            "detail": "Shell 15, SQL 25",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Sort before limiting",
+        "caption": "With no filter, the two 25-minute rows tie. Ascending ID chooses 3 before 4.",
+        "line": "ORDER BY minutes DESC, id ASC LIMIT 1",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Candidates",
+            "detail": "IDs 3 and 4 tie at 25",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Tie-breaker",
+            "detail": "Order by ID ascending",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "First row",
+            "detail": "ID 3",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "This is a result trace. The optimizer can use an index or another equivalent physical plan."
+    ]
+  },
+  {
+    "id": "sql-cte-window-metrics-trace",
+    "lessonId": "sql-cte-window-metrics",
+    "title": "See a window keep each event row",
+    "summary": "Follow a queue after eligibility filtering.",
+    "frames": [
+      {
+        "title": "Partition the eligible rows",
+        "caption": "Filter out closed incidents first, then group the remaining rows by queue for the window.",
+        "line": "PARTITION BY queue ORDER BY id",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "api open events",
+            "detail": "IDs 1 and 2",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Order within api",
+            "detail": "12 ms then 8 ms",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Window rows",
+            "detail": "Still one per incident",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Extend the running frame",
+        "caption": "At the second api event the frame includes both input rows, so the running total becomes 20.",
+        "line": "ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "At ID 1",
+            "detail": "Frame contains 12",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "At ID 2",
+            "detail": "Frame contains 12 and 8",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Output",
+            "detail": "12 then 20",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "An aggregate GROUP BY would combine the two api rows into one."
+    ]
+  },
+  {
+    "id": "sql-transactions-invariants-trace",
+    "lessonId": "sql-transactions-invariants",
+    "title": "Follow a reservation around a savepoint",
+    "summary": "Track the state after a tentative increment and rollback.",
+    "frames": [
+      {
+        "title": "Reserve the first slot",
+        "caption": "The conditional update changes alpha from one to two before inserting the first reservation.",
+        "line": "UPDATE ... WHERE used < capacity",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "alpha before",
+            "detail": "used=1, capacity=3",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Conditional update",
+            "detail": "One row updated",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Ticket 101",
+            "detail": "alpha used=2",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Undo only the trial",
+        "caption": "Rolling back to the savepoint discards ticket 102 and its capacity increment while keeping prior work.",
+        "line": "ROLLBACK TO SAVEPOINT trial",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Trial reservation",
+            "detail": "alpha would reach 3",
+            "kind": "warning",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Rollback to trial",
+            "detail": "Discard work after mark",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Transaction commits",
+            "detail": "alpha 2, ticket 101",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "A constraint protects the invariant even when a client chooses the wrong application path."
+    ]
+  },
+  {
+    "id": "sql-index-explain-trace",
+    "lessonId": "sql-index-explain",
+    "title": "Compare result rows with access strategy",
+    "summary": "See why a verified answer and a measured plan are separate evidence.",
+    "frames": [
+      {
+        "title": "Filter and order",
+        "caption": "Queue 4 and an event ID range define the result. The fixture checks exact IDs.",
+        "line": "WHERE queue_id = 4 AND event_id >= 120 AND event_id < 145",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Table",
+            "detail": "Many queue entries",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Filter both fields",
+            "detail": "queue=4 and ID range",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Result IDs",
+            "detail": "124, 134, 144",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Observe the planner",
+        "caption": "A multicolumn definition can support the predicate. Choices still depend on estimates and data size.",
+        "line": "EXPLAIN (ANALYZE, BUFFERS)",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Logical answer",
+            "detail": "Same rows",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Possible plan",
+            "detail": "Index or sequential scan",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Measured evidence",
+            "detail": "Actual rows and buffers",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "EXPLAIN ANALYZE executes the query. Use a disposable environment for experiments."
+    ]
+  },
+  {
+    "id": "sql-relational-invariants-trace",
+    "lessonId": "sql-relational-invariants",
+    "title": "Check identity at the right scope",
+    "summary": "Distinguish unique row IDs from per-site names.",
+    "frames": [
+      {
+        "title": "Allow the same name at two sites",
+        "caption": "The compound key compares both site and name. east/p1 and west/p1 remain distinct.",
+        "line": "PRIMARY KEY (site_id, port)",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Existing row",
+            "detail": "east / p1",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "New row",
+            "detail": "west / p1",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Allowed",
+            "detail": "Different compound key",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Reject a duplicate at one site",
+        "caption": "A second east/p1 matches the existing compound key and violates the unique constraint.",
+        "line": "INSERT INTO link (site_id, port, speed_mbps)",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Existing row",
+            "detail": "east / p1",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "New row",
+            "detail": "east / p1",
+            "kind": "warning",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Constraint",
+            "detail": "Reject duplicate",
+            "kind": "warning",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Define which values must be present before designing references to the key."
+    ]
+  },
+  {
+    "id": "sql-additive-data-migrations-trace",
+    "lessonId": "sql-additive-data-migrations",
+    "title": "Trace a row through additive migration",
+    "summary": "See how existing and new readers can overlap.",
+    "frames": [
+      {
+        "title": "Expand the schema",
+        "caption": "Adding the new field gives the new reader a place to look while the existing reader still has its old columns.",
+        "line": "ALTER TABLE ... ADD COLUMN",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Existing schema",
+            "detail": "Old readers work",
+            "kind": "muted",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "New field",
+            "detail": "Accept controlled backfill",
+            "kind": "active",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Compatible state",
+            "detail": "Both readers have a path",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Validate the migrated values",
+        "caption": "The migration can enforce the new rule after the backfill and validate the same data before committing.",
+        "line": "VALIDATE CONSTRAINT",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Backfilled rows",
+            "detail": "New field populated",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Constraint validation",
+            "detail": "Check existing data",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Commit",
+            "detail": "New contract established",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Check readers and writers jointly. A successful schema statement alone does not prove compatibility."
+    ]
+  },
+  {
+    "id": "sql-reporting-objects-trace",
+    "lessonId": "sql-reporting-objects",
+    "title": "Follow a status change to the view and audit row",
+    "summary": "Trace an automatic effect inside the same transaction.",
+    "frames": [
+      {
+        "title": "Make a real change",
+        "caption": "The trigger records the old and new status when a row moves from pending to done.",
+        "line": "UPDATE ... SET status = ...",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Before",
+            "detail": "status=pending",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "After",
+            "detail": "status=done",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Audit row",
+            "detail": "pending → done",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Roll back the transaction",
+        "caption": "The view reflects pending again and the audit row disappears because both writes belonged to the transaction.",
+        "line": "ROLLBACK",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Uncommitted changes",
+            "detail": "Data and audit row",
+            "kind": "warning",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Rollback",
+            "detail": "Undo both writes",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Visible state",
+            "detail": "pending, 0 audit rows",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "A materialized view has a separate freshness lifecycle."
+    ]
+  },
+  {
+    "id": "sql-latency-report-review-trace",
+    "lessonId": "sql-latency-report-review",
+    "title": "Trace the report from facts to ranking",
+    "summary": "Keep source readings and derived metrics separate.",
+    "frames": [
+      {
+        "title": "Group measured rows",
+        "caption": "The two west rows form one site group. The derived site row records count 2 and peak 22.",
+        "line": "GROUP BY site",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Observed readings",
+            "detail": "west has two rows",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "Site aggregate",
+            "detail": "count=2, peak=22",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "west result",
+            "detail": "west|2|22",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Rank site peaks",
+        "caption": "The west peak of 22 sorts ahead of east’s peak of 21 in descending order.",
+        "line": "DENSE_RANK() OVER (...)",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "west",
+            "detail": "22",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "east",
+            "detail": "21",
+            "kind": "muted",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Ranks",
+            "detail": "west 1, east 2",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "With a tied measurement, DENSE_RANK assigns the same rank to both site rows."
+    ]
+  },
+  {
+    "id": "sql-joins-grouping-trace",
+    "lessonId": "sql-joins-grouping",
+    "title": "Trace a track with a zero count",
+    "summary": "Follow the generated row through a left join and aggregate.",
+    "frames": [
+      {
+        "title": "Filter on the right inside ON",
+        "caption": "Rust has a draft row, but the right-side condition allows only published matches. The left join still emits the Rust track with NULL lesson fields.",
+        "line": "LEFT JOIN lessons ON lessons.track_id = tracks.id AND lessons.published = 1",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Rust track",
+            "detail": "One draft lesson",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "ON condition",
+            "detail": "No published match",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Joined row",
+            "detail": "Rust, lesson ID NULL",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Count matched lesson IDs",
+        "caption": "COUNT(lessons.id) ignores the NULL right-side value. The Rust group has one joined row but zero published matches.",
+        "line": "COUNT(lessons.id)",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Rust group",
+            "detail": "One NULL lesson ID",
+            "kind": "active",
+            "x": 26,
+            "y": 123,
+            "w": 211,
+            "h": 80
+          },
+          {
+            "id": "node-1",
+            "label": "COUNT(lessons.id)",
+            "detail": "Ignore the NULL",
+            "kind": "default",
+            "x": 293,
+            "y": 123,
+            "w": 213,
+            "h": 80
+          },
+          {
+            "id": "node-2",
+            "label": "Report row",
+            "detail": "Rust|0",
+            "kind": "success",
+            "x": 562,
+            "y": 123,
+            "w": 212,
+            "h": 80
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "A WHERE filter on lessons.published would remove the generated row. COUNT(*) would count it."
+    ]
+  }
+]

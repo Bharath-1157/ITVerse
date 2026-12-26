@@ -1,6 +1,6 @@
 # Networking coverage matrix
 
-All 27 networking modules have published content. The inventory names 165 concepts, 126 with direct lesson links. There are 33 lessons, 141 scored questions, 39 field guides, 63 wire tables, 159 searchable command examples, and 76 RFC records. The interactive OSI walkthrough, 16 wire decoders, two case walkthroughs, and seven real lab captures support the lessons. [CLI configuration library](https://itverse-production.up.railway.app/configurations) · [Lab validation report](LAB_VALIDATION_REPORT.md)
+All 27 networking modules have published content. The inventory names 165 concepts, 126 with direct lesson links. There are 33 lessons, 141 scored questions, 39 field guides, 63 wire tables, 159 searchable command examples, and 76 RFC records. All 33 lessons have a walkthrough, a runnable exercise, and separate study and practice estimates. The interactive OSI walkthrough, 16 wire decoders, and seven published real lab captures support the lessons. The DNS TCP fallback lab generates an additional loopback capture. [CLI configuration library](https://itverse-production.up.railway.app/configurations) · [Lab validation report](LAB_VALIDATION_REPORT.md)
 
 | Level | Area | Status | Evidence and gaps |
 | ---: | --- | --- | --- |
@@ -9,7 +9,7 @@ All 27 networking modules have published content. The inventory names 165 concep
 | 2 | OSI and TCP/IP | IN PROGRESS | Packet journey lesson, cross-layer troubleshooting, and an interactive seven-layer walkthrough of a request and its return path. Add more worked fault scenarios. |
 | 3 | Ethernet and switching | IN PROGRESS | Access isolation, tagged trunk forwarding, and recovery after restoring VLAN membership passed in Linux. Added Layer 2 extension coverage. Per-platform STP, LACP and LLDP still need execution. |
 | 4 | IPv4, IPv6, and routing | IN PROGRESS | New FIB and multicast/high-availability chapters. Longest-prefix selection, static routes, per-hop TTL, VLAN recovery and IPv4 PMTUD passed in Linux. Expand ECMP, NAT, VRF and IPv6 operational cases. |
-| 5 | Transport and applications | IN PROGRESS | New chapters cover TCP performance, session state, encodings and TLS, and application conversations. Real evidence includes a controlled retransmission, HTTP response, UDP DNS and port refusal. Add wider application failure and congestion traces. |
+| 5 | Transport and applications | IN PROGRESS | New chapters cover TCP performance, session state, encodings and TLS, and application conversations. Real evidence includes a controlled retransmission, HTTP response, UDP DNS, a DNS TCP retry, and port refusal. Add wider application failure and congestion traces. |
 | 6 | Routing protocols | IN PROGRESS | OSPFv2 and OSPFv3 convergence and eBGP route filtering, refresh, withdrawal and restore passed on FRR. Add RIP/RIPng, MP-BGP, EIGRP and PIM sequences and test enterprise designs. |
 | 7 | Enterprise networking | IN PROGRESS | LACP and VRRP guides with documented CLI. Add QoS, ACL and segmentation operations, HA design, and failure/recovery sequences. |
 | 8 | Data center networking | IN PROGRESS | New chapter covers VXLAN, EVPN and MPLS. Linux validated static VXLAN forwarding, outer/inner sizes, VNI mismatch and recovery. EVPN control-plane, anycast gateway, IRB, multihoming and scale need further tests. |

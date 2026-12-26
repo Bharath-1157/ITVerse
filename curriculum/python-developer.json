@@ -15,21 +15,31 @@
       "skill": "Python fundamentals",
       "body": [
         {
-          "title": "Run your first script",
-          "text": "Check that Python 3 is available with python3 --version (Windows users can try py -3 --version). Save the example below as study.py. Run python3 study.py, or py -3 study.py on Windows. The interpreter reads the statements in order."
+          "title": "Separate the data type from its spelling",
+          "text": "A string and a number can look identical when printed. Inspect the object with repr() to make quotes\nand whitespace visible, and inspect type(value).__name__ to see how Python will interpret an operation.\nstr multiplication by an integer repeats text. Multiplication of two ints calculates a number. This is why\nthe display can say 4 in both cases while the next line behaves differently.\n\nAn assignment binds a name to an object. After raw = \"4\" and lessons = int(raw), raw still refers to\na str. lessons refers to the newly computed int. The conversion deliberately lives where text enters\nthe program, so the rest of the calculation can work with counts. Check python3 --version before\nstarting and run the downloaded file from the folder where you saved it."
         },
         {
-          "title": "Values and types",
-          "text": "Python uses integers for whole numbers, floats for fractional values, strings for text, and booleans for True or False. Assignment binds a name to a value. In this example the number 4 represents a count. The string \"4\" represents a character, even though they look the same when printed.",
-          "code": "lessons = 4\nminutes_per_lesson = 15\ntotal = lessons * minutes_per_lesson\nprint(f\"Study time: {total} minutes\")"
+          "title": "Predict what multiplication will do",
+          "text": "Save and run with python3 study_values.py. Before running it, trace the value and type of raw,\nlessons and total. The first calculation repeats the text, the second combines two numeric values.\nThe colon and !r inside f-strings belong to the displayed text and representation, respectively.",
+          "code": "raw = \"4\"\nlessons = int(raw)\nminutes_each = 15\ntotal = lessons * minutes_each\n\nprint(f\"input: {raw!r} ({type(raw).__name__})\")\nprint(f\"repeated text: {raw * 3!r}\")\nprint(f\"parsed: {lessons} ({type(lessons).__name__})\")\nprint(f\"study plan: {total} minutes\")",
+          "example": {
+            "runtime": "python",
+            "filename": "study_values.py",
+            "expected": "input: '4' (str)\nrepeated text: '444'\nparsed: 4 (int)\nstudy plan: 60 minutes"
+          }
         },
         {
-          "title": "Convert text at the boundary",
-          "text": "input() always returns a string. int() converts valid integer text to an integer. It raises ValueError when the text does not represent an integer. Use print(type(...)) when you need to inspect the kind of value your program holds.",
-          "code": "raw = input(\"Lessons to complete: \")\nlessons = int(raw)\nprint(lessons * 15)"
+          "title": "Distinguish invalid text from an invalid count",
+          "text": "Run python3 study_input.py. int accepts leading and trailing spaces. An empty string and a decimal\nspelling such as \"2.5\" raise ValueError. A negative integer parses successfully, so the domain rule\nneeds its own check. This example supplies text directly, making every case reproducible. input()\ncan supply each raw string when you turn the same calculation into an interactive script.",
+          "code": "def plan_minutes(raw, minutes_each=15):\n    try:\n        lessons = int(raw)\n    except ValueError:\n        return \"enter a whole number\"\n    if lessons < 0:\n        return \"the count must be nonnegative\"\n    return f\"{lessons * minutes_each} minutes\"\n\nfor entry in [\" 4 \", \"\", \"2.5\", \"-1\", \"0\"]:\n    print(f\"{entry!r}: {plan_minutes(entry)}\")",
+          "example": {
+            "runtime": "python",
+            "filename": "study_input.py",
+            "expected": "' 4 ': 60 minutes\n'': enter a whole number\n'2.5': enter a whole number\n'-1': the count must be nonnegative\n'0': 0 minutes"
+          }
         }
       ],
-      "exercise": "Build a reading timer. Ask for a page count and minutes per page, convert both to integers, then print the total. With inputs 7 and 3, expect 21 minutes. Try a blank page count and record what Python reports for the conversion.",
+      "exercise": "Run both files. Track the value and type at the three boxes. Change minutes_each to 3 and add \"7\" as a case. Verify 21 minutes. Then replace the literal input with input(\"Pages: \") and repeat for blank text and zero. Explain which check controls each result.",
       "references": [
         {
           "title": "Python tutorial · An informal introduction",
@@ -76,33 +86,42 @@
           "answer": 0,
           "explanation": "Converting near input gives the calculation logic a consistent type and makes invalid input easier to report."
         }
-      ]
+      ],
+      "timing": {
+        "study": 6,
+        "practice": 8
+      }
     },
     {
       "id": "python-control-flow",
       "revision": 1,
       "title": "Decisions and loops",
       "summary": "Write branching rules and trace how loops process a sequence.",
-      "minutes": 17,
+      "minutes": 15,
       "skill": "Python fundamentals",
       "body": [
         {
-          "title": "Branch in order",
-          "text": "if and elif conditions are evaluated from top to bottom. Python executes the first matching branch. In a grading rule with overlapping conditions, check the strictest threshold first. Indentation determines which statements belong to the branch.",
-          "code": "score = 82\nif score >= 90:\n    band = \"excellent\"\nelif score >= 70:\n    band = \"passing\"\nelse:\n    band = \"practice\"\nprint(band)"
+          "title": "Trace a boundary through ordered conditions",
+          "text": "Read the conditions from top to bottom for each input. The interpreter selects the first true branch,\nso scores 90 and above need to be tested before scores 70 and above. If you reverse the two comparisons,\n90 satisfies >= 70 first and never reaches the excellent branch. The indented return both supplies\nthe band and ends that call, so each input produces exactly one label.\n\nSave as score_bands.py and run python3 score_bands.py. The pairs on either side of 70 and 90 give\na fast check for >= versus > and for accidentally reordering the cases.",
+          "code": "def band(score):\n    if score >= 90:\n        return \"excellent\"\n    if score >= 70:\n        return \"passing\"\n    return \"practice\"\n\nfor score in [69, 70, 89, 90]:\n    print(f\"{score}: {band(score)}\")",
+          "example": {
+            "runtime": "python",
+            "filename": "score_bands.py",
+            "expected": "69: practice\n70: passing\n89: passing\n90: excellent"
+          }
         },
         {
-          "title": "Count with a for loop",
-          "text": "A for loop visits the items of an iterable in order. Track an accumulator when you only need the result, such as a total. Prediction helps you catch boundary mistakes: range(1, 4) produces 1, 2, and 3.",
-          "code": "sessions = [15, 20, 5]\ntotal = 0\nfor minutes in sessions:\n    total += minutes\nprint(total)"
-        },
-        {
-          "title": "Repeat until a condition changes",
-          "text": "A while loop checks its condition before each iteration. Use it when the number of repetitions depends on ongoing state. Identify what changes that state before you run the loop. In this example, the count decreases and finally reaches zero.",
-          "code": "remaining = 3\nwhile remaining > 0:\n    print(remaining)\n    remaining -= 1"
+          "title": "Keep a count and a running total",
+          "text": "Save as review_blocks.py. Before execution, make a row for each input with minutes, count and total.\nA block below the threshold goes straight to the next iteration. After processing a prefix,\ncount is the number of qualifying blocks in that prefix and total is their sum. These statements\nstay true at the start and end of each iteration, including when the input is empty.\n\nThe bounded countdown shows when to use while instead. The condition depends on a value you update.\nA missing decrement makes the loop repeat indefinitely when remaining starts above zero.",
+          "code": "def review_summary(blocks):\n    count = total = 0\n    for minutes in blocks:\n        if minutes < 20:\n            continue\n        count += 1\n        total += minutes\n    return count, total\n\nfor blocks in [[18, 20, 5, 25], [20], []]:\n    count, total = review_summary(blocks)\n    print(f\"{blocks}: {count} qualifying, {total} minutes\")\n\nremaining = 3\nwhile remaining > 0:\n    print(f\"remaining: {remaining}\")\n    remaining -= 1",
+          "example": {
+            "runtime": "python",
+            "filename": "review_blocks.py",
+            "expected": "[18, 20, 5, 25]: 2 qualifying, 45 minutes\n[20]: 1 qualifying, 20 minutes\n[]: 0 qualifying, 0 minutes\nremaining: 3\nremaining: 2\nremaining: 1"
+          }
         }
       ],
-      "exercise": "Given review = [18, 20, 5, 25], write a loop that counts blocks at least 20 minutes long and totals their minutes. Expect 2 blocks and 45 minutes. Then try [20] and [] and verify you get 1 and 0 qualifying blocks respectively.",
+      "exercise": "Predict the two outputs before running. Swap the first two score checks and name exactly which boundary result changes. Restore their order. Raise the review threshold to 25 and add an input [25, 24, 30]. Explain why the output is 2 qualifying and 55 minutes.",
       "references": [
         {
           "title": "Python tutorial · More control flow tools",
@@ -149,32 +168,42 @@
           "answer": 1,
           "explanation": "The first matching branch wins. Test >= 90 before >= 70 when higher scores need a different label."
         }
-      ]
+      ],
+      "timing": {
+        "study": 6,
+        "practice": 9
+      }
     },
     {
       "id": "python-functions",
       "revision": 1,
       "title": "Functions and clear contracts",
       "summary": "Separate input, calculation, and display into reusable functions.",
-      "minutes": 17,
+      "minutes": 16,
       "skill": "Python fundamentals",
       "body": [
         {
-          "title": "Describe a function's job",
-          "text": "A function gives a calculation a name and an interface. Parameters describe what a caller supplies. A return value carries the result back to the caller; print displays it. If a function has no return expression when it ends, Python returns None.",
-          "code": "def total_minutes(lessons, minutes_each=15):\n    return lessons * minutes_each\n\nplan = total_minutes(3)\nprint(plan + 5)"
+          "title": "Bind an argument or use a default",
+          "text": "A function call starts with argument values, binds parameter names in a new local scope, and chooses\na return value. In total_minutes(3), lessons takes 3 and minutes_each gets its declared default of 15.\nIn total_minutes(3, minutes_each=25), the keyword supplies the second parameter explicitly.\n\nKeep calculation and printing apart. Returning the numeric result lets the caller add a break,\nformat a report, or use the same logic in a test. A function that ends without an explicit return\nsupplies None. Printing from inside the function would display the value, but it would leave this\ncaller without a numeric result to add to.",
+          "code": "def total_minutes(lessons, minutes_each=15):\n    return lessons * minutes_each\n\nplan = total_minutes(3)\nprint(f\"default plus break: {plan + 5}\")\nprint(f\"custom: {total_minutes(3, minutes_each=25)}\")\nprint(f\"empty: {total_minutes(0)}\")",
+          "example": {
+            "runtime": "python",
+            "filename": "plan_total.py",
+            "expected": "default plus break: 50\ncustom: 75\nempty: 0"
+          }
         },
         {
-          "title": "Make mistakes visible",
-          "text": "Define what inputs are valid and where errors are handled. A calculation such as study minutes can reject negative counts near the top of the function. Validate values required by the function even if one current caller already checks them.",
-          "code": "def total_minutes(lessons, minutes_each=15):\n    if lessons < 0 or minutes_each < 0:\n        raise ValueError(\"Study counts must be nonnegative\")\n    return lessons * minutes_each"
-        },
-        {
-          "title": "Keep state local",
-          "text": "Names created inside a function generally belong to that call. Returning new results makes it easier to test several cases independently. For optional list parameters, use None as the default and create a new list inside the function when no list was supplied. Python evaluates a default argument when it defines the function."
+          "title": "Choose a contract and prove its edges",
+          "text": "Document what is valid before writing the body. For this function a zero count is allowed, a negative\ncount is invalid, and completing more study than planned has zero remaining minutes. Check inputs\nbefore subtracting so an invalid input cannot be hidden by max. Raising ValueError leaves the caller\na way to distinguish a bad argument from the valid answer zero.\n\nSave the two files and run each with python3. Read remaining_minutes as a black box first.\nPredict the return or exception for every call, then trace which case reaches max.",
+          "code": "def remaining_minutes(planned, completed):\n    if planned < 0 or completed < 0:\n        raise ValueError(\"counts must be nonnegative\")\n    return max(0, planned - completed)\n\nfor args in [(40, 25), (40, 45), (-1, 4)]:\n    try:\n        print(f\"{args}: {remaining_minutes(*args)}\")\n    except ValueError as error:\n        print(f\"{args}: {error}\")",
+          "example": {
+            "runtime": "python",
+            "filename": "remaining_minutes.py",
+            "expected": "(40, 25): 15\n(40, 45): 0\n(-1, 4): counts must be nonnegative"
+          }
         }
       ],
-      "exercise": "Write remaining_minutes(planned, completed). It returns planned minus completed, floored at zero, and raises ValueError for a negative input. Check (40, 25) → 15, (40, 45) → 0, and (-1, 4) → ValueError.",
+      "exercise": "Make the default 20 minutes and predict the first and last lines of plan_total.py. Add (40, 40) and (1, -1) to the second file. Verify zero and a ValueError. Then write break_minutes(sessions, minutes_each=5) with a documented rule for zero and negative counts.",
       "references": [
         {
           "title": "Python tutorial · Defining functions",
@@ -221,33 +250,42 @@
           "answer": 0,
           "explanation": "Calling a calculation with explicit inputs and checking its returned value isolates it from external effects."
         }
-      ]
+      ],
+      "timing": {
+        "study": 6,
+        "practice": 10
+      }
     },
     {
       "id": "python-collections",
       "revision": 1,
       "title": "Lists, dictionaries, and sets",
       "summary": "Model ordered data, key-value lookups, and unique values.",
-      "minutes": 19,
+      "minutes": 17,
       "skill": "Data structures",
       "body": [
         {
-          "title": "Match data to the operation",
-          "text": "A list preserves order and supports indexing. A dictionary maps unique keys to values and preserves insertion order in modern Python. A set tracks distinct hashable values. Choose based on what your code asks most often: what was first, what belongs to this key, or have I seen this value?",
-          "code": "path = [\"values\", \"loops\", \"functions\"]\nminutes = {\"values\": 14, \"loops\": 17}\nfinished = {\"values\"}\nprint(path[0], minutes[\"loops\"], \"loops\" in finished)"
+          "title": "Choose an operation before a container",
+          "text": "This workload needs a report of repeated tags and a quick membership question. A list holds the original\nsequence including duplicates. A dict maps each tag to its current count. A set represents the distinct\ntags. The first lookup of a new tag supplies 0 through counts.get(tag, 0); the assignment then stores 1.\nA repeated lookup reads the previously stored count before adding one.\n\nRun python3 tag_counts.py. Trace counts after every loop body. Sorting the keys for the report makes\nthe output stable. In particular, a set has no promised traversal order.",
+          "code": "tags = [\"python\", \"linux\", \"python\", \"tcp\", \"linux\"]\ncounts = {}\n\nfor tag in tags:\n    counts[tag] = counts.get(tag, 0) + 1\n\nunique = set(tags)\nfor tag in sorted(counts):\n    print(f\"{tag}: {counts[tag]}\")\nprint(\"original order:\", \", \".join(tags))\nprint(\"unique:\", len(unique))",
+          "example": {
+            "runtime": "python",
+            "filename": "tag_counts.py",
+            "expected": "linux: 2\npython: 2\ntcp: 1\noriginal order: python, linux, python, tcp, linux\nunique: 3"
+          }
         },
         {
-          "title": "Turn records into a summary",
-          "text": "Build a dictionary when repeated keys should accumulate counts. dict.get(key, fallback) gives a default when the key is absent, which makes the first encounter easy to handle.",
-          "code": "tags = [\"python\", \"networking\", \"python\"]\ncounts = {}\nfor tag in tags:\n    counts[tag] = counts.get(tag, 0) + 1\nprint(counts)"
-        },
-        {
-          "title": "Watch for shared mutable data",
-          "text": "Assigning b = a gives the same object another name. An append through b changes what a sees. a.copy() makes a new outer list. If the list contains other mutable objects, those inner objects remain shared after a shallow copy.",
-          "code": "original = [\"values\"]\nsnapshot = original.copy()\noriginal.append(\"loops\")\nprint(snapshot)  # ['values']"
+          "title": "Detect two names pointing to the same list",
+          "text": "Save as shared_list.py and predict the list behind each name. alias = original creates another name\nfor the existing list. original.copy() creates a separate outer list. The appendix adds an element to\nthe shared list, so alias sees that element too. Use is to ask about object identity and == to compare\nvalues. A shallow copy of a nested list would still share the inner list objects.",
+          "code": "original = [\"values\"]\nalias = original\nsnapshot = original.copy()\nprint(\"same object:\", alias is original, snapshot is original)\noriginal.append(\"loops\")\nprint(\"current:\", original)\nprint(\"alias:\", alias)\nprint(\"snapshot:\", snapshot)",
+          "example": {
+            "runtime": "python",
+            "filename": "shared_list.py",
+            "expected": "same object: True False\ncurrent: ['values', 'loops']\nalias: ['values', 'loops']\nsnapshot: ['values']"
+          }
         }
       ],
-      "exercise": "Given [\"python\", \"linux\", \"python\", \"tcp\", \"linux\"], count each tag and record each unique tag. Verify that the dictionary contains python: 2, linux: 2, and tcp: 1, and that the set has length 3. Explain which collection you'd use to reconstruct the original event order.",
+      "exercise": "Add another \"tcp\" and a new \"git\" tag. Predict the updated dictionary counts and four unique entries, then run it. Use the original list to reproduce the entry sequence. Change alias to original.copy() and verify what changes. For a nested version, append to an inner list and explain what a shallow copy leaves shared.",
       "references": [
         {
           "title": "Python tutorial · Data structures",
@@ -294,32 +332,40 @@
           "answer": 3,
           "explanation": "Copying creates a separate outer list. Strings are immutable, so a shallow copy is enough for this example."
         }
-      ]
+      ],
+      "timing": {
+        "study": 7,
+        "practice": 10
+      }
     },
     {
       "id": "python-files-errors",
       "revision": 1,
       "title": "Files, JSON, and exceptions",
       "summary": "Read structured data, distinguish failure modes, and report errors clearly.",
-      "minutes": 20,
+      "minutes": 19,
       "skill": "Python fundamentals",
       "body": [
         {
-          "title": "Read with a context manager",
-          "text": "with closes the file when the block exits, including when an exception occurs. Use UTF-8 explicitly for files you control. json.load turns JSON text read from a file into Python data.",
-          "code": "import json\n\nwith open(\"lessons.json\", encoding=\"utf-8\") as source:\n    payload = json.load(source)\nprint(payload)"
+          "title": "Follow the file through reading, parsing and validation",
+          "text": "Opening the path can fail before the JSON parser runs. A malformed or incomplete JSON document can\nfail during json.load. A syntactically valid JSON value can still be the wrong shape for your program.\nKeep these steps separate so a report can distinguish a missing path, invalid syntax and bad data.\n\nwith closes the file when control leaves its block, including when json.load raises an exception.\nThe default encoding can vary by environment, so request UTF-8 for this fixture. Once the parser\nhas turned a document into Python values, validate that the outer value is a dict. Python bool is an\nint subclass, so this specific business rule uses type(value) is int to reject true."
         },
         {
-          "title": "Treat parsing and validation separately",
-          "text": "Well-formed JSON can contain the wrong kind of data. For a lesson record, check that the top-level value is a dictionary, then check the fields your program needs. In Python, bool is a subclass of int. This example uses type(value) is int to accept a whole-number count and reject JSON booleans.",
-          "code": "def lesson_minutes(payload):\n    if not isinstance(payload, dict):\n        raise ValueError(\"Expected a JSON object\")\n    value = payload.get(\"minutes\")\n    if type(value) is not int or value < 0:\n        raise ValueError(\"minutes must be a nonnegative integer\")\n    return value"
+          "title": "Run four independent file outcomes",
+          "text": "Save as read_minutes.py and run python3 read_minutes.py. The temporary directory makes the test\nrepeatable without touching an existing lessons.json. Observe that the normal row reaches a return,\nthe missing path never reaches the parser, the malformed row never reaches the validator, and the\nwrong-shape row reaches validation and is rejected. Each branch maps the failure reason to a message.",
+          "code": "import json\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\n\ndef read_minutes(path):\n    with path.open(encoding=\"utf-8\") as stream:\n        payload = json.load(stream)\n    value = payload.get(\"minutes\") if isinstance(payload, dict) else None\n    if type(value) is not int or value < 0:\n        raise ValueError(\"minutes must be a nonnegative integer\")\n    return value\n\n\nwith TemporaryDirectory() as directory:\n    folder = Path(directory)\n    rows = [(\"valid\", '{\"minutes\": 15}'),\n            (\"boolean\", '{\"minutes\": true}'),\n            (\"malformed\", '{\"minutes\":'),\n            (\"absent\", None)]\n    for name, text in rows:\n        path = folder / (name + \".json\")\n        if text is not None:\n            path.write_text(text, encoding=\"utf-8\")\n        try:\n            print(f\"{name}: {read_minutes(path)}\")\n        except FileNotFoundError:\n            print(f\"{name}: missing file\")\n        except json.JSONDecodeError:\n            print(f\"{name}: invalid JSON\")\n        except ValueError as error:\n            print(f\"{name}: {error}\")",
+          "example": {
+            "runtime": "python",
+            "filename": "read_minutes.py",
+            "expected": "valid: 15\nboolean: minutes must be a nonnegative integer\nmalformed: invalid JSON\nabsent: missing file"
+          }
         },
         {
-          "title": "Catch failures you can describe",
-          "text": "A missing path raises FileNotFoundError. Invalid JSON raises json.JSONDecodeError. Let a caller react differently to those failures, perhaps by suggesting where to place the file or reporting its invalid syntax. A broad except can hide bugs in code inside the block."
+          "title": "Order related handlers deliberately",
+          "text": "JSONDecodeError is a ValueError subclass. Catch it first if a caller needs to distinguish syntax\nerrors from a semantically invalid record. A general except at the wrong boundary can present a\ncorrect program bug as an invalid file. Keep the reader raising precise exceptions, then format the\nerror where you know what the caller was trying to do."
         }
       ],
-      "exercise": "Create lessons.json containing {\"minutes\": 15}. Read it and print the validated count. Try {\"minutes\": true}, malformed text, and a missing file as three distinct cases. For your local script, add a one-line message for each; keep validation separate from printing.",
+      "exercise": "Run the four cases, then add a JSON list, a value of zero, and a negative count. Explain which rows parse successfully and which reach the validation error. Move the JSONDecodeError handler below ValueError as a controlled experiment, confirm which label changes, then restore it.",
       "references": [
         {
           "title": "Python JSON library",
@@ -370,32 +416,42 @@
           "answer": 1,
           "explanation": "The two exceptions describe different causes and call for different fixes."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 11
+      }
     },
     {
       "id": "python-data-structures",
       "revision": 1,
       "title": "Search, queues, and complexity",
       "summary": "Choose data structures by workload and reason about how runtime grows.",
-      "minutes": 23,
+      "minutes": 16,
       "skill": "Data structures",
       "body": [
         {
-          "title": "Compare one pass with repeated passes",
-          "text": "Big O describes how work grows with input size. Reading every element of n items once takes O(n) time. Counting n events with a hash map usually takes O(n) time overall, assuming expected O(1) lookup and insertion. Holding k distinct counts uses O(k) space."
+          "title": "Model a help desk as a FIFO queue",
+          "text": "A queue serves the oldest item first. deque supports append at the right and popleft at the left in\napproximately constant time. Repeated list.pop(0) shifts the remaining elements each time. Avoid\nremoving from an empty deque by checking whether work remains, or define how the caller handles\nIndexError. Save and run python3 ticket_queue.py, then trace the head of the queue after each popleft.",
+          "code": "from collections import deque\n\npending = deque([101, 102])\npending.append(103)\nprint(\"serve:\", pending.popleft())\nprint(\"serve:\", pending.popleft())\nprint(\"pending:\", list(pending))",
+          "example": {
+            "runtime": "python",
+            "filename": "ticket_queue.py",
+            "expected": "serve: 101\nserve: 102\npending: [103]"
+          }
         },
         {
-          "title": "Use a queue for first in, first out",
-          "text": "A queue gives the first arrival the first turn. collections.deque supports efficient append and popleft. A list can pop from the end efficiently, but removing the first item shifts the remaining references.",
-          "code": "from collections import deque\n\npending = deque([\"lesson-a\", \"lesson-b\"])\npending.append(\"lesson-c\")\nwhile pending:\n    print(pending.popleft())"
-        },
-        {
-          "title": "Search by discarding half",
-          "text": "Binary search needs sorted data. Compare the target to the middle element, then continue only in the half that can still contain it. The number of comparisons grows as O(log n). Python's bisect_left gives the insertion index where a value should appear. Check both the bounds and the value when you need to determine membership.",
-          "code": "from bisect import bisect_left\n\ndef contains(values, target):\n    position = bisect_left(values, target)\n    return position < len(values) and values[position] == target"
+          "title": "Trace a binary search insertion point",
+          "text": "bisect_left expects ascending order and returns where a new equal value would first belong. A returned\nindex can be on the last element, between elements, or one past the end. The short-circuit and\nprevents invalid indexing when position equals len(values). Only equality at a valid index proves\nthe element exists. Finding the position uses logarithmically many comparisons, while inserting into\nthe middle of a Python list can still move a linear number of elements.\n\nRun python3 ticket_search.py. Compare the existing first, last and repeated entries with an absent\nvalue that would go before all entries and another that would go after them.",
+          "code": "from bisect import bisect_left\n\ntickets = [101, 102, 102, 103]\nfor target in (100, 101, 102, 103, 104):\n    position = bisect_left(tickets, target)\n    found = position < len(tickets) and tickets[position] == target\n    print(f\"{target}: index={position}; found={found}\")",
+          "example": {
+            "runtime": "python",
+            "filename": "ticket_search.py",
+            "expected": "100: index=0; found=False\n101: index=0; found=True\n102: index=1; found=True\n103: index=3; found=True\n104: index=4; found=False"
+          }
         }
       ],
-      "exercise": "Implement a help desk queue using deque. Start with IDs [101, 102], enqueue 103, and serve two tickets. Expect 101 then 102, with 103 still pending. Then run contains([101, 102, 103], 104) and explain why the bounds check is necessary.",
+      "exercise": "Enqueue 104 then serve until the queue is empty. Verify that the last two served IDs are 103 and 104. In the search file, try an empty list and a one-element list. Explain the first false operand for an index beyond the end, and why the same algorithm requires sorted input.",
       "references": [
         {
           "title": "Python collections · deque",
@@ -446,31 +502,40 @@
           "answer": 0,
           "explanation": "deque supports O(1) operations near both ends. A list shifts remaining elements when removing its first item."
         }
-      ]
+      ],
+      "timing": {
+        "study": 7,
+        "practice": 9
+      }
     },
     {
       "id": "python-testing",
       "revision": 1,
       "title": "Test behavior and edge cases",
       "summary": "Write automated checks with normal cases, boundaries, and invalid inputs.",
-      "minutes": 21,
+      "minutes": 19,
       "skill": "Software testing",
       "body": [
         {
-          "title": "Describe observable behavior",
-          "text": "A test sets up inputs, calls the code under test, and checks the result. Tests that assert returned values and raised errors can survive a change to how the function calculates its result."
+          "title": "Choose a normal case, boundary and rejected input",
+          "text": "A good assertion checks a contract that should survive refactoring. remaining_minutes should subtract\nwhen some work remains, clamp to zero when the learner passes the goal, and reject negative counts.\nTesting only the ordinary case would leave both failure modes invisible. A boundary is valuable\nwhen neighboring inputs take distinct paths, for example exactly 40 of 40 alongside 45 of 40.\n\nEach test should prepare a small input, call one behavior, and report a clear outcome. No test in this\nsuite needs a clock, environment settings, or a shared file. Keep each test independent so changing the\norder cannot change the result. A failure of an assertion differs from an unexpected error that stopped\na test before it reached its check."
         },
         {
-          "title": "Assert the boundaries",
-          "text": "This example uses the standard library unittest module. Save it as test_study.py and run python3 -m unittest test_study. The tests describe a regular case, a boundary where extra completed minutes still return zero, and invalid input.",
-          "code": "import unittest\n\ndef remaining_minutes(planned, completed):\n    if planned < 0 or completed < 0:\n        raise ValueError(\"Minutes must be nonnegative\")\n    return max(0, planned - completed)\n\nclass RemainingMinutesTest(unittest.TestCase):\n    def test_remaining(self):\n        self.assertEqual(remaining_minutes(40, 25), 15)\n\n    def test_completed_extra(self):\n        self.assertEqual(remaining_minutes(40, 45), 0)\n\n    def test_negative_input(self):\n        with self.assertRaises(ValueError):\n            remaining_minutes(-1, 4)"
+          "title": "Run and inspect a deterministic unit suite",
+          "text": "Run python3 test_remaining.py. unittest discovers methods named test_* on a TestCase subclass.\nassertEqual compares the returned value while assertRaises checks the exception class. The script uses\na TestResult to print stable counts without the normal runner's variable timestamp. If an assertion\nfails, it prints the diagnostic and exits unsuccessfully.",
+          "code": "import unittest\n\n\ndef remaining_minutes(planned, completed):\n    if planned < 0 or completed < 0:\n        raise ValueError(\"minutes must be nonnegative\")\n    return max(0, planned - completed)\n\n\nclass RemainingTests(unittest.TestCase):\n    def test_partial(self):\n        self.assertEqual(remaining_minutes(40, 25), 15)\n\n    def test_past_goal(self):\n        self.assertEqual(remaining_minutes(40, 45), 0)\n\n    def test_invalid(self):\n        with self.assertRaises(ValueError):\n            remaining_minutes(-1, 4)\n\n\nif __name__ == \"__main__\":\n    suite = unittest.defaultTestLoader.loadTestsFromTestCase(RemainingTests)\n    result = suite.run(unittest.TestResult())\n    print(f\"ran={result.testsRun} failures={len(result.failures)} errors={len(result.errors)}\")\n    for _, message in result.failures + result.errors:\n        print(message, end=\"\")\n    raise SystemExit(0 if result.wasSuccessful() else 1)",
+          "example": {
+            "runtime": "python",
+            "filename": "test_remaining.py",
+            "expected": "ran=3 failures=0 errors=0"
+          }
         },
         {
-          "title": "Keep the result reproducible",
-          "text": "A unit test works best with explicit inputs and few outside dependencies. If a function needs the current date, consider passing a date so its tests can check a known boundary. If you need a file or service to verify a behavior, name that integration dependency and use an isolated test resource."
+          "title": "Make the regression fail on purpose",
+          "text": "Replace max(0, planned - completed) with planned - completed for one run. test_partial still passes,\nbut test_past_goal now observes −5. That result demonstrates why the boundary fixture matters.\nRestore the implementation and watch the same test pass. A test that passes both versions would\nprovide no guard against this defect."
         }
       ],
-      "exercise": "Add a test for exactly completed study time and another for a negative completed value. Change max(0, planned - completed) to planned - completed temporarily, run the suite, and identify the assertion that detects the defect. Restore the code and rerun.",
+      "exercise": "Add an exact-goal assertion and a negative completed case. Run the suite to check for any unexpected errors. Introduce the clamp regression, identify the named failure, and restore the code. Then remove the negative-input guard temporarily and predict which tests detect it.",
       "references": [
         {
           "title": "Python standard library · unittest",
@@ -517,31 +582,36 @@
           "answer": 0,
           "explanation": "A controlled timestamp lets the test reliably exercise the boundary."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 11
+      }
     },
     {
       "id": "python-backend",
       "revision": 1,
       "title": "Your first backend endpoint",
       "summary": "Map an HTTP request to a tested calculation and return structured JSON.",
-      "minutes": 26,
+      "minutes": 25,
       "skill": "Backend development",
       "body": [
         {
-          "title": "Read the request",
-          "text": "An HTTP request has a method, a target such as /study, and headers. An endpoint can use a GET request to retrieve a calculated value without changing application state. The response status gives callers a common way to distinguish outcomes. A successful request can return 200, an invalid argument 400, and an unknown route 404."
+          "title": "Separate the request target, validation and response",
+          "text": "A GET /study?lessons=4 request has a path of /study and a query parameter lessons whose text is 4.\nThe route dispatches on the path. The validator requires exactly one count and converts it to an int,\nthen applies the allowed range. The pure calculation yields 60 minutes. The server serializes the\nresult as UTF-8 JSON and writes an HTTP status, headers and body.\n\nThe three baseline responses map to HTTP semantics. 200 means this GET succeeded, 400 means the request\nsupplied an unusable count, and 404 means the route was not found. The demo uses the standard library\nhttp.server for local study only. The server binds to loopback and picks a free port for automated tests.\nThis avoids relying on a shared port or starting a long-lived service."
         },
         {
-          "title": "Keep transport and calculation separate",
-          "text": "This standard library example binds to your own computer and handles one demonstration endpoint. The handler parses the query and sends headers. minutes_for performs the calculation and can be tested without an HTTP server. Save the example as backend.py, then run python3 backend.py and visit http://127.0.0.1:8000/study?lessons=4. Use this server for local practice.",
-          "code": "import json\nfrom http.server import BaseHTTPRequestHandler, HTTPServer\nfrom urllib.parse import parse_qs, urlsplit\n\ndef minutes_for(lessons):\n    if not 0 <= lessons <= 1000:\n        raise ValueError(\"lessons must be between 0 and 1000\")\n    return lessons * 15\n\nclass StudyHandler(BaseHTTPRequestHandler):\n    def do_GET(self):\n        target = urlsplit(self.path)\n        if target.path != \"/study\":\n            self.send_json(404, {\"error\": \"unknown route\"})\n            return\n        raw = parse_qs(target.query).get(\"lessons\", [\"\"])[0]\n        try:\n            minutes = minutes_for(int(raw))\n        except ValueError:\n            self.send_json(400, {\"error\": \"lessons must be an integer from 0 to 1000\"})\n            return\n        self.send_json(200, {\"minutes\": minutes})\n\n    def send_json(self, status, data):\n        payload = json.dumps(data).encode(\"utf-8\")\n        self.send_response(status)\n        self.send_header(\"Content-Type\", \"application/json\")\n        self.send_header(\"Content-Length\", str(len(payload)))\n        self.end_headers()\n        self.wfile.write(payload)\n\nif __name__ == \"__main__\":\n    HTTPServer((\"127.0.0.1\", 8000), StudyHandler).serve_forever()"
-        },
-        {
-          "title": "Check all three outcomes",
-          "text": "Visit a valid URL and look at the response body. Try an out-of-range value and a path with no handler. Browser developer tools can show the status, headers, and payload together. Stop the local process with Ctrl+C after practicing."
+          "title": "Test the endpoint over a real loopback connection",
+          "text": "Save as study_endpoint.py and run python3 study_endpoint.py. The test starts an HTTPServer on loopback,\nsends a real GET for each path using HTTPConnection, and shuts the server down afterward. It checks that\nstatus, media type, and body all agree. Content-Length counts bytes after encoding, and each response\nstarts by ending the header section before writing bytes. Run with --serve to use port 8765 interactively.",
+          "code": "from http.client import HTTPConnection\nfrom http.server import BaseHTTPRequestHandler, HTTPServer\nimport json\nimport sys\nfrom threading import Thread\nfrom urllib.parse import parse_qs, urlsplit\n\n\ndef minutes_for(lessons):\n    if not 0 <= lessons <= 1000:\n        raise ValueError(\"lessons must be between 0 and 1000\")\n    return lessons * 15\n\n\ndef study_response(target):\n    path = urlsplit(target)\n    if path.path != \"/study\":\n        return 404, {\"error\": \"unknown route\"}\n    counts = parse_qs(path.query, keep_blank_values=True).get(\"lessons\", [])\n    if len(counts) != 1:\n        return 400, {\"error\": \"supply exactly one lesson count\"}\n    try:\n        return 200, {\"minutes\": minutes_for(int(counts[0]))}\n    except ValueError:\n        return 400, {\"error\": \"lessons must be a whole number from 0 to 1000\"}\n\n\nclass StudyHandler(BaseHTTPRequestHandler):\n    def do_GET(self):\n        status, payload = study_response(self.path)\n        body = json.dumps(payload, separators=(\",\", \":\")).encode(\"utf-8\")\n        self.send_response(status)\n        self.send_header(\"Content-Type\", \"application/json\")\n        self.send_header(\"Content-Length\", str(len(body)))\n        self.end_headers()\n        self.wfile.write(body)\n\n    def log_message(self, format, *args):\n        pass  # The fixture prints only the results it verifies.\n\n\ndef check_endpoint(server):\n    thread = Thread(target=server.serve_forever)\n    thread.start()\n    try:\n        fixtures = [\n            (\"/study?lessons=4\", 200, {\"minutes\": 60}),\n            (\"/study?lessons=twenty\", 400,\n             {\"error\": \"lessons must be a whole number from 0 to 1000\"}),\n            (\"/missing\", 404, {\"error\": \"unknown route\"}),\n            (\"/study?lessons=4&lessons=5\", 400, {\"error\": \"supply exactly one lesson count\"}),\n        ]\n        for path, status, payload in fixtures:\n            connection = HTTPConnection(\"127.0.0.1\", server.server_port, timeout=5)\n            try:\n                connection.request(\"GET\", path)\n                response = connection.getresponse()\n                body = response.read()\n                assert response.status == status\n                assert response.getheader(\"Content-Type\") == \"application/json\"\n                assert json.loads(body) == payload\n                print(f\"{response.status} {body.decode('utf-8')}\")\n            finally:\n                connection.close()\n    finally:\n        server.shutdown()\n        thread.join()\n\n\nif __name__ == \"__main__\":\n    serve = sys.argv[1:] == [\"--serve\"]\n    with HTTPServer((\"127.0.0.1\", 8765 if serve else 0), StudyHandler) as server:\n        if serve:\n            print(\"Listening on http://127.0.0.1:8765\", flush=True)\n            server.serve_forever()\n        else:\n            check_endpoint(server)",
+          "example": {
+            "runtime": "python",
+            "filename": "study_endpoint.py",
+            "expected": "200 {\"minutes\":60}\n400 {\"error\":\"lessons must be a whole number from 0 to 1000\"}\n404 {\"error\":\"unknown route\"}\n400 {\"error\":\"supply exactly one lesson count\"}"
+          }
         }
       ],
-      "exercise": "Add a route /health that returns status 200 with {\"status\": \"ok\"}. Verify /study?lessons=4 returns {\"minutes\": 60}, /study?lessons=twenty returns 400, and /missing returns 404. Write one test for minutes_for(1000) and one for minutes_for(1001).",
+      "exercise": "Run the built-in HTTP checks. Add cases for lessons=0, lessons=1000 and lessons=1001. Expect 200 with 0, 200 with 15000, and 400. Add /health before the /study check and test status 200 and {\"status\":\"ok\"}. Explain which tests can call minutes_for directly and which need an HTTP response.",
       "references": [
         {
           "title": "Python http.server library",
@@ -570,6 +640,11 @@
           "partiallyObsoletes": [
             "7230"
           ]
+        },
+        {
+          "title": "RFC 9110 §15 · Status codes",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15",
+          "authority": "Defines response status semantics, including 200, 400, and 404."
         }
       ],
       "questions": [
@@ -612,14 +687,18 @@
           "answer": 0,
           "explanation": "A pure calculation can be exercised with direct calls and predictable results."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 15
+      }
     },
     {
       "id": "python-lazy-pipelines",
       "revision": 1,
       "title": "Stream records with iterators and generators",
       "summary": "Build a bounded event reader and predict exactly when its source advances, stops, or reports malformed data.",
-      "minutes": 40,
+      "minutes": 21,
       "skill": "Python iteration",
       "level": "intermediate",
       "objectives": [
@@ -785,14 +864,18 @@
           "answer": 1,
           "explanation": "The generator reduces upstream buffering, but a distinct-key table can grow with distinct keys."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 11
+      }
     },
     {
       "id": "python-context-managers",
       "revision": 1,
       "title": "Own resources and publish files with context managers",
       "summary": "Understand cleanup on every exit path and build a same-directory staging context that preserves the old file when generation fails.",
-      "minutes": 45,
+      "minutes": 25,
       "skill": "Python resource management",
       "level": "intermediate",
       "objectives": [
@@ -958,14 +1041,18 @@
           "answer": 2,
           "explanation": "Path resolution and the lifetime of an already-open file description are separate."
         }
-      ]
+      ],
+      "timing": {
+        "study": 11,
+        "practice": 14
+      }
     },
     {
       "id": "python-structural-typing",
       "revision": 1,
       "title": "Design typed Python boundaries with Protocol",
       "summary": "Keep runtime input validation separate from static interfaces and connect multiple sinks without inheritance.",
-      "minutes": 44,
+      "minutes": 26,
       "skill": "Python typing",
       "level": "intermediate",
       "objectives": [
@@ -1125,14 +1212,18 @@
           "answer": 3,
           "explanation": "Frozen dataclasses restrict field assignment, not mutation of separately referenced collections."
         }
-      ]
+      ],
+      "timing": {
+        "study": 11,
+        "practice": 15
+      }
     },
     {
       "id": "python-test-doubles",
       "revision": 1,
       "title": "Test error paths with fakes and scoped mocks",
       "summary": "Write tests that check a value, a dependency call, and both expected and unexpected failures without a network or external service.",
-      "minutes": 45,
+      "minutes": 23,
       "skill": "Python testing",
       "level": "intermediate",
       "objectives": [
@@ -1291,14 +1382,18 @@
           "answer": 2,
           "explanation": "A direct controlled failure tests the application's policy without scheduling or availability noise."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 13
+      }
     },
     {
       "id": "python-async-task-groups",
       "revision": 1,
       "title": "Bound asynchronous work with task groups and timeouts",
       "summary": "Run related operations concurrently, predict sibling cancellation, and keep deadlines visible at the call boundary.",
-      "minutes": 52,
+      "minutes": 30,
       "skill": "Python asynchronous programming",
       "level": "advanced",
       "objectives": [
@@ -1457,7 +1552,11 @@
           "answer": 3,
           "explanation": "A bounded queue makes producers wait when the worker pool cannot keep up."
         }
-      ]
+      ],
+      "timing": {
+        "study": 13,
+        "practice": 17
+      }
     },
     {
       "id": "python-package-build-release",
@@ -1465,7 +1564,7 @@
       "summary": "Trace imports, package a small command with pyproject.toml, and test an installed wheel in a clean environment.",
       "skill": "Python",
       "level": "intermediate",
-      "minutes": 55,
+      "minutes": 36,
       "revision": 1,
       "prerequisites": [
         "python-functions",
@@ -1637,7 +1736,11 @@
           "answer": 1,
           "explanation": "A wheel is installed by tooling, while a source distribution is input to a build."
         }
-      ]
+      ],
+      "timing": {
+        "study": 12,
+        "practice": 24
+      }
     },
     {
       "id": "python-atomic-reading-import",
@@ -1645,7 +1748,7 @@
       "summary": "Stream typed CSV records into SQLite while guaranteeing that a failed batch leaves no partial rows.",
       "skill": "Python",
       "level": "advanced",
-      "minutes": 56,
+      "minutes": 35,
       "revision": 1,
       "prerequisites": [
         "python-package-build-release",
@@ -1803,7 +1906,11 @@
           "answer": 1,
           "explanation": "Measure the application and storage separately because a lazy producer does not cap a transactional database's persistent work."
         }
-      ]
+      ],
+      "timing": {
+        "study": 13,
+        "practice": 22
+      }
     },
     {
       "id": "python-generator-frame-visual",
@@ -1812,7 +1919,7 @@
       "summary": "Step through a suspended generator, separate yielded values from retained state, and make cleanup observable.",
       "skill": "Python execution model",
       "level": "intermediate",
-      "minutes": 42,
+      "minutes": 29,
       "prerequisites": [
         "python-functions",
         "python-collections"
@@ -1989,7 +2096,11 @@
           "answer": 2,
           "explanation": "The body executes on demand, so its error is observed during consumption."
         }
-      ]
+      ],
+      "timing": {
+        "study": 13,
+        "practice": 16
+      }
     }
   ]
 }

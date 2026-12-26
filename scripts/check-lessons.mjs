@@ -24,7 +24,8 @@ for (const track of tracks) {
         writeFileSync(join(directory, example.filename), section.code + '\n');
         let actual;
         try {
-          const result = executeFixture(prepareFixture(example, directory), directory);
+          const program = prepareFixture(example, directory);
+          const result = executeFixture([...program, ...(example.args ?? [])], directory, example.stdin);
           assert.equal(result.status, 0, result.stderr);
           actual = result.stdout.trim().replaceAll('\r\n', '\n');
         } catch (error) {

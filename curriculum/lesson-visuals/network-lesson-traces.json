@@ -1,0 +1,3123 @@
+[
+  {
+    "id": "network-first-offline-diagnosis-trace",
+    "title": "From a listening socket to an explicit refusal",
+    "summary": "Frame 10 replies to the SYN. An application response later establishes more than the SYN+ACK alone.",
+    "lessonId": "network-first-offline-diagnosis",
+    "frames": [
+      {
+        "title": "Listening service",
+        "caption": "Frame 10 replies to the SYN. An application response later establishes more than the SYN+ACK alone.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Client",
+            "detail": "TCP SYN",
+            "kind": "active",
+            "x": 40,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Listener",
+            "detail": "TCP SYN+ACK",
+            "kind": "success",
+            "x": 307,
+            "y": 107,
+            "w": 186,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Application",
+            "detail": "HTTP 200 follows",
+            "kind": "success",
+            "x": 575,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "opens"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "request"
+          }
+        ]
+      },
+      {
+        "title": "Service refused, path still reachable",
+        "caption": "A reset is an explicit response to the attempted transport connection. The separate echo reply checks IP reachability with different traffic.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Client",
+            "detail": "two independent probes",
+            "kind": "active",
+            "x": 47,
+            "y": 130,
+            "w": 230,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "TCP 8080",
+            "detail": "RST+ACK, frame 25",
+            "kind": "warning",
+            "x": 510,
+            "y": 48,
+            "w": 239,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "ICMP Echo",
+            "detail": "reply, frame 27",
+            "kind": "success",
+            "x": 510,
+            "y": 212,
+            "w": 239,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "SYN"
+          },
+          {
+            "from": "0",
+            "to": "2",
+            "label": "Echo"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Add the outbound SYN from frame 24 (0x02). Explain why it is not a response and why an echo result cannot replace an application check.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-packet-journey-trace",
+    "title": "Next hop and destination across a router",
+    "summary": "The host builds a frame for the router while preserving the distinct IP destination.",
+    "lessonId": "network-packet-journey",
+    "frames": [
+      {
+        "title": "An off-link destination",
+        "caption": "The host builds a frame for the router while preserving the distinct IP destination.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Host",
+            "detail": "192.0.2.10",
+            "kind": "active",
+            "x": 40,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Gateway",
+            "detail": "resolve 192.0.2.1",
+            "kind": "success",
+            "x": 307,
+            "y": 107,
+            "w": 186,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Final host",
+            "detail": "198.51.100.20",
+            "kind": "default",
+            "x": 575,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "first Ethernet hop"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "second hop"
+          }
+        ]
+      },
+      {
+        "title": "Read two forwarding boundaries",
+        "caption": "The same target IP appears on both sides. R1 rebuilds Ethernet on VLAN 20 and decrements TTL.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Inbound frame",
+            "detail": "VLAN 10 · TTL 64",
+            "kind": "active",
+            "x": 45,
+            "y": 107,
+            "w": 251,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Outbound frame",
+            "detail": "VLAN 20 · TTL 63",
+            "kind": "success",
+            "x": 500,
+            "y": 107,
+            "w": 255,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "route and rebuild"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Change the second destination to 192.0.2.200 and explain why route lookup now picks the direct link. Compare the VLAN 10 and VLAN 20 captures without assigning their MAC addresses to the IP end hosts by assumption.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-osi-troubleshooting-trace",
+    "title": "Move from physical evidence to the first failed layer",
+    "summary": "Do not jump past failed forwarding evidence to investigate the application first.",
+    "lessonId": "network-osi-troubleshooting",
+    "frames": [
+      {
+        "title": "Find the first failing boundary",
+        "caption": "Do not jump past failed forwarding evidence to investigate the application first.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Physical",
+            "detail": "carrier",
+            "kind": "success",
+            "x": 35,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Network",
+            "detail": "echo reply",
+            "kind": "success",
+            "x": 227,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Transport",
+            "detail": "TCP reset",
+            "kind": "warning",
+            "x": 419,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "3",
+            "label": "Application",
+            "detail": "not reached",
+            "kind": "muted",
+            "x": 610,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Higher layer response changes the diagnosis",
+        "caption": "A 403 demonstrates an application response for this request after successful transport, and narrows the debugging target.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Physical",
+            "detail": "carrier",
+            "kind": "success",
+            "x": 35,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Network",
+            "detail": "IP reachable",
+            "kind": "success",
+            "x": 227,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Transport",
+            "detail": "TCP established",
+            "kind": "success",
+            "x": 419,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "3",
+            "label": "Application",
+            "detail": "HTTP 403",
+            "kind": "warning",
+            "x": 610,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Set the synthetic authorization case’s link to false. Explain why the existing HTTP status then becomes stale or belongs to another path, rather than reporting two independent root causes.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-l1-links-trace",
+    "title": "Link state and physical error measurement",
+    "summary": "Carrier and selected speed are useful conditions. They do not demonstrate that frames arrive intact.",
+    "lessonId": "network-l1-links",
+    "frames": [
+      {
+        "title": "Link is up at both ends",
+        "caption": "Carrier and selected speed are useful conditions. They do not demonstrate that frames arrive intact.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Device A",
+            "detail": "carrier up",
+            "kind": "success",
+            "x": 45,
+            "y": 107,
+            "w": 251,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Device B",
+            "detail": "carrier up",
+            "kind": "success",
+            "x": 500,
+            "y": 107,
+            "w": 255,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "media, negotiated link"
+          }
+        ]
+      },
+      {
+        "title": "Separate the directional tests",
+        "caption": "One receive path accumulated integrity failures while the other did not. Compare component diagnostics and ask what changed over the same interval.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "A receive",
+            "detail": "CRC delta +14",
+            "kind": "warning",
+            "x": 45,
+            "y": 107,
+            "w": 251,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "B receive",
+            "detail": "CRC delta 0",
+            "kind": "success",
+            "x": 500,
+            "y": 107,
+            "w": 255,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "0",
+            "label": "inspect B transmit → A receive"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Exchange A and B receive deltas and write what direction you would inspect first. Identify the conditions that would invalidate the measurement window.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-ethernet-trace",
+    "title": "An Ethernet bridge learns from sources",
+    "summary": "A request does not name the location of the unknown target. Its source is sufficient to populate a forwarding entry for A.",
+    "lessonId": "network-ethernet",
+    "frames": [
+      {
+        "title": "A broadcast still has a source",
+        "caption": "A request does not name the location of the unknown target. Its source is sufficient to populate a forwarding entry for A.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "A on p1",
+            "detail": "ARP dst broadcast",
+            "kind": "active",
+            "x": 47,
+            "y": 130,
+            "w": 230,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "B on p2",
+            "detail": "eligible",
+            "kind": "default",
+            "x": 510,
+            "y": 48,
+            "w": 239,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Other p3",
+            "detail": "eligible",
+            "kind": "default",
+            "x": 510,
+            "y": 212,
+            "w": 239,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "flood"
+          },
+          {
+            "from": "0",
+            "to": "2",
+            "label": "flood"
+          }
+        ]
+      },
+      {
+        "title": "The reply uses learned state",
+        "caption": "The bridge learns B from the reply source, then selects p1 using A’s existing destination entry.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "B on p2",
+            "detail": "reply source",
+            "kind": "active",
+            "x": 40,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Bridge FDB",
+            "detail": "B→p2; A→p1",
+            "kind": "success",
+            "x": 307,
+            "y": 107,
+            "w": 186,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "A on p1",
+            "detail": "directed delivery",
+            "kind": "success",
+            "x": 575,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "learn B"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "look up A"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Add a unicast from p3 to B and predict its sole egress. Explain why the model keeps one VLAN and what key a VLAN-aware bridge needs.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-ethernet-wire-trace",
+    "title": "Ethernet byte accounting for a real Echo frame",
+    "summary": "The archived Ethernet capture has 98 bytes with no observed FCS.",
+    "lessonId": "network-ethernet-wire",
+    "frames": [
+      {
+        "title": "Captured frame 3",
+        "caption": "The archived Ethernet capture has 98 bytes with no observed FCS.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Ethernet",
+            "detail": "14-byte header",
+            "kind": "active",
+            "x": 45,
+            "y": 107,
+            "w": 251,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "IPv4",
+            "detail": "84-byte datagram",
+            "kind": "success",
+            "x": 500,
+            "y": 107,
+            "w": 255,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "98 captured"
+          }
+        ]
+      },
+      {
+        "title": "On-wire occupancy model",
+        "caption": "If physical Ethernet included FCS, preamble/delimiter and a nominal gap, their time contributes separately.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Preamble/SFD",
+            "detail": "8 byte-times",
+            "kind": "default",
+            "x": 35,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Captured content",
+            "detail": "98 bytes",
+            "kind": "active",
+            "x": 227,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "FCS",
+            "detail": "4 bytes",
+            "kind": "default",
+            "x": 419,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "3",
+            "label": "Nominal gap",
+            "detail": "12 byte-times",
+            "kind": "muted",
+            "x": 610,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Predict the size with two tags under the same assumptions. Write whether including FCS in the capture changes IPv4 Total Length.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-switch-forwarding-trace",
+    "title": "A forwarding table needs both VLAN and MAC",
+    "summary": "A MAC learned on two bridge domains produces two rows, even though the address displayed in both rows is identical.",
+    "lessonId": "network-switch-forwarding",
+    "frames": [
+      {
+        "title": "Use a compound key",
+        "caption": "A MAC learned on two bridge domains produces two rows, even though the address displayed in both rows is identical.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Destination A",
+            "detail": "lookup paired with VID",
+            "kind": "active",
+            "x": 47,
+            "y": 130,
+            "w": 230,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "VLAN 10",
+            "detail": "known egress p2",
+            "kind": "success",
+            "x": 510,
+            "y": 48,
+            "w": 239,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "VLAN 20",
+            "detail": "known egress p3",
+            "kind": "success",
+            "x": 510,
+            "y": 212,
+            "w": 239,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "10, A"
+          },
+          {
+            "from": "0",
+            "to": "2",
+            "label": "20, A"
+          }
+        ]
+      },
+      {
+        "title": "Constrain the remaining flood",
+        "caption": "A lookup miss on VLAN 20 does not make VLAN 10 ports eligible. It excludes ingress p1.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "VLAN 20",
+            "detail": "eligible p1 and p3",
+            "kind": "active",
+            "x": 40,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Exclude ingress",
+            "detail": "remove p1",
+            "kind": "warning",
+            "x": 307,
+            "y": 107,
+            "w": 186,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Flood egress",
+            "detail": "p3 only",
+            "kind": "success",
+            "x": 575,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Remove the FDB entry for VLAN 10 and repeat. List which ports receive the flood and explain what happens if p3 is not forwarding under STP.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-vlan-trunks-trace",
+    "title": "VLAN classification at access and trunk boundaries",
+    "summary": "The access frame is initially untagged. A switch’s local VLAN selection becomes visible in the trunk tag.",
+    "lessonId": "network-vlan-trunks",
+    "frames": [
+      {
+        "title": "Access ingress and tagged trunk",
+        "caption": "The access frame is initially untagged. A switch’s local VLAN selection becomes visible in the trunk tag.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Access host",
+            "detail": "untagged",
+            "kind": "active",
+            "x": 40,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Bridge PVID",
+            "detail": "VLAN 10",
+            "kind": "success",
+            "x": 307,
+            "y": 107,
+            "w": 186,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Trunk",
+            "detail": "VID 10 on Ethernet",
+            "kind": "default",
+            "x": 575,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "classify"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "emit tag"
+          }
+        ]
+      },
+      {
+        "title": "Native-VLAN mismatch",
+        "caption": "Matching tagged VLANs do not establish correct untagged classification across a trunk.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Left bridge",
+            "detail": "untagged assigned VID 10",
+            "kind": "warning",
+            "x": 45,
+            "y": 107,
+            "w": 251,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Right bridge",
+            "detail": "same frame assigned VID 20",
+            "kind": "warning",
+            "x": 500,
+            "y": 107,
+            "w": 255,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "untagged"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Change only PCP of the egress tag and confirm VID stays 20. Then sketch a trunk with one side treating untagged traffic as VLAN 10 and the other side as VLAN 20.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-stp-trace",
+    "title": "Compare bridge advertisements to select a loop-free path",
+    "summary": "The left bridge hears root A directly and also learns a possible path through a peer.",
+    "lessonId": "network-stp",
+    "frames": [
+      {
+        "title": "Compare both root paths",
+        "caption": "The left bridge hears root A directly and also learns a possible path through a peer.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Local bridge",
+            "detail": "choose one root port",
+            "kind": "active",
+            "x": 47,
+            "y": 130,
+            "w": 230,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Direct p1",
+            "detail": "root A · cost 8",
+            "kind": "success",
+            "x": 510,
+            "y": 48,
+            "w": 239,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Via p2",
+            "detail": "root A · cost 12",
+            "kind": "muted",
+            "x": 510,
+            "y": 212,
+            "w": 239,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "better"
+          },
+          {
+            "from": "0",
+            "to": "2",
+            "label": "not chosen"
+          }
+        ]
+      },
+      {
+        "title": "Break a cost tie with bridge identity",
+        "caption": "When root and cost match, compare the advertising bridge identifiers. Roles still need independent operational evidence.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "p1 from A",
+            "detail": "cost 8 · bridge 1",
+            "kind": "success",
+            "x": 45,
+            "y": 107,
+            "w": 251,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "p2 from B",
+            "detail": "cost 8 · bridge 2",
+            "kind": "muted",
+            "x": 500,
+            "y": 107,
+            "w": 255,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "compare BPDU vectors"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Change only p2’s total cost to 7. Predict the winner independent of bridge ID, then name a CLI field you would use to distinguish the chosen role from current forwarding.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-rstp-mstp-trace",
+    "title": "Rapid transition and MST region comparison",
+    "summary": "An RSTP proposal is followed by synchronization and agreement where the link and roles permit it.",
+    "lessonId": "network-rstp-mstp",
+    "frames": [
+      {
+        "title": "Rapid agreement resolves link transition",
+        "caption": "An RSTP proposal is followed by synchronization and agreement where the link and roles permit it.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Proposal",
+            "detail": "point-to-point",
+            "kind": "active",
+            "x": 40,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Synchronize",
+            "detail": "local affected ports",
+            "kind": "default",
+            "x": 307,
+            "y": 107,
+            "w": 186,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Agreement",
+            "detail": "transition eligible",
+            "kind": "success",
+            "x": 575,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      },
+      {
+        "title": "MST boundary checks the complete map",
+        "caption": "Equal name and revision are insufficient when VLAN 20 maps to a different instance.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Switch A",
+            "detail": "10→1; 20→2",
+            "kind": "active",
+            "x": 45,
+            "y": 107,
+            "w": 251,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Switch B",
+            "detail": "10→1; 20→1",
+            "kind": "warning",
+            "x": 500,
+            "y": 107,
+            "w": 255,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "mapping differs"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Change only the revision and predict the result. Identify why equal region data still would not prove rapid forwarding on every link.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-lacp-trace",
+    "title": "Collecting and distributing inside a bundle",
+    "summary": "Two members are distributing. The third has link but does not contribute to outbound capacity.",
+    "lessonId": "network-lacp",
+    "frames": [
+      {
+        "title": "Check members instead of just the logical port",
+        "caption": "Two members are distributing. The third has link but does not contribute to outbound capacity.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Bundle",
+            "detail": "three candidate links",
+            "kind": "active",
+            "x": 47,
+            "y": 130,
+            "w": 230,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Eligible",
+            "detail": "eth1 + eth2",
+            "kind": "success",
+            "x": 510,
+            "y": 48,
+            "w": 239,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Not distributing",
+            "detail": "eth3",
+            "kind": "warning",
+            "x": 510,
+            "y": 212,
+            "w": 239,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "data path"
+          },
+          {
+            "from": "0",
+            "to": "2",
+            "label": "exclude"
+          }
+        ]
+      },
+      {
+        "title": "After member failure",
+        "caption": "Combined capacity fell while an individual 10-Gb/s member still bounds a pinned conversation.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Before",
+            "detail": "20 Gb/s aggregate",
+            "kind": "success",
+            "x": 45,
+            "y": 107,
+            "w": 251,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "After",
+            "detail": "10 Gb/s aggregate",
+            "kind": "warning",
+            "x": 500,
+            "y": 107,
+            "w": 255,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "remove eth1"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Make the remaining eth2 non-distributing. Explain why the logical interface may have administrative state while this direction has no eligible data path.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-lldp-cdp-trace",
+    "title": "LLDP from wire TLV to an expiring neighbor",
+    "summary": "Each header announces type and value length. The decoder advances by exactly that length.",
+    "lessonId": "network-lldp-cdp",
+    "frames": [
+      {
+        "title": "Read mandatory TLVs",
+        "caption": "Each header announces type and value length. The decoder advances by exactly that length.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Chassis ID",
+            "detail": "type 1 · sw1",
+            "kind": "active",
+            "x": 35,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Port ID",
+            "detail": "type 2 · e1",
+            "kind": "active",
+            "x": 227,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "TTL",
+            "detail": "type 3 · 120 seconds",
+            "kind": "success",
+            "x": 419,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "3",
+            "label": "End",
+            "detail": "type 0 · no value",
+            "kind": "muted",
+            "x": 610,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Distinguish expiration from a link outage",
+        "caption": "A missing refresh removes discovery evidence. It does not by itself demonstrate the physical link failed.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Last LLDPDU",
+            "detail": "refresh neighbor timer",
+            "kind": "success",
+            "x": 45,
+            "y": 107,
+            "w": 251,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Past TTL",
+            "detail": "old entry expires",
+            "kind": "warning",
+            "x": 500,
+            "y": 107,
+            "w": 255,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "no refresh"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Change the TTL bytes from 0078 to 003c. Explain when the prior entry expires and why this does not change forwarding state by itself.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-l2-mtu-qinq-trace",
+    "title": "Customer and service VLAN tags in a frame budget",
+    "summary": "The C-tag sits in the Ethernet header. The IP packet still reports the same length as before tagging.",
+    "lessonId": "network-l2-mtu-qinq",
+    "frames": [
+      {
+        "title": "One tag leaves one inner protocol selector",
+        "caption": "The C-tag sits in the Ethernet header. The IP packet still reports the same length as before tagging.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "MAC addresses",
+            "detail": "12 bytes",
+            "kind": "active",
+            "x": 40,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "C-tag + selector",
+            "detail": "6 bytes",
+            "kind": "default",
+            "x": 307,
+            "y": 107,
+            "w": 186,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "IP datagram",
+            "detail": "1500 bytes",
+            "kind": "success",
+            "x": 575,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      },
+      {
+        "title": "Add a provider service envelope",
+        "caption": "Each interface on the tagged service path must pass the resulting Ethernet frame size.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "MAC addresses",
+            "detail": "12 B",
+            "kind": "default",
+            "x": 35,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "S-tag",
+            "detail": "4 B",
+            "kind": "active",
+            "x": 227,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "C-tag + selector",
+            "detail": "6 B",
+            "kind": "active",
+            "x": 419,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "3",
+            "label": "IP packet",
+            "detail": "1500 B",
+            "kind": "success",
+            "x": 610,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Recompute sizes for a 1400-byte IP datagram. State whether pushing an outer tag changes IP total length.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-l2-troubleshooting-trace",
+    "title": "Troubleshoot a learned MAC on the wrong VLAN",
+    "summary": "A learned address on VLAN 99 does not prove forwarding state for VLAN 10.",
+    "lessonId": "network-l2-troubleshooting",
+    "frames": [
+      {
+        "title": "The MAC exists in the wrong domain",
+        "caption": "A learned address on VLAN 99 does not prove forwarding state for VLAN 10.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Expected service",
+            "detail": "VLAN 10 · edge2",
+            "kind": "active",
+            "x": 45,
+            "y": 107,
+            "w": 251,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Observed FDB",
+            "detail": "VLAN 99 · edge2",
+            "kind": "warning",
+            "x": 500,
+            "y": 107,
+            "w": 255,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "check PVID and tags"
+          }
+        ]
+      },
+      {
+        "title": "Confirm the restored boundary",
+        "caption": "Retest learning and an end-to-end probe after fixing ingress classification.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Classified ingress",
+            "detail": "VLAN 10",
+            "kind": "success",
+            "x": 40,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "FDB entry",
+            "detail": "VLAN 10, edge2",
+            "kind": "success",
+            "x": 307,
+            "y": 107,
+            "w": 186,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Client probe",
+            "detail": "verify response",
+            "kind": "active",
+            "x": 575,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Use an empty table initially. Name two possible causes and an observation that distinguishes them.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-ipv4-trace",
+    "title": "Draw a prefix and pick the longest matching route",
+    "summary": "The /26 is nested inside /24 and covers .64–.127.",
+    "lessonId": "network-ipv4",
+    "frames": [
+      {
+        "title": "A more-specific prefix carves out a range",
+        "caption": "The /26 is nested inside /24 and covers .64–.127.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Parent prefix",
+            "detail": "192.0.2.0/24",
+            "kind": "active",
+            "x": 47,
+            "y": 130,
+            "w": 230,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Specific prefix",
+            "detail": "192.0.2.64/26",
+            "kind": "success",
+            "x": 510,
+            "y": 48,
+            "w": 239,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Outside /26",
+            "detail": ".130 still in /24",
+            "kind": "muted",
+            "x": 510,
+            "y": 212,
+            "w": 239,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "contains"
+          },
+          {
+            "from": "0",
+            "to": "2",
+            "label": "also contains"
+          }
+        ]
+      },
+      {
+        "title": "Route first, then link",
+        "caption": "Local resolution determines how to reach the next hop of the selected entry.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "IP destination",
+            "detail": "192.0.2.70",
+            "kind": "active",
+            "x": 40,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Winning route",
+            "detail": "192.0.2.64/26",
+            "kind": "success",
+            "x": 307,
+            "y": 107,
+            "w": 186,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "ARP target",
+            "detail": "selected on-link hop",
+            "kind": "default",
+            "x": 575,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "match"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "link delivery"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Add 192.0.2.70/32 and check that it wins only for .70. Predict which route covers .71.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-transport-trace",
+    "title": "Follow TCP sequence numbers through setup and data",
+    "summary": "The receiver expects one after the SYN at relative sequence zero.",
+    "lessonId": "network-transport",
+    "frames": [
+      {
+        "title": "Setup consumes a position",
+        "caption": "The receiver expects one after the SYN at relative sequence zero.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Frame 9",
+            "detail": "SYN · seq 0",
+            "kind": "active",
+            "x": 45,
+            "y": 107,
+            "w": 251,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Frame 10",
+            "detail": "SYN+ACK · ACK 1",
+            "kind": "success",
+            "x": 500,
+            "y": 107,
+            "w": 255,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "SYN counts as one"
+          }
+        ]
+      },
+      {
+        "title": "Acknowledge the first unread byte",
+        "caption": "The server confirms the 85 contiguous data bytes beginning at relative sequence one.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Frame 12",
+            "detail": "seq 1 · 85 B",
+            "kind": "active",
+            "x": 45,
+            "y": 107,
+            "w": 251,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Frame 13",
+            "detail": "ACK 86",
+            "kind": "success",
+            "x": 500,
+            "y": 107,
+            "w": 255,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "1 + 85"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Add a zero-payload FIN at sequence 86. Predict its ACK and explain why ACK-only there leaves the value at 86.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-services-trace",
+    "title": "A DNS response needs identity, direction and context",
+    "summary": "The measured UDP length includes its 8-byte header. DNS carries the name and transaction ID.",
+    "lessonId": "network-services",
+    "frames": [
+      {
+        "title": "DNS question",
+        "caption": "The measured UDP length includes its 8-byte header. DNS carries the name and transaction ID.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Client",
+            "detail": "A itverse.test",
+            "kind": "active",
+            "x": 40,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "UDP envelope",
+            "detail": "38 bytes",
+            "kind": "default",
+            "x": 307,
+            "y": 107,
+            "w": 186,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Resolver",
+            "detail": "30 DNS bytes",
+            "kind": "success",
+            "x": 575,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "query"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      },
+      {
+        "title": "DNS reply",
+        "caption": "The reply adds answer data. It does not establish the web connection.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Resolver",
+            "detail": "A 192.0.2.11",
+            "kind": "success",
+            "x": 40,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "UDP envelope",
+            "detail": "54 bytes",
+            "kind": "default",
+            "x": 307,
+            "y": 107,
+            "w": 186,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Client",
+            "detail": "46 DNS bytes",
+            "kind": "active",
+            "x": 575,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "reply"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Change the reply name, keep transaction ID and confirm rejection. Name two other fields to compare in a full capture.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-ospf-trace",
+    "title": "Read OSPFv2 Hello and acknowledgment boundaries",
+    "summary": "Each peer listing the other supports two-way recognition. Synchronization is a later requirement.",
+    "lessonId": "network-ospf",
+    "frames": [
+      {
+        "title": "A Hello gives discovery evidence",
+        "caption": "Each peer listing the other supports two-way recognition. Synchronization is a later requirement.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Router A",
+            "detail": "lists Router B",
+            "kind": "active",
+            "x": 45,
+            "y": 107,
+            "w": 251,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Router B",
+            "detail": "lists Router A",
+            "kind": "success",
+            "x": 500,
+            "y": 107,
+            "w": 255,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "reciprocal Hellos"
+          }
+        ]
+      },
+      {
+        "title": "Apply the length by type",
+        "caption": "The v2 LS acknowledgment shown has one 20-byte header, whereas the Hello has a fixed body plus an ID.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Common v2 header",
+            "detail": "24 bytes",
+            "kind": "active",
+            "x": 47,
+            "y": 130,
+            "w": 230,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Hello",
+            "detail": "type 1 · +24 bytes",
+            "kind": "success",
+            "x": 510,
+            "y": 48,
+            "w": 239,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "LS Ack",
+            "detail": "type 5 · +20 bytes",
+            "kind": "default",
+            "x": 510,
+            "y": 212,
+            "w": 239,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "0",
+            "to": "2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Compute the OSPF length of a Hello with zero neighbor IDs. Identify the Linux command that confirms installation and a command to check OSPF process adjacency.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-bgp-trace",
+    "title": "Separate BGP route withdrawal from a lost session",
+    "summary": "OPEN and KEEPALIVE support peering. Selected reachability is different state.",
+    "lessonId": "network-bgp",
+    "frames": [
+      {
+        "title": "The session carries updates",
+        "caption": "OPEN and KEEPALIVE support peering. Selected reachability is different state.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "TCP session",
+            "detail": "stream 1",
+            "kind": "active",
+            "x": 40,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Established BGP",
+            "detail": "OPEN + KEEPALIVE",
+            "kind": "success",
+            "x": 307,
+            "y": 107,
+            "w": 186,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Selected route",
+            "detail": "UPDATE plus policy",
+            "kind": "default",
+            "x": 575,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      },
+      {
+        "title": "Withdraw and restore the prefix",
+        "caption": "Reachability for one prefix disappears and returns while the session remains up.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Before",
+            "detail": "peer /32 reachable",
+            "kind": "success",
+            "x": 40,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Frame 49",
+            "detail": "withdraw /32",
+            "kind": "warning",
+            "x": 307,
+            "y": 107,
+            "w": 186,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Frame 51",
+            "detail": "advertise /32",
+            "kind": "success",
+            "x": 575,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "UPDATE"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "UPDATE"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Explain why a local inbound-policy change can remove a route without a wire withdrawal. Name evidence distinguishing the outcomes.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-sonic-trace",
+    "title": "Trace a route claim through SONiC programming",
+    "summary": "Route selection, programming and probes contribute different evidence.",
+    "lessonId": "network-sonic",
+    "frames": [
+      {
+        "title": "Compare intention to effect",
+        "caption": "Route selection, programming and probes contribute different evidence.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Intent",
+            "detail": "ports and addresses",
+            "kind": "default",
+            "x": 35,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Route selection",
+            "detail": "FRR control plane",
+            "kind": "active",
+            "x": 227,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "ASIC programming",
+            "detail": "orchestration and SAI",
+            "kind": "success",
+            "x": 419,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "3",
+            "label": "Traffic probe",
+            "detail": "observed path",
+            "kind": "success",
+            "x": 610,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Start at the first divergence",
+        "caption": "A selected route and missing programming evidence shift investigation to orchestration.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "FRR route",
+            "detail": "selected",
+            "kind": "success",
+            "x": 40,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "ASIC table",
+            "detail": "entry absent",
+            "kind": "warning",
+            "x": 307,
+            "y": 107,
+            "w": 186,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Traffic probe",
+            "detail": "fails",
+            "kind": "warning",
+            "x": 575,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "first divergence"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Add a selected and programmed route with a failed probe. Name an observation to collect before assigning a hardware programming bug.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-capture-failure-triage-trace",
+    "title": "Pair neighbor resolution and socket evidence",
+    "summary": "IPv4 uses ARP, while IPv6 uses ICMPv6 Neighbor Discovery.",
+    "lessonId": "network-capture-failure-triage",
+    "frames": [
+      {
+        "title": "Different address families use different resolution",
+        "caption": "IPv4 uses ARP, while IPv6 uses ICMPv6 Neighbor Discovery.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Link resolution",
+            "detail": "same broad job",
+            "kind": "active",
+            "x": 47,
+            "y": 130,
+            "w": 230,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "IPv4",
+            "detail": "ARP request/reply",
+            "kind": "success",
+            "x": 510,
+            "y": 48,
+            "w": 239,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "IPv6",
+            "detail": "NS 135 / NA 136",
+            "kind": "success",
+            "x": 510,
+            "y": 212,
+            "w": 239,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "0",
+            "to": "2"
+          }
+        ]
+      },
+      {
+        "title": "Test the service independently",
+        "caption": "The reset is a transport observation. The later echo reply supports a narrower IP reachability claim.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Frame 25",
+            "detail": "TCP RST+ACK",
+            "kind": "warning",
+            "x": 45,
+            "y": 107,
+            "w": 251,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Frame 27",
+            "detail": "IPv4 Echo Reply",
+            "kind": "success",
+            "x": 500,
+            "y": 107,
+            "w": 255,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "independent control"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Confirm frames 25 and 27 with TShark. Which extra observation would identify the reset source outside the controlled setup?",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-tcp-flow-loss-trace",
+    "title": "Map a retransmitted sequence range to a cumulative ACK",
+    "summary": "Frame 4 occupies relative positions 1 through 21. The half-open interval ends at 22.",
+    "lessonId": "network-tcp-flow-loss",
+    "frames": [
+      {
+        "title": "First send supplies a byte range",
+        "caption": "Frame 4 occupies relative positions 1 through 21. The half-open interval ends at 22.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Frame 4",
+            "detail": "seq 1 · len 21",
+            "kind": "active",
+            "x": 45,
+            "y": 107,
+            "w": 251,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Receiver",
+            "detail": "next position after 21",
+            "kind": "default",
+            "x": 500,
+            "y": 107,
+            "w": 255,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "[1,22)"
+          }
+        ]
+      },
+      {
+        "title": "Repeat before cumulative ACK",
+        "caption": "Frames 5 and 6 repeat the interval. Frame 7 acknowledges the next expected byte 22.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Frame 5",
+            "detail": "repeat [1,22)",
+            "kind": "warning",
+            "x": 40,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Frame 6",
+            "detail": "repeat [1,22)",
+            "kind": "warning",
+            "x": 307,
+            "y": 107,
+            "w": 186,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Frame 7",
+            "detail": "ACK 22",
+            "kind": "success",
+            "x": 575,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "progress"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Make one modeled repeat start at 22. Explain its different range and why connection and direction must qualify the comparison.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-wifi-radio-evidence-trace",
+    "title": "Distinguish strong signal from a usable link",
+    "summary": "The signal meter can show -57 dBm in two places while their noise floors differ.",
+    "lessonId": "network-wifi-radio-evidence",
+    "frames": [
+      {
+        "title": "Equal received power",
+        "caption": "The signal meter can show -57 dBm in two places while their noise floors differ.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Location A",
+            "detail": "signal -57 · noise -91",
+            "kind": "success",
+            "x": 45,
+            "y": 107,
+            "w": 251,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Location B",
+            "detail": "signal -57 · noise -70",
+            "kind": "warning",
+            "x": 500,
+            "y": 107,
+            "w": 255,
+            "h": 68
+          }
+        ],
+        "edges": []
+      },
+      {
+        "title": "Different outcome evidence",
+        "caption": "Compare matched observation windows and preserve the retry measurement separately from the SNR calculation.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Location A",
+            "detail": "SNR 34 · retries 2%",
+            "kind": "success",
+            "x": 45,
+            "y": 107,
+            "w": 251,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Location B",
+            "detail": "SNR 13 · retries 23%",
+            "kind": "warning",
+            "x": 500,
+            "y": 107,
+            "w": 255,
+            "h": 68
+          }
+        ],
+        "edges": []
+      }
+    ],
+    "notes": [
+      "Lower B noise to -91 and rerun. Explain why an improved modeled SNR does not automatically change the independent retry measurement.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-access-link-protocols-trace",
+    "title": "PPPoE discovery and the eight-byte session cost",
+    "summary": "A discovery request/offer is followed by a request/confirmation before PPP moves through the session envelope.",
+    "lessonId": "network-access-link-protocols",
+    "frames": [
+      {
+        "title": "Discovery obtains the session identity",
+        "caption": "A discovery request/offer is followed by a request/confirmation before PPP moves through the session envelope.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "PADI",
+            "detail": "discover",
+            "kind": "active",
+            "x": 35,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "PADO",
+            "detail": "offer",
+            "kind": "default",
+            "x": 227,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "PADR",
+            "detail": "request",
+            "kind": "active",
+            "x": 419,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "3",
+            "label": "PADS",
+            "detail": "session ID",
+            "kind": "success",
+            "x": 610,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "The session uses Ethernet payload space",
+        "caption": "1500 bytes minus the PPPoE header and PPP selector leaves a 1492-byte base IP budget.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "PPPoE",
+            "detail": "6 B",
+            "kind": "active",
+            "x": 40,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "PPP selector",
+            "detail": "2 B",
+            "kind": "active",
+            "x": 307,
+            "y": 107,
+            "w": 186,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "IP packet",
+            "detail": "up to 1492 B",
+            "kind": "success",
+            "x": 575,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Calculate the IP budget at an Ethernet payload limit of 1492. Explain which claims a Discovery response and then an established session can support.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-multicast-gateway-state-trace",
+    "title": "Track listener membership, routing state and gateway continuity",
+    "summary": "An INCLUDE entry for source A does not imply reception of source B for the same group.",
+    "lessonId": "network-multicast-gateway-state",
+    "frames": [
+      {
+        "title": "Listener state has group and source",
+        "caption": "An INCLUDE entry for source A does not imply reception of source B for the same group.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Receiver",
+            "detail": "INCLUDE 192.0.2.8",
+            "kind": "active",
+            "x": 47,
+            "y": 130,
+            "w": 230,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Source .8",
+            "detail": "wanted",
+            "kind": "success",
+            "x": 510,
+            "y": 48,
+            "w": 239,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Source .9",
+            "detail": "not included",
+            "kind": "warning",
+            "x": 510,
+            "y": 212,
+            "w": 239,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "0",
+            "to": "2"
+          }
+        ]
+      },
+      {
+        "title": "Control checkpoints do not substitute for one another",
+        "caption": "Receiver state, forwarding tree, and final delivery are separate tests.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Membership",
+            "detail": "source allowed",
+            "kind": "success",
+            "x": 40,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Multicast tree",
+            "detail": "verify RPF and egress",
+            "kind": "active",
+            "x": 307,
+            "y": 107,
+            "w": 186,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Payload",
+            "detail": "verify reception",
+            "kind": "default",
+            "x": 575,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Switch the INCLUDE source to .9. Explain why an active VRRP gateway and a correct membership policy still leave upstream delivery unverified.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-session-lifetimes-trace",
+    "title": "An uncertain reply does not determine transaction outcome",
+    "summary": "The client loses the reply after the durable step. The later transport connection does not describe the committed business state.",
+    "lessonId": "network-session-lifetimes",
+    "frames": [
+      {
+        "title": "Operation can commit before the reply",
+        "caption": "The client loses the reply after the durable step. The later transport connection does not describe the committed business state.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Client",
+            "detail": "send job-42",
+            "kind": "active",
+            "x": 40,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Application",
+            "detail": "store effect and key",
+            "kind": "success",
+            "x": 307,
+            "y": 107,
+            "w": 186,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Reply",
+            "detail": "delivery lost",
+            "kind": "warning",
+            "x": 575,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      },
+      {
+        "title": "A replay checks operation identity",
+        "caption": "The retry can reuse a saved result when its identity and content match, or reject a changed payload.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Existing job-42",
+            "detail": "original amount 7",
+            "kind": "active",
+            "x": 47,
+            "y": 130,
+            "w": 230,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Same amount",
+            "detail": "reuse result",
+            "kind": "success",
+            "x": 510,
+            "y": 48,
+            "w": 239,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Changed amount",
+            "detail": "conflict",
+            "kind": "warning",
+            "x": 510,
+            "y": 212,
+            "w": 239,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "0",
+            "to": "2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Repeat once with job-43. Explain how transport failure and application identity differ, and what would happen if the stored request key expired too early.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-bytes-and-tls-trace",
+    "title": "Separate application bytes from network visibility",
+    "summary": "Visible characters do not imply a fixed stored length under UTF-8.",
+    "lessonId": "network-bytes-and-tls",
+    "frames": [
+      {
+        "title": "Encoding produces a byte representation",
+        "caption": "Visible characters do not imply a fixed stored length under UTF-8.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Application text",
+            "detail": "café · 4 characters",
+            "kind": "active",
+            "x": 45,
+            "y": 107,
+            "w": 251,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Encoded bytes",
+            "detail": "63 61 66 c3 a9",
+            "kind": "success",
+            "x": 500,
+            "y": 107,
+            "w": 255,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "UTF-8"
+          }
+        ]
+      },
+      {
+        "title": "Compare visibility at each location",
+        "caption": "Endpoint logs may know the encoded body, while a network trace has only its observable framing and timing.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Application",
+            "detail": "encoded content",
+            "kind": "active",
+            "x": 40,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "TLS records",
+            "detail": "protected bytes",
+            "kind": "success",
+            "x": 307,
+            "y": 107,
+            "w": 186,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Network trace",
+            "detail": "outer sizes/timing",
+            "kind": "default",
+            "x": 575,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "library"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "observe"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Add “π”. Predict its byte count and explain whether the outer TLS packet length alone reveals which literal text was sent.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-application-evidence-trace",
+    "title": "Read application outcome separately from established TCP",
+    "summary": "SYN+ACK confirms a responding listener before HTTP interprets the request.",
+    "lessonId": "network-application-evidence",
+    "frames": [
+      {
+        "title": "Transport first",
+        "caption": "SYN+ACK confirms a responding listener before HTTP interprets the request.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Client connect",
+            "detail": "TCP SYN",
+            "kind": "active",
+            "x": 40,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Server socket",
+            "detail": "TCP SYN+ACK",
+            "kind": "success",
+            "x": 307,
+            "y": 107,
+            "w": 186,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "HTTP server",
+            "detail": "understands request",
+            "kind": "default",
+            "x": 575,
+            "y": 107,
+            "w": 185,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      },
+      {
+        "title": "An HTTP response narrows the incident",
+        "caption": "Application outcomes can differ over equally valid transport connections.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Requested resource",
+            "detail": "HTTP semantics",
+            "kind": "active",
+            "x": 47,
+            "y": 130,
+            "w": 230,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Exists",
+            "detail": "200 result",
+            "kind": "success",
+            "x": 510,
+            "y": 48,
+            "w": 239,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Missing",
+            "detail": "404 result",
+            "kind": "warning",
+            "x": 510,
+            "y": 212,
+            "w": 239,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "0",
+            "to": "2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Find HTTP status 200 in frame 16. Explain why a real 404 would still be stronger evidence of live application handling than a TCP SYN+ACK alone.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-underlay-overlay-evpn-trace",
+    "title": "Account for the inner and outer layers of a real VXLAN frame",
+    "summary": "The underlay sees an outer UDP/IP packet. VXLAN identifies the overlay segment for the inner frame.",
+    "lessonId": "network-underlay-overlay-evpn",
+    "frames": [
+      {
+        "title": "Carry an inner Ethernet frame",
+        "caption": "The underlay sees an outer UDP/IP packet. VXLAN identifies the overlay segment for the inner frame.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Outer IPv4",
+            "detail": "20 bytes",
+            "kind": "active",
+            "x": 35,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "UDP",
+            "detail": "8 bytes",
+            "kind": "default",
+            "x": 227,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "VXLAN",
+            "detail": "8 B · VNI 1000",
+            "kind": "active",
+            "x": 419,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "3",
+            "label": "Inner Ethernet",
+            "detail": "14 B + inner IPv4",
+            "kind": "success",
+            "x": 610,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Same underlay, wrong segment",
+        "caption": "A VTEP may answer an ICMP probe while an unexpected VNI keeps tenant traffic from the intended overlay.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "VTEP address",
+            "detail": "underlay reachable",
+            "kind": "active",
+            "x": 47,
+            "y": 130,
+            "w": 230,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Direct Echo",
+            "detail": "reply works",
+            "kind": "success",
+            "x": 510,
+            "y": 48,
+            "w": 239,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "VXLAN mismatch",
+            "detail": "overlay fails",
+            "kind": "warning",
+            "x": 510,
+            "y": 212,
+            "w": 239,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "0",
+            "to": "2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Find both inner and outer ip.len values for frame 8. Compute the inner IP maximum given a 1500-byte underlay and the same header model.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-change-evidence-capstone-trace",
+    "title": "Judge a rollout from paired control and service checks",
+    "summary": "A target verifies the change and an independent control catches unintended effects.",
+    "lessonId": "network-change-evidence-capstone",
+    "frames": [
+      {
+        "title": "Declare both acceptance checks",
+        "caption": "A target verifies the change and an independent control catches unintended effects.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Rollout proposal",
+            "detail": "declare baseline",
+            "kind": "active",
+            "x": 47,
+            "y": 130,
+            "w": 230,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Target test",
+            "detail": "expected change",
+            "kind": "default",
+            "x": 510,
+            "y": 48,
+            "w": 239,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Control test",
+            "detail": "must remain healthy",
+            "kind": "default",
+            "x": 510,
+            "y": 212,
+            "w": 239,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "0",
+            "to": "2"
+          }
+        ]
+      },
+      {
+        "title": "One failure is sufficient",
+        "caption": "Even if the new target works, a failed unaffected control requires rollback under this model.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Target",
+            "detail": "passes",
+            "kind": "success",
+            "x": 47,
+            "y": 48,
+            "w": 230,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Control",
+            "detail": "fails",
+            "kind": "warning",
+            "x": 47,
+            "y": 212,
+            "w": 230,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Decision",
+            "detail": "roll back",
+            "kind": "warning",
+            "x": 510,
+            "y": 130,
+            "w": 239,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "2"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Add a failing target with a healthy control. Describe the two test probes and their thresholds before you touch the configuration.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  },
+  {
+    "id": "network-multisite-evidence-design-trace",
+    "title": "Tie tested evidence to bounded engineering claims",
+    "summary": "A route FIB result, BGP policy result and static VXLAN result do not share one integrated test environment.",
+    "lessonId": "network-multisite-evidence-design",
+    "frames": [
+      {
+        "title": "Independent labs bound different claims",
+        "caption": "A route FIB result, BGP policy result and static VXLAN result do not share one integrated test environment.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Route lab",
+            "detail": "VLAN + FIB",
+            "kind": "success",
+            "x": 35,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Policy lab",
+            "detail": "BGP withdrawal",
+            "kind": "success",
+            "x": 227,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Overlay lab",
+            "detail": "VNI mismatch",
+            "kind": "success",
+            "x": 419,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          },
+          {
+            "id": "3",
+            "label": "Integrated run",
+            "detail": "additional evidence",
+            "kind": "warning",
+            "x": 610,
+            "y": 107,
+            "w": 156,
+            "h": 68
+          }
+        ],
+        "edges": []
+      },
+      {
+        "title": "Make one integration checkpoint explicit",
+        "caption": "Support a rollout only after integrated control and traffic hypotheses have been tested at a common scope.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Control plane",
+            "detail": "route and VNI state",
+            "kind": "active",
+            "x": 47,
+            "y": 48,
+            "w": 230,
+            "h": 68
+          },
+          {
+            "id": "1",
+            "label": "Data plane",
+            "detail": "observed traffic path",
+            "kind": "active",
+            "x": 47,
+            "y": 212,
+            "w": 230,
+            "h": 68
+          },
+          {
+            "id": "2",
+            "label": "Acceptance",
+            "detail": "common test scope",
+            "kind": "success",
+            "x": 510,
+            "y": 130,
+            "w": 239,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "2"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Choose a single additional failure test for an integrated topology, with a live outcome, rollback criterion and conflicting observation that would invalidate your conclusion.",
+      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+    ]
+  }
+]

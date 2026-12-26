@@ -11,26 +11,29 @@
       "revision": 1,
       "title": "Select and filter rows",
       "summary": "Filter a table with predicates and make output order explicit.",
-      "minutes": 18,
+      "minutes": 16,
       "skill": "SQL querying",
       "body": [
         {
-          "title": "Work in a disposable database",
-          "text": "Run sqlite3 :memory: in a terminal. Paste the following statements into the prompt. Each statement ends in a semicolon. The example database disappears when you exit this SQLite session.",
-          "code": "CREATE TABLE study_sessions (\n  id INTEGER PRIMARY KEY,\n  topic TEXT NOT NULL,\n  minutes INTEGER NOT NULL CHECK (minutes > 0),\n  completed_on TEXT\n);\n\nINSERT INTO study_sessions (id, topic, minutes, completed_on) VALUES\n  (1, 'SQL', 20, '2026-03-10'),\n  (2, 'Shell', 15, NULL),\n  (3, 'SQL', 25, NULL),\n  (4, 'Go', 25, '2026-03-11');"
+          "title": "Read the table, predicate and output projection separately",
+          "text": "Each row in study_sessions models one work session. An integer key identifies the row, minutes\nis positive, and completed_on can be NULL to mean no completion date has been recorded. A WHERE\nclause keeps rows for which the condition is true. In SQL, checking = NULL gives an unknown\npredicate, which does not pass WHERE. Use IS NULL to match the missing dates.\n\nRead this query in terms of the result it asks for. FROM supplies the source rows, WHERE screens\nthem, and the SELECT list chooses the columns you return. ORDER BY establishes the visible order.\nA database engine can choose a different physical sequence when it computes the same answer."
         },
         {
-          "title": "Name the data you need",
-          "text": "SELECT names the output columns and WHERE chooses which rows qualify. A comparison to NULL does not evaluate to true. Use IS NULL to find missing values. This query returns IDs 3 and 2 in that order.",
-          "code": "SELECT id, topic, minutes\nFROM study_sessions\nWHERE completed_on IS NULL\nORDER BY minutes DESC, id ASC;"
+          "title": "Run a complete query against an in-memory database",
+          "text": "Save as study_filter.sql and run sqlite3 -batch -bail :memory: < study_filter.sql. The database exists\nonly for that command. Predict the two remaining IDs after the NULL filter. Both SELECTs use\nminutes descending. When two rows have 25 minutes, id ascending gives a stable tie-breaker, so LIMIT 1\nreliably chooses row 3.",
+          "code": "CREATE TABLE study_sessions (\n  id INTEGER PRIMARY KEY,\n  topic TEXT NOT NULL,\n  minutes INTEGER NOT NULL CHECK (minutes > 0),\n  completed_on TEXT\n);\n\nINSERT INTO study_sessions (id, topic, minutes, completed_on) VALUES\n  (1, 'SQL', 20, '2026-03-10'),\n  (2, 'Shell', 15, NULL),\n  (3, 'SQL', 25, NULL),\n  (4, 'Go', 25, '2026-03-11');\n\n\nSELECT id, topic, minutes\nFROM study_sessions\nWHERE completed_on IS NULL\nORDER BY minutes DESC, id ASC;\n\nSELECT 'top', id, minutes\nFROM study_sessions\nORDER BY minutes DESC, id ASC\nLIMIT 1;\n\nSELECT 'unknown comparison', COUNT(*)\nFROM study_sessions\nWHERE completed_on = NULL;",
+          "example": {
+            "runtime": "sqlite",
+            "filename": "study_filter.sql",
+            "expected": "3|SQL|25\n2|Shell|15\ntop|3|25\nunknown comparison|0"
+          }
         },
         {
-          "title": "Set order before limiting rows",
-          "text": "A result without ORDER BY has no guaranteed row order. A unique final sort key gives ties a stable order. Here ID 3 wins the tie for longest session because its ID precedes ID 4.",
-          "code": "SELECT id, topic, minutes\nFROM study_sessions\nORDER BY minutes DESC, id ASC\nLIMIT 1;"
+          "title": "Decide when order belongs in the contract",
+          "text": "Without ORDER BY the database can return qualifying rows in an implementation-dependent order.\nEven an explicit order can leave ties unresolved. If a result drives paging, a displayed top result,\nor a comparison with an expected-output fixture, include a secondary key that distinguishes every row.\nThe id matters here because SQL and Go both have 25 minutes."
         }
       ],
-      "exercise": "Find the completed sessions that took at least 20 minutes. Return only the topic and minutes, sorted by shortest first. Expect SQL at 20 minutes and Go at 25 minutes. Add an ID tie-breaker and explain when it would matter.",
+      "exercise": "Run study_filter.sql and verify the four lines. Write a query returning only completed rows of at least 20 minutes with topic and minutes, shortest first. Expect SQL|20 and Go|25. Insert a second completed 20-minute session as ID 5, then order equal durations by ID. Compare the intended predicate IS NULL with = NULL using COUNT(*).",
       "references": [
         {
           "title": "SQLite SELECT documentation",
@@ -81,32 +84,40 @@
           "answer": 0,
           "explanation": "A unique tie-breaker orders rows even when the preceding sort values match. Changing data between pages is a separate pagination concern."
         }
-      ]
+      ],
+      "timing": {
+        "study": 7,
+        "practice": 9
+      }
     },
     {
       "id": "sql-joins-grouping",
       "revision": 1,
       "title": "Join tables and count related rows",
       "summary": "Use a left join and an aggregate to show related rows, including groups with no matches.",
-      "minutes": 22,
+      "minutes": 19,
       "skill": "SQL joins and aggregation",
       "body": [
         {
-          "title": "Describe the relationship",
-          "text": "Open a new sqlite3 :memory: session. Each lesson belongs to a track through track_id. Multiple lessons can refer to the same track. Enabling foreign keys on this connection makes SQLite reject a lesson whose track does not exist.",
-          "code": "PRAGMA foreign_keys = ON;\nCREATE TABLE tracks (id INTEGER PRIMARY KEY, title TEXT NOT NULL);\nCREATE TABLE lessons (\n  id INTEGER PRIMARY KEY,\n  track_id INTEGER NOT NULL REFERENCES tracks(id),\n  title TEXT NOT NULL,\n  published INTEGER NOT NULL CHECK (published IN (0, 1))\n);\n\nINSERT INTO tracks VALUES (1, 'SQL'), (2, 'Rust'), (3, 'Go');\nINSERT INTO lessons VALUES\n  (10, 1, 'Filtering', 1),\n  (11, 1, 'Joining', 1),\n  (12, 2, 'Ownership draft', 0);"
+          "title": "Choose the row grain before the join",
+          "text": "tracks has one row per learning path. lessons has one row per lesson and stores the ID of its parent.\nWith foreign_keys enabled in SQLite, a lesson cannot reference an unknown path. Joining along that\nrelationship gives one row per matching lesson, so counting directly before grouping could report\nmultiple rows for the same path. The report needs one row per track, including tracks with zero\npublished lessons.\n\nA LEFT JOIN preserves each track even when the ON conditions find no published lesson. On an\nunmatched track the right-side fields appear as NULL in a generated row. COUNT(lessons.id) skips\nthat missing value. COUNT(*) would count the generated row and give 1 for an unmatched track."
         },
         {
-          "title": "Keep every track",
-          "text": "An INNER JOIN keeps matched rows. A LEFT JOIN also keeps each unmatched row from its left input, with NULLs on the right. Restrict the matches in the ON clause to published lessons. COUNT(lessons.id) skips NULL values. The output is SQL 2, Rust 0, Go 0.",
-          "code": "SELECT tracks.title, COUNT(lessons.id) AS published_lessons\nFROM tracks\nLEFT JOIN lessons\n  ON lessons.track_id = tracks.id\n AND lessons.published = 1\nGROUP BY tracks.id, tracks.title\nORDER BY tracks.id;"
+          "title": "Run the left join and compare a misplaced filter",
+          "text": "Save as track_counts.sql and run sqlite3 -batch -bail :memory: < track_counts.sql. The first report\nfilters publication status inside ON. It shows tracks with only draft content and with no lesson at all.\nThe second filters in WHERE, where an unmatched NULL fails the predicate. Predict which tracks\ndisappear. The third query compares the two count expressions for Rust as a diagnostic.",
+          "code": "PRAGMA foreign_keys = ON;\nCREATE TABLE tracks (id INTEGER PRIMARY KEY, title TEXT NOT NULL);\nCREATE TABLE lessons (\n  id INTEGER PRIMARY KEY,\n  track_id INTEGER NOT NULL REFERENCES tracks(id),\n  title TEXT NOT NULL,\n  published INTEGER NOT NULL CHECK (published IN (0, 1))\n);\n\nINSERT INTO tracks VALUES (1, 'SQL'), (2, 'Rust'), (3, 'Go');\nINSERT INTO lessons VALUES\n  (10, 1, 'Filtering', 1),\n  (11, 1, 'Joining', 1),\n  (12, 2, 'Ownership draft', 0);\n\n\nSELECT tracks.title, COUNT(lessons.id)\nFROM tracks\nLEFT JOIN lessons\n  ON lessons.track_id = tracks.id AND lessons.published = 1\nGROUP BY tracks.id, tracks.title\nORDER BY tracks.id;\n\nSELECT 'WHERE', tracks.title, COUNT(lessons.id)\nFROM tracks\nLEFT JOIN lessons ON lessons.track_id = tracks.id\nWHERE lessons.published = 1\nGROUP BY tracks.id, tracks.title\nORDER BY tracks.id;\n\nSELECT 'Rust counts', COUNT(*), COUNT(lessons.id)\nFROM tracks\nLEFT JOIN lessons\n  ON lessons.track_id = tracks.id AND lessons.published = 1\nWHERE tracks.title = 'Rust';",
+          "example": {
+            "runtime": "sqlite",
+            "filename": "track_counts.sql",
+            "expected": "SQL|2\nRust|0\nGo|0\nWHERE|SQL|2\nRust counts|1|0"
+          }
         },
         {
-          "title": "Apply the filter at the right step",
-          "text": "WHERE filters the joined rows before grouping. Moving lessons.published = 1 from ON to WHERE would remove the NULL placeholder rows created for Go and Rust. HAVING filters groups after aggregation, such as HAVING COUNT(lessons.id) >= 2."
+          "title": "Filter row groups using HAVING",
+          "text": "WHERE filters individual joined rows before grouping. To retain only tracks with zero published\nlessons, keep the ON filter and add HAVING COUNT(lessons.id) = 0 after GROUP BY. Test two\ndifferent zero causes. Rust has a draft, and Go has no related lesson. Both initially qualify.\nPublishing the Rust draft changes only Rust’s aggregate."
         }
       ],
-      "exercise": "Adapt the query to show only tracks with zero published lessons. Use HAVING and verify Rust and Go appear. Publish the Rust lesson with UPDATE lessons SET published = 1 WHERE id = 12 and rerun your query. Only Go should remain.",
+      "exercise": "Predict the output of both joins, then execute the fixture. Add HAVING COUNT(lessons.id) = 0 to the first report and confirm Rust and Go. Run UPDATE lessons SET published = 1 WHERE id = 12 before that query and verify that Go remains. Then compare the two count expressions for Go and explain which one counts the generated row.",
       "references": [
         {
           "title": "SQLite SELECT processing and join semantics",
@@ -161,14 +172,18 @@
           "answer": 3,
           "explanation": "Filtering the match in ON allows the join to retain tracks with no published lesson. Filtering the joined result in WHERE would discard their NULL placeholders."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 11
+      }
     },
     {
       "id": "sql-cte-window-metrics",
       "revision": 1,
       "title": "Build per-queue metrics with CTEs and window functions",
       "summary": "Keep incident detail while computing a deterministic rank and running total per queue. Compare grouped totals, window partitions, and ordered frame boundaries.",
-      "minutes": 35,
+      "minutes": 26,
       "skill": "Analytical SQL",
       "level": "intermediate",
       "objectives": [
@@ -335,14 +350,18 @@
           "answer": 1,
           "explanation": "Grouping reduces rows to one per queue, which matches this output contract. A window is useful when detail rows must remain."
         }
-      ]
+      ],
+      "timing": {
+        "study": 12,
+        "practice": 14
+      }
     },
     {
       "id": "sql-transactions-invariants",
       "revision": 1,
       "title": "Keep a capacity limit correct with transactions and constraints",
       "summary": "Reserve work within a capacity limit, connect audit rows to actual changes, and verify how a savepoint rolls back a trial write.",
-      "minutes": 40,
+      "minutes": 29,
       "skill": "Transactions and constraints",
       "level": "advanced",
       "objectives": [
@@ -516,14 +535,18 @@
           "answer": 1,
           "explanation": "A serialization failure invalidates the transaction. A successful retry needs fresh reads and the full set of dependent writes, while external side effects need their own idempotency design."
         }
-      ]
+      ],
+      "timing": {
+        "study": 13,
+        "practice": 16
+      }
     },
     {
       "id": "sql-index-explain",
       "revision": 1,
       "title": "Verify a multicolumn index and interpret EXPLAIN",
       "summary": "Match a B-tree to an equality-and-range query, check the index definition and returned rows, and separate reliable tests from environment-dependent plan evidence.",
-      "minutes": 38,
+      "minutes": 26,
       "skill": "PostgreSQL query performance",
       "level": "advanced",
       "objectives": [
@@ -682,13 +705,17 @@
           "answer": 1,
           "explanation": "Correct results and catalog metadata are stable evidence. Planner choices and timing depend on versions, data distribution, caches, configuration and workload."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 16
+      }
     },
     {
       "id": "sql-relational-invariants",
       "title": "Model keys, relationships and generated values",
       "summary": "Turn a service inventory into durable relational constraints and prove that invalid records fail.",
-      "minutes": 45,
+      "minutes": 26,
       "skill": "PostgreSQL query performance",
       "revision": 1,
       "level": "intermediate",
@@ -851,13 +878,17 @@
           "explanation": "The site table owns this fact and normalizing it avoids update inconsistencies."
         }
       ],
-      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+      "revisionNotes": "Initial edition with original examples, practice, and scored review.",
+      "timing": {
+        "study": 10,
+        "practice": 16
+      }
     },
     {
       "id": "sql-additive-data-migrations",
       "title": "Make SQL writes and schema migrations recoverable",
       "summary": "Ship an additive change with a backfill, conflict handling, checked constraints and rollback evidence.",
-      "minutes": 55,
+      "minutes": 33,
       "skill": "PostgreSQL query performance",
       "revision": 1,
       "level": "advanced",
@@ -1034,13 +1065,17 @@
           "explanation": "Run results should make correctness and recovery measurable."
         }
       ],
-      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+      "revisionNotes": "Initial edition with original examples, practice, and scored review.",
+      "timing": {
+        "study": 11,
+        "practice": 22
+      }
     },
     {
       "id": "sql-reporting-objects",
       "title": "Design views, materialized views and trigger contracts",
       "summary": "Choose how reporting data is evaluated and how writes produce separately testable side effects.",
-      "minutes": 55,
+      "minutes": 31,
       "skill": "PostgreSQL query performance",
       "revision": 1,
       "level": "advanced",
@@ -1217,13 +1252,17 @@
           "explanation": "Transactional guarantees do not extend automatically to a separate service."
         }
       ],
-      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+      "revisionNotes": "Initial edition with original examples, practice, and scored review.",
+      "timing": {
+        "study": 11,
+        "practice": 20
+      }
     },
     {
       "id": "sql-latency-report-review",
       "title": "Build and defend a PostgreSQL reporting pipeline",
       "summary": "Connect schema constraints, idempotent writes, ranked reporting and a failure fixture into a portfolio check.",
-      "minutes": 55,
+      "minutes": 32,
       "skill": "PostgreSQL query performance",
       "revision": 1,
       "level": "advanced",
@@ -1400,14 +1439,18 @@
           "explanation": "The left join keeps unobserved sites and leaves result defaults explicit."
         }
       ],
-      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+      "revisionNotes": "Initial edition with original examples, practice, and scored review.",
+      "timing": {
+        "study": 10,
+        "practice": 22
+      }
     },
     {
       "id": "sql-join-index-plan-trace",
       "revision": 1,
       "title": "Trace joins, selectivity and execution plans",
       "summary": "Reason about outer-join cardinality and compare a filtered query with its plan using reproducible PostgreSQL fixtures.",
-      "minutes": 40,
+      "minutes": 35,
       "skill": "SQL query plans and indexing",
       "level": "intermediate",
       "prerequisites": [
@@ -1585,14 +1628,18 @@
           }
         ]
       },
-      "revisionNotes": "First publication. The visual model identifies the specified runtime and simplifies implementation details for learning."
+      "revisionNotes": "First publication. The visual model identifies the specified runtime and simplifies implementation details for learning.",
+      "timing": {
+        "study": 13,
+        "practice": 22
+      }
     },
     {
       "id": "sql-mvcc-snapshot-workflow",
       "revision": 1,
       "title": "Trace transactions, snapshots and savepoint recovery",
       "summary": "Observe local transactional changes and reason about PostgreSQL isolation across two independent sessions.",
-      "minutes": 40,
+      "minutes": 38,
       "skill": "PostgreSQL MVCC and transaction isolation",
       "level": "intermediate",
       "prerequisites": [
@@ -1765,7 +1812,11 @@
           }
         ]
       },
-      "revisionNotes": "First publication. The diagram is a conceptual teaching model with explicit example assumptions."
+      "revisionNotes": "First publication. The diagram is a conceptual teaching model with explicit example assumptions.",
+      "timing": {
+        "study": 14,
+        "practice": 24
+      }
     }
   ]
 }

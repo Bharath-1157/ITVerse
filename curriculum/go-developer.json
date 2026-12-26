@@ -11,24 +11,43 @@
       "revision": 1,
       "title": "Functions, types, and explicit errors",
       "summary": "Use two return values to separate a result from a recoverable error.",
-      "minutes": 20,
+      "minutes": 16,
       "skill": "Go functions and errors",
       "body": [
         {
           "title": "Run a small Go program",
           "text": "Check go version. Save the program as main.go and run go run main.go. A runnable Go program uses package main and defines main. The studyMinutes function declares two int parameters and returns both an int and an error.",
-          "code": "package main\n\nimport \"fmt\"\n\nfunc studyMinutes(lessons int, perLesson int) (int, error) {\n\tif lessons < 0 || perLesson <= 0 {\n\t\treturn 0, fmt.Errorf(\"lessons must be nonnegative and minutes per lesson must be positive\")\n\t}\n\treturn lessons * perLesson, nil\n}\n\nfunc main() {\n\ttotal, err := studyMinutes(4, 15)\n\tif err != nil {\n\t\tfmt.Println(err)\n\t\treturn\n\t}\n\tfmt.Printf(\"Study time: %d minutes\\n\", total)\n}"
+          "code": "package main\n\nimport \"fmt\"\n\nfunc studyMinutes(lessons int, perLesson int) (int, error) {\n\tif lessons < 0 || perLesson <= 0 {\n\t\treturn 0, fmt.Errorf(\"lessons must be nonnegative and minutes per lesson must be positive\")\n\t}\n\treturn lessons * perLesson, nil\n}\n\nfunc main() {\n\ttotal, err := studyMinutes(4, 15)\n\tif err != nil {\n\t\tfmt.Println(err)\n\t\treturn\n\t}\n\tfmt.Printf(\"Study time: %d minutes\\n\", total)\n}",
+          "example": {
+            "runtime": "go",
+            "filename": "main.go",
+            "expected": "Study time: 60 minutes"
+          }
         },
         {
           "title": "Handle the error before using the result",
           "text": "A nil error indicates success in this function. The function returns 0 on invalid inputs, but 0 is also valid when there are no lessons. The caller must check err to distinguish the two outcomes. This sample uses small lesson counts. A general function that accepts arbitrarily large ints should check for overflow before multiplying."
         },
         {
+          "title": "Trace both results and handle the error at the call site",
+          "text": "The signature returns an int and an error. A valid call returns the calculated total with nil error; an invalid call returns an error and leaves the numeric result at its zero value. A total of zero can also be successful when the lessons count is zero, so testing total == 0 would conflate separate outcomes.\n\nIn main, := declares total and err from the returned values. The caller checks err before using total. Within the function, the first guard stops the negative count and nonpositive duration before multiplication. Because int has bounded width, the first short example assumes small trusted inputs. The second shows how to extend the contract by guarding multiplication with a quotient check.\n\nWhen an error should reach another caller instead of being printed, return it upward with context at the relevant boundary. At a program entry point, choose whether the error should be a visible warning or a nonzero process exit for scripts. The examples use fixed inputs so you can focus on result handling before adding a CLI layer."
+        },
+        {
           "title": "Use the right assignment form",
           "text": "The statement total, err := ... declares local variables using the types inferred from the return values. When both variables already exist in the same scope, use = to assign to them again. A := declaration must introduce at least one new non-blank variable."
+        },
+        {
+          "title": "Report an overflow risk before multiplying the inputs",
+          "text": "Use go run checked_minutes.go. Because the earlier check excludes zero and negative durations, math.MaxInt/perLesson computes an upper bound for the number of lessons. Each successful calculation preserves the separate nil-error result.",
+          "code": "package main\n\nimport (\n    \"fmt\"\n    \"math\"\n)\n\nfunc studyMinutes(lessons, perLesson int) (int, error) {\n    if lessons < 0 || perLesson <= 0 {\n        return 0, fmt.Errorf(\"invalid study plan\")\n    }\n    if lessons > math.MaxInt/perLesson {\n        return 0, fmt.Errorf(\"study time exceeds int range\")\n    }\n    return lessons * perLesson, nil\n}\n\nfunc main() {\n    for _, row := range [][2]int{{0, 15}, {4, 15}, {-1, 15}, {math.MaxInt, 2}} {\n        total, err := studyMinutes(row[0], row[1])\n        if err != nil {\n            fmt.Println(err)\n            continue\n        }\n        fmt.Println(total)\n    }\n}",
+          "example": {
+            "runtime": "go",
+            "filename": "checked_minutes.go",
+            "expected": "0\n60\ninvalid study plan\nstudy time exceeds int range"
+          }
         }
       ],
-      "exercise": "Call studyMinutes with (0, 15) and (-1, 15). Confirm that the first case succeeds with zero minutes and the second reports an error. Add a third case with (2, 0), then explain why a consumer cannot use a zero total as its only error check.",
+      "exercise": "1. Save main.go and run go run main.go. Change the first argument to zero and then -1. Observe the success and error paths.\n\n2. Run go run checked_minutes.go. Expand its table with a valid one-minute boundary and a per-lesson value of zero.\n\n3. In the checked version, test math.MaxInt with one minute and with two. Explain why the guard is evaluated before the product and why perLesson must be checked before dividing by it.",
       "references": [
         {
           "title": "Go specification · Short variable declarations",
@@ -79,31 +98,54 @@
           "answer": 3,
           "explanation": "The caller decides whether to return, report, or recover from an error. It should use the total only after confirming the call succeeded."
         }
-      ]
+      ],
+      "timing": {
+        "study": 7,
+        "practice": 9
+      }
     },
     {
       "id": "go-slices-and-maps",
       "revision": 1,
       "title": "Group data with slices and maps",
       "summary": "Count occurrences in a slice and produce a report with deterministic key order.",
-      "minutes": 20,
+      "minutes": 17,
       "skill": "Go collections",
       "body": [
         {
           "title": "Build a count for each topic",
           "text": "A slice describes a sequence backed by an array. A map associates keys with values. The example starts with a slice of topic strings and allocates a map. Reading a missing key in a map of int values yields zero, so counts[topic]++ starts a new topic at one.",
-          "code": "package main\n\nimport (\n\t\"fmt\"\n\t\"sort\"\n)\n\nfunc main() {\n\ttopics := []string{\"sql\", \"go\", \"go\", \"bash\"}\n\tcounts := make(map[string]int)\n\tfor _, topic := range topics {\n\t\tcounts[topic]++\n\t}\n\n\tnames := make([]string, 0, len(counts))\n\tfor name := range counts {\n\t\tnames = append(names, name)\n\t}\n\tsort.Strings(names)\n\tfor _, name := range names {\n\t\tfmt.Printf(\"%s: %d\\n\", name, counts[name])\n\t}\n}"
+          "code": "package main\n\nimport (\n\t\"fmt\"\n\t\"sort\"\n)\n\nfunc main() {\n\ttopics := []string{\"sql\", \"go\", \"go\", \"bash\"}\n\tcounts := make(map[string]int)\n\tfor _, topic := range topics {\n\t\tcounts[topic]++\n\t}\n\n\tnames := make([]string, 0, len(counts))\n\tfor name := range counts {\n\t\tnames = append(names, name)\n\t}\n\tsort.Strings(names)\n\tfor _, name := range names {\n\t\tfmt.Printf(\"%s: %d\\n\", name, counts[name])\n\t}\n}",
+          "example": {
+            "runtime": "go",
+            "filename": "topics_count.go",
+            "expected": "bash: 1\ngo: 2\nsql: 1"
+          }
         },
         {
           "title": "Set the output order yourself",
           "text": "Go does not specify the iteration order of a map. Sort the keys before output when you need a stable snapshot or comparison. The program prints bash: 1, go: 2, and sql: 1 on separate lines."
         },
         {
+          "title": "Follow the slice and map through two different kinds of lookup",
+          "text": "topics is a slice over four strings. A slice describes a segment of an underlying array with length and capacity. range supplies an index and the element value on each iteration; underscore discards the index. Because repeated topics are expected, the map's value is a count rather than a slice position.\n\nA missing key read yields the zero value of the value type. Here counts[topic]++ can start a new topic at one and increment an existing topic on the next occurrence. With the sequence sql, go, go, bash, the intermediate Go count changes from zero to one to two. make allocates a map before writes; reading from a nil map is permitted and writing to a nil map panics.\n\nIteration order over a map is unspecified. Collect keywords and sort that slice when displayed order is part of the program's contract. The two-value form value, ok := counts[key] distinguishes a stored zero from absence. The second example combines this lookup with reslicing to demonstrate exactly which operations share storage."
+        },
+        {
           "title": "Separate absence from zero",
           "text": "Use value, ok := counts[\"rust\"] to distinguish a missing topic from a topic whose stored count is zero. A zero value is convenient for counting. The presence result matters when zero itself is a meaningful value."
+        },
+        {
+          "title": "Observe shared elements and explicit key presence",
+          "text": "Run go run slice_alias.go. Reslicing shares the underlying array, so setting view[0] changes base[1]. Map lookup returns a value and a separate presence flag, allowing a stored zero to be detected.",
+          "code": "package main\n\nimport \"fmt\"\n\nfunc main() {\n    base := []int{10, 20, 30}\n    view := base[1:3]\n    view[0] = 25\n    fmt.Println(base)\n\n    counts := map[string]int{\"go\": 0}\n    for _, key := range []string{\"go\", \"sql\"} {\n        value, ok := counts[key]\n        fmt.Printf(\"%s: count=%d present=%t\\n\", key, value, ok)\n    }\n}",
+          "example": {
+            "runtime": "go",
+            "filename": "slice_alias.go",
+            "expected": "[10 25 30]\ngo: count=0 present=true\nsql: count=0 present=false"
+          }
         }
       ],
-      "exercise": "Add the topics rust, sql, and bash. Confirm bash and sql each have two hits. Then change the program to print only topics with at least two hits while keeping alphabetical order. Predict the effect of passing an empty topics slice.",
+      "exercise": "1. Run topics_count.go. Add one bash entry and an empty string to the input. Decide whether to skip blank topics, then implement that decision explicitly.\n\n2. Run slice_alias.go. Change the view to base[:2] and see which values in base the view can modify.\n\n3. Add a lookup for go with a positive count and delete it afterward. Verify the zero value and presence flag are independent.",
       "references": [
         {
           "title": "Go specification · Slice types",
@@ -158,14 +200,18 @@
           "answer": 3,
           "explanation": "The second result reports whether the map contains the key, including when the stored value is 0."
         }
-      ]
+      ],
+      "timing": {
+        "study": 8,
+        "practice": 9
+      }
     },
     {
       "id": "go-interface-boundaries",
       "revision": 1,
       "title": "Small Go interfaces and test doubles",
       "summary": "Define an interface at the caller, keep error identity across the boundary, and verify behavior with controlled implementations.",
-      "minutes": 41,
+      "minutes": 22,
       "skill": "Go interfaces and testing",
       "level": "intermediate",
       "prerequisites": [
@@ -232,7 +278,7 @@
           "text": "The fake deliberately returns 12 for any key. That makes it easy to test the caller’s formatting independently from map lookup. Add a separate fake returning an unrelated error such as errUnavailable and verify errors.Is still recognizes it through the wrapper. In table-driven tests, write inputs and expected outputs side by side. Check successful values exactly, then check error identity on failure rather than matching complete messages. Keep persistent storage behavior in tests for the concrete source."
         }
       ],
-      "exercise": "Create lookup_boundary_test.go next to the example and write a table-driven TestReport. Include a valid zero, a missing entry, and a fixed source returning 12. Assert the successful strings and errors.Is for the missing entry. Add a source returning an independent errUnavailable and assert that it remains identifiable after wrapping. Run go test lookup_boundary.go lookup_boundary_test.go. Change %w to %v to observe which cases fail, then restore %w.",
+      "exercise": "Core practice. Run lookup_boundary.go. Record the successful zero and how the wrapped error is checked. Add one small table-driven test using a stub source and check both successful output and errors.Is on absent input.\n\nOptional extension. Create lookup_boundary_test.go next to the example and write a table-driven TestReport. Include a valid zero, a missing entry, and a fixed source returning 12. Assert the successful strings and errors.Is for the missing entry. Add a source returning an independent errUnavailable and assert that it remains identifiable after wrapping. Run go test lookup_boundary.go lookup_boundary_test.go. Change %w to %v to observe which cases fail, then restore %w.",
       "references": [
         {
           "title": "Go specification · Interface types",
@@ -342,14 +388,18 @@
           "answer": 1,
           "explanation": "The pointer is nil, but the interface holds its concrete type and therefore is not the zero interface value."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 12
+      }
     },
     {
       "id": "go-cancellable-channel",
       "revision": 1,
       "title": "Cancelable Go pipelines and worker shutdown",
       "summary": "Ship results through an unbuffered channel, cancel a blocked producer, and verify that its shutdown completes.",
-      "minutes": 48,
+      "minutes": 25,
       "skill": "Go concurrency and cancellation",
       "level": "advanced",
       "prerequisites": [
@@ -416,7 +466,7 @@
           "text": "The worker reads the supplied slice after runningTotal returns. Reading and writing the same element concurrently without synchronization creates a data race. Either keep the slice immutable until done or copy it before starting the worker if the caller retains a mutable reference. Run concurrency tests with go test -race on a supported platform. Use channels to establish ordering and use a test deadline to expose a hang."
         }
       ],
-      "exercise": "Write TestRunningTotal with subtests that drain [2, -2, 3] to [2, 0, 3], cancel after the first result, and verify empty input closes both channels. Use a select with a test deadline when waiting for done in the cancel case. Run go test -race -count=25 cancel_pipeline.go cancel_pipeline_test.go. Change results to a buffered channel of capacity two and test the set of permitted outputs after cancellation. Explain why a buffer can retain results even when done is closed.",
+      "exercise": "Core practice. Run cancel_pipeline.go. Trace normal output closing and the cancellation branch. Add a test with a deadline that cancels after the first value and waits for worker completion.\n\nOptional extension. Write TestRunningTotal with subtests that drain [2, -2, 3] to [2, 0, 3], cancel after the first result, and verify empty input closes both channels. Use a select with a test deadline when waiting for done in the cancel case. Run go test -race -count=25 cancel_pipeline.go cancel_pipeline_test.go. Change results to a buffered channel of capacity two and test the set of permitted outputs after cancellation. Explain why a buffer can retain results even when done is closed.",
       "references": [
         {
           "title": "Standard library · context",
@@ -526,14 +576,18 @@
           "answer": 1,
           "explanation": "Copying before the worker starts gives it a separate slice backing array. A documented immutable handoff is another valid ownership policy."
         }
-      ]
+      ],
+      "timing": {
+        "study": 11,
+        "practice": 14
+      }
     },
     {
       "id": "go-http-handler-contracts",
       "revision": 1,
       "title": "Go HTTP handlers and in-process contract tests",
       "summary": "Validate methods and query input, send deliberate JSON responses, and verify status, headers, and data without a server process.",
-      "minutes": 44,
+      "minutes": 24,
       "skill": "Go HTTP services",
       "level": "intermediate",
       "prerequisites": [
@@ -601,7 +655,7 @@
           "text": "A deployed server needs lifecycle management beyond this handler. http.Server.Shutdown closes listeners and idle connections and waits for active ones to become idle, bounded by the supplied context. A process should use a fresh deadline context for that wait so an already canceled request context does not end it immediately. Test an active handler that completes during shutdown and an overlong handler that reaches the shutdown deadline before depending on that behavior."
         }
       ],
-      "exercise": "Create handler_contract_test.go and add table-driven TestHealth subtests for the five requests shown. Also check GET /health (400), GET /health?name=one+two (200 with name one two), and GET /unknown (404 through the mux). Compare the status and Allow header, then decode the handler’s JSON and verify the values. Run go test handler_contract.go handler_contract_test.go. Change query parsing to r.URL.Query() and observe the malformed-encoding case before restoring explicit error handling.",
+      "exercise": "Core practice. Run handler_contract.go and predict each status. Add an httptest case for a malformed percent escape and compare status, body, and absence of a successful field to the well-formed request.\n\nOptional extension. Create handler_contract_test.go and add table-driven TestHealth subtests for the five requests shown. Also check GET /health (400), GET /health?name=one+two (200 with name one two), and GET /unknown (404 through the mux). Compare the status and Allow header, then decode the handler’s JSON and verify the values. Run go test handler_contract.go handler_contract_test.go. Change query parsing to r.URL.Query() and observe the malformed-encoding case before restoring explicit error handling.",
       "references": [
         {
           "title": "Standard library · net/http.ResponseWriter",
@@ -718,7 +772,11 @@
           "answer": 1,
           "explanation": "The shutdown context controls how long the server waits for connections. Starting with a canceled context gives the wait no budget."
         }
-      ]
+      ],
+      "timing": {
+        "study": 11,
+        "practice": 13
+      }
     },
     {
       "id": "go-strict-stream-contracts",
@@ -726,7 +784,7 @@
       "summary": "Trace Go's Reader and Scanner contracts, decode one JSON value and design database and CLI failure boundaries.",
       "skill": "Go",
       "level": "intermediate",
-      "minutes": 43,
+      "minutes": 22,
       "revision": 1,
       "prerequisites": [
         "go-functions-and-errors",
@@ -788,7 +846,7 @@
           "text": "Keep log messages and data output separate: valid report on stdout, failure details on stderr and a nonzero status. Avoid os.Exit in any scope with cleanup that still needs to run because it does not run delayed calls. A command main can call run, which owns its deferred cleanup, then translate its returned error to status. For performance, measure realistic token sizes and consider memory costs of buffering, decoded string allocations and unique keys together."
         }
       ],
-      "exercise": "Run the two fixtures. Add tests for unknown fields, a valid value with trailing whitespace, an invalid second JSON document, and a line longer than the actual advertised token limit. Replace strings.NewReader with os.Open at the command boundary and verify error context with a missing path. Describe when deferred SQL rollback runs after an error versus after a successful commit.",
+      "exercise": "Core practice. Run both exact fixtures. Test a single valid object with trailing spaces, a second JSON value, and a scanner token beyond the configured limit. Explain which check produces each failure.\n\nOptional extension. Add a test that rejects an unknown field. Replace strings.NewReader with os.Open at the command boundary and verify error context with a missing path. Describe when deferred SQL rollback runs after an error versus after a successful commit.",
       "references": [
         {
           "title": "Go standard library — encoding/json Decoder",
@@ -892,7 +950,11 @@
           "answer": 1,
           "explanation": "A prefix followed by read failure exercises the partial report path."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 12
+      }
     },
     {
       "id": "go-tests-benchmarks-observability",
@@ -900,7 +962,7 @@
       "summary": "Build named cases, fuzz a parser invariant, inspect allocations, and reproduce your module and toolchain.",
       "skill": "Go",
       "level": "advanced",
-      "minutes": 50,
+      "minutes": 26,
       "revision": 1,
       "prerequisites": [
         "go-strict-stream-contracts"
@@ -941,7 +1003,8 @@
         {
           "title": "Use different tests to ask different questions",
           "text": "Go's fuzz runner mutates seed values to find counterexamples to an invariant. Supply a property true for every accepted result, then keep regression seed cases for defects. The small example tests positivity and no panic; extend it with a stronger round-trip property and an explicit sign policy. The race detector finds races on executed paths only. Cover concurrency with intentionally parallel calls and run go test -race where the target supports it. Code coverage shows which statements ran. It does not prove cases were checked correctly.",
-          "code": "package main\n\nimport \"testing\"\n\nfunc FuzzPositive(f *testing.F) {\n    for _, value := range []string{\"29\", \"0\", \"-1\", \"2x\"} {\n        f.Add(value)\n    }\n    f.Fuzz(func(t *testing.T, input string) {\n        value, err := positive(input)\n        if err == nil && value <= 0 {\n            t.Fatalf(\"successful conversion of %q is not positive\", input)\n        }\n    })\n}\n\nfunc BenchmarkPositive(b *testing.B) {\n    b.ReportAllocs()\n    for i := 0; i < b.N; i++ {\n        if _, err := positive(\"29\"); err != nil {\n            b.Fatal(err)\n        }\n    }\n}"
+          "code": "package main\n\nimport \"testing\"\n\nfunc FuzzPositive(f *testing.F) {\n    for _, value := range []string{\"29\", \"0\", \"-1\", \"2x\"} {\n        f.Add(value)\n    }\n    f.Fuzz(func(t *testing.T, input string) {\n        value, err := positive(input)\n        if err == nil && value <= 0 {\n            t.Fatalf(\"successful conversion of %q is not positive\", input)\n        }\n    })\n}\n\nfunc BenchmarkPositive(b *testing.B) {\n    b.ReportAllocs()\n    for i := 0; i < b.N; i++ {\n        if _, err := positive(\"29\"); err != nil {\n            b.Fatal(err)\n        }\n    }\n}",
+          "filename": "positive_cases_test.go"
         },
         {
           "title": "Benchmark the operation that users actually need",
@@ -956,7 +1019,7 @@
           "text": "go.mod defines the module identity and requested versions. go.sum authenticates downloaded module content with checksums; it does not by itself fully reproduce machines, private modules or local replacements. Keep source formatting with gofmt, vet supported code paths and record go version and target settings. For a private module configure the necessary private module prefixes and registry access through the organization's approved mechanisms rather than committing credentials. If a diagnostic is optimized away, a debug build with reduced optimization and inlining may aid debugging; measure production performance with normal optimized settings."
         }
       ],
-      "exercise": "Create the tests file and a named TestPositive table. Add tests for +17 and -17 and document whether each is supported. Run the standard, fuzz and benchmark commands and record timings. Introduce a deliberately inefficient string allocation, compare five baseline and modified runs and confirm the same tests pass. Save commands, Go version, GOOS/GOARCH, input shape and whether profiles collected useful CPU samples.",
+      "exercise": "Core practice. Run positive_cases.go, then save the test example beside it and use the shown go test command. Add two targeted cases and perform one benchmark baseline with -benchmem. Record the exact environment and one output line before benchmarking a change.\n\nOptional extension. Create the tests file and a named TestPositive table. Add tests for +17 and -17 and document whether each is supported. Run the standard, fuzz and benchmark commands and record timings. Introduce a deliberately inefficient string allocation, compare five baseline and modified runs and confirm the same tests pass. Save commands, Go version, GOOS/GOARCH, input shape and whether profiles collected useful CPU samples.",
       "references": [
         {
           "title": "Go standard library — testing",
@@ -1060,7 +1123,11 @@
           "answer": 1,
           "explanation": "Reproducibility requires explicit build and workload inputs while secrets stay external."
         }
-      ]
+      ],
+      "timing": {
+        "study": 11,
+        "practice": 15
+      }
     },
     {
       "id": "go-reflection-abi-boundaries",
@@ -1068,7 +1135,7 @@
       "summary": "Inspect tags without panics, separate metadata from encoding behavior, and define what crosses a C ABI boundary.",
       "skill": "Go",
       "level": "advanced",
-      "minutes": 45,
+      "minutes": 22,
       "revision": 1,
       "prerequisites": [
         "go-interface-boundaries",
@@ -1114,7 +1181,12 @@
         {
           "title": "Pass fixed-width values across the C ABI",
           "text": "In the cgo sample, converting a uint16 to C.uint16_t states exactly what fits at the language boundary. Inside C the operation widens to uint32_t before multiplying. The result is converted back to a Go uint32. Save it as double_cgo.go and use CGO_ENABLED=1 go run double_cgo.go on a system with a compatible C compiler. The expected result is 60000. Rebuild with cgo disabled to see that the C-backed file cannot provide a valid pure-Go executable by itself.",
-          "code": "package main\n\n/*\n#include <stdint.h>\nstatic uint32_t repeat_twice(uint16_t value) {\n    return (uint32_t)value * 2u;\n}\n*/\nimport \"C\"\n\nimport \"fmt\"\n\nfunc main() {\n    input := uint16(30000)\n    result := uint32(C.repeat_twice(C.uint16_t(input)))\n    fmt.Println(result)\n}"
+          "code": "package main\n\n/*\n#include <stdint.h>\nstatic uint32_t repeat_twice(uint16_t value) {\n    return (uint32_t)value * 2u;\n}\n*/\nimport \"C\"\n\nimport \"fmt\"\n\nfunc main() {\n    input := uint16(30000)\n    result := uint32(C.repeat_twice(C.uint16_t(input)))\n    fmt.Println(result)\n}",
+          "example": {
+            "runtime": "go",
+            "filename": "repeat_abi.go",
+            "expected": "60000"
+          }
         },
         {
           "title": "Avoid accidental cross-language memory ownership",
@@ -1125,7 +1197,7 @@
           "text": "Use separate implementation files for pure Go and cgo when a fallback is required, with build constraints such as //go:build cgo. Exercise both modes on the target and document unsupported targets. GOOS and GOARCH select the target, but a cgo cross build also needs a suitable target C compiler and compatible libraries. Validate numeric extremes and API error paths against both implementations, and inspect dependency, ABI and ownership assumptions before packaging."
         }
       ],
-      "exercise": "Run inspect_tag.go and add tests for nil, *Reading, a missing field and an omitted JSON field. Compile the cgo example on an installed C toolchain and compare 0, 30000 and 65535 against an equivalent pure-Go calculation. State what would change if the ABI accepted a string pointer instead of a number and identify which allocator releases a C.CString result.",
+      "exercise": "Core practice. Run inspect_tag.go and try a nil input, a pointer to the example record, and a missing field. Compare which checks are runtime reflection checks and which belong to the ABI examples.\n\nOptional extension. Run inspect_tag.go and add tests for nil, *Reading, a missing field and an omitted JSON field. Compile the cgo example on an installed C toolchain and compare 0, 30000 and 65535 against an equivalent pure-Go calculation. State what would change if the ABI accepted a string pointer instead of a number and identify which allocator releases a C.CString result.",
       "references": [
         {
           "title": "Go standard library — reflect",
@@ -1229,7 +1301,11 @@
           "answer": 1,
           "explanation": "cgo introduces native compilation and link dependencies distinct from GOOS and GOARCH alone."
         }
-      ]
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 12
+      }
     },
     {
       "id": "go-bounded-http-capstone",
@@ -1237,7 +1313,7 @@
       "summary": "Validate an HTTP request with size and record bounds, then prove outcomes with in-process fixtures.",
       "skill": "Go",
       "level": "advanced",
-      "minutes": 54,
+      "minutes": 27,
       "revision": 1,
       "prerequisites": [
         "go-http-handler-contracts",
@@ -1298,7 +1374,7 @@
           "text": "Create a named test table with method, request bytes, expected status, response text and any headers. Include the largest allowed record count, ten maximum samples, an 11-element batch, a close-to-limit valid payload and an oversized payload. Report benchmarks separately for the handler alone and any full loopback service. Measure malformed and valid batches as distinct paths and include operating limits and server options when reporting latency."
         }
       ],
-      "exercise": "Build bounded_service with go build -o bounded_service bounded_service.go. Run both fixture modes and verify statuses, stderr and output. Write a test table covering GET, an extra JSON object, missing fields, negative values and maximum legal count. Add a private localhost server fixture with a simulated cancelable dependency; assert a canceled request does not leave background work running. Record benchmarks for handler-only and HTTP roundtrip workloads separately.",
+      "exercise": "Core practice. Build and run both fixture modes. Add a table-driven handler test for a valid maximum count, a negative one, and a second JSON document. Verify failure outputs before attempting network retries.\n\nOptional extension. Build bounded_service with go build -o bounded_service bounded_service.go. Run both fixture modes and verify statuses, stderr and output. Write a test table covering GET, an extra JSON object, missing fields, negative values and maximum legal count. Add a private localhost server fixture with a simulated cancelable dependency; assert a canceled request does not leave background work running. Record benchmarks for handler-only and HTTP roundtrip workloads separately.",
       "references": [
         {
           "title": "Go standard library — HTTP and MaxBytesReader",
@@ -1409,7 +1485,11 @@
           "answer": 1,
           "explanation": "Different boundaries include different overhead and should be reported distinctly."
         }
-      ]
+      ],
+      "timing": {
+        "study": 12,
+        "practice": 15
+      }
     },
     {
       "id": "go-channel-handoff-visual",
@@ -1418,7 +1498,7 @@
       "summary": "Observe a blocking rendezvous, publish data through a channel, and end a producer without leaving blocked sends.",
       "skill": "Go concurrency",
       "level": "intermediate",
-      "minutes": 43,
+      "minutes": 24,
       "prerequisites": [
         "go-functions-and-errors",
         "go-cancellable-channel"
@@ -1491,7 +1571,7 @@
           "text": "Channel communication can publish data safely, while sending a pointer does not make all later mutations safe. Once a pointer is handed to a consumer, decide who may mutate the object or protect shared access separately. Run go test -race on real tests to detect executed data races. Race detection does not prove all goroutines terminate. Add a bounded fixture deadline and wait for every launched worker, including error paths. During a hang, a goroutine profile can reveal a producer stuck on chan send after its consumer returned. First inspect the shutdown contract before increasing channel capacity."
         }
       ],
-      "exercise": "Run both traces and explain every happens-before edge that orders output. Build a buffered variant with capacity two and make its test accept any correctly bounded in-flight values after stop. Add two producers and a WaitGroup coordinator, then prove the output channel closes only after both return. Include a context cancellation path for a private fake I/O function and wait for all workers under a test deadline. Compare channel capacity with the maximum number of active workers in your design.",
+      "exercise": "Core practice. Run both traces. Label the synchronized send/receive and completion edges. Add a buffered variant of capacity two and test that any in-flight result stays within the selected capacity and worker shutdown is observed before the test exits.\n\nOptional extension. Add two producers and a WaitGroup coordinator, then prove the output channel closes only after both return. Include a context cancellation path for a private fake I/O function and wait for all workers under a test deadline. Compare channel capacity with the maximum number of active workers in your design.",
       "references": [
         {
           "title": "Go specification · Channel types, send, receive and close",
@@ -1595,7 +1675,11 @@
           "answer": 0,
           "explanation": "The handoff orders specified actions but does not serialize arbitrary later shared mutations."
         }
-      ]
+      ],
+      "timing": {
+        "study": 11,
+        "practice": 13
+      }
     }
   ]
 }
