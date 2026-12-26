@@ -1,0 +1,36 @@
+name: TCP retransmission lab
+
+'on':
+  push:
+    paths:
+      - 'networking-labs/tcp-retransmission/**'
+      - '.github/workflows/transport-lab.yml'
+  pull_request:
+    paths:
+      - 'networking-labs/tcp-retransmission/**'
+      - '.github/workflows/transport-lab.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install packet tools
+        run: |
+          sudo apt-get update -qq
+          sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y iproute2 tcpdump tshark python3
+      - name: Verify a recovered TCP stream
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/transport-evidence"
+          sudo bash networking-labs/tcp-retransmission/lab.sh "$RUNNER_TEMP/transport-evidence/tcp-retransmission.pcap" | tee "$RUNNER_TEMP/transport-evidence/validation.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: itverse-tcp-retransmission
+          path: ${{ runner.temp }}/transport-evidence/
+          if-no-files-found: error
