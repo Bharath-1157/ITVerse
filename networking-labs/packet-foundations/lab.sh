@@ -110,8 +110,9 @@ dns_pid=$!
 await_dns_socket
 
 # A veth has Ethernet framing. No host LAN interface participates.
+# Immediate delivery avoids leaving the short lab's packets queued in a capture block.
 # Keep privileges only for the disposable, root-owned capture directory.
-ip netns exec "$client" tcpdump -Z root -i eth1 -nn -s 0 -U \
+ip netns exec "$client" tcpdump --immediate-mode -Z root -i eth1 -nn -s 0 -U \
   -w "$temp_dir/capture.pcap" \
   'arp or icmp or icmp6 or (tcp and port 8080) or (udp and port 53)' \
   >"$temp_dir/tcpdump.log" 2>&1 &
@@ -160,7 +161,10 @@ dig -v
 ping -V
 python3 --version
 printf '\nCapture assertions\n'
-python3 "$lab_dir/verify.py" "$temp_dir/capture.pcap"
+if ! python3 "$lab_dir/verify.py" "$temp_dir/capture.pcap"; then
+  cat -- "$temp_dir/tcpdump.log" >&2
+  exit 1
+fi
 
 # Copy only after every assertion, without overwriting an existing file.
 (umask 022; set -o noclobber; cat -- "$temp_dir/capture.pcap" >"$output")
