@@ -3,20 +3,30 @@ set -euo pipefail
 
 lab_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 capture=${1:?usage: bash capture.sh OUTPUT.pcap}
+if [[ -e $capture || -L $capture || ! -d $(dirname -- "$capture") ]]; then
+  printf '%s\n' 'Choose a new output file in an existing directory.' >&2
+  exit 1
+fi
 port=15353
-capture_log=$(mktemp)
+capture_dir=$(mktemp -d)
+capture_log=$capture_dir/tcpdump.log
+raw_capture=$capture_dir/dns.pcap
 capture_pid=
+capture_options=()
+if (( EUID == 0 )); then
+  capture_options=(-Z root)
+fi
 
 cleanup() {
   if [[ -n $capture_pid ]]; then
     kill -INT "$capture_pid" 2>/dev/null || true
     wait "$capture_pid" 2>/dev/null || true
   fi
-  rm -f -- "$capture_log"
+  rm -rf -- "$capture_dir"
 }
 trap cleanup EXIT
 
-tcpdump -i lo -s 0 -U -w "$capture" "port $port" 2>"$capture_log" &
+tcpdump --immediate-mode "${capture_options[@]}" -i lo -s 0 -U -w "$raw_capture" "port $port" 2>"$capture_log" &
 capture_pid=$!
 for _ in {1..40}; do
   if [[ $(<"$capture_log") == *"listening on "* ]]; then
@@ -39,7 +49,7 @@ printf '%s\n' "$normal"
 [[ $normal == $'UDP bytes=29 tc=1 answers=0\nTCP length=45 stream_bytes=47 tc=0 answers=1 A=192.0.2.53' ]]
 
 decode() {
-  tshark -r "$capture" -d "udp.port==$port,dns" -d "tcp.port==$port,dns" \
+  tshark -r "$raw_capture" -d "udp.port==$port,dns" -d "tcp.port==$port,dns" \
     -T fields -E occurrence=f "$@"
 }
 
@@ -54,3 +64,8 @@ printf 'TShark verified the UDP TC bit, the TCP length prefix, and the A answer.
 short=$(python3 -B "$lab_dir/lab.py" --short-stream)
 printf '%s\n' "$short"
 [[ $short == $'UDP bytes=29 tc=1 answers=0\nTCP incomplete: expected 45 bytes, received 44' ]]
+install_options=(-m 0600)
+if (( EUID == 0 )) && [[ -n ${SUDO_UID:-} && -n ${SUDO_GID:-} ]]; then
+  install_options+=(-o "$SUDO_UID" -g "$SUDO_GID")
+fi
+install "${install_options[@]}" -- "$raw_capture" "$capture"
