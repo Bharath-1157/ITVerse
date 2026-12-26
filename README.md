@@ -42,6 +42,7 @@ npm run check:lessons
 
 - [Protocol field guides](https://itverse-production.up.railway.app/protocols) · [CLI configuration library](https://itverse-production.up.railway.app/configurations) · [RFC study index](https://itverse-production.up.railway.app/standards) · [Guided programming projects](https://itverse-production.up.railway.app/practice)
 - [Interactive OSI walkthrough and packet decoders](https://itverse-production.up.railway.app/tools/osi) · [Packet capture library](https://itverse-production.up.railway.app/captures)
+- [Programming and networking walkthroughs](https://itverse-production.up.railway.app/visuals) · [Concept-level curriculum coverage](https://itverse-production.up.railway.app/coverage) · [Research and authorship](docs/CURRICULUM_RESEARCH.md)
 - [Architecture and routes](docs/architecture.md)
 - [Write and review lessons](docs/content.md)
 - [Project audit](docs/PROJECT_AUDIT.md) · [Programming matrix](docs/CURRICULUM_COMPLETION_MATRIX.md) · [Networking matrix](docs/NETWORKING_COVERAGE_MATRIX.md) · [Source index](docs/SOURCE_REFERENCE_INDEX.md) · [Next tasks](docs/NEXT_TASKS.md)

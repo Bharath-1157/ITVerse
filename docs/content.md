@@ -4,6 +4,10 @@ Track files live in `curriculum/`. The server validates them as it starts, and C
 
 Syllabi live in `curriculum/syllabi/`. Each track has one syllabus, with ordered modules, their scope, primary references, and any published lesson IDs. Every published lesson belongs to exactly one module. An empty lesson list displays as **Planned** and has no effect on progress. Add or move the lesson ID in the syllabus whenever you publish or reorganize a lesson.
 
+The inventories in `curriculum/concepts/` list named topics for every syllabus module. Add a `lessonId` when a chapter directly teaches the concept, or leave it open for mapping. A cross-module lesson from the same course can provide that evidence. A source for the whole course guides the inventory. A concept-specific source or a dated lesson reference indicates research evidence for the listed topic. See the [research method](CURRICULUM_RESEARCH.md).
+
+Original walkthroughs live in `curriculum/lesson-visuals/`. Use one ordered frame per meaningful change. Give every frame a caption, named diagram nodes, relationships, and meaningful text descriptions. The renderer provides a keyboard sequence and an ordinary HTML fallback with all frames. Keep the SVG node coordinates within 800 by 330, and document simplifications such as symbolic memory addresses or a trace that starts after convergence.
+
 Protocol field guides live in `curriculum/protocols/`. Each guide explains the mechanism, follows a concrete exchange, distinguishes field widths from full frames or packets, provides platform specific CLI examples, and gives learners a lab with expected results. Connect it to published lessons and cite the relevant RFC sections, IEEE documents, or product manuals. Label illustrative output and distinguish output verified with a packet capture or a live lab from output reviewed against documentation.
 
 The selected RFC reading index lives in `curriculum/standards/`. Download the [RFC Editor index](https://www.rfc-editor.org/rfc-index.xml) and run `python3 scripts/refresh-rfc-index.py /path/to/rfc-index.xml` to refresh publication status, dates and related documents while keeping editorial notes. Link to external learning resources for further practice. ITVerse explanations, examples and reference implementations should be written independently.
@@ -17,6 +21,8 @@ Each track has a stable identifier, title, summary and ordered lessons. Each les
 Write specific objectives and prerequisites, teach the mental model, then show a worked example and measurable practice. Include beginner, advanced, and interview questions, with explanations for each answer. Quiz options are zero indexed in source. Single-choice questions use `answer`. Questions with `"type": "multi-select"` use an `answers` array and award credit only for the exact selection. Keep the answer keys on the server.
 
 For deterministic executable examples, add an `example` object alongside the section's `code`. Provide `runtime`, `filename` and exact `expected` output. Include `standard`, `testCount` or input fields when the runtime and fixture require them. See [the fixture runner](../scripts/check-lessons.mjs) for supported runtimes and [CI](../.github/workflows/ci.yml) for the PostgreSQL test service.
+
+The lesson editor makes a local copy of authored source and offers copy, download, and restore. Run the edited file in the runtime documented by the lesson. Keep the published example and expected output visible for comparison.
 
 Cite issuing standards bodies, official documentation and exact sections. Record the publisher, publication revision or date when known, the date you consulted it, and why it supports the lesson. Check current status and amendments with the standards body. [RFC Editor](https://www.rfc-editor.org/)
 

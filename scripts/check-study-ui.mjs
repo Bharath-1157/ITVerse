@@ -51,6 +51,10 @@ try {
   await mobile.context.close();
 
   const { context, page } = await openPage({ acceptDownloads: true });
+  await context.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: async () => { throw new Error('Clipboard unavailable in this fixture'); } },
+  }));
   await page.goto(origin + '/lessons/' + lesson.id);
   const workspace = page.locator('[data-code-workspace]').first();
   const editor = workspace.getByRole('textbox');
@@ -61,6 +65,13 @@ try {
   const downloaded = page.waitForEvent('download');
   await workspace.getByRole('button', { name: 'Download' }).click();
   assert.equal(await readFile(await (await downloaded).path(), 'utf8'), '/* locally edited study example */\n');
+  await workspace.getByRole('button', { name: 'View reference' }).click();
+  await workspace.getByRole('button', { name: 'Copy', exact: true }).click();
+  const fallback = workspace.getByLabel('Code selected for manual copying');
+  await fallback.waitFor({ state: 'visible' });
+  assert.equal(await fallback.inputValue(), source);
+  await workspace.getByRole('button', { name: 'Edit a copy' }).click();
+  assert.equal(await editor.inputValue(), '/* locally edited study example */\n');
   await workspace.getByRole('button', { name: 'Restore reference' }).click();
   assert.equal(await editor.inputValue(), source);
   await page.goto(origin + '/tracks/c-developer/coverage');

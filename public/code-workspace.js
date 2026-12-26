@@ -3,6 +3,7 @@ for (const workspace of document.querySelectorAll('[data-code-workspace]')) {
   const editor = workspace.querySelector('textarea');
   const gutter = workspace.querySelector('[data-editor-gutter]');
   const status = workspace.querySelector('[data-editor-status]');
+  const fallback = workspace.querySelector('[data-copy-fallback]');
   const edit = workspace.querySelector('[data-editor-open]');
   const details = workspace.querySelector('[data-editor-panel]');
   const original = editor.value;
@@ -23,6 +24,7 @@ for (const workspace of document.querySelectorAll('[data-code-workspace]')) {
     edit.setAttribute('aria-expanded', String(!details.hidden));
     edit.textContent = details.hidden ? 'Edit a copy' : 'View reference';
     status.textContent = '';
+    fallback.hidden = true;
     if (!details.hidden) {
       syncGutter();
       editor.focus();
@@ -32,13 +34,18 @@ for (const workspace of document.querySelectorAll('[data-code-workspace]')) {
   editor.addEventListener('scroll', () => { gutter.scrollTop = editor.scrollTop; });
 
   workspace.querySelector('[data-editor-copy]').addEventListener('click', async () => {
+    const text = currentCode();
+    const label = details.hidden ? 'Reference code' : 'Edited code';
     try {
-      await navigator.clipboard.writeText(currentCode());
-      status.textContent = details.hidden ? 'Reference code copied.' : 'Edited code copied.';
+      await navigator.clipboard.writeText(text);
+      fallback.hidden = true;
+      status.textContent = label + ' copied.';
     } catch {
-      if (details.hidden) edit.click();
-      editor.select();
-      status.textContent = 'Code selected. Use your browser’s copy command.';
+      fallback.value = text;
+      fallback.hidden = false;
+      fallback.focus();
+      fallback.select();
+      status.textContent = label + ' selected. Use your browser’s copy command.';
     }
   });
 

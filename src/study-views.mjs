@@ -133,6 +133,7 @@ ${html(section.code)}</textarea></div>
       <div class="editor-caption"><span class="small muted">Edits stay on this page. Download a copy to run it locally.</span><button type="button" data-editor-reset>Restore reference</button></div>
     </div>
     <p class="small workspace-status" data-editor-status role="status"></p>
+    <textarea class="workspace-copy-fallback" data-copy-fallback aria-label="Code selected for manual copying" rows="4" readonly hidden></textarea>
     ${section.example ? `<details class="workspace-output"><summary>Expected program output</summary><pre tabindex="0"><code>${html(section.example.expected)}</code></pre></details>` : ''}
   </section>`;
 }
