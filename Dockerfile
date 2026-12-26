@@ -5,6 +5,7 @@ COPY public/ public/
 COPY curriculum/ curriculum/
 COPY database/ database/
 COPY networking-labs/ospf-basics/hello-sample.pcap networking-labs/ospf-basics/
+COPY networking-labs/ospf-basics/ospf-link.pcapng networking-labs/ospf-basics/
 COPY networking-labs/packet-foundations/foundations.pcap networking-labs/packet-foundations/
 COPY scripts/backup-sqlite.mjs scripts/
 RUN install -d -m 0700 -o node -g node /app/data

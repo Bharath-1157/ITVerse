@@ -76,6 +76,10 @@ test('learner can study, save progress, take a quiz and manage their account', a
   const realCapture = await learner.get('/captures/packet-foundations/download', { method: 'HEAD' });
   assert.equal(realCapture.status, 200);
   assert.equal(realCapture.headers.get('content-disposition'), 'attachment; filename="foundations.pcap"');
+  const ospfCapture = await learner.get('/captures/ospf-live-link/download', { method: 'HEAD' });
+  assert.equal(ospfCapture.status, 200);
+  assert.equal(ospfCapture.headers.get('content-disposition'), 'attachment; filename="ospf-link.pcapng"');
+  assert.match((await learner.get('/lessons/network-ospf')).body, /href="\/captures#ospf-live-link"/);
   assert.match((await learner.get('/captures')).body, /Refusal with healthy IP reachability/);
   assert.match((await learner.get('/tools/osi')).body, /Follow one request through the OSI layers/);
   assert.match((await learner.get('/tools/packet/ipv4')).body, /ip\.hdr_len/);

@@ -20,11 +20,30 @@
     ]
   },
   {
+    "id": "ospf-live-link",
+    "title": "OSPFv2 Hellos and Link State Acknowledgments after recovery",
+    "kind": "Captured from real lab traffic",
+    "file": "ospf-basics/ospf-link.pcapng",
+    "frames": 4,
+    "sha256": "876ab0138f671c1e82043341d1f0f4e2dc5d16b6d391997ba3019c6e5cba1f00",
+    "summary": "Two FRRouting routers reached Full, lost their peer loopback routes when the inter-router link went down, and then recovered. This trace shows traffic captured afterward on r1:eth1. The CI transcript records the adjacency and route checks.",
+    "environment": "Linux 7.0.0-1018-aws, Containerlab 0.83.0, FRRouting 10.7.1, TShark 4.2.2. The original PCAPNG preserves the Ethernet interface name. The virtual link generated all four frames.",
+    "runUrl": "https://github.com/Bharath-1157/ITVerse/actions/runs/51977753613",
+    "lesson": "network-ospf",
+    "protocols": ["ethernet", "ipv4", "ospfv2"],
+    "cases": [
+      {"frames": "1–2", "title": "Type 5 packets acknowledge Router-LSAs", "filter": "ospf.msg == 5", "observation": "Each 78-byte captured frame has a 64-byte IPv4 packet, including a 20-byte IP header and a 44-byte OSPF packet. The OSPF packet has a 24-byte common header and a 20-byte Router-LSA header. The advertised LSA length is 60 bytes because it describes the original LSA."},
+      {"frames": "3–4", "title": "Both routers advertise a neighbor in area 0", "filter": "ospf.msg == 1", "observation": "Match the IPv4 source 192.0.2.1 or .2 to Router ID 198.51.100.1 or .2. Both Hellos have a 10-second Hello interval and a 40-second Dead interval, and each lists the other router's ID. The 82-byte captured frame contains a 68-byte IPv4 packet and a 48-byte OSPF packet."},
+      {"frames": "1–4", "title": "Find the multicast link exchange", "filter": "ip.proto == 89 && ip.dst == 224.0.0.5 && ip.ttl == 1", "observation": "All four packets use IP protocol 89 and the AllSPFRouters destination. The destination Ethernet address is 01:00:5e:00:00:05. Compare these frames with the CI routing tables to verify adjacency and route recovery."}
+    ]
+  },
+  {
     "id": "ospf-hello-synthetic",
     "title": "Two illustrative OSPFv2 Hello packets",
     "kind": "Synthetic teaching fixture",
     "file": "ospf-basics/hello-sample.pcap",
     "frames": 2,
+    "sha256": "3c9bd3499af2f18ad3592faef400690d1cb482d2f1b15fc0bbc0c19b9ee1dd74",
     "summary": "Constructed packet bytes for inspecting OSPF Hello fields. This fixture does not prove that the Containerlab adjacency formed.",
     "environment": "Original synthetic Ethernet/IPv4 packets, decoded with tcpdump. Real Containerlab execution is a separate lab gate.",
     "protocols": ["ospfv2"],

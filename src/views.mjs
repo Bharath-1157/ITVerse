@@ -412,6 +412,7 @@ function lessonPage(model) {
   const module = getSyllabus(track.id).modules.find(entry => entry.lessonIds.includes(lesson.id));
   const isSwitchLesson = lesson.id === 'network-switch-forwarding';
   const relatedGuides = protocols.filter(guide => guide.lessonIds.includes(lesson.id));
+  const relatedCaptures = captureLibrary.filter(entry => entry.lesson === lesson.id);
   return `<div class="container page-shell">
     ${lessonBreadcrumbs(track, lesson)}
     <div class="lesson-layout">
@@ -472,7 +473,7 @@ function lessonPage(model) {
           <h2>References</h2><ul>${lesson.references.map(referenceItem).join('')}</ul>
         </section>` : ''}
         ${relatedGuides.length ? `<section class="section"><h2>Read the packet and CLI guides</h2>${guideLinks(relatedGuides)}</section>` : ''}
-        ${captureLibrary.some(entry => entry.lesson === lesson.id) ? '<p><a class="button button--secondary" href="/captures#packet-foundations">Open the verified capture and Wireshark walkthrough →</a></p>' : ''}
+        ${relatedCaptures.map(entry => `<p><a class="button button--secondary" href="/captures#${entry.id}">Open the verified capture and Wireshark walkthrough →</a></p>`).join('')}
         ${lesson.revisionNotes ? `<details class="module-scope"><summary>Revision notes</summary><p>${escapeHtml(lesson.revisionNotes)}</p></details>` : ''}
         <section class="panel content-panel lesson-practice">
           <h2>Check your understanding</h2>
@@ -878,13 +879,13 @@ function capturesPage() {
   return `<div class="container page-shell"><div class="page-head">
     <a class="text-link" href="/protocols">← Network protocol field guide</a>
     <h1>Packet capture library</h1>
-    <p class="lede">Open a PCAP in Wireshark and use the listed filters to follow the actual frames. Each file identifies its lab or synthetic origin.</p>
+    <p class="lede">Open a capture in Wireshark and follow the frames with the listed filters. Each file identifies its lab or synthetic origin.</p>
   </div><div class="syllabus-sections">
     ${captureLibrary.map(entry => `<article class="panel content-panel syllabus-module" id="${entry.id}">
       <p class="eyebrow">${escapeHtml(entry.kind)} · ${entry.frames} frames</p>
       <h2>${escapeHtml(entry.title)}</h2><p>${escapeHtml(entry.summary)}</p><p class="small muted">${escapeHtml(entry.environment)}</p>
-      <div class="button-row"><a class="button button--primary" href="/captures/${entry.id}/download">Download PCAP ↓</a>
-        ${entry.lesson ? `<a class="button button--secondary" href="${lessonUrl(getLesson(entry.lesson))}">Open the graded walkthrough</a>` : ''}
+      <div class="button-row"><a class="button button--primary" href="/captures/${entry.id}/download">Download ${entry.filename.endsWith('.pcapng') ? 'PCAPNG' : 'PCAP'} ↓</a>
+        ${entry.lesson ? `<a class="button button--secondary" href="${lessonUrl(getLesson(entry.lesson))}">Open the related lesson</a>` : ''}
         ${entry.runUrl ? `<a class="text-link" href="${escapeHtml(externalUrl(entry.runUrl))}">Linux CI evidence ${arrow()}</a>` : ''}
       </div>
       <p class="small muted">SHA-256 <code class="packet-binary">${entry.sha256}</code></p>

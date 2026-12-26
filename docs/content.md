@@ -12,9 +12,15 @@ Guided programming projects live in `curriculum/projects/`. Each one includes st
 
 Each track has a stable identifier, title, summary and ordered lessons. Each lesson includes its ID, title, estimated minutes, skill label, structured body, exercise, sources, and questions. Follow an existing track file when adding a lesson. IDs must stay stable after publication because learners' progress and bookmarks refer to them. Increment the lesson revision when you edit assessment questions or answers.
 
-Write a concrete objective, then explain the concept and show an example before asking learners to practice. Include beginner, advanced, and interview questions, and explain each correct answer. Quiz options are zero indexed in source. Keep the answer keys on the server. Use official documentation or RFC paragraphs and sections as references where appropriate. Check a standard's current status and updates against [RFC Editor](https://www.rfc-editor.org/) or the issuing standards body before adding it.
+Write specific objectives and prerequisites, teach the mental model, then show a worked example and measurable practice. Include beginner, advanced, and interview questions, with explanations for each answer. Quiz options are zero indexed in source. Single-choice questions use `answer`. Questions with `"type": "multi-select"` use an `answers` array and award credit only for the exact selection. Keep the answer keys on the server.
+
+For deterministic executable examples, add an `example` object alongside the section's `code`. Provide `runtime`, `filename` and exact `expected` output. Include `standard`, `testCount` or input fields when the runtime and fixture require them. See [the fixture runner](../scripts/check-lessons.mjs) for supported runtimes and [CI](../.github/workflows/ci.yml) for the PostgreSQL test service.
+
+Cite issuing standards bodies, official documentation and exact sections. Record the publisher, publication revision or date when known, the date you consulted it, and why it supports the lesson. Check current status and amendments with the standards body. [RFC Editor](https://www.rfc-editor.org/)
 
 ```sh
 npm run validate:content
 node --test
+npm run check:lessons
+node scripts/index-sources.mjs
 ```

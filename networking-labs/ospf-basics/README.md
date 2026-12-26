@@ -33,18 +33,28 @@ On r1, expect `198.51.100.2/32` through `192.0.2.2` on `eth1`. On r2, expect `19
 
 ## Inspect a Hello
 
-Capture only the router to router link. View `ospf-link.pcapng` in Wireshark with display filter `ospf`.
+Capture only the router to router link. Open your new `lab-live.pcapng` in Wireshark with display filter `ospf`.
 
 ```sh
-sudo containerlab capture -t ospf.clab.yml --target r1:eth1 --duration 25s -w ospf-link.pcapng
+sudo containerlab capture -t ospf.clab.yml --target r1:eth1 --duration 25s -w lab-live.pcapng
 ```
 
-For an offline version, open the bundled [synthetic two-packet sample](hello-sample.pcap) in Wireshark or run `tcpdump -nn -vv -r hello-sample.pcap`. The sample models Hellos on this topology. Use router output in the live lab to confirm adjacency and installed routes.
+For offline practice, open the [live four-frame capture](ospf-link.pcapng) in Wireshark. Frames 1–2 acknowledge Router-LSAs. Frames 3–4 are Hellos. The file records the link after recovery. A separate [two-packet synthetic exercise](hello-sample.pcap) offers a simpler starting point.
 
 1. Find one Type 1 Hello from each router. Match the IPv4 source address to the link and the **Source OSPF Router** field to the loopback ID.
 2. Check the area ID (`0.0.0.0`) and the IPv4 destination (`224.0.0.5`, AllSPFRouters).
 3. Compare the Hello and Dead intervals on both sides. Find the received Hello's neighbor list and confirm it contains the receiving router's ID.
 4. Explain why an OSPF route to the peer loopback uses the peer's link IP as the next hop.
+
+## Reproduce the failure and recovery check
+
+On a private lab host with TShark installed, run the validator after removing any previous manual deployment. It checks the FRR neighbor state and routes, Linux kernel routes, route withdrawal on link failure, and recovery. The validator writes a new capture and transcript and cleans up its own topology.
+
+```sh
+sudo bash validate.sh /path/to/new-evidence-directory
+```
+
+Compare the new capture with the [recorded run](https://github.com/Bharath-1157/ITVerse/actions/runs/51977753613). Packet count and timing depend on where the capture starts relative to the Hello and flooding timers.
 
 ## Clean up
 

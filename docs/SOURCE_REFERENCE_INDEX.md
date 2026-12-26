@@ -1,6 +1,6 @@
 # Source reference index
 
-State at baseline [8a083cf](https://github.com/Bharath-1157/ITVerse/commit/8a083cf6156bcb79b5f123a22f0a79180bd4d927) is **IN PROGRESS**. References are linked from the relevant lesson, guide, syllabus module or project. Many existing entries record only a title and URL. Missing publication information or access dates remain unverified.
+The [source inventory](source-reference-index.json) indexes 511 distinct source locations and records the ITVerse page or syllabus module where each is used. It includes 113 locations with an author-recorded access date. A null field means that metadata is unavailable. Indexing a URL alone provides no evidence of its availability or review date. Generate the inventory after editing references with `node scripts/index-sources.mjs`.
 
 | Source and publisher | Relevant learning material | Authority and revision evidence |
 | --- | --- | --- |

@@ -22,7 +22,7 @@ const staticFiles = new Map([
   ['/frame-size.js', ['text/javascript; charset=utf-8', '../public/frame-size.js']],
   ['/packet-tools.js', ['text/javascript; charset=utf-8', '../public/packet-tools.js']],
   ['/labs/ospf/hello-sample.pcap', ['application/vnd.tcpdump.pcap', '../networking-labs/ospf-basics/hello-sample.pcap', 'hello-sample.pcap']],
-  ...captureLibrary.map(entry => ['/captures/' + entry.id + '/download', ['application/vnd.tcpdump.pcap', entry.file, entry.filename]]),
+  ...captureLibrary.map(entry => ['/captures/' + entry.id + '/download', [entry.type, entry.file, entry.filename]]),
 ]);
 const messages = {
   completed: 'Lesson marked complete.',

@@ -35,18 +35,22 @@ docker compose up --build
 ```sh
 npm run validate:content
 node --test
+npm run check:lessons
 ```
 
 ## Project guide
 
 - [Protocol field guides](https://itverse-production.up.railway.app/protocols) · [RFC study index](https://itverse-production.up.railway.app/standards) · [Guided programming projects](https://itverse-production.up.railway.app/practice)
+- [Interactive OSI walkthrough and packet decoders](https://itverse-production.up.railway.app/tools/osi) · [Packet capture library](https://itverse-production.up.railway.app/captures)
 - [Architecture and routes](docs/architecture.md)
 - [Write and review lessons](docs/content.md)
-- [Curriculum coverage and publishing roadmap](docs/curriculum-roadmap.md)
+- [Project audit](docs/PROJECT_AUDIT.md) · [Programming matrix](docs/CURRICULUM_COMPLETION_MATRIX.md) · [Networking matrix](docs/NETWORKING_COVERAGE_MATRIX.md) · [Source index](docs/SOURCE_REFERENCE_INDEX.md) · [Next tasks](docs/NEXT_TASKS.md)
 - [Deployment and backups](docs/deployment.md)
-- [Development progress](docs/progress.md)
+- [Production verification](docs/DEPLOYMENT_STATUS.md) · [Lab validation](docs/LAB_VALIDATION_REPORT.md)
 - [First networking lab](networking-labs/ospf-basics/README.md)
 - [Runnable Linux VLAN lab](networking-labs/vlan-forwarding/README.md)
+- [Reproduce the packet foundations capture](networking-labs/packet-foundations/README.md)
+- [Connect a private Ollama model](docs/mentor.md)
 - [Contributing](CONTRIBUTING.md) and [MIT license](LICENSE)
 
-The web app supports individual learner accounts and built-in assessments. The networking lab runs separately on a learner's lab host. Hosted labs, an AI Mentor, a sandboxed coding playground, and the larger curriculum are tracked in the roadmap.
+Networking labs run on a separate Linux lab host. The optional course-grounded Mentor requires its own model service. Hosted labs, sandboxed code execution, and further curriculum work are tracked in the next tasks.

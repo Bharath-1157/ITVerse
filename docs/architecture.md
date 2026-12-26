@@ -20,6 +20,7 @@ Virtual labs run on their own host. The web process scores multiple-choice submi
 | Sessions | Account foreign key, digest of the browser token, and expiry |
 | Lesson completions | One completion per account and stable lesson ID |
 | Bookmarks and notes | Account and lesson ID pairs, with note content isolated per account |
+| Lesson resume | The most recently opened lesson for an authenticated learner |
 | Attempts | Account, lesson revision, score, difficulty, timestamp, and skill |
 | Authentication limits | Key digests and expiration times |
 
@@ -33,6 +34,8 @@ The initial schema is in [001-initial.sql](../database/migrations/001-initial.sq
 | GET/POST | `/register`, `/login` | Account forms |
 | GET | `/dashboard`, `/profile` | Private learner views |
 | GET/POST | `/lessons/:id/quiz` | Difficulty selection and server scoring |
+| GET | `/tools/osi`, `/tools/packet/:id`, `/captures` | Interactive wire tools and a downloadable capture library |
+| GET/POST | `/mentor` | Optional course-grounded explanations for signed-in learners |
 | POST | `/dashboard/goal` | Change career goal |
 | POST | `/lessons/:id/complete`, `/lessons/:id/bookmark`, `/lessons/:id/note` | Save learning records |
 | POST | `/logout`, `/profile/delete` | End session or delete account |
