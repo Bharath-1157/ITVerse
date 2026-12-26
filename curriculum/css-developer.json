@@ -231,6 +231,327 @@
           "explanation": "A visible indicator lets keyboard users tell which control they are about to activate. A hover-only effect does not supply this information."
         }
       ]
+    },
+    {
+      "id": "css-layered-responsive-cards",
+      "revision": 1,
+      "title": "Build responsive cards with a deliberate cascade",
+      "summary": "Combine cascade layers and fluid Grid tracks so component styles remain predictable across different viewport widths.",
+      "minutes": 45,
+      "skill": "CSS component architecture and Grid",
+      "level": "advanced",
+      "prerequisites": [
+        "css-cascade-box",
+        "css-flex-grid",
+        "css-responsive-focus"
+      ],
+      "objectives": [
+        "Order normal CSS layers before writing component rules.",
+        "Build a responsive Grid with a flexible minimum rather than hard-coded viewport columns.",
+        "Use computed styles and layout overlays to diagnose unintended overrides and overflow."
+      ],
+      "revisionNotes": "Initial release with executable examples and boundary exercises.",
+      "flow": {
+        "title": "Order rules, then let the grid solve the available space",
+        "steps": [
+          {
+            "label": "Order",
+            "detail": "Declare the layer sequence once so components and overrides have a known priority."
+          },
+          {
+            "label": "Bound",
+            "detail": "A min expression prevents the track minimum from exceeding the grid width."
+          },
+          {
+            "label": "Fit",
+            "detail": "Auto-fit packs as many tracks as the container allows."
+          },
+          {
+            "label": "Explain",
+            "detail": "Check the winning style and Grid overlay when the layout differs from the plan."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Plan cascade order as part of component design",
+          "text": "A design system can place defaults, reusable components, and a small set of overrides into named layers. For normal declarations of the same origin, a later named layer takes priority over earlier layers before selector specificity inside them is compared. A layer ordering statement makes precedence explicit even when the stylesheet grows. Normal unlayered author declarations can override normal layered author declarations. This is useful during migration, and it also explains why a later library stylesheet might defeat a rule in an intended override layer. Important declarations follow different layer ordering, so avoid assuming the same priority rules apply to them.\n\nLayout uses available space rather than a device label. A fluid card grid can use repeat(auto-fit, minmax(min(100%, 16rem), 1fr)). The min chooses the smaller of 100 percent of the available grid width and a preferred card minimum. minmax permits that minimum to grow. Auto-fit places available columns and collapses empty ones. One fractional unit distributes spare space among those tracks. Gap participates in how many tracks fit. This component responds to its own width even inside a narrow sidebar on a wide viewport."
+        },
+        {
+          "title": "Build and inspect an adaptive service-status panel",
+          "text": "Save as layered-cards.html. The caution card uses the overrides layer for a visible status border alongside a text label. Shrink the viewport until only one column fits, then widen it and watch the cards distribute the space. The min expression lets a card fit even when the available space is narrower than the preferred 16rem. Inspect the caution border in the computed-style panel to see which declaration won.",
+          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Layered service cards</title>\n<style>\n  @layer defaults, components, overrides;\n  @layer defaults {\n    * { box-sizing: border-box; }\n    body {\n      margin: 1rem;\n      font: 1rem/1.5 system-ui, sans-serif;\n      color: #172334;\n      background: #f5f7fb;\n    }\n  }\n\n  @layer components {\n    .cards {\n      display: grid;\n      grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));\n      gap: 1rem;\n      max-inline-size: 62rem;\n    }\n    .card {\n      min-inline-size: 0;\n      overflow-wrap: anywhere;\n      padding: 1rem;\n      border: 3px solid #5e7597;\n      border-radius: 0.5rem;\n      background: white;\n    }\n    .card h2 { margin-block: 0 0.5rem; }\n  }\n\n  @layer overrides {\n    .caution { border-color: #a85006; }\n  }\n</style>\n<main>\n  <h1>Service status</h1>\n  <div class=\"cards\">\n    <article class=\"card\"><h2>Switch inventory</h2><p>Status: ready</p></article>\n    <article class=\"card caution\"><h2>Equipment sync</h2><p>Status: delayed</p></article>\n    <article class=\"card\"><h2>Incident log</h2><p>Status: ready</p></article>\n  </div>\n</main>\n</html>"
+        },
+        {
+          "title": "Make the winning declaration observable",
+          "text": "To see the layer boundary, append an unlayered .caution { border-color: #2058aa; } rule to the style block. The normal unlayered declaration should win against the normal layered one. Put that rule inside the defaults layer and observe the overrides layer take precedence again. Remove the experiment to restore the original appearance. This checks the actual cascade rather than adding more specificity until the screen happens to look correct.",
+          "code": "/* Temporary diagnostic outside all named layers. */\n.caution { border-color: #2058aa; }"
+        },
+        {
+          "title": "Find intrinsic sizing and overflow problems in a real layout",
+          "text": "Turn on the browser Grid overlay and count tracks as the component shrinks. Inspect a long unbroken equipment label. Grid items can overflow when their intrinsic minimum is wider than the chosen track. Give the item a min-inline-size of zero where it should be shrinkable and use overflow-wrap for content that can break across lines. Check important case pairs rather than one comfortable window. Test a wide desktop, narrow viewport, browser zoom, and long labels. A painted border or color is optional decoration; keep the textual status so the domain meaning survives high contrast settings and a monochrome printout."
+        }
+      ],
+      "exercise": "Open the fixture at a wide viewport, then at 320 CSS pixels, and record the visible column count. Replace Equipment sync with an unbroken 60-character device identifier and confirm the card can wrap it without horizontal page scrolling. Run the unlayered override diagnostic, inspect the winning layer, then restore the original status border.",
+      "references": [
+        {
+          "title": "CSS cascade layers",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@layer",
+          "organization": "MDN Web Docs",
+          "accessed": "2026-12-26",
+          "authority": "Documents the ordering of named layers and the role of normal unlayered author rules."
+        },
+        {
+          "title": "grid-template-columns",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/grid-template-columns",
+          "organization": "MDN Web Docs",
+          "accessed": "2026-12-26",
+          "authority": "Documents track sizing syntax including repeat, auto-fit, and minmax."
+        }
+      ],
+      "questions": [
+        {
+          "id": "css-layered-responsive-cards-q1",
+          "difficulty": "beginner",
+          "prompt": "What changes the number of visible card columns in the example?",
+          "options": [
+            "Available width of the Grid container",
+            "The number of JavaScript promises",
+            "The document language",
+            "The border width only"
+          ],
+          "answer": 0,
+          "explanation": "Auto-fit fits tracks to the available space."
+        },
+        {
+          "id": "css-layered-responsive-cards-q2",
+          "difficulty": "beginner",
+          "prompt": "Which part of the layout preserves the meaning of the orange caution border without color?",
+          "options": [
+            "The default border radius",
+            "The words Status: delayed",
+            "The event loop",
+            "The viewport unit"
+          ],
+          "answer": 1,
+          "explanation": "The text communicates the status independently of its visual styling."
+        },
+        {
+          "id": "css-layered-responsive-cards-q3",
+          "difficulty": "advanced",
+          "prompt": "Why use min(100%, 16rem) as the preferred track minimum?",
+          "options": [
+            "It lets the minimum fit an available width narrower than 16rem",
+            "It always creates 16 columns",
+            "It prevents all text from wrapping",
+            "It makes the Grid depend on a screen resolution list"
+          ],
+          "answer": 0,
+          "explanation": "A fixed 16rem minimum could exceed a very narrow container, while min caps it at the container width."
+        },
+        {
+          "id": "css-layered-responsive-cards-q4",
+          "difficulty": "advanced",
+          "prompt": "Which normal author declaration wins in the unlayered diagnostic?",
+          "options": [
+            "The normal unlayered caution rule",
+            "The defaults rule regardless of its property",
+            "Always the first source rule",
+            "Whichever value is a custom property only"
+          ],
+          "answer": 0,
+          "explanation": "Normal unlayered author declarations take priority over normal named-layer declarations."
+        },
+        {
+          "id": "css-layered-responsive-cards-q5",
+          "difficulty": "interview",
+          "prompt": "A narrow sidebar overflows only when a card contains a long identifier. What should be checked first?",
+          "options": [
+            "The document title",
+            "The external API response status only",
+            "Grid track minimums, intrinsic item sizing, and available wrapping opportunities",
+            "Whether all colors are written in hexadecimal"
+          ],
+          "answer": 2,
+          "explanation": "A very long value can make the item or track resist shrinking unless the layout permits it."
+        },
+        {
+          "id": "css-layered-responsive-cards-q6",
+          "difficulty": "interview",
+          "prompt": "An override suddenly stops working after integrating additional styles. Which diagnostic supplies concrete evidence?",
+          "options": [
+            "Add important immediately to all declarations",
+            "Inspect the computed value and winning declaration including its origin and layer",
+            "Drop the semantic status text",
+            "Assume source order alone decided the result"
+          ],
+          "answer": 1,
+          "explanation": "The browser’s computed style and matched rules identify which declaration actually wins."
+        }
+      ]
+    },
+    {
+      "id": "css-reduced-motion-states",
+      "revision": 1,
+      "title": "Design interaction states that work without motion",
+      "summary": "Use visible keyboard focus, a low-cost transition, and a reduced-motion override without hiding essential information.",
+      "minutes": 41,
+      "skill": "CSS interaction design and performance",
+      "level": "intermediate",
+      "prerequisites": [
+        "css-responsive-focus",
+        "css-cascade-box"
+      ],
+      "objectives": [
+        "Distinguish hover, focus-visible, and active feedback for native controls.",
+        "Select a specific transition property and turn nonessential movement off for reduced-motion users.",
+        "Verify the UI remains readable and operable in keyboard and reduced-motion modes."
+      ],
+      "revisionNotes": "Initial release with executable examples and boundary exercises.",
+      "flow": {
+        "title": "The same action works under two motion preferences",
+        "steps": [
+          {
+            "label": "Rest",
+            "detail": "The link label explains its destination before interaction."
+          },
+          {
+            "label": "Focus",
+            "detail": "Keyboard navigation shows a persistent outline using focus-visible."
+          },
+          {
+            "label": "Enhance",
+            "detail": "A small transform animation is optional for users who accept default motion."
+          },
+          {
+            "label": "Reduce",
+            "detail": "The media query removes movement while keeping labels and focus intact."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Define feedback without depending on animation",
+          "text": "A visible focus indicator marks the current control while keyboard navigation moves through the page. Hover alone cannot provide that feedback because it depends on a pointing device. Native links and buttons already implement keyboard behavior. Style their focus indicator separately from changes in position. An outline can remain visible whether movement is enabled or disabled. An active state describes press feedback, which is different from the persistent location of keyboard focus. Labels and visible state text should communicate what matters on their own.\n\nThe transition property chooses which changing values animate. Naming one property is more deliberate than transition: all, which could unexpectedly animate a newly introduced color or layout change. A small transform can shift a graphic representation without changing the dimensions of nearby layout boxes. Browsers often animate transform or opacity efficiently, but workload, effects, and compositing choices still depend on the page and browser. Keep nonessential effects short, verify their behavior, and honor a preference for reduced motion."
+        },
+        {
+          "title": "Build a usable link panel with an optional translation",
+          "text": "Save as motion-states.html. Press Tab until Open forwarding notes receives focus and check the outline. Activate it with Enter and look for the destination heading. In your operating system settings or browser developer tools, enable or emulate prefers-reduced-motion: reduce. Focus again and verify the outline remains while the translation does not occur. Some browsers decide when focus-visible matches based on input modality, so test with a keyboard instead of clicking the link before inspecting its style.",
+          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Motion preference demo</title>\n<style>\n  body {\n    margin: 1.25rem;\n    font: 1rem/1.5 system-ui, sans-serif;\n    background: #f5f7fb;\n    color: #172334;\n  }\n  .jump {\n    display: inline-block;\n    padding: 0.65rem 0.85rem;\n    border: 2px solid #1b4c85;\n    border-radius: 0.4rem;\n    color: #173e70;\n    background: #fff;\n    transition: transform 120ms ease-out;\n  }\n  .jump:is(:hover, :focus-visible) {\n    transform: translateY(-2px);\n  }\n  .jump:focus-visible {\n    outline: 3px solid #132b4d;\n    outline-offset: 3px;\n  }\n  .jump:active {\n    text-decoration-thickness: 0.2em;\n  }\n  @media (prefers-reduced-motion: reduce) {\n    .jump { transition: none; }\n    .jump:is(:hover, :focus-visible) { transform: none; }\n  }\n</style>\n<main>\n  <h1>Layer 2 reference</h1>\n  <a class=\"jump\" href=\"#notes\">Open forwarding notes</a>\n  <section id=\"notes\">\n    <h2>Forwarding notes</h2>\n    <p>Switches learn from source MAC addresses.</p>\n  </section>\n</main>\n</html>"
+        },
+        {
+          "title": "Check scope and use a performance trace when it matters",
+          "text": "The reduced-motion rule comes last and uses the same selector as the animated transform rule. This keeps the override effective at the same specificity. Put movement into an optional enhancement so a failed animation or a user override does not block reading the content. Moving a box by animating its margins can force repeated layout calculations. If you compare two effects, record the interaction in the performance panel and examine layout or paint work instead of assuming every transform is always free. Respect the browser’s real rendering budget and do not add permanent will-change settings to many controls without evidence."
+        },
+        {
+          "title": "Verify more than a screenshot",
+          "text": "Check the link with a keyboard at rest, with focus, and during activation. Check reduced motion separately, including the computed transition and transform values. At a zoomed or narrow width, verify the focus outline is not clipped by a parent overflow rule and the link text wraps if necessary. Nav links should not jump away from the pointer while activating. If the action changes page content, the label and destination should remain usable even when every animation is disabled. Record the browser, motion preference, input method, and observed behavior when reporting a regression."
+        }
+      ],
+      "exercise": "Open motion-states.html and test Tab and Enter without a mouse. Toggle reduced motion and record the computed transform and transition with the link focused. Replace the small transform with a margin animation only in a local copy, inspect both in the performance panel, and restore the original. Add a second link and make sure its focus remains visible at a narrow viewport.",
+      "references": [
+        {
+          "title": "prefers-reduced-motion",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion",
+          "organization": "MDN Web Docs",
+          "accessed": "2026-12-26",
+          "authority": "Defines the user preference and media-query behavior used by the override."
+        },
+        {
+          "title": "focus-visible selector",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Selectors/:focus-visible",
+          "organization": "MDN Web Docs",
+          "accessed": "2026-12-26",
+          "authority": "Documents keyboard-related focus indicators and user-agent matching behavior."
+        },
+        {
+          "title": "High-performance CSS animations guide",
+          "url": "https://web.dev/articles/animations-guide",
+          "organization": "Google web.dev",
+          "accessed": "2026-12-26",
+          "authority": "Explains comparing layout, paint, and compositing work when profiling animated properties."
+        }
+      ],
+      "questions": [
+        {
+          "id": "css-reduced-motion-states-q1",
+          "difficulty": "beginner",
+          "prompt": "Which feedback should remain visible after reduced motion is enabled?",
+          "options": [
+            "The optional translation only",
+            "The keyboard focus outline",
+            "A hidden scrollbar",
+            "A network progress byte count"
+          ],
+          "answer": 1,
+          "explanation": "The outline identifies focus independently of animation."
+        },
+        {
+          "id": "css-reduced-motion-states-q2",
+          "difficulty": "beginner",
+          "prompt": "What does the link do when activated with Enter?",
+          "options": [
+            "Toggles operating system preferences",
+            "Hides the heading",
+            "Navigates to the Forwarding notes section",
+            "Removes all CSS"
+          ],
+          "answer": 2,
+          "explanation": "The anchor’s fragment URL points to the local section with that identifier."
+        },
+        {
+          "id": "css-reduced-motion-states-q3",
+          "difficulty": "advanced",
+          "prompt": "Why repeat the same pseudo-class selector in the reduced-motion block?",
+          "options": [
+            "To keep equal specificity so its later transform override wins",
+            "To make the anchor send a new HTTP method",
+            "Because media queries always lose regardless of specificity",
+            "To add accessibility roles"
+          ],
+          "answer": 0,
+          "explanation": "Equal specificity and later source order let the override replace the earlier declaration within the same precedence level."
+        },
+        {
+          "id": "css-reduced-motion-states-q4",
+          "difficulty": "advanced",
+          "prompt": "What is the practical benefit of transition: transform over transition: all here?",
+          "options": [
+            "It disables every possible visual state",
+            "It guarantees zero layout work in all browsers",
+            "Only the chosen property animates when state changes",
+            "It makes focus-visible match every hovered element"
+          ],
+          "answer": 2,
+          "explanation": "The transition is explicit, reducing unintended effects from later styles."
+        },
+        {
+          "id": "css-reduced-motion-states-q5",
+          "difficulty": "interview",
+          "prompt": "A team wants to know whether a margin animation is expensive. What evidence gives the most useful answer?",
+          "options": [
+            "The animation’s filename",
+            "A performance trace showing layout, paint, and rendering work during the actual interaction",
+            "The number of CSS variables alone",
+            "Whether the device has the browser toolbar hidden"
+          ],
+          "answer": 1,
+          "explanation": "Runtime tracing reveals what the browser computes for that page and device."
+        },
+        {
+          "id": "css-reduced-motion-states-q6",
+          "difficulty": "interview",
+          "prompt": "Removing animations also removes all indication of where keyboard focus is. What change best repairs the experience?",
+          "options": [
+            "Force motion for all users",
+            "Hide the focusable control",
+            "Add a static visible focus indicator and retain the optional motion as a separate enhancement",
+            "Only increase the transition time"
+          ],
+          "answer": 2,
+          "explanation": "Focus must remain visible independently of motion preferences."
+        }
+      ]
     }
   ]
 }

@@ -112,6 +112,13 @@ function prepareStore(database) {
     RETURNING attempts
   `);
   const readGoal = database.prepare('SELECT goal FROM users WHERE id = ?');
+  const readResume = database.prepare('SELECT lesson_id, opened_at FROM lesson_resume WHERE user_id = ?');
+  const recordResume = database.prepare(`
+    INSERT INTO lesson_resume (user_id, lesson_id, opened_at) VALUES (?, ?, ?)
+    ON CONFLICT (user_id) DO UPDATE SET lesson_id = excluded.lesson_id, opened_at = excluded.opened_at
+    WHERE lesson_resume.lesson_id <> excluded.lesson_id
+  `);
+  const countAttempts = database.prepare('SELECT COUNT(*) AS total FROM attempts WHERE user_id = ?');
   const readCompletions = database.prepare(`
     SELECT lesson_id, completed_at FROM lesson_completions WHERE user_id = ? ORDER BY completed_at DESC
   `);
@@ -200,6 +207,8 @@ function prepareStore(database) {
         const completions = readCompletions.all(userId);
         return {
           goal: readGoal.get(userId)?.goal ?? null,
+          resumeLessonId: readResume.get(userId)?.lesson_id ?? null,
+          attemptCount: countAttempts.get(userId).total,
           completed: completions.map(({ lesson_id }) => lesson_id),
           completedAt: Object.fromEntries(completions.map(({ lesson_id, completed_at }) => [lesson_id, completed_at])),
           bookmarks: readBookmarks.all(userId).map(({ lesson_id }) => lesson_id),
@@ -211,6 +220,10 @@ function prepareStore(database) {
 
     setGoal(userId, goal) {
       updateGoal.run(goal, userId);
+    },
+
+    recordLessonOpen(userId, lessonId) {
+      recordResume.run(userId, lessonId, new Date().toISOString());
     },
 
     completeLesson(userId, lessonId) {

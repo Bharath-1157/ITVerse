@@ -230,6 +230,872 @@
           "explanation": "Both file streams and string streams can be accessed through the base stream interface without transferring ownership."
         }
       ]
+    },
+    {
+      "id": "cpp-move-ownership",
+      "revision": 1,
+      "title": "Reason about ownership, copies, and moves",
+      "summary": "Follow the lifetime of a C++ resource through construction, observation, ownership transfer, and cleanup.",
+      "minutes": 40,
+      "skill": "C++ ownership and value semantics",
+      "level": "intermediate",
+      "prerequisites": [
+        "cpp-build-values",
+        "cpp-raii-streams"
+      ],
+      "objectives": [
+        "Distinguish copying a value, transferring a resource, and borrowing a live object.",
+        "Use an owning smart pointer and predict its source state after transfer.",
+        "Recognize when a moved-from object may be reassigned and when it may be observed."
+      ],
+      "revisionNotes": "Initial release with executable examples and boundary exercises.",
+      "flow": {
+        "title": "One allocation changes owners",
+        "steps": [
+          {
+            "label": "Create",
+            "detail": "make_unique allocates a Job and puts ownership in staged."
+          },
+          {
+            "label": "Inspect",
+            "detail": "A const reference sees the Job while staged still owns it."
+          },
+          {
+            "label": "Transfer",
+            "detail": "The unique_ptr move constructor leaves staged empty and puts ownership in active."
+          },
+          {
+            "label": "Clean up",
+            "detail": "active destroys the Job at scope exit."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Choose the relationship before choosing the type",
+          "text": "A value can be independent after copying. Modifying a copied string leaves the original alone. An owning handle such as std::unique_ptr represents responsibility for destroying one resource, so copying the handle would conflict with its single-owner contract. An ordinary reference provides access to an object that another scope owns. When reading a function signature, trace which of those promises it makes. A Job parameter by value creates a new parameter object. A const Job& provides an observation for the lifetime of the call. A std::unique_ptr<Job> parameter by value takes ownership when the caller moves a handle into it.\n\nA move is an operation selected by overload resolution. std::move is a cast that allows an object to bind to a parameter that accepts an rvalue. The receiving constructor or assignment operator determines which resources move and which source invariants remain. A moved-from unique_ptr is explicitly empty. A moved-from string or vector usually has a valid but unspecified value, so code may destroy it, reassign it, or use operations whose preconditions are known to hold. A string may be empty after a move on one implementation and retain characters on another."
+        },
+        {
+          "title": "Observe a job and transfer its owning handle",
+          "text": "Save as ownership.cpp and build with c++ -std=c++17 -Wall -Wextra -Werror -pedantic ownership.cpp -o ownership. The read-only reference belongs to inspect and does not prolong the Job lifetime. The move constructor then transfers ownership. Check the pointer before dereferencing it if it may be empty. Active retains the resource until exit, when the RAII destructor releases it even if a later function exits early.",
+          "code": "#include <iostream>\n#include <memory>\n#include <string>\n#include <utility>\n\nstruct Job {\n    std::string name;\n    int retries;\n};\n\nvoid inspect(const Job& job) {\n    std::cout << job.name << \" retries=\" << job.retries << '\\n';\n}\n\nint main() {\n    auto staged = std::make_unique<Job>(Job{\"report\", 2});\n    inspect(*staged);\n    auto active = std::move(staged);\n    std::cout << \"staged \" << (staged ? \"owned\" : \"empty\") << '\\n';\n    inspect(*active);\n}",
+          "example": {
+            "runtime": "cpp",
+            "filename": "ownership.cpp",
+            "expected": "report retries=2\nstaged empty\nreport retries=2",
+            "standard": "c++17"
+          }
+        },
+        {
+          "title": "Compare a copy to a move and reinitialize the source",
+          "text": "The copy constructs an independent vector before either one changes. Push_back may move its own elements during growth, which is a separate question from copying the whole container. The new name values gets the moved sequence. The program deliberately assigns a new initializer to original before asking to print its elements. This avoids relying on the previous sequence still being present.",
+          "code": "#include <iostream>\n#include <utility>\n#include <vector>\n\nint main() {\n    std::vector<int> original{10, 20};\n    auto copy = original;\n    copy.front() = 99;\n    auto values = std::move(original);\n    original = {7};\n    std::cout << \"copy first \" << copy.front() << '\\n';\n    std::cout << \"moved first \" << values.front() << '\\n';\n    std::cout << \"new source first \" << original.front() << '\\n';\n}",
+          "example": {
+            "runtime": "cpp",
+            "filename": "moved-values.cpp",
+            "expected": "copy first 99\nmoved first 10\nnew source first 7",
+            "standard": "c++17"
+          }
+        },
+        {
+          "title": "Debug a lifetime failure at the ownership boundary",
+          "text": "If a compiler rejects an assignment between two unique_ptr values, inspect whether you intended to give up ownership or to construct an independent copy of the underlying Job. Adding std::move changes the ownership contract. If both callers need the same live resource, first see whether a clear lifetime can support a borrowed reference. Shared ownership adds reference counting and does not make concurrent mutation safe. Prefer the rule of zero for ordinary data structures. Compose strings, vectors, and smart pointers whose destructors already express the resource policy, and let those members determine whether the aggregate copies or moves. This also avoids manual cleanup paths that diverge when code exits by exception."
+        }
+      ],
+      "exercise": "Add a function accept that takes std::unique_ptr<Job> by value and returns it after incrementing retries. Call auto completed = accept(std::move(active)), verify the old handle is empty, then verify the final line reads report retries=3. Add a branch that passes an empty unique_ptr and make accept return empty without a dereference.",
+      "references": [
+        {
+          "title": "std::move",
+          "url": "https://en.cppreference.com/cpp/utility/move",
+          "organization": "cppreference",
+          "accessed": "2026-12-26",
+          "authority": "Explains what the expression cast permits and why the receiving operation determines the effect."
+        },
+        {
+          "title": "C++ working draft, moved-from library types",
+          "url": "https://eel.is/c++draft/lib.types.movedfrom",
+          "organization": "C++ working draft",
+          "accessed": "2026-12-26",
+          "authority": "States the general valid but unspecified rule for moved-from standard library objects."
+        },
+        {
+          "title": "C++ working draft, unique_ptr single-object constructors",
+          "url": "https://eel.is/c++draft/unique.ptr.single.ctor",
+          "organization": "C++ working draft",
+          "accessed": "2026-12-26",
+          "authority": "States the postconditions of the transferring constructor for the specific handle in the exercise."
+        }
+      ],
+      "questions": [
+        {
+          "id": "cpp-move-ownership-q1",
+          "difficulty": "beginner",
+          "prompt": "Which signature communicates that inspect just observes a live Job during the call?",
+          "options": [
+            "void inspect(Job&)",
+            "void inspect(const Job&)",
+            "void inspect(std::unique_ptr<Job>)",
+            "void inspect(Job)"
+          ],
+          "answer": 1,
+          "explanation": "A const reference permits reading the existing object without copying or transferring ownership."
+        },
+        {
+          "id": "cpp-move-ownership-q2",
+          "difficulty": "beginner",
+          "prompt": "Immediately after auto active = std::move(staged), what does staged own?",
+          "options": [
+            "Both jobs",
+            "A deep copy",
+            "No job",
+            "Whatever active owns until reset"
+          ],
+          "answer": 2,
+          "explanation": "The unique_ptr move constructor transfers the managed pointer and leaves the source empty."
+        },
+        {
+          "id": "cpp-move-ownership-q3",
+          "difficulty": "advanced",
+          "prompt": "Why is it unsafe to assume a moved-from vector still has two elements?",
+          "options": [
+            "The new owner shares a write lock",
+            "The moved-from sequence is valid but may have an unspecified value",
+            "Its storage still has to retain two values",
+            "The type becomes a reference"
+          ],
+          "answer": 1,
+          "explanation": "The object remains alive and assignable, but its elements and size need not match their pre-move values."
+        },
+        {
+          "id": "cpp-move-ownership-q4",
+          "difficulty": "advanced",
+          "prompt": "Does std::move(job) release a resource if no receiving move constructor or assignment runs?",
+          "options": [
+            "No, it casts the expression",
+            "Yes, it always calls delete",
+            "Yes, at the next semicolon",
+            "Only for an object held by reference"
+          ],
+          "answer": 0,
+          "explanation": "The cast makes a move-capable overload possible. It does not perform a resource transfer itself."
+        },
+        {
+          "id": "cpp-move-ownership-q5",
+          "difficulty": "interview",
+          "prompt": "A Job must survive after a queue insertion and the caller no longer needs it. Which contract makes the handoff explicit?",
+          "options": [
+            "Queue::add(const Job&) that stores a reference forever",
+            "Queue::add(Job*) with no documented ownership",
+            "Queue::add(std::unique_ptr<Job>)",
+            "Queue::add() followed by std::move outside the queue"
+          ],
+          "answer": 2,
+          "explanation": "Taking the handle by value and moving it at the call site gives the queue clear lifetime responsibility."
+        },
+        {
+          "id": "cpp-move-ownership-q6",
+          "difficulty": "interview",
+          "prompt": "A class owns a string, a vector, and a unique_ptr. How should you first approach its destructor?",
+          "options": [
+            "Write one to free every member by hand",
+            "Call delete on the smart pointer target",
+            "Make it virtual even when no base interface exists",
+            "Let member destructors handle cleanup and decide separately whether copies are part of the interface"
+          ],
+          "answer": 3,
+          "explanation": "Resource-managing members express cleanup already. Define extra special operations only if the type needs a different policy."
+        }
+      ]
+    },
+    {
+      "id": "cpp-generic-projections",
+      "revision": 1,
+      "title": "Build a reusable algorithm with templates and projections",
+      "summary": "Use type deduction and an explicit projection to reuse one search algorithm without hiding its contract.",
+      "minutes": 42,
+      "skill": "C++ generic algorithms",
+      "level": "intermediate",
+      "prerequisites": [
+        "cpp-build-values",
+        "cpp-vectors-algorithms"
+      ],
+      "objectives": [
+        "Explain template parameters and how a call supplies concrete types.",
+        "Pass a callable that extracts a comparison key from domain objects.",
+        "Define an empty result and a tie rule for a reusable algorithm."
+      ],
+      "revisionNotes": "Initial release with executable examples and boundary exercises.",
+      "flow": {
+        "title": "How a template call becomes a concrete algorithm",
+        "steps": [
+          {
+            "label": "Input type",
+            "detail": "The vector argument supplies T."
+          },
+          {
+            "label": "Callable type",
+            "detail": "The lambda argument supplies Projection."
+          },
+          {
+            "label": "Key",
+            "detail": "Calling the projection converts each element to a score for comparison."
+          },
+          {
+            "label": "Result",
+            "detail": "Return the first position with the maximum score or an empty optional."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Separate the traversal from the domain rule",
+          "text": "A function template is a definition from which the compiler can form functions for concrete types. The declaration template<class T, class Projection> introduces two type parameters. A call with std::vector<Reading> supplies Reading for T. A lambda has its own compiler-generated type and supplies Projection. This permits the same loop to operate on records, strings, or numbers when the projection returns comparable keys. The caller decides what counts as a score. One caller may compare bytes and another may compare elapsed time on exactly the same container type.\n\nDesign the result before writing the loop. For an empty vector there is no best index. An optional index makes that case distinguishable from position zero. Ties return the earliest position because the algorithm updates the index only if it sees a strictly larger key. Returning a size_t position instead of a pointer makes the dependency on the container obvious. An index is meaningful only while the list ordering still matches the input seen by the algorithm. In production, a stable record identifier might survive sorting or filtering better."
+        },
+        {
+          "title": "Find the top reading by bytes and by latency",
+          "text": "Save as projections.cpp and compile with c++ -std=c++17 -Wall -Wextra -Werror -pedantic projections.cpp -o projections. The empty check precedes initialization to index zero, and a loop starts at one so it can compare against that initial winner safely. At each turn the invariant is that best points at the first maximum in the portion of the vector already visited. This example recomputes the current best score on each comparison. If the projection is expensive, benchmark caching the best key and update the cache only when the winner changes.",
+          "code": "#include <cstddef>\n#include <iostream>\n#include <optional>\n#include <string>\n#include <vector>\n\ntemplate<class T, class Projection>\nstd::optional<std::size_t> max_position(const std::vector<T>& values, Projection project) {\n    if (values.empty()) {\n        return std::nullopt;\n    }\n    std::size_t best = 0;\n    for (std::size_t i = 1; i < values.size(); ++i) {\n        if (project(values[best]) < project(values[i])) {\n            best = i;\n        }\n    }\n    return best;\n}\n\nstruct Reading {\n    std::string service;\n    int bytes;\n    int milliseconds;\n};\n\nint main() {\n    const std::vector<Reading> readings{\n        {\"index\", 200, 9}, {\"images\", 400, 4}, {\"search\", 400, 11}\n    };\n    const auto by_bytes = max_position(readings, [](const Reading& row) { return row.bytes; });\n    const auto by_time = max_position(readings, [](const Reading& row) { return row.milliseconds; });\n    std::cout << \"bytes \" << readings.at(by_bytes.value()).service << '\\n';\n    std::cout << \"latency \" << readings.at(by_time.value()).service << '\\n';\n}",
+          "example": {
+            "runtime": "cpp",
+            "filename": "projections.cpp",
+            "expected": "bytes images\nlatency search",
+            "standard": "c++17"
+          }
+        },
+        {
+          "title": "Read a deduction boundary deliberately",
+          "text": "A single template parameter used by two value arguments requires both deduced argument types to match. The first call supplies two int values. The second names double explicitly, so the int can be converted to the chosen value parameter type. Replacing that second line with maximum(3, 8.5) makes deduction try to infer both int and double for T. Read the diagnostic, then undo the change. The program below compiles with both valid calls.",
+          "code": "#include <iostream>\n\ntemplate<class T>\nT maximum(T left, T right) {\n    return left < right ? right : left;\n}\n\nint main() {\n    std::cout << maximum(3, 8) << '\\n';\n    std::cout << maximum<double>(3, 8.5) << '\\n';\n}",
+          "example": {
+            "runtime": "cpp",
+            "filename": "deduce-values.cpp",
+            "expected": "8\n8.5",
+            "standard": "c++17"
+          }
+        },
+        {
+          "title": "Expose the generic contract and control confusing errors",
+          "text": "The max_position algorithm expects an element readable through a const reference and a projection whose two outputs support the chosen comparison. A C++17 template can express this contract in documentation and report an error when its body is instantiated with an incompatible callable. In C++20, a requires clause or named concept can reject calls earlier with a more direct diagnostic. That check verifies whether expressions are well formed, but it cannot guarantee that a comparison behaves consistently across repeated calls. A projection that changes a global counter on each access defeats the reasoning about the winner. Choose a deterministic projection and add independent cases for an empty collection, one item, equal scores, and the maximum at the end."
+        }
+      ],
+      "exercise": "Add two rows with the same highest latency and verify the earlier one wins. Then search an empty std::vector<Reading> and print none when the result is empty. Replace the projection with one returning service.size() and verify you can reuse the same algorithm without changing the template.",
+      "references": [
+        {
+          "title": "Template argument deduction",
+          "url": "https://en.cppreference.com/cpp/language/template_argument_deduction",
+          "organization": "cppreference",
+          "accessed": "2026-12-26",
+          "authority": "Documents how arguments contribute types and when deductions must agree."
+        },
+        {
+          "title": "C++20 constraints and concepts",
+          "url": "https://en.cppreference.com/cpp/language/constraints",
+          "organization": "cppreference",
+          "accessed": "2026-12-26",
+          "authority": "Explains a language mechanism for expressing template requirements at the call boundary."
+        }
+      ],
+      "questions": [
+        {
+          "id": "cpp-generic-projections-q1",
+          "difficulty": "beginner",
+          "prompt": "What does the projection do?",
+          "options": [
+            "Owns the vector",
+            "Extracts a comparison key from one element",
+            "Drops all ties before the search",
+            "Allocates an optional for every position"
+          ],
+          "answer": 1,
+          "explanation": "It maps a domain value to the key the algorithm compares."
+        },
+        {
+          "id": "cpp-generic-projections-q2",
+          "difficulty": "beginner",
+          "prompt": "What can the search safely return for an empty vector?",
+          "options": [
+            "Index zero",
+            "The first value",
+            "The last allocated address",
+            "std::nullopt"
+          ],
+          "answer": 3,
+          "explanation": "An empty optional represents the absence of an index."
+        },
+        {
+          "id": "cpp-generic-projections-q3",
+          "difficulty": "advanced",
+          "prompt": "Which line enforces the first-winner tie policy?",
+          "options": [
+            "The loop starts at zero",
+            "Returning an optional",
+            "Replacing best only when the new key is strictly greater",
+            "Projection is passed by value"
+          ],
+          "answer": 2,
+          "explanation": "An equal key fails the strict comparison, keeping the earlier position."
+        },
+        {
+          "id": "cpp-generic-projections-q4",
+          "difficulty": "advanced",
+          "prompt": "What issue does maximum(3, 8.5) expose with the declared template?",
+          "options": [
+            "T deduction conflicts between int and double",
+            "A lambda must be a global object",
+            "max cannot accept numeric values",
+            "The vector must be immutable"
+          ],
+          "answer": 0,
+          "explanation": "The two parameters require one deduced type, while the two arguments contribute incompatible deductions."
+        },
+        {
+          "id": "cpp-generic-projections-q5",
+          "difficulty": "interview",
+          "prompt": "An expensive projection parses each record. What can you improve while retaining the result?",
+          "options": [
+            "Randomize the visit order",
+            "Return a dangling reference to a temporary key",
+            "Cache the winner’s computed key and compute each new key once",
+            "Drop the empty input check"
+          ],
+          "answer": 2,
+          "explanation": "This retains the order and tie rule while reducing repeated projection work."
+        },
+        {
+          "id": "cpp-generic-projections-q6",
+          "difficulty": "interview",
+          "prompt": "Do C++20 requirements prove the projection returns consistent scores?",
+          "options": [
+            "Yes, for all lambdas",
+            "No, well-formed expressions do not prove the callable’s runtime behavior",
+            "Yes, if the return type is int",
+            "Only when the loop contains one branch"
+          ],
+          "answer": 1,
+          "explanation": "Syntactic constraints help at compile time, while semantic guarantees also require a clear contract and tests."
+        }
+      ]
+    },
+    {
+      "id": "cpp-ranges-invalidation",
+      "revision": 1,
+      "title": "Sort records with ranges and handle invalidation",
+      "summary": "Use a C++20 ranges algorithm, preserve ties deliberately, and distinguish a stable ID from a borrowed location.",
+      "minutes": 44,
+      "skill": "Modern C++ standard library",
+      "level": "advanced",
+      "prerequisites": [
+        "cpp-vectors-algorithms",
+        "cpp-generic-projections"
+      ],
+      "objectives": [
+        "Use a pointer-to-member projection with a ranges algorithm.",
+        "Predict how stable sorting orders equivalent keys.",
+        "Identify reference invalidation after vector growth and semantic changes after sorting."
+      ],
+      "revisionNotes": "Initial release with executable examples and boundary exercises.",
+      "flow": {
+        "title": "Ordering and identity are separate",
+        "steps": [
+          {
+            "label": "Record identity",
+            "detail": "A ticket ID remains meaningful through reorderings."
+          },
+          {
+            "label": "Projection",
+            "detail": "A pointer to the priority member selects each record’s sort key."
+          },
+          {
+            "label": "Stable order",
+            "detail": "Equivalent priorities preserve the existing arrival order."
+          },
+          {
+            "label": "Look up again",
+            "detail": "Resolve the ID after operations that change locations or lifetimes."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Write the sort rule in terms of the data",
+          "text": "A ranges algorithm accepts the container directly, while the older iterator interface requires a begin and end pair. A projection lets the caller identify just the member to compare. In the call std::ranges::stable_sort(tickets, std::ranges::less{}, &Ticket::priority), the first argument is the mutable range, the second is a strict ordering function, and the third extracts the priority. If priority numbers are smaller for more urgent tickets, ascending order serves the intended policy. Equivalent priorities preserve their order before the call. This is useful when a queue already records time of arrival and the requirement says to serve same-priority work in that order.\n\nA comparator must supply strict weak ordering. With a comparison such as left <= right, an item can compare less than itself. The library expects the opposite. Use less or a lexicographic comparison whose tie rule is explicit. If the business policy changes to lowest priority number followed by ticket ID, include both keys in the comparator. Stability then only promises to preserve order for equivalent pairs of keys."
+        },
+        {
+          "title": "Order tickets with a stable range projection",
+          "text": "Save as ticket-order.cpp and use c++ -std=c++20 -Wall -Wextra -Werror -pedantic ticket-order.cpp -o ticket-order. All three tickets exist before sorting. Ticket 31 preceded ticket 42 in the input and both have priority two, so they remain in that order. Ticket 87 moves ahead because priority one is compared less. No holding pointer or copied iterator identifies the correct record by meaning after the reorder. A stable ticket ID can be resolved after this phase.",
+          "code": "#include <algorithm>\n#include <iostream>\n#include <ranges>\n#include <vector>\n\nstruct Ticket {\n    int id;\n    int priority;\n};\n\nint main() {\n    std::vector<Ticket> tickets{{31, 2}, {87, 1}, {42, 2}};\n    std::ranges::stable_sort(tickets, std::ranges::less{}, &Ticket::priority);\n    for (const auto& ticket : tickets) {\n        std::cout << ticket.id << \" priority \" << ticket.priority << '\\n';\n    }\n}",
+          "example": {
+            "runtime": "cpp",
+            "filename": "ticket-order.cpp",
+            "expected": "87 priority 1\n31 priority 2\n42 priority 2",
+            "standard": "c++20"
+          }
+        },
+        {
+          "title": "Keep a stable key across a possible reallocation",
+          "text": "Reserve takes a requested capacity, not a new number of elements. Here the request is one beyond the current capacity, so reserve reallocates if the request succeeds. Any previously borrowed element references, pointers, and iterators can no longer be used after reallocation. Read the ID beforehand and perform a fresh search. The find operation uses the same ranges projection idea, now targeting the ID member. Its result must be checked against end before dereferencing.",
+          "code": "#include <algorithm>\n#include <iostream>\n#include <vector>\n\nstruct Item {\n    int id;\n    int count;\n};\n\nint main() {\n    std::vector<Item> items{{4, 12}, {8, 19}};\n    const int selected = items.front().id;\n    items.reserve(items.capacity() + 1);\n    items.push_back({15, 23});\n    const auto position = std::ranges::find(items, selected, &Item::id);\n    if (position != items.end()) {\n        std::cout << position->id << \" count \" << position->count << '\\n';\n    }\n}",
+          "example": {
+            "runtime": "cpp",
+            "filename": "reserve-find.cpp",
+            "expected": "4 count 12",
+            "standard": "c++20"
+          }
+        },
+        {
+          "title": "Diagnose an ordering bug separately from a lifetime bug",
+          "text": "Two symptoms can look similar. A capacity increase can leave an old address invalid because the former elements were destroyed during reallocation. Sorting an existing vector can leave a position usable but holding a different record value because values have been rearranged in that storage. Track both questions in review. Is the address valid now, and does the value there still mean the same thing to the application? For dashboards and queues, pass the record ID across operations and resolve the current value when needed. Checking a stable sort with only unique priorities misses the most important feature, so include equivalent keys in a fixture."
+        }
+      ],
+      "exercise": "Add a fourth ticket with ID 10 and priority 2, run the stable sort and predict the three equal-priority IDs. Then implement a second sort that compares priority followed by ID and verifies 10 precedes 31 and 42. In the second example, remove the matching item and print missing when find returns end.",
+      "references": [
+        {
+          "title": "std::ranges::stable_sort",
+          "url": "https://en.cppreference.com/cpp/algorithm/ranges/stable_sort",
+          "organization": "cppreference",
+          "accessed": "2026-12-26",
+          "authority": "Defines ordered projections and the preservation rule for equivalent elements."
+        },
+        {
+          "title": "std::vector::reserve",
+          "url": "https://en.cppreference.com/cpp/container/vector/reserve",
+          "organization": "cppreference",
+          "accessed": "2026-12-26",
+          "authority": "Documents whether storage reallocation occurs and what it invalidates."
+        }
+      ],
+      "questions": [
+        {
+          "id": "cpp-ranges-invalidation-q1",
+          "difficulty": "beginner",
+          "prompt": "What comparison key does &Ticket::priority select?",
+          "options": [
+            "The ticket pointer value",
+            "The arrival position",
+            "The priority member of the ticket",
+            "The ticket ID"
+          ],
+          "answer": 2,
+          "explanation": "The ranges algorithm applies the pointer-to-member projection before comparing two tickets."
+        },
+        {
+          "id": "cpp-ranges-invalidation-q2",
+          "difficulty": "beginner",
+          "prompt": "Does reserve(100) create 100 values?",
+          "options": [
+            "Yes",
+            "Only for a nonempty vector",
+            "Only if the element type is trivial",
+            "No, it requests capacity while size stays unchanged"
+          ],
+          "answer": 3,
+          "explanation": "Reserved capacity is storage available for elements, while size counts elements already constructed."
+        },
+        {
+          "id": "cpp-ranges-invalidation-q3",
+          "difficulty": "advanced",
+          "prompt": "Which comparator fails the requirement that an element compares less than itself as false?",
+          "options": [
+            "a.id < b.id",
+            "a.priority <= b.priority",
+            "std::ranges::less{}",
+            "A lexicographic comparison of distinct fields"
+          ],
+          "answer": 1,
+          "explanation": "The less-than-or-equal comparison is true when the two priorities match, including a value compared to itself."
+        },
+        {
+          "id": "cpp-ranges-invalidation-q4",
+          "difficulty": "advanced",
+          "prompt": "What happens to a vector element reference after reserve successfully reallocates?",
+          "options": [
+            "It points to the new storage automatically",
+            "It keeps the old value alive",
+            "It is invalidated",
+            "It may be used only with const syntax"
+          ],
+          "answer": 2,
+          "explanation": "The reference cannot follow the element to new storage. Reacquire it from the vector."
+        },
+        {
+          "id": "cpp-ranges-invalidation-q5",
+          "difficulty": "interview",
+          "prompt": "The product uses priority ordering and arrival time for ties. Which implementation directly preserves that rule for an arrival-ordered input?",
+          "options": [
+            "Stable sort by priority",
+            "Unstable sort by priority followed by blindly assuming order",
+            "Sort by ticket ID only",
+            "Reserve extra capacity before sorting"
+          ],
+          "answer": 0,
+          "explanation": "Stable sorting keeps the original relative order among equivalent priorities."
+        },
+        {
+          "id": "cpp-ranges-invalidation-q6",
+          "difficulty": "interview",
+          "prompt": "An engineer stores an index, sorts the collection, then reloads the record by that index. What went wrong?",
+          "options": [
+            "All indexes become dangling pointers",
+            "The sort might put a different record at a valid index",
+            "std::ranges::sort erases duplicate records",
+            "The code needs a larger capacity"
+          ],
+          "answer": 1,
+          "explanation": "A position may stay in range while the values are rearranged. A stable record identifier addresses that problem."
+        }
+      ]
+    },
+    {
+      "id": "cpp-safe-worker-counts",
+      "revision": 1,
+      "title": "Coordinate worker threads without races",
+      "summary": "Protect a shared update with a scoped lock, join workers before observing results, and compare a local reduction.",
+      "minutes": 48,
+      "skill": "C++ threads and synchronization",
+      "level": "advanced",
+      "prerequisites": [
+        "cpp-move-ownership",
+        "cpp-vectors-algorithms"
+      ],
+      "objectives": [
+        "Explain when access to shared mutable state requires synchronization.",
+        "Use lock_guard for scope-based mutex release and join a thread before reading its result.",
+        "Compare a shared update with independent partial calculations and a reduction."
+      ],
+      "revisionNotes": "Initial release with executable examples and boundary exercises.",
+      "flow": {
+        "title": "From work assignment to deterministic aggregation",
+        "steps": [
+          {
+            "label": "Start",
+            "detail": "Two threads receive independent fixture values."
+          },
+          {
+            "label": "Update",
+            "detail": "A lock protects the common read-modify-write operation."
+          },
+          {
+            "label": "Join",
+            "detail": "Main waits for both workers to finish."
+          },
+          {
+            "label": "Compare",
+            "detail": "A second design combines partial results only after workers finish."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Map ownership and synchronization separately",
+          "text": "Introducing a thread changes when code may run, even if the declarations and types stay the same. Capturing an object by reference gives access to its existing storage. It does not make that storage safe to share. If two threads concurrently access the same memory location, at least one modifies it, and the accesses lack the required synchronization, the program can have a data race. For a non-atomic counter, total += batch logically reads the prior value and writes the sum. Two workers updating that object need a common protection rule.\n\nA mutex can make a compound update exclusive. When all accesses follow the same rule, one worker holds the mutex while updating total, and competing workers wait. std::lock_guard binds unlock to the end of its lifetime, including scope exit during an exception. Keep the locked region limited to the shared operation. Slow file I/O or unrelated parsing inside the lock extends the time every other worker waits. The mutex and the counter should stay alive until workers no longer access them."
+        },
+        {
+          "title": "Make a common counter safe with lock_guard",
+          "text": "Save as worker-count.cpp and build with c++ -std=c++17 -Wall -Wextra -Werror -pedantic -pthread worker-count.cpp -o worker-count. Capture the fixed stack objects explicitly by reference. A lock guard holds the mutex during one addition. Main joins both workers before it reads total. Join waits for completion and provides the synchronization relationship needed for reading their finished work. This demonstration uses a small fixed workload so it produces the same final numeric output regardless of worker order.",
+          "code": "#include <iostream>\n#include <mutex>\n#include <thread>\n\nint main() {\n    int total = 0;\n    std::mutex guard;\n    auto add = [&guard, &total](int amount) {\n        for (int i = 0; i < 100; ++i) {\n            const std::lock_guard<std::mutex> lock(guard);\n            total += amount;\n        }\n    };\n    std::thread first(add, 2);\n    std::thread second(add, 3);\n    first.join();\n    second.join();\n    std::cout << \"total \" << total << '\\n';\n}",
+          "example": {
+            "runtime": "cpp",
+            "filename": "worker-count.cpp",
+            "expected": "total 500",
+            "standard": "c++17"
+          }
+        },
+        {
+          "title": "Eliminate the shared update with local results",
+          "text": "This alternative passes each worker a reference to a distinct destination. Each thread computes a local value before writing once. Main does not access partial_a or partial_b until after both joins. std::ref constructs the reference wrapper required to pass the int& destination through the thread’s argument handling. No number depends on scheduling, and no shared counter requires repeated locking.",
+          "code": "#include <functional>\n#include <iostream>\n#include <thread>\n\nvoid calculate(int weight, int& destination) {\n    int local = 0;\n    for (int i = 0; i < 100; ++i) {\n        local += weight;\n    }\n    destination = local;\n}\n\nint main() {\n    int partial_a = 0;\n    int partial_b = 0;\n    std::thread first(calculate, 2, std::ref(partial_a));\n    std::thread second(calculate, 3, std::ref(partial_b));\n    first.join();\n    second.join();\n    std::cout << \"total \" << partial_a + partial_b << '\\n';\n}",
+          "example": {
+            "runtime": "cpp",
+            "filename": "worker-reduction.cpp",
+            "expected": "total 500",
+            "standard": "c++17"
+          }
+        },
+        {
+          "title": "Review lifetime, error paths, and performance evidence",
+          "text": "A joinable std::thread must be joined or otherwise handled before destruction. The short examples show the successful path only. Production code should use a lifetime strategy that remains correct if later worker creation fails. On C++20 implementations that support std::jthread, its destructor requests stop and joins an owned worker. Each worker still needs to cooperate with a stop request. A worker that throws an exception through its entry function terminates the program, so use a future or explicitly transport failure to the joining thread when failure is part of the contract. Measure elapsed time under realistic input before assuming extra workers help. Startup and locking can dominate very small workloads, and the local reduction only fits tasks where independent partial results can be combined correctly."
+        }
+      ],
+      "exercise": "Change the two weights to 4 and 7 and verify both designs report total 1100. Add an independent third partial with weight 1. Predict and confirm total 1200. Explain what errors could arise if main read a destination before its worker joined without attempting that unsafe change.",
+      "references": [
+        {
+          "title": "std::mutex",
+          "url": "https://en.cppreference.com/cpp/thread/mutex",
+          "organization": "cppreference",
+          "accessed": "2026-12-26",
+          "authority": "Documents ownership and synchronization guarantees of the mutex used in the shared update."
+        },
+        {
+          "title": "std::thread::join",
+          "url": "https://en.cppreference.com/cpp/thread/thread/join",
+          "organization": "cppreference",
+          "accessed": "2026-12-26",
+          "authority": "Specifies the waiting and worker-completion synchronization that permits reading partials."
+        },
+        {
+          "title": "std::lock_guard",
+          "url": "https://en.cppreference.com/cpp/thread/lock_guard",
+          "organization": "cppreference",
+          "accessed": "2026-12-26",
+          "authority": "Explains how lock ownership follows the lifetime of the guard."
+        }
+      ],
+      "questions": [
+        {
+          "id": "cpp-safe-worker-counts-q1",
+          "difficulty": "beginner",
+          "prompt": "What determines when main prints the result?",
+          "options": [
+            "The visibility keyword",
+            "A fixed sleep",
+            "The calls to join",
+            "The lexical order of thread arguments only"
+          ],
+          "answer": 2,
+          "explanation": "Join waits for the worker to finish before main continues."
+        },
+        {
+          "id": "cpp-safe-worker-counts-q2",
+          "difficulty": "beginner",
+          "prompt": "What releases the lock in the loop body?",
+          "options": [
+            "Destruction of lock_guard at scope exit",
+            "The next call to println",
+            "Starting the second thread",
+            "Changing the mutex variable name"
+          ],
+          "answer": 0,
+          "explanation": "The lock guard releases its mutex when that guard’s lifetime ends."
+        },
+        {
+          "id": "cpp-safe-worker-counts-q3",
+          "difficulty": "advanced",
+          "prompt": "Why can each worker write to its own result without locking in the second program?",
+          "options": [
+            "The variables have the same type",
+            "The workers update separate memory locations and main waits before reading",
+            "The loop runs fewer than 1000 times",
+            "std::ref creates an atomic object"
+          ],
+          "answer": 1,
+          "explanation": "The workers neither contend on one output location nor race with main’s post-join read."
+        },
+        {
+          "id": "cpp-safe-worker-counts-q4",
+          "difficulty": "advanced",
+          "prompt": "What should happen if slow independent parsing is currently inside the mutex scope?",
+          "options": [
+            "Hold the mutex until both threads complete",
+            "Replace join with sleep",
+            "Keep parsing locked to preserve ordering without analysis",
+            "Perform independent parsing before taking the mutex if the data contract allows it"
+          ],
+          "answer": 3,
+          "explanation": "Reducing lock hold time can reduce contention when parsing does not depend on shared mutable state."
+        },
+        {
+          "id": "cpp-safe-worker-counts-q5",
+          "difficulty": "interview",
+          "prompt": "Three independent workers each count events. Which design avoids repeated contention without weakening consistency?",
+          "options": [
+            "Share one non-atomic counter with no protection",
+            "Only use volatile",
+            "Count locally and combine after joining",
+            "Replace the counter with an output stream"
+          ],
+          "answer": 2,
+          "explanation": "Independent partials followed by a safe reduction remove contention from the per-event calculations."
+        },
+        {
+          "id": "cpp-safe-worker-counts-q6",
+          "difficulty": "interview",
+          "prompt": "Why should a production rewrite consider thread lifecycle on exceptions?",
+          "options": [
+            "An exception can bypass a manual join while a thread still owns its execution",
+            "Threads become automatically detached when started",
+            "All exceptions are swallowed by mutexes",
+            "Exceptions clear worker inputs without touching lifecycle"
+          ],
+          "answer": 0,
+          "explanation": "A safe lifecycle strategy covers exceptional exits as well as the intended sequence."
+        }
+      ]
+    },
+    {
+      "id": "cpp-boundary-tests",
+      "revision": 1,
+      "title": "Test a parser at numeric and lexical boundaries",
+      "summary": "Read a precise parser contract, build an independent test table, and connect diagnostics to the build that produced them.",
+      "minutes": 41,
+      "skill": "C++ engineering and tests",
+      "level": "intermediate",
+      "prerequisites": [
+        "cpp-build-values",
+        "cpp-vectors-algorithms"
+      ],
+      "objectives": [
+        "Distinguish parse failure, a valid prefix with trailing text, and a domain range violation.",
+        "Create a deterministic test table that returns a failing process status.",
+        "Choose warnings and sanitizers appropriate to the question under investigation."
+      ],
+      "revisionNotes": "Initial release with executable examples and boundary exercises.",
+      "flow": {
+        "title": "Testing a parser from contract to verdict",
+        "steps": [
+          {
+            "label": "Contract",
+            "detail": "Accept exact decimal integers from 1 through 500 and reject extra characters."
+          },
+          {
+            "label": "Parse",
+            "detail": "from_chars provides both a parse status and a pointer to the first unused byte."
+          },
+          {
+            "label": "Check",
+            "detail": "Compare actual optional results against expected results at boundaries."
+          },
+          {
+            "label": "Report",
+            "detail": "A mismatched row identifies the input and returns a nonzero status."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "State what acceptance means before implementing it",
+          "text": "Suppose a command accepts a page size argument as decimal text. Define the contract precisely enough that two implementations could agree. The integer must represent a value from 1 through 500, use no surrounding whitespace, and consume the entire string. A leading plus sign is excluded by this parser’s use of the integer from_chars grammar. Test cases should come from the contract, including just inside and just outside the domain, a valid prefix followed by a suffix, an empty input, and a value too large for the representation. An ordinary happy-path test only proves one combination of lexical and numeric rules.\n\nstd::from_chars reports a pointer and an error code. It does not rely on exceptions for integer conversion, skip whitespace, or require a terminating null character because the caller supplies a range. A success status can still indicate only a prefix was consumed. Code that checks only ec might accept 42x as 42. Code that checks only the final pointer might accept a representation error incorrectly. The lexical range and application range serve different purposes."
+        },
+        {
+          "title": "Implement and test an exact decimal parser",
+          "text": "Save as parser-tests.cpp and build with c++ -std=c++17 -Wall -Wextra -Wconversion -Werror -pedantic parser-tests.cpp -o parser-tests. The fixture uses optional results so absence can be asserted directly. An empty check protects the conversion call when std::string_view is constructed without backing storage. If one row fails, the test reports its name and exits with status 1. This keeps the test effective in release builds where assert may have been compiled away by NDEBUG.",
+          "code": "#include <array>\n#include <charconv>\n#include <iostream>\n#include <optional>\n#include <string_view>\n#include <system_error>\n\nstd::optional<int> parse_page_size(std::string_view input) {\n    if (input.empty()) {\n        return std::nullopt;\n    }\n    int value = 0;\n    const auto end = input.data() + input.size();\n    const auto result = std::from_chars(input.data(), end, value);\n    if (result.ec != std::errc{} || result.ptr != end || value < 1 || value > 500) {\n        return std::nullopt;\n    }\n    return value;\n}\n\nstruct Case {\n    std::string_view name;\n    std::string_view input;\n    std::optional<int> expected;\n};\n\nint main() {\n    const std::array<Case, 7> cases{{\n        {\"minimum\", \"1\", 1},\n        {\"maximum\", \"500\", 500},\n        {\"below\", \"0\", std::nullopt},\n        {\"above\", \"501\", std::nullopt},\n        {\"trailing\", \"42x\", std::nullopt},\n        {\"empty\", \"\", std::nullopt},\n        {\"overflow\", \"99999999999999999999\", std::nullopt},\n    }};\n    for (const auto& test : cases) {\n        if (parse_page_size(test.input) != test.expected) {\n            std::cerr << \"FAIL \" << test.name << '\\n';\n            return 1;\n        }\n    }\n    std::cout << cases.size() << \" parser checks passed\\n\";\n}",
+          "example": {
+            "runtime": "cpp",
+            "filename": "parser-tests.cpp",
+            "expected": "7 parser checks passed",
+            "standard": "c++17"
+          }
+        },
+        {
+          "title": "Observe the conversion result before validating a suffix",
+          "text": "This diagnostic keeps the input fixed so the two results are easy to compare. Pointer subtraction reports how many characters were consumed because both pointers refer to the same array. A successful prefix and a consumed character count of two are compatible. The complete parser still rejects this input because its contract says all characters must represent the number.",
+          "code": "#include <charconv>\n#include <iostream>\n#include <string_view>\n#include <system_error>\n\nint main() {\n    constexpr std::string_view input = \"42x\";\n    int value = 0;\n    const auto result = std::from_chars(input.data(), input.data() + input.size(), value);\n    std::cout << \"converted \" << (result.ec == std::errc{} ? \"yes\" : \"no\") << '\\n';\n    std::cout << \"consumed \" << result.ptr - input.data() << '\\n';\n}",
+          "example": {
+            "runtime": "cpp",
+            "filename": "parse-trace.cpp",
+            "expected": "converted yes\nconsumed 2",
+            "standard": "c++17"
+          }
+        },
+        {
+          "title": "Use the narrowest useful tool",
+          "text": "Compiler warnings help locate suspicious conversions and discarded values. A warning that becomes an error under a strict build should be read before it is silenced. A finite set of tests establishes behavior only for its cases, and a static warning establishes a compiler observation rather than the program’s full contract. On supported Clang installations, an additional build with -g -fsanitize=address,undefined can instrument memory accesses and selected undefined behavior. Run it against the same legitimate cases and use its stack trace to locate the reported source line. This remains complementary to assertion of expected output, since a program can be memory-safe and still accept an invalid page size."
+        }
+      ],
+      "exercise": "Add cases named space and plus that reject \" 42\" and \"+42\", and a leading zeros case that accepts \"0042\" as 42. Confirm ten parser checks passed. Change the expected result for maximum to an incorrect value and verify the harness prints FAIL maximum and returns 1, then restore the case.",
+      "references": [
+        {
+          "title": "std::from_chars",
+          "url": "https://en.cppreference.com/cpp/utility/from_chars",
+          "organization": "cppreference",
+          "accessed": "2026-12-26",
+          "authority": "Documents lexical conversion, consumed characters, and the meaning of the status code."
+        },
+        {
+          "title": "assert and NDEBUG",
+          "url": "https://en.cppreference.com/cpp/error/assert",
+          "organization": "cppreference",
+          "accessed": "2026-12-26",
+          "authority": "Explains why a release build may remove assert checks."
+        },
+        {
+          "title": "AddressSanitizer manual",
+          "url": "https://clang.llvm.org/docs/AddressSanitizer.html",
+          "organization": "LLVM Project",
+          "accessed": "2026-12-26",
+          "authority": "Describes supported instrumentation and flags for diagnosing memory errors in a development build."
+        }
+      ],
+      "questions": [
+        {
+          "id": "cpp-boundary-tests-q1",
+          "difficulty": "beginner",
+          "prompt": "What text is accepted by the stated parser policy?",
+          "options": [
+            "500",
+            " 42",
+            "+42",
+            "42x"
+          ],
+          "answer": 0,
+          "explanation": "500 is inside the declared range and follows the exact lexical policy."
+        },
+        {
+          "id": "cpp-boundary-tests-q2",
+          "difficulty": "beginner",
+          "prompt": "What should the test process return when a checked row fails?",
+          "options": [
+            "Success with no message",
+            "A nonzero exit status and useful diagnostic",
+            "The number of ignored cases",
+            "A pointer to the runner"
+          ],
+          "answer": 1,
+          "explanation": "A nonzero status communicates failure to build automation."
+        },
+        {
+          "id": "cpp-boundary-tests-q3",
+          "difficulty": "advanced",
+          "prompt": "What is the primary reason to check result.ptr against end?",
+          "options": [
+            "To free the input",
+            "To request base 16",
+            "To reject a successful conversion of a prefix such as 42 from 42x",
+            "To disable all compiler warnings"
+          ],
+          "answer": 2,
+          "explanation": "A prefix can be a valid integer even when the complete argument violates its contract."
+        },
+        {
+          "id": "cpp-boundary-tests-q4",
+          "difficulty": "advanced",
+          "prompt": "What can happen when tests use only assert and NDEBUG is defined?",
+          "options": [
+            "The test gets additional strict checks",
+            "The conditions might not be evaluated",
+            "The compiler rewrites them to shell scripts",
+            "Maximal instrumentation is always enabled"
+          ],
+          "answer": 1,
+          "explanation": "The assert macro is disabled in such builds, so an explicit verdict can be more reliable for a self-test."
+        },
+        {
+          "id": "cpp-boundary-tests-q5",
+          "difficulty": "interview",
+          "prompt": "A parser passes a sanitizer run but accepts page size 501. What test is missing?",
+          "options": [
+            "A test that observes intended domain behavior at and beyond the maximum",
+            "A test for binary package size",
+            "A test that always returns zero",
+            "Only an additional permission check"
+          ],
+          "answer": 0,
+          "explanation": "Instrumented memory and undefined behavior checks do not validate the application’s numeric policy."
+        },
+        {
+          "id": "cpp-boundary-tests-q6",
+          "difficulty": "interview",
+          "prompt": "Which test should be added after a user reports that 42x was accepted?",
+          "options": [
+            "Delete all cases that contain letters",
+            "Move conversion into main and assume success",
+            "Add a regression row expecting rejection for 42x",
+            "Weaken the upper limit to 42"
+          ],
+          "answer": 2,
+          "explanation": "A focused regression case records the exact failure and protects the promised contract."
+        }
+      ]
     }
   ]
 }

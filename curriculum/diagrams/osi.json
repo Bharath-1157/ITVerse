@@ -1,0 +1,79 @@
+{
+  "example": "GET /health HTTP/1.1\r\nHost: example.test\r\n\r\n",
+  "source": {
+    "title": "ITU-T X.200, OSI basic reference model",
+    "url": "https://www.itu.int/rec/T-REC-X.200"
+  },
+  "layers": [
+    {
+      "number": 7,
+      "name": "Application",
+      "unit": "Application data",
+      "outbound": "The HTTP client creates a request for /health and supplies the Host field. This cleartext example contains 44 bytes. DNS, if needed, is a separate exchange before the connection.",
+      "inbound": "The HTTP server reads the request as application data, parses the method and target, then chooses a response. A TCP connection alone cannot prove the path exists in the application.",
+      "address": "Hostname and request target are application identifiers.",
+      "devices": "Client and server processes, proxies and application gateways.",
+      "verify": "Check the response status and the server log for /health."
+    },
+    {
+      "number": 6,
+      "name": "Presentation",
+      "unit": "Application representation",
+      "outbound": "The request’s ASCII characters are encoded as octets. In an HTTPS flow, TLS would add a separate protected record representation before TCP carries the bytes. This example has no TLS record.",
+      "inbound": "The peer interprets the same octets using the agreed representation. In a TLS flow, a TLS implementation validates and decodes the record before handing application bytes upward.",
+      "address": "No link or IP address is added by text encoding.",
+      "devices": "Application libraries, protocol codecs and TLS endpoints.",
+      "verify": "Keep character encoding errors separate from TLS certificate or handshake errors."
+    },
+    {
+      "number": 5,
+      "name": "Session",
+      "unit": "Conversation state",
+      "outbound": "This HTTP/1.1 example uses an already established transport connection. The application may manage session state such as authentication or request correlation separately from the socket.",
+      "inbound": "The receiving application associates a request with any application-level session state it recognizes. OSI is a conceptual model; this TCP/IP exchange does not add a separate Layer 5 wire header.",
+      "address": "A login session identifier, where used, belongs to application state.",
+      "devices": "Client and server software that tracks dialogue state.",
+      "verify": "A sign-in failure can occur even while the network path and TCP connection are healthy."
+    },
+    {
+      "number": 4,
+      "name": "Transport",
+      "unit": "TCP segment",
+      "outbound": "Assume the application bytes fit one TCP segment and that this segment has a 20-byte TCP header. Ports, sequence and acknowledgment fields make the 44-byte request a 64-byte transport segment.",
+      "inbound": "TCP checks the segment, uses the tuple and sequence number to place bytes in the correct connection, and presents an ordered stream to HTTP. Real segment boundaries do not define HTTP message boundaries.",
+      "address": "Example client TCP port 49152 and service port 8080.",
+      "devices": "Host transport stacks and transport-aware middleboxes.",
+      "verify": "Check port numbers, handshake state, retries and sequencing separately from HTTP response status."
+    },
+    {
+      "number": 3,
+      "name": "Network",
+      "unit": "IPv4 packet",
+      "outbound": "The host prepends a 20-byte IPv4 header without options to the 64-byte segment. Total Length is 84 bytes and IP Protocol 6 says the payload is TCP. A forwarding node will choose its next hop from the destination address.",
+      "inbound": "The destination IPv4 stack validates the header and uses its Protocol field to deliver the payload to TCP. A routed hop can change a link header and decrement TTL without changing the final destination address.",
+      "address": "192.0.2.10 to 192.0.2.20 are documentation IPv4 addresses used in this example.",
+      "devices": "IP hosts and routers.",
+      "verify": "Inspect the route, next hop, IPv4 Total Length and TTL."
+    },
+    {
+      "number": 2,
+      "name": "Data link",
+      "unit": "Ethernet frame",
+      "outbound": "One Ethernet hop adds a 14-byte header and a 4-byte FCS. With an 84-byte IP payload there is no minimum-frame padding. The untagged MAC frame is 102 bytes from destination MAC through FCS.",
+      "inbound": "The NIC checks the link data. The Ethernet type tells the host the payload is IPv4. A switch uses its forwarding database to select a port in the VLAN.",
+      "address": "Destination MAC identifies the next link-layer recipient; an off-link destination uses the gateway MAC.",
+      "devices": "Ethernet NICs and switches.",
+      "verify": "Compare the destination and source MACs, EtherType and VLAN membership. A host capture may omit the FCS."
+    },
+    {
+      "number": 1,
+      "name": "Physical",
+      "unit": "Signals and bit times",
+      "outbound": "The link transmits symbols that represent the frame. Adding eight octet-times of preamble and delimiter and a nominal twelve octet-times of gap gives 122 octet-times for link occupancy in this example.",
+      "inbound": "The receiving PHY recovers the clock and data and delivers the frame to the MAC. Coding and propagation are not part of the simple octet-time calculation.",
+      "address": "The physical link carries a signal and has no packet address.",
+      "devices": "PHY, transceiver, copper or optical media.",
+      "verify": "Check link state, speed, media and errors before debugging remote applications."
+    }
+  ]
+}

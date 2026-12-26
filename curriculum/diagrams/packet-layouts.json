@@ -1,0 +1,428 @@
+[
+  {
+    "id": "ethernet",
+    "title": "Ethernet II header",
+    "hex": "02 00 00 00 00 14 02 00 00 00 00 0a 08 00",
+    "context": "Illustrative 14-byte, untagged Ethernet II header. Preamble, payload, padding, and FCS are outside the selected byte range.",
+    "source": {
+      "title": "IEEE 802.3 Ethernet Working Group",
+      "url": "https://ieee802.org/3/index.html"
+    },
+    "fields": [
+      {
+        "name": "Destination MAC",
+        "bits": 48,
+        "meaning": "02:00:00:00:00:14 is the next Ethernet recipient.",
+        "wireshark": "eth.dst"
+      },
+      {
+        "name": "Source MAC",
+        "bits": 48,
+        "meaning": "02:00:00:00:00:0a is a locally administered unicast sender.",
+        "wireshark": "eth.src"
+      },
+      {
+        "name": "EtherType",
+        "bits": 16,
+        "meaning": "0x0800 identifies an IPv4 packet in the payload.",
+        "wireshark": "eth.type"
+      }
+    ]
+  },
+  {
+    "id": "dot1q",
+    "title": "Ethernet header with one 802.1Q tag",
+    "hex": "02 00 00 00 00 14 02 00 00 00 00 0a 81 00 a0 0a 08 00",
+    "context": "Illustrative 18-byte header with a single customer VLAN tag. On a capture with VLAN receive offload the tag may be represented separately by the driver.",
+    "source": {
+      "title": "IEEE 802.1Q Bridges and Bridged Networks",
+      "url": "https://1.ieee802.org/maintenance/p802-1q-rev/"
+    },
+    "fields": [
+      {
+        "name": "Destination MAC",
+        "bits": 48,
+        "meaning": "02:00:00:00:00:14 is the next Ethernet recipient.",
+        "wireshark": "eth.dst"
+      },
+      {
+        "name": "Source MAC",
+        "bits": 48,
+        "meaning": "02:00:00:00:00:0a is a locally administered unicast sender.",
+        "wireshark": "eth.src"
+      },
+      {
+        "name": "TPID",
+        "bits": 16,
+        "meaning": "0x8100 signals the 802.1Q tag. The encapsulated EtherType follows the tag.",
+        "wireshark": "eth.type"
+      },
+      {
+        "name": "PCP",
+        "bits": 3,
+        "meaning": "101₂ is priority code point 5. The local QoS policy determines treatment.",
+        "wireshark": "vlan.priority"
+      },
+      {
+        "name": "DEI",
+        "bits": 1,
+        "meaning": "0 leaves the Drop Eligible Indicator clear.",
+        "wireshark": "vlan.dei"
+      },
+      {
+        "name": "VLAN ID",
+        "bits": 12,
+        "meaning": "0x00a is VLAN 10. VID 0 is priority tagged and VID 4095 is reserved.",
+        "wireshark": "vlan.id"
+      },
+      {
+        "name": "Inner EtherType",
+        "bits": 16,
+        "meaning": "0x0800 identifies IPv4 after the tag.",
+        "wireshark": "vlan.etype"
+      }
+    ]
+  },
+  {
+    "id": "ipv4",
+    "title": "IPv4 base header",
+    "hex": "45 00 00 54 00 01 40 00 40 06 b6 84 c0 00 02 0a c0 00 02 14",
+    "context": "Illustrative 20-byte IPv4 header for a packet with a 20-byte TCP header and 44 bytes of HTTP data. IHL specifies how many 32-bit words really belong to the IPv4 header. The source and destination are documentation addresses.",
+    "source": {
+      "title": "RFC 791 §3.1 IPv4 header format",
+      "url": "https://www.rfc-editor.org/rfc/rfc791.html#section-3.1"
+    },
+    "fields": [
+      {
+        "name": "Version",
+        "bits": 4,
+        "meaning": "4 selects IPv4.",
+        "wireshark": "ip.version"
+      },
+      {
+        "name": "IHL",
+        "bits": 4,
+        "meaning": "5 means five 32-bit words or 20 bytes. Values below 5 cannot hold the base header.",
+        "wireshark": "ip.hdr_len"
+      },
+      {
+        "name": "DSCP",
+        "bits": 6,
+        "meaning": "0 is the default differentiated services marking in this example.",
+        "wireshark": "ip.dsfield.dscp"
+      },
+      {
+        "name": "ECN",
+        "bits": 2,
+        "meaning": "0 indicates this packet is not ECN-capable.",
+        "wireshark": "ip.dsfield.ecn"
+      },
+      {
+        "name": "Total Length",
+        "bits": 16,
+        "meaning": "84 bytes including the IPv4 header and everything it carries.",
+        "wireshark": "ip.len"
+      },
+      {
+        "name": "Identification",
+        "bits": 16,
+        "meaning": "1 is an illustrative identifier. Requirements depend on fragmentation behavior.",
+        "wireshark": "ip.id"
+      },
+      {
+        "name": "Reserved",
+        "bits": 1,
+        "meaning": "The reserved flag is zero.",
+        "wireshark": "ip.flags.rb"
+      },
+      {
+        "name": "DF",
+        "bits": 1,
+        "meaning": "1 requests that routers avoid fragmentation.",
+        "wireshark": "ip.flags.df"
+      },
+      {
+        "name": "MF",
+        "bits": 1,
+        "meaning": "0 indicates no further fragments follow this packet.",
+        "wireshark": "ip.flags.mf"
+      },
+      {
+        "name": "Fragment Offset",
+        "bits": 13,
+        "meaning": "0 means the start of the IPv4 datagram payload.",
+        "wireshark": "ip.frag_offset"
+      },
+      {
+        "name": "TTL",
+        "bits": 8,
+        "meaning": "Starts at 64 in this example and decreases at routed hops.",
+        "wireshark": "ip.ttl"
+      },
+      {
+        "name": "Protocol",
+        "bits": 8,
+        "meaning": "6 identifies TCP as the next protocol.",
+        "wireshark": "ip.proto"
+      },
+      {
+        "name": "Header Checksum",
+        "bits": 16,
+        "meaning": "The one’s-complement checksum covers the IPv4 header only.",
+        "wireshark": "ip.checksum"
+      },
+      {
+        "name": "Source Address",
+        "bits": 32,
+        "meaning": "192.0.2.10 is the example origin.",
+        "wireshark": "ip.src"
+      },
+      {
+        "name": "Destination Address",
+        "bits": 32,
+        "meaning": "192.0.2.20 is the example endpoint.",
+        "wireshark": "ip.dst"
+      }
+    ]
+  },
+  {
+    "id": "ipv6",
+    "title": "IPv6 fixed header",
+    "hex": "60 00 00 00 00 0c 11 40 20 01 0d b8 00 01 00 00 00 00 00 00 00 00 00 10 20 01 0d b8 00 01 00 00 00 00 00 00 00 00 00 11",
+    "context": "Illustrative 40-byte IPv6 header for a 12-byte UDP datagram. No extension header is present. If extension headers exist, their bytes are included in Payload Length and Next Header points to the first one.",
+    "source": {
+      "title": "RFC 8200 §3 IPv6 header format",
+      "url": "https://www.rfc-editor.org/rfc/rfc8200.html#section-3"
+    },
+    "fields": [
+      {
+        "name": "Version",
+        "bits": 4,
+        "meaning": "6 selects IPv6.",
+        "wireshark": "ipv6.version"
+      },
+      {
+        "name": "Traffic Class",
+        "bits": 8,
+        "meaning": "0 is the default marking in this example; the field includes DSCP and ECN.",
+        "wireshark": "ipv6.tclass"
+      },
+      {
+        "name": "Flow Label",
+        "bits": 20,
+        "meaning": "0 indicates an unlabeled flow in this example.",
+        "wireshark": "ipv6.flow"
+      },
+      {
+        "name": "Payload Length",
+        "bits": 16,
+        "meaning": "12 counts data following the fixed header, including any extension headers.",
+        "wireshark": "ipv6.plen"
+      },
+      {
+        "name": "Next Header",
+        "bits": 8,
+        "meaning": "17 means UDP follows the IPv6 base header in this example.",
+        "wireshark": "ipv6.nxt"
+      },
+      {
+        "name": "Hop Limit",
+        "bits": 8,
+        "meaning": "Each forwarding node decrements this from the sender’s initial 64.",
+        "wireshark": "ipv6.hlim"
+      },
+      {
+        "name": "Source Address",
+        "bits": 128,
+        "meaning": "2001:db8:1::10 is a documentation address.",
+        "wireshark": "ipv6.src"
+      },
+      {
+        "name": "Destination Address",
+        "bits": 128,
+        "meaning": "2001:db8:1::11 is the endpoint in the local example.",
+        "wireshark": "ipv6.dst"
+      }
+    ]
+  },
+  {
+    "id": "tcp",
+    "title": "TCP SYN without options",
+    "hex": "c0 00 1f 90 00 00 00 64 00 00 00 00 50 02 80 00 cb ce 00 00",
+    "context": "Illustrative 20-byte TCP header with SYN set, no options, and no application payload. The checksum includes an IPv4 pseudo header for 192.0.2.10 → 192.0.2.20.",
+    "source": {
+      "title": "RFC 9293 §3.1 TCP header format",
+      "url": "https://www.rfc-editor.org/rfc/rfc9293.html#section-3.1"
+    },
+    "fields": [
+      {
+        "name": "Source Port",
+        "bits": 16,
+        "meaning": "49152 is the client port for this example.",
+        "wireshark": "tcp.srcport"
+      },
+      {
+        "name": "Destination Port",
+        "bits": 16,
+        "meaning": "8080 is the local teaching service.",
+        "wireshark": "tcp.dstport"
+      },
+      {
+        "name": "Sequence Number",
+        "bits": 32,
+        "meaning": "100 is the initial sequence number. The SYN consumes one sequence number.",
+        "wireshark": "tcp.seq_raw"
+      },
+      {
+        "name": "Acknowledgment Number",
+        "bits": 32,
+        "meaning": "0 is present but this SYN has ACK clear, so the field is not used.",
+        "wireshark": "tcp.ack_raw"
+      },
+      {
+        "name": "Data Offset",
+        "bits": 4,
+        "meaning": "5 words gives 20 bytes of TCP header and no options.",
+        "wireshark": "tcp.hdr_len"
+      },
+      {
+        "name": "Reserved Bits",
+        "bits": 4,
+        "meaning": "Zero in this example. Extensions can define individual bits, so consult the relevant extension.",
+        "wireshark": "tcp.flags"
+      },
+      {
+        "name": "Control Flags",
+        "bits": 8,
+        "meaning": "0x02 sets SYN and leaves ACK, FIN, RST, PSH, URG, ECE, and CWR clear.",
+        "wireshark": "tcp.flags.syn"
+      },
+      {
+        "name": "Window",
+        "bits": 16,
+        "meaning": "32768 bytes in the example. SYN window values are unscaled.",
+        "wireshark": "tcp.window_size_value"
+      },
+      {
+        "name": "Checksum",
+        "bits": 16,
+        "meaning": "Calculated over the pseudo header and complete TCP header with no payload.",
+        "wireshark": "tcp.checksum"
+      },
+      {
+        "name": "Urgent Pointer",
+        "bits": 16,
+        "meaning": "0 is not interpreted when URG is clear.",
+        "wireshark": "tcp.urgent_pointer"
+      }
+    ]
+  },
+  {
+    "id": "udp",
+    "title": "UDP header with five bytes of data",
+    "hex": "cf 08 23 28 00 0d 45 b2",
+    "context": "Illustrative 8-byte UDP header for ASCII hello. The five data bytes are omitted from the highlighted header. Checksum uses the same documentation IPv4 endpoints as the TCP example.",
+    "source": {
+      "title": "RFC 768 UDP header and pseudo header",
+      "url": "https://www.rfc-editor.org/rfc/rfc768.html"
+    },
+    "fields": [
+      {
+        "name": "Source Port",
+        "bits": 16,
+        "meaning": "53000 identifies the example sending socket.",
+        "wireshark": "udp.srcport"
+      },
+      {
+        "name": "Destination Port",
+        "bits": 16,
+        "meaning": "9000 identifies the test listener.",
+        "wireshark": "udp.dstport"
+      },
+      {
+        "name": "Length",
+        "bits": 16,
+        "meaning": "13 bytes are occupied by the 8-byte UDP header and five payload bytes.",
+        "wireshark": "udp.length"
+      },
+      {
+        "name": "Checksum",
+        "bits": 16,
+        "meaning": "Calculated over pseudo header, UDP header and data. A computed zero is represented as all ones.",
+        "wireshark": "udp.checksum"
+      }
+    ]
+  },
+  {
+    "id": "vxlan",
+    "title": "VXLAN header for VNI 1000",
+    "hex": "08 00 00 00 00 03 e8 00",
+    "context": "Illustrative base 8-byte VXLAN header. Outer Ethernet, IPv4 or IPv6 and UDP are ahead of this byte range; an inner Ethernet frame follows it.",
+    "source": {
+      "title": "RFC 7348 §5 VXLAN frame format",
+      "url": "https://www.rfc-editor.org/rfc/rfc7348.html#section-5"
+    },
+    "fields": [
+      {
+        "name": "Flags",
+        "bits": 8,
+        "meaning": "0x08 sets the I bit, which indicates that the VNI is valid.",
+        "wireshark": "vxlan.flags"
+      },
+      {
+        "name": "Reserved Flags Byte",
+        "bits": 8,
+        "meaning": "Zero in the original VXLAN format. Some dissectors group it with the first byte.",
+        "wireshark": "vxlan.flags_reserved"
+      },
+      {
+        "name": "Reserved Word",
+        "bits": 16,
+        "meaning": "Zero on transmission in this baseline header.",
+        "wireshark": "vxlan.reserved_16"
+      },
+      {
+        "name": "VNI",
+        "bits": 24,
+        "meaning": "0x0003e8 is 1000. VTEPs associate this segment identifier with an overlay network.",
+        "wireshark": "vxlan.vni"
+      },
+      {
+        "name": "Reserved Byte",
+        "bits": 8,
+        "meaning": "Zero in this baseline header.",
+        "wireshark": "vxlan.reserved8"
+      }
+    ]
+  },
+  {
+    "id": "bgp-4",
+    "title": "BGP KEEPALIVE header",
+    "hex": "ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 00 13 04",
+    "context": "Illustrative BGP message only. A KEEPALIVE has no body and travels in an established TCP connection, whose header is outside this byte range.",
+    "source": {
+      "title": "RFC 4271 §4.1 and §4.4 BGP message header and KEEPALIVE",
+      "url": "https://www.rfc-editor.org/rfc/rfc4271.html#section-4.1"
+    },
+    "fields": [
+      {
+        "name": "Marker",
+        "bits": 128,
+        "meaning": "Sixteen bytes of all ones, as specified by this BGP header format.",
+        "wireshark": "bgp.marker"
+      },
+      {
+        "name": "Length",
+        "bits": 16,
+        "meaning": "0x0013 is 19. It includes the BGP header itself and no body for KEEPALIVE.",
+        "wireshark": "bgp.length"
+      },
+      {
+        "name": "Type",
+        "bits": 8,
+        "meaning": "4 identifies a KEEPALIVE message.",
+        "wireshark": "bgp.type"
+      }
+    ]
+  }
+]

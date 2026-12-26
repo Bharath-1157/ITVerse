@@ -159,6 +159,839 @@
           "explanation": "Validation logic can return the failure while callers decide how to report or recover from it."
         }
       ]
+    },
+    {
+      "id": "rust-borrowed-lifetimes",
+      "revision": 1,
+      "title": "Return borrowed text with precise lifetimes",
+      "summary": "Keep a view tied to the data it borrows, even if the search key goes out of scope.",
+      "minutes": 43,
+      "skill": "Rust ownership",
+      "level": "intermediate",
+      "objectives": [
+        "Read an explicit relationship between an input reference and a returned reference.",
+        "Explain why a lifetime does not extend an owner's existence.",
+        "Choose between a borrowed slice and an owned copy at an API boundary.",
+        "Predict which binding must stay alive when a return value is used."
+      ],
+      "prerequisites": [
+        "rust-ownership-and-borrowing"
+      ],
+      "revisionNotes": "Draw the ownership and control-flow boundaries before answering why the example behaves as it does.",
+      "flow": {
+        "title": "Trace the program",
+        "steps": [
+          {
+            "label": "Create the backing String",
+            "detail": "The main function owns the whole record while it needs to use any returned slices."
+          },
+          {
+            "label": "Borrow a temporary key",
+            "detail": "Only the search operation uses the short-lived key value."
+          },
+          {
+            "label": "Return a view of the record",
+            "detail": "The signature connects the returned slice to the record's lifetime."
+          },
+          {
+            "label": "Use the view after the key drops",
+            "detail": "The view still points into the live record."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "A view carries borrowing constraints",
+          "text": "A String owns its allocation. An &str is a borrowed view that includes the location and length of a valid UTF-8 slice. A function can search or divide the slice without returning ownership of that data. Taking &str rather than &String allows callers with literals, whole String values, or a slice to reuse the function.\n\nThe compiler must still ensure that a returned view points into a live owner. With a single reference input, lifetime elision can often decide what lifetime the output uses. With multiple borrowed inputs, the intended relationship may need to be stated explicitly."
+        },
+        {
+          "title": "Name the lifetime that actually matters",
+          "text": "In fn field_value<'data>(line: &'data str, wanted: &str) -> Option<&'data str>, 'data ties a returned match to line. wanted helps decide which entry matches but none of its bytes are returned. Its lifetime remains independent. If both arguments used the same lifetime parameter, the caller would have to keep the key valid for as long as the returned value is used too, even though the implementation does not need that restriction.\n\nThe parameter is a relationship checked by the compiler. It performs no allocation, lock, or runtime validity check. It cannot turn a locally created String that is about to be dropped into valid returned text."
+        },
+        {
+          "title": "Run the complete example",
+          "text": "Save this program as borrowed_fields.rs and compile it with rustc --edition=2021 -D warnings borrowed_fields.rs. Run the resulting executable from the same directory. On Windows it has the .exe suffix.",
+          "code": "fn field_value<'data>(line: &'data str, wanted: &str) -> Option<&'data str> {\n    line.split(';').find_map(|field| {\n        let (name, value) = field.split_once('=')?;\n        if name == wanted {\n            Some(value)\n        } else {\n            None\n        }\n    })\n}\n\nfn main() {\n    let record = String::from(\"device=leaf01;site=lab-a;note=été\");\n    let site = {\n        let key = String::from(\"site\");\n        field_value(&record, &key).unwrap_or(\"missing\")\n    };\n    println!(\"site: {site}\");\n    println!(\"note: {}\", field_value(&record, \"note\").unwrap_or(\"missing\"));\n    println!(\"rack: {}\", field_value(&record, \"rack\").unwrap_or(\"missing\"));\n}\n",
+          "example": {
+            "runtime": "rust",
+            "filename": "borrowed_fields.rs",
+            "standard": "2021",
+            "expected": "site: lab-a\nnote: été\nrack: missing"
+          }
+        },
+        {
+          "title": "Trace the result across scopes",
+          "text": "split(';') traverses views into line. split_once('=') returns two more borrowed slices, and find_map skips empty or malformed fields until its closure returns Some. The equality check compares the field name to the key but does not return the key. The value selected in the inner block still borrows the outer record, so printing it after key drops is allowed.\n\nThe fixture format does not support quoted delimiters. Using a character split keeps byte boundaries on UTF-8 code point boundaries. If designing a more expressive format, use its real parser rather than assuming separator characters can never appear in values."
+        },
+        {
+          "title": "Choose a boundary that matches the owner",
+          "text": "A borrowed result is useful while the caller already owns the whole input and wants low allocation cost. It couples the result's use to that buffer. A result that must outlive the input, be stored independently, or carry reconstructed text should own a String. Copying one short selected field can be cheaper than retaining a large input buffer just to keep a borrow valid.\n\nAs a debugging exercise, move the record String into the inner block and try to use the return value in outer scope. The compiler refuses the borrowed result because the record owner ends too early. Move the owner back or explicitly convert just the selected text to an owned String in the inner block. Do not try to silence the compiler by changing the return annotation to 'static."
+        }
+      ],
+      "exercise": "Try a field whose value contains a second '=' and confirm that split_once preserves the rest of the value. Move the String named record into the inner block to reproduce a lifetime error. Then call map(str::to_owned) while the record is still alive and show why the owned result can be printed outside that block. Write a test for a missing key and a UTF-8 value.",
+      "references": [
+        {
+          "title": "The Rust Programming Language · References and borrowing",
+          "url": "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html",
+          "organization": "The Rust Project",
+          "accessed": "2026-12-26",
+          "authority": "Explains shared and mutable borrowing and the lifetime of references."
+        },
+        {
+          "title": "The Rust Programming Language · Validating references with lifetimes",
+          "url": "https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html",
+          "organization": "The Rust Project",
+          "accessed": "2026-12-26",
+          "authority": "Defines explicit relationships and the common cases covered by lifetime elision."
+        }
+      ],
+      "questions": [
+        {
+          "id": "owns-record",
+          "difficulty": "beginner",
+          "prompt": "Which binding owns the backing record?",
+          "options": [
+            "site",
+            "wanted",
+            "record",
+            "field"
+          ],
+          "answer": 2,
+          "explanation": "record is the String. site and field are views into its text."
+        },
+        {
+          "id": "return-key",
+          "difficulty": "beginner",
+          "prompt": "What does a missing field produce?",
+          "options": [
+            "An empty owned String",
+            "A panic in field_value",
+            "A reference to the key itself",
+            "None"
+          ],
+          "answer": 3,
+          "explanation": "find_map finds no matching Some result and returns None."
+        },
+        {
+          "id": "data-not-key",
+          "difficulty": "advanced",
+          "prompt": "Which input lifetime is tied to a returned match?",
+          "options": [
+            "The record's lifetime",
+            "The key alone",
+            "Neither lifetime",
+            "The static lifetime"
+          ],
+          "answer": 0,
+          "explanation": "The signature names 'data on line and on the returned &str, but not on wanted."
+        },
+        {
+          "id": "key-short",
+          "difficulty": "advanced",
+          "prompt": "Why is printing site after key drops allowed?",
+          "options": [
+            "Rust extends the key's storage until program exit",
+            "site borrows bytes from record, which is still alive",
+            "unwrap_or makes a hidden copy",
+            "Every str is static"
+          ],
+          "answer": 1,
+          "explanation": "Dropping the key does not invalidate a view whose returned lifetime is tied to another owner."
+        },
+        {
+          "id": "outlive-buffer",
+          "difficulty": "interview",
+          "prompt": "A caller must drop the input buffer before caching the field. What should the API provide?",
+          "options": [
+            "A slice annotated 'static",
+            "A reference to the temporary key",
+            "An owned result or explicit copy at the boundary",
+            "A mutable reference into the buffer"
+          ],
+          "answer": 2,
+          "explanation": "An independent owned value can outlive the original input."
+        },
+        {
+          "id": "over-tight",
+          "difficulty": "interview",
+          "prompt": "What risk comes from forcing wanted and line to use the same named lifetime here?",
+          "options": [
+            "It makes a separate allocation for every key",
+            "It allows the output to refer to freed memory",
+            "It disables UTF-8 validation",
+            "It rejects some valid calls by unnecessarily tying the result to the short-lived key"
+          ],
+          "answer": 3,
+          "explanation": "More restrictive lifetime relationships can rule out callers that do not actually need to preserve both inputs."
+        }
+      ]
+    },
+    {
+      "id": "rust-trait-dispatch",
+      "revision": 1,
+      "title": "Choose Rust trait bounds and dynamic dispatch",
+      "summary": "Design a rule interface, then decide when to use generics and when to store different implementations together.",
+      "minutes": 48,
+      "skill": "Rust generic APIs",
+      "level": "advanced",
+      "objectives": [
+        "Implement the same trait for multiple concrete types.",
+        "Compare generic trait bounds and dyn Trait at an API boundary.",
+        "Explain why a heterogeneous borrowed collection does not require boxing its values.",
+        "Identify a practical difference between type-level choice and runtime selection."
+      ],
+      "prerequisites": [
+        "rust-ownership-and-borrowing"
+      ],
+      "revisionNotes": "Draw the ownership and control-flow boundaries before answering why the example behaves as it does.",
+      "flow": {
+        "title": "Trace the program",
+        "steps": [
+          {
+            "label": "Define the shared behavior",
+            "detail": "Each rule evaluates a measurement and returns a static descriptive label."
+          },
+          {
+            "label": "Call through a type parameter",
+            "detail": "describe_static specializes the generic function for its concrete input type."
+          },
+          {
+            "label": "Store a mixed borrowed collection",
+            "detail": "A trait object carries the information needed to call Rule methods on differing underlying implementations."
+          },
+          {
+            "label": "Print identical when-then decisions",
+            "detail": "Both static and dynamic entry points apply the rule without duplicating the decision logic."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "A trait gives types a shared API",
+          "text": "A trait lists methods that a type can implement with its own data and decision rules. For this example, both thresholds and inclusive ranges accept the same u16 measurement and return a &'static str label. The label points at a string literal. That guarantee concerns the returned label, not the lifetime of the rule value itself.\n\nAn impl Rule for Ceiling contains the logic for one type. An impl for Band supplies a different rule. The interface lets a consumer call verdict without knowing whether it depends on one stored threshold or two endpoints."
+        },
+        {
+          "title": "Generic bounds and trait objects",
+          "text": "The parameter of describe_static has type &R, with R: Rule stating the method contract. The compiler normally monomorphizes the generic function for its concrete usages, which can allow inlining and can also increase generated code for many types. At a call using &dyn Rule, the concrete type is erased from the public signature and a trait-object reference carries a data pointer and dispatch metadata. The method call can use that metadata to select the implementation dynamically.\n\nNot every trait can form a trait object. For example, a method generic over an arbitrary type does not generally fit the same dispatch mechanism unless excluded from the dynamic surface using an appropriate bound. The simple Rule below is dyn-compatible."
+        },
+        {
+          "title": "Run the complete example",
+          "text": "Save this program as rule_dispatch.rs and compile it with rustc --edition=2021 -D warnings rule_dispatch.rs. Run the resulting executable from the same directory. On Windows it has the .exe suffix.",
+          "code": "trait Rule {\n    fn name(&self) -> &'static str;\n    fn verdict(&self, measurement: u16) -> &'static str;\n}\n\nstruct Ceiling(u16);\n\nimpl Rule for Ceiling {\n    fn name(&self) -> &'static str { \"ceiling\" }\n\n    fn verdict(&self, measurement: u16) -> &'static str {\n        if measurement > self.0 { \"high\" } else { \"ok\" }\n    }\n}\n\nstruct Band { low: u16, high: u16 }\n\nimpl Rule for Band {\n    fn name(&self) -> &'static str { \"band\" }\n\n    fn verdict(&self, measurement: u16) -> &'static str {\n        if (self.low..=self.high).contains(&measurement) { \"inside\" } else { \"outside\" }\n    }\n}\n\nfn describe_static<R: Rule>(rule: &R, sample: u16) {\n    println!(\"static {}: {}\", rule.name(), rule.verdict(sample));\n}\n\nfn describe_dynamic(rule: &dyn Rule, sample: u16) {\n    println!(\"dynamic {}: {}\", rule.name(), rule.verdict(sample));\n}\n\nfn main() {\n    let ceiling = Ceiling(20);\n    let band = Band { low: 15, high: 30 };\n    describe_static(&ceiling, 24);\n    let rules: [&dyn Rule; 2] = [&ceiling, &band];\n    for rule in rules {\n        describe_dynamic(rule, 24);\n    }\n}\n",
+          "example": {
+            "runtime": "rust",
+            "filename": "rule_dispatch.rs",
+            "standard": "2021",
+            "expected": "static ceiling: high\ndynamic ceiling: high\ndynamic band: inside"
+          }
+        },
+        {
+          "title": "Predict the report before running",
+          "text": "Sample 24 exceeds Ceiling(20), so the first report prints ceiling, 24, high. The threshold and desired band differ between concrete types. Both are borrowed through a small array of &dyn Rule. The second iteration prints the threshold verdict high and then the inclusive band's inside. No heap allocation is needed to borrow the existing values into this array.\n\nThe order of the declarations matters for borrowing: ceiling and band remain alive until after the last use of the array. A Box<dyn Rule> is a separate choice for owning heterogeneous values independently. It is not a requirement imposed by dyn."
+        },
+        {
+          "title": "Choose a boundary using actual constraints",
+          "text": "Use a generic function for callers whose type is known and whose implementation may benefit from optimization. Use a trait object when one list must hold unrelated implementations or when the concrete strategy is selected from configuration at runtime. An enum can be a good alternative for a closed set of known strategies, since a match can make handled variants explicit.\n\nDo not infer performance from one tiny example. Measure a representative workload and distinguish dynamic call cost from cache and allocation effects. Both APIs can share one trait contract, so switching a caller from one strategy choice to the other need not rewrite the rule logic."
+        }
+      ],
+      "exercise": "Run each rule on 15, 20, 30, and 31 and verify the inclusive range boundary. Write an AlwaysOk rule and add it to the same borrowed array. Then attempt to use a direct array containing the concrete Ceiling and Band values without a common enum or trait object. Explain the compiler's single element-type requirement and show how a small enum can meet it.",
+      "references": [
+        {
+          "title": "The Rust Programming Language · Defining shared behavior with traits",
+          "url": "https://doc.rust-lang.org/book/ch10-02-traits.html",
+          "organization": "The Rust Project",
+          "accessed": "2026-12-26",
+          "authority": "Explains trait methods, implementations, and generic trait bounds."
+        },
+        {
+          "title": "Rust Reference · Trait objects",
+          "url": "https://doc.rust-lang.org/reference/types/trait-object.html",
+          "organization": "The Rust Project",
+          "accessed": "2026-12-26",
+          "authority": "Describes the data pointer and dispatch metadata used by a trait object."
+        }
+      ],
+      "questions": [
+        {
+          "id": "rule-guarantee",
+          "difficulty": "beginner",
+          "prompt": "What does the bound R: Rule promise to describe_static?",
+          "options": [
+            "R is always Ceiling",
+            "R provides the methods required by Rule",
+            "R must own a String",
+            "R always uses dynamic dispatch"
+          ],
+          "answer": 1,
+          "explanation": "The bound permits calls to the named trait's methods while keeping R generic."
+        },
+        {
+          "id": "different-rule",
+          "difficulty": "beginner",
+          "prompt": "What verdict does Band { low: 15, high: 30 } produce for 24?",
+          "options": [
+            "high",
+            "outside",
+            "inside",
+            "The code does not compile"
+          ],
+          "answer": 2,
+          "explanation": "24 is between the endpoints of the inclusive range."
+        },
+        {
+          "id": "borrowed-dyn",
+          "difficulty": "advanced",
+          "prompt": "Why can the rules array hold references to both values?",
+          "options": [
+            "They are both instances of the same struct",
+            "The compiler turns both values into Strings",
+            "An array can always have arbitrary element types",
+            "Both elements are coerced to the same &dyn Rule type"
+          ],
+          "answer": 3,
+          "explanation": "The array holds trait-object references. Their underlying concrete types may differ."
+        },
+        {
+          "id": "not-boxed",
+          "difficulty": "advanced",
+          "prompt": "Where does describe_dynamic require a heap allocation when passed an existing borrowed rule?",
+          "options": [
+            "It does not require a heap allocation just for the borrow",
+            "The array of references must be boxed",
+            "A trait object always boxes its value",
+            "The method call always allocates"
+          ],
+          "answer": 0,
+          "explanation": "The sample borrows existing values. An owning Box<dyn Rule> would be a separate storage choice."
+        },
+        {
+          "id": "closed-strategies",
+          "difficulty": "interview",
+          "prompt": "The application has three fixed variants and the compiler should report omitted handling for a new variant. Which design is worth comparing to trait objects?",
+          "options": [
+            "A global integer with undocumented meanings",
+            "An enum with an exhaustive match",
+            "An always boxed numeric value",
+            "An untyped collection with string keys"
+          ],
+          "answer": 1,
+          "explanation": "An enum can model a known closed set and matches can require explicit handling of variants."
+        },
+        {
+          "id": "runtime-strategy",
+          "difficulty": "interview",
+          "prompt": "A configuration file selects different implementations that must be stored together. Which API matches that constraint?",
+          "options": [
+            "A Rust array of unrelated concrete structs directly",
+            "A single hard-coded method specialized to one type",
+            "A collection of suitable trait objects",
+            "Duplicating the same consumer for every rule"
+          ],
+          "answer": 2,
+          "explanation": "Dynamic dispatch erases the concrete type at the storage boundary while preserving the shared behavior."
+        }
+      ]
+    },
+    {
+      "id": "rust-typed-error-boundaries",
+      "revision": 1,
+      "title": "Preserve the meaning of Rust parser errors",
+      "summary": "Classify malformed records with an error enum, propagate the original parse failure, and let callers select a recovery policy.",
+      "minutes": 43,
+      "skill": "Rust error handling",
+      "level": "intermediate",
+      "objectives": [
+        "Return Result with a domain-specific error type.",
+        "Use ok_or and map_err to translate operations into that domain.",
+        "Preserve an underlying error for inspection through Error::source.",
+        "Prove distinct input failures reach different caller-visible variants."
+      ],
+      "prerequisites": [
+        "rust-result-and-input",
+        "rust-borrowed-lifetimes"
+      ],
+      "revisionNotes": "Draw the ownership and control-flow boundaries before answering why the example behaves as it does.",
+      "flow": {
+        "title": "Trace the program",
+        "steps": [
+          {
+            "label": "Split the format",
+            "detail": "A missing separator returns ParseError::MissingSeparator."
+          },
+          {
+            "label": "Check the label",
+            "detail": "An empty name returns EmptyLabel before numeric parsing."
+          },
+          {
+            "label": "Convert and enforce limits",
+            "detail": "map_err maps invalid integer text, while a valid number can separately exceed the domain range."
+          },
+          {
+            "label": "Handle at the boundary",
+            "detail": "The caller prints the top-level message and records whether it has a source."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Errors are part of a contract",
+          "text": "Result<T, E> can yield a value or an error. A parser can distinguish missing syntax, invalid conversion, and a valid number outside policy. Returning a String in every branch makes messages easy to display but forces callers to inspect text to choose behavior. An enum permits exhaustive matches on distinct failures irrespective of how a human message changes.\n\nThis example borrows the confirmed label and stores a u16 count. It does not convert invalid input into zero. Zero is a valid count here, so using it as an error marker would be ambiguous."
+        },
+        {
+          "title": "Translate errors at the right boundary",
+          "text": "split_once produces Option, so ok_or maps absence to a MissingSeparator error. count.parse::<u16>() returns a ParseIntError; map_err wraps the actual error in InvalidCount. The question mark operator returns the error to the caller when the result is Err. The successful u16 might still exceed the application's policy of 1000, so its valid representation and valid range are two different checks.\n\nNotice that failing the Rust numeric representation limit occurs before the explicit application range check. An input of 1001 reaches OutOfRange, while 70000 is not a u16 and reaches InvalidCount. In real applications choose a representation wide enough for the useful error distinctions."
+        },
+        {
+          "title": "Run the complete example",
+          "text": "Save this program as typed_record_errors.rs and compile it with rustc --edition=2021 -D warnings typed_record_errors.rs. Run the resulting executable from the same directory. On Windows it has the .exe suffix.",
+          "code": "use std::{error::Error, fmt, num::ParseIntError};\n\n#[derive(Debug)]\nenum ParseError {\n    MissingSeparator,\n    EmptyLabel,\n    InvalidCount(ParseIntError),\n    OutOfRange(u16),\n}\n\nimpl fmt::Display for ParseError {\n    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {\n        match self {\n            Self::MissingSeparator => write!(formatter, \"expected name,count\"),\n            Self::EmptyLabel => write!(formatter, \"label is empty\"),\n            Self::InvalidCount(_) => write!(formatter, \"count is not a u16\"),\n            Self::OutOfRange(count) => write!(formatter, \"count {count} exceeds 1000\"),\n        }\n    }\n}\n\nimpl Error for ParseError {\n    fn source(&self) -> Option<&(dyn Error + 'static)> {\n        match self {\n            Self::InvalidCount(cause) => Some(cause),\n            _ => None,\n        }\n    }\n}\n\nfn parse(line: &str) -> Result<(&str, u16), ParseError> {\n    let (label, count) = line.split_once(',').ok_or(ParseError::MissingSeparator)?;\n    let label = label.trim();\n    if label.is_empty() {\n        return Err(ParseError::EmptyLabel);\n    }\n    let count = count.trim().parse::<u16>().map_err(ParseError::InvalidCount)?;\n    if count > 1000 {\n        return Err(ParseError::OutOfRange(count));\n    }\n    Ok((label, count))\n}\n\nfn main() {\n    for input in [\"queue,12\", \",4\", \"queue,nope\", \"queue,1001\", \"queue\"] {\n        match parse(input) {\n            Ok((name, count)) => println!(\"ok: {name}={count}\"),\n            Err(error) => println!(\"error: {error}; cause: {}\", error.source().is_some()),\n        }\n    }\n}\n",
+          "example": {
+            "runtime": "rust",
+            "filename": "typed_record_errors.rs",
+            "standard": "2021",
+            "expected": "ok: queue=12\nerror: label is empty; cause: false\nerror: count is not a u16; cause: true\nerror: count 1001 exceeds 1000; cause: false\nerror: expected name,count; cause: false"
+          }
+        },
+        {
+          "title": "Follow the worked failures",
+          "text": "The valid row yields label queue and count 12. An empty label is rejected without parsing the count. A row with nope as its numeric field receives InvalidCount and exposes the original parse error as a source. An over-limit count is parsed successfully and enters OutOfRange, where no lower-level conversion error exists.\n\nDisplay is for the top-level diagnostic. Error::source returns Some only when this wrapper has a cause. A caller can log the chain separately or show the simpler user-facing message. No arbitrary conversion exception is discarded for the InvalidCount branch."
+        },
+        {
+          "title": "Choose a recovery policy outside the parser",
+          "text": "The same parser may run in a validator that rejects an entire imported batch and in an interactive tool that asks the operator to correct one row. Leave that policy to the caller. Library functions should avoid printing directly unless output is their stated purpose. Add line numbers where the caller still knows input context and use the error enum to classify failures without depending on message text.\n\nAn unwrap is suitable when the invariant has been established and an error would indicate a defect in the program. User-provided records do not meet that precondition, so this parser makes every expected rejection visible through Result."
+        }
+      ],
+      "exercise": "Add tests for queue,0, queue,1000, queue,1001, and queue,70000. Use matches!(parse(...), Err(ParseError::OutOfRange(1001))) for the specific range error. Report original line numbers at the main function while preserving the typed source in ParseError. Explain why printing all errors as 'invalid value' would make the caller's retry policy harder to implement.",
+      "references": [
+        {
+          "title": "The Rust Programming Language · Recoverable errors with Result",
+          "url": "https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html",
+          "organization": "The Rust Project",
+          "accessed": "2026-12-26",
+          "authority": "Explains Result and propagation with the question mark operator."
+        },
+        {
+          "title": "Rust standard library · std::error::Error",
+          "url": "https://doc.rust-lang.org/std/error/trait.Error.html",
+          "organization": "The Rust Project",
+          "accessed": "2026-12-26",
+          "authority": "Defines source chaining and additional semantics for error types."
+        }
+      ],
+      "questions": [
+        {
+          "id": "value-or-error",
+          "difficulty": "beginner",
+          "prompt": "Which Result variant contains the parsed record?",
+          "options": [
+            "Err",
+            "MissingSeparator",
+            "Ok",
+            "InvalidCount"
+          ],
+          "answer": 2,
+          "explanation": "Ok contains the successful borrowed name and count."
+        },
+        {
+          "id": "parse-check-first",
+          "difficulty": "beginner",
+          "prompt": "Which error matches queue without a comma?",
+          "options": [
+            "OutOfRange",
+            "InvalidCount",
+            "EmptyLabel",
+            "MissingSeparator"
+          ],
+          "answer": 3,
+          "explanation": "The split cannot create two fields, so numeric parsing is never reached."
+        },
+        {
+          "id": "map-err-relation",
+          "difficulty": "advanced",
+          "prompt": "What does map_err(ParseError::InvalidCount) do on a conversion error?",
+          "options": [
+            "Preserves the underlying error inside a domain variant",
+            "Converts the input to zero",
+            "Never returns an error from parse",
+            "Automatically retries parsing"
+          ],
+          "answer": 0,
+          "explanation": "map_err transforms the Err value. The enum variant retains the original failure."
+        },
+        {
+          "id": "range-vs-representation",
+          "difficulty": "advanced",
+          "prompt": "Why is queue,70000 classified differently from queue,1001?",
+          "options": [
+            "70000 is automatically reduced modulo 1000",
+            "70000 cannot be represented as a u16, so parsing fails before domain validation",
+            "1001 is not a decimal integer",
+            "The parser stops after three digits"
+          ],
+          "answer": 1,
+          "explanation": "Numeric representation and domain limits are checked in separate stages."
+        },
+        {
+          "id": "different-callers",
+          "difficulty": "interview",
+          "prompt": "Where should a policy that skips bad rows live?",
+          "options": [
+            "Inside u16::parse",
+            "Inside Display",
+            "In the caller that decides how to handle Err",
+            "Inside a blanket unwrap"
+          ],
+          "answer": 2,
+          "explanation": "The caller knows whether to skip, retry, or stop. The parser returns the classification."
+        },
+        {
+          "id": "source-contract",
+          "difficulty": "interview",
+          "prompt": "Which failure in this design exposes a nested source error?",
+          "options": [
+            "A missing comma",
+            "An empty label",
+            "An over-limit but representable count",
+            "An error parsing text into u16"
+          ],
+          "answer": 3,
+          "explanation": "The enum wraps ParseIntError only for numeric conversion failures."
+        }
+      ]
+    },
+    {
+      "id": "rust-test-boundaries",
+      "revision": 1,
+      "title": "Write Rust tests around boundaries and invariants",
+      "summary": "Test a small monitoring function using deterministic inputs, distinct boundary cases, and Rust's built-in test harness.",
+      "minutes": 43,
+      "skill": "Rust verification",
+      "level": "intermediate",
+      "objectives": [
+        "Separate a pure function from command-line presentation.",
+        "Write narrow assertions for empty, equal-to-limit, and mixed inputs.",
+        "Use the test compilation target and interpret a failing assertion.",
+        "Design a regression test that detects an actual off-by-one error."
+      ],
+      "prerequisites": [
+        "rust-result-and-input"
+      ],
+      "revisionNotes": "Draw the ownership and control-flow boundaries before answering why the example behaves as it does.",
+      "flow": {
+        "title": "Trace the program",
+        "steps": [
+          {
+            "label": "Define behavior before tests",
+            "detail": "An alert is strictly greater than the limit, and empty evidence has no peak."
+          },
+          {
+            "label": "Aggregate once",
+            "detail": "Iterate over borrowed measurements and track count and optional maximum."
+          },
+          {
+            "label": "Assert boundaries",
+            "detail": "Compare typed values rather than formatting from the display layer."
+          },
+          {
+            "label": "Run both targets",
+            "detail": "Use ordinary rustc for the demonstration and rustc --test for the unit test suite."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Give the learner a testable contract",
+          "text": "Each measurement is an unsigned integer latency. Count it as an alert only when it is strictly greater than limit. Return the total count and the largest input seen. The maximum must be None for empty input because zero is a real measurement. With this contract, a caller can distinguish absence from a valid low reading.\n\nA pure summarize function is easier to test than a command that also opens a file, reads a clock, and prints. The function accepts a slice and returns a value that derives PartialEq and Debug so assert_eq can compare it and show both values on failure."
+        },
+        {
+          "title": "Test behavior instead of the current implementation",
+          "text": "Assert input-output cases that describe the spec rather than checking how many times a local loop runs. The equality case specifically detects a change from > to >=. The empty case distinguishes None from Some(0). The mixed case verifies the aggregate is computed across several input positions, including a repeated value and a large late measurement.\n\nEach test uses a small local fixture so no shared mutable state or test execution order is required. The built-in harness may run tests concurrently. Do not make one test depend on another test creating a file or changing global configuration."
+        },
+        {
+          "title": "Run the complete example",
+          "text": "Save this program as latency_checks.rs and compile it with rustc --edition=2021 -D warnings latency_checks.rs. Run the resulting executable from the same directory. On Windows it has the .exe suffix.",
+          "code": "#[derive(Debug, PartialEq, Eq)]\nstruct Summary {\n    alerts: usize,\n    peak: Option<u16>,\n}\n\nfn summarize(samples: &[u16], limit: u16) -> Summary {\n    let mut summary = Summary { alerts: 0, peak: None };\n    for &sample in samples {\n        if sample > limit {\n            summary.alerts += 1;\n        }\n        summary.peak = Some(summary.peak.map_or(sample, |peak| peak.max(sample)));\n    }\n    summary\n}\n\nfn main() {\n    let result = summarize(&[7, 10, 24, 12], 10);\n    println!(\"alerts: {}, peak: {:?}\", result.alerts, result.peak);\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn no_evidence_has_no_peak() {\n        assert_eq!(summarize(&[], 10), Summary { alerts: 0, peak: None });\n    }\n\n    #[test]\n    fn equality_is_not_an_alert() {\n        assert_eq!(summarize(&[10], 10), Summary { alerts: 0, peak: Some(10) });\n    }\n\n    #[test]\n    fn mixed_series_counts_incidents() {\n        let result = summarize(&[7, 11, 11, 500], 10);\n        assert_eq!(result, Summary { alerts: 3, peak: Some(500) });\n    }\n}\n",
+          "example": {
+            "runtime": "rust",
+            "filename": "latency_checks.rs",
+            "testCount": 3,
+            "standard": "2021",
+            "expected": "alerts: 2, peak: Some(24)"
+          }
+        },
+        {
+          "title": "Compile and run the test target",
+          "text": "The normal build exercises main and prints the summary for 7, 10, 24, and 12. To run the test harness, compile rustc --edition=2021 --test latency_checks.rs -o latency_tests and run ./latency_tests. On Windows the output executable may use .exe. With a Cargo crate containing the same module, cargo test would compile the appropriate targets and run tests annotated with #[test].\n\n#[cfg(test)] means the module is included when compiling for the test harness. use super::* makes the parent module's declarations accessible inside this child module. Here the three tests should pass. The exact runner lines and duration can vary by compiler, so test the semantics rather than copying the runner's wording."
+        },
+        {
+          "title": "Use failures as evidence",
+          "text": "Change the greater-than comparison to greater-than-or-equal and rebuild the test target. The equality test should fail and report the different alert count. Restore the actual contract rather than editing the expected output to fit the regression. Add a case for one zero-valued measurement to distinguish it from empty input in a second way.\n\nBoundary and invariant examples catch important defects quickly but do not prove all possible inputs. Larger projects might add property checks over a generated input corpus or an integration test for the CLI. Keep units and the limit policy explicit when composing both layers."
+        }
+      ],
+      "exercise": "Run the three built-in tests using rustc --edition=2021 --test latency_checks.rs -o latency_tests && ./latency_tests. Add a test for a single zero when the limit is zero, expecting alerts: 0, peak: Some(0). Change > to >= just long enough to observe the equality check fail, then restore it. Document which test distinguishes empty evidence from a measured zero.",
+      "references": [
+        {
+          "title": "The Rust Programming Language · How to write tests",
+          "url": "https://doc.rust-lang.org/book/ch11-01-writing-tests.html",
+          "organization": "The Rust Project",
+          "accessed": "2026-12-26",
+          "authority": "Explains test annotations, assert_eq, and how test failures are reported."
+        }
+      ],
+      "questions": [
+        {
+          "id": "empty-contract",
+          "difficulty": "beginner",
+          "prompt": "Why is peak None when samples is empty?",
+          "options": [
+            "An empty input cannot establish a measured peak",
+            "The maximum of every numeric type is zero",
+            "None is a default alarm level",
+            "The test harness changes the result"
+          ],
+          "answer": 0,
+          "explanation": "An absent measurement is different from a present measurement with value zero."
+        },
+        {
+          "id": "test-tag",
+          "difficulty": "beginner",
+          "prompt": "What annotation marks a function as a harness-run unit test?",
+          "options": [
+            "#[derive(Debug)]",
+            "#[test]",
+            "#[cfg(main)]",
+            "#[repr(C)]"
+          ],
+          "answer": 1,
+          "explanation": "The test harness collects functions annotated with #[test]."
+        },
+        {
+          "id": "equality-check",
+          "difficulty": "advanced",
+          "prompt": "What defect is specifically revealed by equality_is_not_an_alert?",
+          "options": [
+            "Failure to parse IPv4",
+            "Returning a String instead of Summary",
+            "Counting a sample equal to the threshold as an alert",
+            "Sorting the input vector"
+          ],
+          "answer": 2,
+          "explanation": "The test uses one sample exactly on the boundary and expects a zero alert count."
+        },
+        {
+          "id": "test-config",
+          "difficulty": "advanced",
+          "prompt": "Why is the tests module behind #[cfg(test)]?",
+          "options": [
+            "It prevents explicit tests from being compiled",
+            "It turns every assertion into a print",
+            "It makes the peak value optional",
+            "It keeps test-only code applicable to the test build"
+          ],
+          "answer": 3,
+          "explanation": "The condition is active in a test compilation, not in a normal production executable."
+        },
+        {
+          "id": "test-a-different-layer",
+          "difficulty": "interview",
+          "prompt": "Which check needs a separate CLI integration test?",
+          "options": [
+            "Confirming a nonzero exit status for an invalid command argument",
+            "Checking that summarize returns None for no input",
+            "Checking the count for exactly equal threshold",
+            "Confirming the most recent peak is correct"
+          ],
+          "answer": 0,
+          "explanation": "Argument parsing and process exit are outside the summarize function's responsibilities."
+        },
+        {
+          "id": "tests-together",
+          "difficulty": "interview",
+          "prompt": "How can these tests stay reliable when the harness runs them in any order?",
+          "options": [
+            "Use one mutable static fixture shared by every test",
+            "Arrange independent input values per test",
+            "Create the input in the first test and read it in later tests",
+            "Force sleep until the previous test normally finishes"
+          ],
+          "answer": 1,
+          "explanation": "Independent deterministic fixtures do not require execution ordering or shared mutable state."
+        }
+      ]
+    },
+    {
+      "id": "rust-bounded-channels",
+      "revision": 1,
+      "title": "Use Rust channels for bounded work and clean shutdown",
+      "summary": "Build a producer, worker, and consumer that circulate owned values through limited queues and terminate without ambiguous sentinel values.",
+      "minutes": 51,
+      "skill": "Rust concurrency",
+      "level": "advanced",
+      "objectives": [
+        "Explain move capture and endpoint ownership across threads.",
+        "Use sync_channel to bound the number of queued messages.",
+        "Trace receiver shutdown after the last sender is dropped.",
+        "Avoid a join-before-drain deadlock in a bounded pipeline."
+      ],
+      "prerequisites": [
+        "rust-ownership-and-borrowing",
+        "rust-typed-error-boundaries"
+      ],
+      "revisionNotes": "Draw the ownership and control-flow boundaries before answering why the example behaves as it does.",
+      "flow": {
+        "title": "Trace the program",
+        "steps": [
+          {
+            "label": "Connect the pipeline",
+            "detail": "Create one bounded channel for jobs and another for results."
+          },
+          {
+            "label": "Send and transform",
+            "detail": "One producer sends owned integers and one worker turns each into an unsigned 64-bit square."
+          },
+          {
+            "label": "Drain while producing",
+            "detail": "The main thread consumes result messages without waiting for the producer to complete first."
+          },
+          {
+            "label": "Close and join",
+            "detail": "Endpoint drops signal the end of iteration, after which main joins both threads."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "A channel has explicit owners",
+          "text": "The sender handles publishing values and the receiver handles consuming them. thread::spawn runs a new operating-system thread and expects a closure whose captured values can be transferred and do not borrow stack storage that the caller may reclaim. A move closure takes ownership of its captured channel endpoint. The other thread then controls that endpoint until it drops.\n\nSend and Sync describe different capabilities. Send describes whether a value can be transferred across threads; Sync describes whether shared references to it can be used safely across threads. This example sends simple owned numbers and gives each receiver a single owning thread. It does not require every mutable collection to be shared."
+        },
+        {
+          "title": "Backpressure is a design choice",
+          "text": "sync_channel(1) limits the queued backlog at that stage to one message. Sending can block when the buffer is full until a receiver frees a slot. A zero-capacity synchronous channel instead matches a pending sender with a receiver directly. Choose a finite queue when a faster producer must not create unlimited storage pressure, and decide what should happen when the consumer cannot keep up.\n\nA bounded queue caps queued items, not everything in the process. A worker may hold a message being processed and a sender can hold one message while blocked. Count those positions as well when making memory estimates. A successful send also does not imply the worker has processed the message."
+        },
+        {
+          "title": "Run the complete example",
+          "text": "Save this program as bounded_report.rs and compile it with rustc --edition=2021 -D warnings bounded_report.rs. Run the resulting executable from the same directory. On Windows it has the .exe suffix.",
+          "code": "use std::{sync::mpsc::sync_channel, thread};\n\nfn main() {\n    let (jobs_out, jobs_in) = sync_channel::<u32>(1);\n    let (results_out, results_in) = sync_channel::<u64>(1);\n\n    let producer = thread::spawn(move || {\n        for sample in [2, 3, 4] {\n            if jobs_out.send(sample).is_err() {\n                break;\n            }\n        }\n    });\n\n    let worker = thread::spawn(move || {\n        for sample in jobs_in {\n            let wide = u64::from(sample);\n            if results_out.send(wide * wide).is_err() {\n                break;\n            }\n        }\n    });\n\n    for square in results_in {\n        println!(\"square: {square}\");\n    }\n    producer.join().expect(\"producer panicked\");\n    worker.join().expect(\"worker panicked\");\n    println!(\"pipeline finished\");\n}\n",
+          "example": {
+            "runtime": "rust",
+            "filename": "bounded_report.rs",
+            "standard": "2021",
+            "expected": "square: 4\nsquare: 9\nsquare: 16\npipeline finished"
+          }
+        },
+        {
+          "title": "Read closure and termination explicitly",
+          "text": "The producer moves jobs_out into its closure, sends three jobs, and returns. Once that last sender drops, the worker's for loop drains any remaining buffered items, then ends. The worker owns results_out, so it signals result completion by returning. Main prints while consuming results_in, so blocked sends can make progress. It only joins after the result channel ends.\n\nReordering main to join both threads before draining results can introduce a cycle when results_out fills. The worker waits for main to receive, while main waits for the worker to return. Another shutdown mistake is retaining an unused sender clone, which keeps the receiver waiting even after the intended workers stop."
+        },
+        {
+          "title": "Predict observable behavior and handle disconnects",
+          "text": "One producer and one worker make the output order deterministic. Multiple workers may finish at different times, so carry a sequence number if reconstructed input order matters. The example handles downstream disconnect by breaking its send loop. Parts of a real service may use an explicit shutdown policy, supervisor, or a timeout along with disconnect handling. Model unexpected worker panic separately from an expected closed queue.\n\nThe sample squares u32 inputs as u64 values. Moving to the larger representation first ensures even the maximum u32 squared is representable. If the workload used borrowed resources or had stronger ordering guarantees, describe those in the message type and worker design instead of assuming the channel enforces them."
+        }
+      ],
+      "exercise": "Run the program with both channel capacities changed to 0 and verify the same output. Extend the jobs array with 5 and 6 and confirm the results and shutdown. Draw the dependency cycle that would appear if you moved the worker join before draining results; explain it without leaving a hanging process. To study multiple producers, add explicit sequence IDs and decide how a receiver should present out-of-order results.",
+      "references": [
+        {
+          "title": "The Rust Programming Language · Transfer data between threads",
+          "url": "https://doc.rust-lang.org/book/ch16-02-message-passing.html",
+          "organization": "The Rust Project",
+          "accessed": "2026-12-26",
+          "authority": "Explains channel ownership, message transfer, and receiver iteration."
+        },
+        {
+          "title": "Rust standard library · sync_channel",
+          "url": "https://doc.rust-lang.org/std/sync/mpsc/fn.sync_channel.html",
+          "organization": "The Rust Project",
+          "accessed": "2026-12-26",
+          "authority": "Defines channel capacity, blocking, rendezvous, and disconnect behavior."
+        },
+        {
+          "title": "Rust standard library · thread::spawn",
+          "url": "https://doc.rust-lang.org/std/thread/fn.spawn.html",
+          "organization": "The Rust Project",
+          "accessed": "2026-12-26",
+          "authority": "Documents closure bounds and the join handle."
+        }
+      ],
+      "questions": [
+        {
+          "id": "jobs-close",
+          "difficulty": "beginner",
+          "prompt": "Why does the worker's iteration over jobs_in end?",
+          "options": [
+            "A special numeric sentinel arrives",
+            "The sender drops, and all buffered jobs have been drained",
+            "The first square is printed",
+            "The queue always drops old items"
+          ],
+          "answer": 1,
+          "explanation": "A channel receiver stops waiting for new messages once every sender is gone, after providing buffered messages."
+        },
+        {
+          "id": "own-endpoint",
+          "difficulty": "beginner",
+          "prompt": "What does move do to jobs_out in the producer closure?",
+          "options": [
+            "Creates an alias to a caller stack slot",
+            "Prevents the sender from being dropped",
+            "Transfers ownership of the endpoint into the closure",
+            "Makes it a shared global sender"
+          ],
+          "answer": 2,
+          "explanation": "The closure owns the captured endpoint, so it can run independently of the variable scope in main."
+        },
+        {
+          "id": "bounded-send",
+          "difficulty": "advanced",
+          "prompt": "What can happen when the single results slot is occupied and the worker tries to send another result?",
+          "options": [
+            "The channel always discards the prior result",
+            "The worker automatically starts a new receiver",
+            "The process always panics",
+            "The worker may block until the consumer advances"
+          ],
+          "answer": 3,
+          "explanation": "Bounded sends apply pressure to producers when the queue cannot accept another value."
+        },
+        {
+          "id": "zero-capacity",
+          "difficulty": "advanced",
+          "prompt": "What is different for sync_channel(0)?",
+          "options": [
+            "A send cannot be buffered and pairs with a receive",
+            "Every send succeeds instantly",
+            "The channel sends zero values",
+            "The receiver automatically disconnects"
+          ],
+          "answer": 0,
+          "explanation": "Zero capacity describes a rendezvous handoff rather than one or more buffered messages."
+        },
+        {
+          "id": "join-cycle",
+          "difficulty": "interview",
+          "prompt": "Why can joining the worker before draining results hang a bounded pipeline?",
+          "options": [
+            "Joining removes any opportunity for receiver iteration to proceed while the worker waits to send",
+            "Join steals queued messages in FIFO order",
+            "The worker closes all senders before processing",
+            "Joining forces the worker to create a larger queue"
+          ],
+          "answer": 0,
+          "explanation": "Main waits for the worker, and the worker waits for main to make room in the full result channel."
+        },
+        {
+          "id": "ordering-contract",
+          "difficulty": "interview",
+          "prompt": "When multiple workers process tasks at different speeds, how can a caller recreate the original order?",
+          "options": [
+            "Assume all independent workers finish in arrival order",
+            "Attach sequence IDs and reorder results with an explicit buffering policy",
+            "Always use the same u64 for every message",
+            "Use a larger queue and leave output unsorted"
+          ],
+          "answer": 1,
+          "explanation": "A result ID expresses the desired order; the queue alone does not reconstruct the input order across workers."
+        }
+      ]
     }
   ]
 }

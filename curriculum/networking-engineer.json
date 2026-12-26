@@ -1742,6 +1742,206 @@
           "explanation": "A learned prefix may be ineligible or omitted from the forwarding table. Follow evidence through selection and installation."
         }
       ]
+    },
+    {
+      "id": "network-capture-failure-triage",
+      "revision": 1,
+      "level": "intermediate",
+      "title": "Use a real capture to diagnose TCP connection refusal",
+      "summary": "Correlate ARP, IPv4 and IPv6 echo, HTTP, DNS, and a controlled TCP reset on an isolated Linux link.",
+      "minutes": 45,
+      "skill": "packet-analysis",
+      "objectives": [
+        "Distinguish Ethernet frame length, IP packet length and transport header length in an actual trace.",
+        "Identify name resolution, local neighbor discovery and a completed TCP handshake as different exchanges.",
+        "Use the TCP flags, receiver address and a later echo reply to diagnose a refused local connection without confusing it with a timeout."
+      ],
+      "prerequisites": [
+        "network-packet-journey",
+        "network-ipv4",
+        "network-transport",
+        "network-services"
+      ],
+      "revisionNotes": "Initial publication uses the captured frame numbers and measured lengths from Linux run 51976747679; regenerated captures may assign different frame numbers.",
+      "flow": {
+        "title": "Work from link evidence to the application",
+        "steps": [
+          {
+            "label": "Prove local neighbor resolution",
+            "detail": "Frames 1–2 resolve the IPv4 neighbor; frames 5–6 resolve the IPv6 neighbor. IP addresses and MAC addresses answer different questions."
+          },
+          {
+            "label": "Verify a known working baseline",
+            "detail": "Frames 9–11 open TCP stream 0, followed by HTTP request and response. Frames 22–23 verify the lab DNS answer separately."
+          },
+          {
+            "label": "Change one variable",
+            "detail": "Stop the local HTTP listener while keeping both interfaces and IP addresses configured."
+          },
+          {
+            "label": "Compare the failing exchange",
+            "detail": "Frames 24–25 show a SYN and returned RST+ACK. Frames 26–27 demonstrate IPv4 echo still works."
+          },
+          {
+            "label": "Corroborate with host state",
+            "detail": "Read the destination socket table in the server namespace. Restore the listener and repeat HTTP to verify recovery."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Start with the topology and the capture point",
+          "text": "Two network namespaces share a veth link with no uplink and no external DNS server. The client is 192.0.2.10 and 2001:db8:1::10. The server is 192.0.2.11 and 2001:db8:1::11. Tcpdump recorded the client interface with an Ethernet link type and no FCS, so lengths in the trace are capture lengths. MAC addresses starting with 02 are locally administered in this setup. Neither endpoint is a real Internet destination.\n\nBefore opening Wireshark, predict three independent observations. Local neighbor resolution obtains a link address. Ping checks network-layer reachability. A successful HTTP exchange needs a working TCP connection and a listening application. Each result answers a different question."
+        },
+        {
+          "title": "Follow neighbor discovery without conflating ARP and IPv6",
+          "text": "Frame 1 is a 42-byte captured ARP request: 14 bytes of Ethernet header and 28 bytes of Ethernet/IPv4 ARP fields. The destination is Ethernet broadcast because the client does not know the server MAC. The server replies in frame 2. This veth capture omits the physical-layer padding and FCS that are relevant on a physical Ethernet link. A short capture is not proof of an undersized physical frame.\n\nFrames 5 and 6 use ICMPv6 Neighbor Solicitation and Neighbor Advertisement instead of ARP. A solicitation commonly goes to the target’s solicited-node multicast address. Observe the target address separately from the IPv6 destination. Frames 7 and 8 show echo only after neighbor resolution makes the link path usable. An IPv6 base header is 40 bytes and its Payload Length excludes those 40."
+        },
+        {
+          "title": "Account for the bytes, options and checksums",
+          "text": "The IPv4 Echo Request in frame 3 has IPv4 Total Length 84, which is 20 IPv4 bytes, 8 ICMP header bytes, and 56 ping data bytes. The Ethernet capture length is 98 bytes, because this trace adds a 14-byte Ethernet header and no FCS. Frame 7 has 64 bytes in IPv6 Payload Length, so its capture is 14 + 40 + 64 = 118 bytes. The transport header is neither part of the Ethernet header nor the same as the IP Total Length.\n\nThe first TCP SYN in frame 9 has a 40-byte TCP header. TCP options add 20 bytes to the 20-byte minimum header, and the segment carries no application data. The IPv4 Total Length is 60 and the Ethernet capture length is 74. The flags field is 0x0002 for SYN. A checksum indicator in a host-side capture may reflect offload; before attributing loss to a checksum, confirm the capture point and offload behavior."
+        },
+        {
+          "title": "Separate socket behavior from route and interface behavior",
+          "text": "Read frames 9–11 as SYN, SYN+ACK and ACK. The first SYN announces the initial sequence number. The server acknowledges its SYN, which consumes one sequence number even with no application bytes. The request and status response are visible because this lab uses cleartext HTTP. The DNS query is a different flow and has its own UDP header and DNS transaction identifier, even though it shares the same Ethernet link.\n\nAfter stopping the listener, frame 24 is another SYN to 192.0.2.11:8080. Frame 25 is a 54-byte captured Ethernet frame with a 40-byte IPv4 packet, a 20-byte TCP header, and flags 0x0014 (RST+ACK). The RST comes from the server endpoint in this isolated trace. The same host replies to IPv4 echo at frame 27. A firewall or proxy can produce a reset in a different environment, so a reset alone is not proof that an application is stopped. Here the operator changed only the listener and can corroborate it with ss."
+        },
+        {
+          "title": "Make your diagnosis reproducible",
+          "text": "Start with the complete foundations.pcap and keep frame numbers visible. Use Wireshark’s display filter bar for one question at a time. The filters shown below should produce different sets of evidence. In the running lab, use ss inside the server namespace to prove whether a listener was present, then rerun the lab or restore the service and repeat the request. Save the frame numbers and rationale in your notes.\n\nA timeout and a refusal are different observations. If SYNs repeat without a reply, inspect the TCP path, filtering and capture point. If there is a reset from the expected destination, check the port, listener and policy. Do not conclude that DNS failed merely because the service request failed; read the DNS response or test an already known IP address.",
+          "code": "arp.opcode == 1 || arp.opcode == 2\nicmpv6.type == 135 || icmpv6.type == 136\ntcp.stream == 0 && (tcp.flags.syn || http || tcp.flags.fin)\ndns && dns.qry.name == \"itverse.test\"\ntcp.dstport == 8080 && tcp.flags.syn == 1\ntcp.flags.reset == 1 && tcp.srcport == 8080\nicmp.type == 0"
+        },
+        {
+          "title": "Field checks worth including in an incident report",
+          "text": "Report a capture scope, timestamp ordering, the direction and flags of the failing exchange, a healthy control signal, and what changed in the service. Do not paste a complete packet dump into a report when frame numbers and relevant fields are enough. The controlled Linux exercise publishes only test addresses and generated application text. On a real work network, capture only authorized traffic and remove unnecessary secrets and personal data before sharing.\n\nFor the bundled experiment a concise result is: local ARP works, earlier TCP and HTTP worked, after the listener stopped the same TCP port returned a reset, and IPv4 echo continued to succeed. The inference is local to this traffic and this controlled change."
+        }
+      ],
+      "exercise": "Download the packet foundations PCAP. First isolate ARP and identify the two MAC addresses and requested IPv4 address. Then compare frame 3 to frame 7 in Wireshark and calculate the frame sizes by hand before looking at frame.len. Record the TCP header lengths for frames 9 and 25 and explain the 20-byte difference. Last, write a four-sentence repair note using frames 24, 25 and 27. Expected results: ARP resolves 192.0.2.11, lengths are 98 and 118 captured bytes, TCP headers are 40 and 20 bytes, and the supported fault in this topology is a stopped listener while IP reachability remains available. Extension: run the namespace lab, take the same measurements, and compare header options and frame numbering instead of assuming both captures are identical.",
+      "references": [
+        {
+          "title": "RFC 826, Ethernet Address Resolution Protocol",
+          "url": "https://www.rfc-editor.org/info/rfc826/",
+          "organization": "RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Primary Ethernet/IPv4 ARP packet reference."
+        },
+        {
+          "title": "RFC 4861, Neighbor Discovery for IPv6",
+          "url": "https://www.rfc-editor.org/info/rfc4861/",
+          "organization": "RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Specifies solicitation and advertisement behavior."
+        },
+        {
+          "title": "RFC 9293 §3.1 TCP header fields and flags",
+          "url": "https://www.rfc-editor.org/rfc/rfc9293.html#section-3.1",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Current TCP standard for data offset, control flags and segment numbering."
+        },
+        {
+          "title": "Wireshark TCP display filter reference",
+          "url": "https://www.wireshark.org/docs/dfref/t/tcp.html",
+          "organization": "Wireshark project",
+          "accessed": "2026-12-26",
+          "authority": "Primary reference for the tcp.* field names used in the exercise."
+        },
+        {
+          "title": "Linux packet foundations verification run",
+          "url": "https://github.com/Bharath-1157/ITVerse/actions/runs/51976747679",
+          "organization": "ITVerse on GitHub Actions",
+          "accessed": "2026-12-26",
+          "authority": "Controlled lab run that produced and checked the bundled capture."
+        }
+      ],
+      "questions": [
+        {
+          "id": "arp-address",
+          "difficulty": "beginner",
+          "prompt": "What does the ARP exchange in frames 1–2 discover?",
+          "options": [
+            "The TCP port",
+            "The server’s local MAC address for its IPv4 address",
+            "An Internet DNS record",
+            "The server’s HTTP status"
+          ],
+          "answer": 1,
+          "explanation": "ARP resolves the local IPv4 next hop to a link-layer address. A TCP port and HTTP status are learned in different exchanges."
+        },
+        {
+          "id": "echo-length",
+          "difficulty": "beginner",
+          "prompt": "Frame 3 has IPv4 Total Length 84 and untagged Ethernet capture without FCS. What captured length should you expect?",
+          "options": [
+            "84 bytes",
+            "88 bytes",
+            "98 bytes",
+            "102 bytes"
+          ],
+          "answer": 2,
+          "explanation": "Add the 14-byte Ethernet header to the 84-byte IP packet. The FCS is absent from this capture."
+        },
+        {
+          "id": "syn-details",
+          "difficulty": "advanced",
+          "prompt": "Which observations are supported by frame 9?",
+          "type": "multi-select",
+          "options": [
+            "Its TCP header contains options",
+            "The SYN flag is set",
+            "It contains 40 bytes of HTTP body",
+            "Its Ethernet capture includes a four-byte FCS"
+          ],
+          "answers": [
+            0,
+            1
+          ],
+          "explanation": "TCP header length is 40 bytes, 20 above the base header, and flags 0x0002 sets SYN. The segment carries no application data and the capture omits FCS."
+        },
+        {
+          "id": "v6-length",
+          "difficulty": "advanced",
+          "prompt": "Frame 7 reports IPv6 Payload Length 64. How many bytes does the IPv6 packet contain before Ethernet is added?",
+          "options": [
+            "64",
+            "78",
+            "104",
+            "118"
+          ],
+          "answer": 2,
+          "explanation": "The IPv6 40-byte fixed header is outside Payload Length. The 14-byte Ethernet header is outside the entire IP packet."
+        },
+        {
+          "id": "failure-evidence",
+          "difficulty": "interview",
+          "prompt": "Which evidence supports the stopped-listener diagnosis in this controlled lab?",
+          "type": "multi-select",
+          "options": [
+            "Earlier HTTP succeeded before the listener was stopped",
+            "A later SYN receives RST+ACK from the server endpoint",
+            "IPv4 echo still succeeds after the reset",
+            "All client routes must have been deleted"
+          ],
+          "answers": [
+            0,
+            1,
+            2
+          ],
+          "explanation": "The one controlled change, the reset, and the working echo provide corroborating evidence. Deleting the client’s route would not explain this observed sequence."
+        },
+        {
+          "id": "reset-caution",
+          "difficulty": "interview",
+          "prompt": "A remote production capture shows a TCP reset. What is the best next step?",
+          "options": [
+            "Assume a switch port is down",
+            "Assume every DNS server is broken",
+            "Confirm which endpoint or middlebox sent the reset and check the listener or policy",
+            "Ignore all IP and transport evidence"
+          ],
+          "answer": 2,
+          "explanation": "A reset is transport evidence. Establish direction and capture scope, then corroborate with an authorized check of the relevant host or policy before assigning cause."
+        }
+      ]
     }
   ]
 }

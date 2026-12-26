@@ -218,6 +218,342 @@
           "explanation": "Starting both before awaiting allows their waits to overlap. Handle rejection in the caller or choose another aggregation strategy if partial results are useful."
         }
       ]
+    },
+    {
+      "id": "js-closure-listeners",
+      "revision": 1,
+      "title": "Use closures to keep and release listener state",
+      "summary": "Connect lexical scope, reusable event handlers, and cleanup for browser controls that can be mounted more than once.",
+      "minutes": 40,
+      "skill": "JavaScript closures and events",
+      "level": "intermediate",
+      "prerequisites": [
+        "js-values-functions",
+        "js-array-objects"
+      ],
+      "objectives": [
+        "Explain how a function keeps access to lexical bindings after its factory returns.",
+        "Give two mounted controls independent state and verify that they do not share a counter.",
+        "Remove the same listener that was registered and test behavior after cleanup."
+      ],
+      "revisionNotes": "Initial release with executable examples and boundary exercises.",
+      "flow": {
+        "title": "A listener retains one independent scope",
+        "steps": [
+          {
+            "label": "Mount",
+            "detail": "A function call creates bindings for this target, label, and counter."
+          },
+          {
+            "label": "Capture",
+            "detail": "The listener keeps access to that call’s count binding."
+          },
+          {
+            "label": "Dispatch",
+            "detail": "Each event updates the count and reports the new value."
+          },
+          {
+            "label": "Unmount",
+            "detail": "Cleanup removes that exact listener from the original target."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Identify which environment a function sees",
+          "text": "Lexical scope follows where a function is defined. If an inner function refers to a variable from its outer function, that outer binding can remain accessible after the factory returns. A new call to the factory creates fresh bindings. Two inner functions returned from the same call can both observe one changed binding. Two different factory calls can have separate state even when they create functions from identical source code. This is why factories work well when several controls use the same interaction pattern but need separate counts, names, or configuration.\n\nA closure retains access to a binding rather than taking an immutable snapshot of its value. If a shared outer label is changed before the callback runs, the callback can see the new value. A loop using one var binding can accidentally give all handlers the same final index. Using a block-scoped let per iteration or creating a fresh factory scope gives each listener its own context. Decide whether state belongs to one mounted control, to one whole page, or to a shared service before choosing where the state declaration lives."
+        },
+        {
+          "title": "Register two listeners with independent counts",
+          "text": "Save as listener-scope.mjs and run node listener-scope.mjs on Node.js 24. EventTarget and Event let this example demonstrate listener behavior without a document. The handle function closes over count, name, and write. Attach returns a cleanup function that knows the original target and callback. The first target’s cleanup should not affect the second because it unregisters only from the first.",
+          "code": "function attach(target, name, write) {\n  let count = 0;\n  const handle = () => {\n    count += 1;\n    write(name + ' ' + count);\n  };\n  target.addEventListener('sample', handle);\n  return () => target.removeEventListener('sample', handle);\n}\n\nconst first = new EventTarget();\nconst second = new EventTarget();\nconst stopFirst = attach(first, 'edge', console.log);\nconst stopSecond = attach(second, 'core', console.log);\nfirst.dispatchEvent(new Event('sample'));\nsecond.dispatchEvent(new Event('sample'));\nfirst.dispatchEvent(new Event('sample'));\nstopFirst();\nfirst.dispatchEvent(new Event('sample'));\nsecond.dispatchEvent(new Event('sample'));\nstopSecond();",
+          "example": {
+            "runtime": "javascript",
+            "filename": "listener-scope.mjs",
+            "expected": "edge 1\ncore 1\nedge 2\ncore 2"
+          }
+        },
+        {
+          "title": "Mount the factory around a real button",
+          "text": "Save as control-lifecycle.html and open it locally. Press Sample twice to reach Sample count 2 in the status region. Press Remove listener and then Sample again. The event target still exists, but the old handler no longer operates. The remove control keeps working because it has an independent handler. Native buttons provide keyboard activation and a clear accessible name without a manual role or a duplicated keydown listener.",
+          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<title>Control lifecycle</title>\n<main>\n  <h1>Control lifecycle</h1>\n  <button id=\"sample\" type=\"button\">Sample</button>\n  <button id=\"remove\" type=\"button\">Remove listener</button>\n  <p id=\"report\" role=\"status\">Sample count 0</p>\n</main>\n<script type=\"module\">\n  function mount(button, report) {\n    let count = 0;\n    function sample() {\n      count++;\n      report.textContent = 'Sample count ' + count;\n    }\n    button.addEventListener('click', sample);\n    return () => button.removeEventListener('click', sample);\n  }\n\n  const cleanup = mount(\n    document.querySelector('#sample'),\n    document.querySelector('#report')\n  );\n  document.querySelector('#remove').addEventListener('click', cleanup, {once: true});\n</script>\n</html>"
+        },
+        {
+          "title": "Find duplicate handlers and retained resources",
+          "text": "When a single click performs an operation twice, follow the mount and unmount path. A listener defined in a new closure is a new function object, even if its source code looks like the previous callback. Passing a fresh equivalent arrow to removeEventListener will not find the registered callback. The event type, function, and capture setting must agree. For a group of listeners, an AbortController signal can express one shared cleanup step where supported. Scope a controller to one mounted component and create a new one when you mount again, since an aborted signal stays aborted. Keep closures focused on the state they use so a long-lived target does not unnecessarily retain heavy state from a previous screen."
+        }
+      ],
+      "exercise": "Run listener-scope.mjs and predict all four lines before checking the output. Add a third EventTarget named access, dispatch two sample events, remove it, then dispatch one more. Confirm access 1 and access 2 appear exactly once each. Extend the HTML example with a remount control that attaches exactly one new listener and resets the visible count to zero.",
+      "references": [
+        {
+          "title": "JavaScript closures guide",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Closures",
+          "organization": "MDN Web Docs",
+          "accessed": "2026-12-26",
+          "authority": "Explains lexical environments, independent closure scopes, and repeated loop binding pitfalls."
+        },
+        {
+          "title": "EventTarget addEventListener",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/EventTarget/addEventListener",
+          "organization": "MDN Web Docs",
+          "accessed": "2026-12-26",
+          "authority": "Documents function identity, listener lifetime, and the optional abort signal."
+        }
+      ],
+      "questions": [
+        {
+          "id": "js-closure-listeners-q1",
+          "difficulty": "beginner",
+          "prompt": "What does attach return in the first program?",
+          "options": [
+            "The count number",
+            "A function that removes its listener",
+            "A second target",
+            "An already executed sample event"
+          ],
+          "answer": 1,
+          "explanation": "The returned closure retains the callback and target needed for cleanup."
+        },
+        {
+          "id": "js-closure-listeners-q2",
+          "difficulty": "beginner",
+          "prompt": "What does the first dispatch to second print?",
+          "options": [
+            "core 1",
+            "edge 2",
+            "core 2",
+            "sample 0"
+          ],
+          "answer": 0,
+          "explanation": "The second factory call starts a separate counter at zero."
+        },
+        {
+          "id": "js-closure-listeners-q3",
+          "difficulty": "advanced",
+          "prompt": "Why does passing a brand-new arrow to removeEventListener usually fail to remove the prior arrow listener?",
+          "options": [
+            "Both arrows capture every global",
+            "The event loop only removes declared functions",
+            "They have different function identities",
+            "Arrow functions cannot be listeners"
+          ],
+          "answer": 2,
+          "explanation": "Removal looks for the object that was registered, along with event type and capture."
+        },
+        {
+          "id": "js-closure-listeners-q4",
+          "difficulty": "advanced",
+          "prompt": "What may happen when handlers in a var loop all read the same index after the loop finishes?",
+          "options": [
+            "They observe the same shared final binding",
+            "Each handler has the original value by automatic snapshot",
+            "The browser deletes all handlers",
+            "The callbacks operate only on the next page"
+          ],
+          "answer": 0,
+          "explanation": "A single var binding can be shared across the closures."
+        },
+        {
+          "id": "js-closure-listeners-q5",
+          "difficulty": "interview",
+          "prompt": "One press starts two network requests after navigating away and returning. What is a useful first check?",
+          "options": [
+            "Add setTimeout to every handler",
+            "Remove the visible focus indicator",
+            "Change the route name",
+            "Trace whether mount is called twice or prior listeners are not removed"
+          ],
+          "answer": 3,
+          "explanation": "Duplicates often come from lifecycle registration and cleanup, so trace listener identity and timing before changing the request."
+        },
+        {
+          "id": "js-closure-listeners-q6",
+          "difficulty": "interview",
+          "prompt": "Two dashboards must count independently. Where should the count usually live?",
+          "options": [
+            "In an outer module-level var assigned once",
+            "Inside each mount call’s own scope",
+            "In the window event object",
+            "In one globally shared timer"
+          ],
+          "answer": 1,
+          "explanation": "Fresh per-instance state gives each mounted listener its own counter."
+        }
+      ]
+    },
+    {
+      "id": "js-microtask-cancellation",
+      "revision": 1,
+      "title": "Trace promise reactions and cancel obsolete work",
+      "summary": "Distinguish synchronous work, promise reactions, and timer callbacks, then design an explicit cancellation path.",
+      "minutes": 47,
+      "skill": "JavaScript scheduling and cancellation",
+      "level": "advanced",
+      "prerequisites": [
+        "js-promises",
+        "js-closure-listeners"
+      ],
+      "objectives": [
+        "Predict microtask ordering after the current synchronous execution finishes.",
+        "Explain why a timer delay is a lower-bound request and does not guarantee a callback deadline.",
+        "Pass an AbortSignal to an operation that supports cancellation and handle its rejection."
+      ],
+      "revisionNotes": "Initial release with executable examples and boundary exercises.",
+      "flow": {
+        "title": "Follow one turn of JavaScript scheduling",
+        "steps": [
+          {
+            "label": "Run now",
+            "detail": "The stack must finish its synchronous work."
+          },
+          {
+            "label": "Enqueue",
+            "detail": "Promise reactions and queueMicrotask schedule callbacks in the same host microtask queue here."
+          },
+          {
+            "label": "Drain",
+            "detail": "The host runs queued microtasks, including a new one they enqueue."
+          },
+          {
+            "label": "Continue",
+            "detail": "The timer callback may run later when the host can service it."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Distinguish immediate execution from scheduling",
+          "text": "JavaScript runs a stack of calls. A synchronous function executes its body during that call. Promise reactions registered with then and callbacks scheduled with queueMicrotask execute later, after the current synchronous work can finish. Calling setTimeout with zero requests timer work in a future scheduling opportunity. It cannot interrupt the running stack. In a browser the host has rendering and user-input work to schedule as well. Node.js has its own event-loop phases and additional facilities such as process.nextTick. Do not turn a diagram for one simple case into an ordering guarantee for every host API.\n\nBefore debugging a late callback, write down exactly when each function is registered, when a promise becomes fulfilled, when its reaction is scheduled, and which code observes the result. Calling console.log inside the callback tells you when it ran. Logging only outside it proves when registration returned. A microtask can enqueue another microtask, and many such callbacks can delay timers and input. Keep microtasks small and deliberately yield for long work."
+        },
+        {
+          "title": "Predict the output before you run the trace",
+          "text": "Save as schedule-trace.mjs and run node schedule-trace.mjs. Promise.resolve returns an already-fulfilled promise so registering its reaction immediately schedules a microtask. The later explicit microtask is already queued when that reaction creates a nested microtask. Nested goes behind direct. The timer callback prints the final trace after the preceding microtasks have run.",
+          "code": "const trace = ['start'];\nsetTimeout(() => {\n  trace.push('timer');\n  console.log(trace.join(' > '));\n}, 0);\n\nPromise.resolve().then(() => {\n  trace.push('promise');\n  queueMicrotask(() => trace.push('nested'));\n});\nqueueMicrotask(() => trace.push('direct'));\ntrace.push('end');",
+          "example": {
+            "runtime": "javascript",
+            "filename": "schedule-trace.mjs",
+            "expected": "start > end > promise > direct > nested > timer"
+          }
+        },
+        {
+          "title": "Cancel an obsolete delay at its source",
+          "text": "Save as cancel-timer.mjs and run node cancel-timer.mjs. The promise-based timer API of Node.js accepts an AbortSignal. Start the delay, abort it immediately, and await the resulting promise inside try. The documented rejection uses AbortError. Keep expected cancellation separate from unexpected failures by checking the error name and rethrowing errors you did not expect.",
+          "code": "import { setTimeout as delay } from 'node:timers/promises';\n\nconst controller = new AbortController();\nconst pending = delay(1_000, 'outdated report', { signal: controller.signal });\ncontroller.abort();\n\ntry {\n  console.log(await pending);\n} catch (error) {\n  if (error.name !== 'AbortError') throw error;\n  console.log('report cancelled');\n}\n\nconsole.log('ready for the next report');",
+          "example": {
+            "runtime": "javascript",
+            "filename": "cancel-timer.mjs",
+            "expected": "report cancelled\nready for the next report"
+          }
+        },
+        {
+          "title": "Separate cancellation, timeout, and ignoring an old result",
+          "text": "Rejecting or settling a wrapper promise does not cancel the underlying operation by itself. Promise.race can stop a particular caller from waiting, but the operation it was waiting for may still use CPU, hold a socket, or write a later result unless that operation supports and receives a cancellation signal. For a search box, abort work from a superseded request and track the latest request identifier at the update boundary so a stale completion cannot replace the current results. Reuse a controller only for work that should cancel as a group. A new search normally needs a new controller. Use a performance trace and small fixtures to decide where the delay originates rather than assuming every promise callback runs ahead of all I/O."
+        }
+      ],
+      "exercise": "Move the direct queueMicrotask call above Promise.resolve().then and verify direct precedes promise. Then add a microtask inside direct and predict how both nested callbacks are ordered. In cancel-timer.mjs, remove controller.abort, reduce the delay to 10 ms, and verify outdated report is printed before ready for the next report. Restore cancellation when finished.",
+      "references": [
+        {
+          "title": "HTML Standard event loops and microtasks",
+          "url": "https://html.spec.whatwg.org/multipage/webappapis.html#event-loops",
+          "organization": "WHATWG HTML Standard",
+          "accessed": "2026-12-26",
+          "authority": "Defines browser task and microtask processing and their relationship to rendering opportunities."
+        },
+        {
+          "title": "Using microtasks with queueMicrotask",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/HTML_DOM_API/Microtask_guide",
+          "organization": "MDN Web Docs",
+          "accessed": "2026-12-26",
+          "authority": "Explains the difference between tasks and microtasks and the behavior of newly queued microtasks."
+        },
+        {
+          "title": "Promise-based timers",
+          "url": "https://nodejs.org/api/timers.html#timers-promises-api",
+          "organization": "Node.js project",
+          "accessed": "2026-12-26",
+          "authority": "Documents the Node.js timer API and AbortSignal cancellation used in the executable fixture."
+        }
+      ],
+      "questions": [
+        {
+          "id": "js-microtask-cancellation-q1",
+          "difficulty": "beginner",
+          "prompt": "Why does end appear before promise?",
+          "options": [
+            "The synchronous script finishes first",
+            "Resolved promises never run callbacks",
+            "The timer removes end temporarily",
+            "End runs inside then"
+          ],
+          "answer": 0,
+          "explanation": "The registered promise reaction is deferred while the current synchronous code keeps running."
+        },
+        {
+          "id": "js-microtask-cancellation-q2",
+          "difficulty": "beginner",
+          "prompt": "What happens to the delay after controller.abort in the second fixture?",
+          "options": [
+            "It logs outdated report immediately",
+            "It rejects with AbortError",
+            "It starts a second timer",
+            "It aborts the Node process without a catch"
+          ],
+          "answer": 1,
+          "explanation": "The selected timer API accepts the signal and rejects its promise after cancellation."
+        },
+        {
+          "id": "js-microtask-cancellation-q3",
+          "difficulty": "advanced",
+          "prompt": "Why does direct run before nested in the first fixture?",
+          "options": [
+            "Nested is synchronous",
+            "Direct is already queued when the promise reaction enqueues nested",
+            "The timer chooses their order by timestamps",
+            "Microtasks always run in alphabetical order"
+          ],
+          "answer": 1,
+          "explanation": "A new microtask is appended behind those already waiting in this host queue."
+        },
+        {
+          "id": "js-microtask-cancellation-q4",
+          "difficulty": "advanced",
+          "prompt": "What can occur if each microtask enqueues another indefinitely?",
+          "options": [
+            "Timers and interaction may be starved",
+            "Every task is guaranteed to run after five microtasks",
+            "The callbacks become synchronous function calls",
+            "The host always stops after the first callback"
+          ],
+          "answer": 0,
+          "explanation": "Draining newly added microtasks can prevent the host from moving on to other work."
+        },
+        {
+          "id": "js-microtask-cancellation-q5",
+          "difficulty": "interview",
+          "prompt": "A Promise.race timeout returned an error, but the original operation still writes a result. Which design addresses both causes?",
+          "options": [
+            "Increase every timer to one second",
+            "Only rename the promise",
+            "Use a cancellation signal supported by the operation and guard the result against an obsolete request ID",
+            "Replace validation with process.nextTick"
+          ],
+          "answer": 2,
+          "explanation": "The supported signal can stop cooperative work, and the update guard rejects stale outcomes that still finish."
+        },
+        {
+          "id": "js-microtask-cancellation-q6",
+          "difficulty": "interview",
+          "prompt": "Can this Node.js trace establish all ordering between browser input, rendering, and network completion?",
+          "options": [
+            "Yes, all hosts implement one queue",
+            "Yes, but only on release builds",
+            "Yes, if the timer delay is zero",
+            "No, the fixture orders its known callbacks while host-specific work has additional scheduling rules"
+          ],
+          "answer": 3,
+          "explanation": "Use the appropriate host event-loop model and measure the APIs actually involved."
+        }
+      ]
     }
   ]
 }

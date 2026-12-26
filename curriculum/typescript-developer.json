@@ -218,6 +218,355 @@
           "explanation": "The generic lets the compiler connect return and argument types without discarding the object's known shape."
         }
       ]
+    },
+    {
+      "id": "ts-generic-key-projections",
+      "revision": 1,
+      "title": "Preserve property types through generic projections",
+      "summary": "Use keyof, indexed access, and a mapped return shape to express exactly which properties a caller selects.",
+      "minutes": 45,
+      "skill": "TypeScript generic type composition",
+      "level": "advanced",
+      "prerequisites": [
+        "ts-types-objects",
+        "ts-generics"
+      ],
+      "objectives": [
+        "Constrain a generic key to an actual object property.",
+        "Compare T[K] for one key with Pick<T, K> for a set of keys.",
+        "Check values at runtime when compile-time types cannot validate them."
+      ],
+      "revisionNotes": "Initial release with executable examples and boundary exercises.",
+      "flow": {
+        "title": "A concrete key controls the type of the value",
+        "steps": [
+          {
+            "label": "Infer object",
+            "detail": "The argument supplies the object type T."
+          },
+          {
+            "label": "Constrain key",
+            "detail": "K must be assignable to keyof T."
+          },
+          {
+            "label": "Return value",
+            "detail": "T[K] preserves the selected property type."
+          },
+          {
+            "label": "Compose",
+            "detail": "A mapped type can preserve a collection of selected properties."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Keep the type relationship through the function boundary",
+          "text": "A generic property accessor should preserve what the caller knows about the key. Suppose a row has id of type string and latency of type number. Returning string | number for every access forces callers to narrow even when they selected latency. The signature get<T, K extends keyof T>(value: T, key: K): T[K] links the key and the result. keyof T is the union of the known property keys. The constraint keeps a caller from requesting an undeclared key, and the indexed access type T[K] describes the selected field. When a caller supplies a union of keys, the output is a union of the corresponding field types, so a later branch may still be needed.\n\nA mapped type performs a transformation for each named key. Pick<T, K> retains selected properties and their types. Readonly<T> prevents writes through the resulting static type. A type annotation does not freeze an object or prove incoming JSON follows the annotation. Choose a static contract to guide trusted typed callers, and a runtime validator at an untyped boundary."
+        },
+        {
+          "title": "Infer a number from the latency property",
+          "text": "Save as read-fields.ts and run node read-fields.ts on Node.js 24. Also use tsc --strict --noEmit --target ES2022 read-fields.ts to check the static contract directly. The string-literal key selects one property. decimal calls toFixed on the exact returned number, and lowercasing device remains valid for the string result. To check the constraint yourself, add a call to readField with the key missing, run tsc, and remove that deliberate compile error before trying Node again.",
+          "code": "function readField<T, K extends keyof T>(value: T, key: K): T[K] {\n  return value[key];\n}\n\nconst reading = {device: 'EDGE-1', latency: 12.45, healthy: true};\nconst latency = readField(reading, 'latency');\nconst device = readField(reading, 'device');\nconsole.log(device.toLowerCase());\nconsole.log(latency.toFixed(2));",
+          "example": {
+            "runtime": "typescript",
+            "filename": "read-fields.ts",
+            "expected": "edge-1\n12.45"
+          }
+        },
+        {
+          "title": "Validate that a view contains only the selected surface",
+          "text": "Save as reading-view.ts. The Pick type lists the fields this view needs. Constructing a new object keeps extra source data out of this particular runtime value. satisfies verifies the expression fits a type while retaining its specific inferred shape. Readonly expresses a typed use promise and does not freeze JavaScript storage on its own. Test a refactor by trying to read view.operatorNote in a compiler check and verifying the name is rejected.",
+          "code": "type Reading = {\n  device: string;\n  latency: number;\n  operatorNote: string;\n};\n\ntype PublicReading = Readonly<Pick<Reading, 'device' | 'latency'>>;\n\nfunction makeView(row: Reading): PublicReading {\n  const {device, latency} = row;\n  return {device, latency} satisfies PublicReading;\n}\n\nconst view = makeView({device: 'core-2', latency: 7, operatorNote: 'review'});\nconsole.log(Object.keys(view).sort().join(','));\nconsole.log(view.device + ' ' + view.latency);",
+          "example": {
+            "runtime": "typescript",
+            "filename": "reading-view.ts",
+            "expected": "device,latency\ncore-2 7"
+          }
+        },
+        {
+          "title": "Distinguish a type projection from runtime filtering",
+          "text": "Structural typing permits an object with more properties to be assigned to a shape requiring fewer properties in many situations. For example, annotating an existing reading object as a public view does not remove its existing keys. This matters when a program serializes an object to send it to another service. To omit unwanted values, construct a separate object at runtime and check the serializer’s output against a fixture. For module boundaries, export the shape with export type and import it with import type when callers need only the contract. This explicitly keeps the type-only dependency out of executable JavaScript and avoids mixing compile-time references with runtime dependencies."
+        }
+      ],
+      "exercise": "Add a sample with a boolean field and verify readField returns a boolean understood by the TypeScript checker. Add the public view field timestamp to the Pick union without updating the object and observe the missing-property compiler error. Then add that field consistently and verify Object.keys prints device,latency,timestamp while operatorNote still does not appear.",
+      "references": [
+        {
+          "title": "TypeScript Handbook generics",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/generics.html",
+          "organization": "TypeScript project",
+          "accessed": "2026-12-26",
+          "authority": "Explains constrained generic parameters and the relationship between input and output types."
+        },
+        {
+          "title": "TypeScript Handbook keyof",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/keyof-types.html",
+          "organization": "TypeScript project",
+          "accessed": "2026-12-26",
+          "authority": "Defines the union of property keys used to constrain the getter."
+        },
+        {
+          "title": "TypeScript utility types",
+          "url": "https://www.typescriptlang.org/docs/handbook/utility-types.html",
+          "organization": "TypeScript project",
+          "accessed": "2026-12-26",
+          "authority": "Documents Pick and Readonly and what they express at compile time."
+        },
+        {
+          "title": "TypeScript Handbook modules",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/modules.html",
+          "organization": "TypeScript project",
+          "accessed": "2026-12-26",
+          "authority": "Documents import type and export type for type-only module dependencies."
+        }
+      ],
+      "questions": [
+        {
+          "id": "ts-generic-key-projections-q1",
+          "difficulty": "beginner",
+          "prompt": "What does keyof T describe for an object type?",
+          "options": [
+            "A union of its known keys",
+            "The full runtime object text",
+            "A copy of every property value",
+            "Only the first property"
+          ],
+          "answer": 0,
+          "explanation": "The key union can be used to constrain a generic property selector."
+        },
+        {
+          "id": "ts-generic-key-projections-q2",
+          "difficulty": "beginner",
+          "prompt": "Which property is absent from the actual result of makeView?",
+          "options": [
+            "latency",
+            "device",
+            "operatorNote",
+            "Every property"
+          ],
+          "answer": 2,
+          "explanation": "The code constructs a new object with only device and latency."
+        },
+        {
+          "id": "ts-generic-key-projections-q3",
+          "difficulty": "advanced",
+          "prompt": "If the key is a union of number-valued and string-valued properties, what result type may T[K] produce?",
+          "options": [
+            "Never",
+            "A union of their value types",
+            "Only the first one selected lexicographically",
+            "Always string"
+          ],
+          "answer": 1,
+          "explanation": "A union of keys projects the types of all candidate fields."
+        },
+        {
+          "id": "ts-generic-key-projections-q4",
+          "difficulty": "advanced",
+          "prompt": "Does assigning an existing row to a Pick type remove its extra properties at runtime?",
+          "options": [
+            "Yes, but only when Node runs it",
+            "Yes, Pick always creates a copy",
+            "No, the annotation changes the static type rather than the object",
+            "Only if the property name starts with a capital letter"
+          ],
+          "answer": 2,
+          "explanation": "Type information has no such runtime object-filtering effect."
+        },
+        {
+          "id": "ts-generic-key-projections-q5",
+          "difficulty": "interview",
+          "prompt": "A public API should omit an internal note when returning JSON. Which implementation makes this behavior checkable?",
+          "options": [
+            "Use Pick to annotate the original row and serialize it unchanged",
+            "Construct a precise view object at the boundary and verify serialized keys",
+            "Add more explanatory comments only",
+            "Export every row unchanged and hope clients ignore the note"
+          ],
+          "answer": 1,
+          "explanation": "Creating a new object makes omission a runtime property, and a fixture checks the contract."
+        },
+        {
+          "id": "ts-generic-key-projections-q6",
+          "difficulty": "interview",
+          "prompt": "When is import type useful across modules?",
+          "options": [
+            "When the program must load the imported value for execution",
+            "When replacing an exported function body",
+            "When parsing a JSON file directly",
+            "When the dependency only describes a shape for compile-time checking"
+          ],
+          "answer": 3,
+          "explanation": "Type-only imports communicate that the name should not introduce a runtime dependency."
+        }
+      ]
+    },
+    {
+      "id": "ts-runtime-status-decoding",
+      "revision": 1,
+      "title": "Decode unknown input into an exhaustive result",
+      "summary": "Narrow unknown data using runtime checks, keep success and failure distinct, and make missing cases fail at compile time.",
+      "minutes": 46,
+      "skill": "TypeScript runtime validation",
+      "level": "advanced",
+      "prerequisites": [
+        "ts-narrowing-state",
+        "ts-generics",
+        "ts-generic-key-projections"
+      ],
+      "objectives": [
+        "Treat JSON-derived input as unknown and prove each property before using it.",
+        "Use a discriminated union to make error and success states mutually explicit.",
+        "Use a never assignment to reveal a new unhandled variant during compilation."
+      ],
+      "revisionNotes": "Initial release with executable examples and boundary exercises.",
+      "flow": {
+        "title": "Untyped input gains evidence one check at a time",
+        "steps": [
+          {
+            "label": "Parse",
+            "detail": "Convert JSON text to a JavaScript value behind an unknown boundary."
+          },
+          {
+            "label": "Inspect",
+            "detail": "Check object shape, required property types, and numeric finiteness."
+          },
+          {
+            "label": "Decode",
+            "detail": "Return a tagged success value or a tagged failure with a reason."
+          },
+          {
+            "label": "Handle",
+            "detail": "A switch selects the correct rendering behavior for each legal state."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Treat parsing and decoding as separate questions",
+          "text": "JSON syntax can be valid while its decoded value has the wrong shape. A program expecting a device status might receive null, a number, or an object with a string in the latency field. TypeScript cannot validate that value merely because a developer writes a type assertion. Treat the result at the trust boundary as unknown until runtime evidence establishes what it is. First check that the value is a non-null object. The language reports typeof null as object, so this special case requires explicit attention. Use a property existence check before narrowing an unknown property type. For a numeric reading, finite values and the business range can both matter.\n\nThe tagged result expresses the contract to typed callers. In the success branch, the caller receives a fresh object with the accepted values. The failure branch contains a reason and no pretend payload. Narrowing by comparing a discriminant such as ok or kind lets the compiler know which fields are available inside a branch. This design makes the code handle a failed reading directly rather than passing invalid data to a later formatter."
+        },
+        {
+          "title": "Decode a device reading and display only safe data",
+          "text": "Save as decode-reading.ts. Run node decode-reading.ts under Node.js 24, then tsc --strict --noEmit --target ES2022 decode-reading.ts to check static guarantees. Casting the result is unnecessary. Assigning JSON.parse to unknown prevents its permissive result type from spreading. The decoder copies accepted fields into a new object. For arbitrary live objects with unusual prototypes or accessors, define whether inherited properties are allowed and use stronger own-property checks as appropriate. This example consumes values from JSON text.",
+          "code": "type Reading = {device: string; latency: number};\ntype Result =\n  | {ok: true; value: Reading}\n  | {ok: false; reason: string};\n\nfunction decode(input: unknown): Result {\n  if (typeof input !== 'object' || input === null) {\n    return {ok: false, reason: 'expected an object'};\n  }\n  if (!('device' in input) || typeof input.device !== 'string' || input.device.trim() === '') {\n    return {ok: false, reason: 'invalid device'};\n  }\n  if (!('latency' in input) || typeof input.latency !== 'number' ||\n      !Number.isFinite(input.latency) || input.latency < 0) {\n    return {ok: false, reason: 'invalid latency'};\n  }\n  return {ok: true, value: {device: input.device, latency: input.latency}};\n}\n\nfor (const text of ['{\"device\":\"core\",\"latency\":7}', '{\"device\":\"edge\",\"latency\":\"4\"}', 'null']) {\n  const input: unknown = JSON.parse(text);\n  const result = decode(input);\n  console.log(result.ok ? result.value.device + ' ' + result.value.latency : result.reason);\n}",
+          "example": {
+            "runtime": "typescript",
+            "filename": "decode-reading.ts",
+            "expected": "core 7\ninvalid latency\nexpected an object"
+          }
+        },
+        {
+          "title": "Require each display state to be handled explicitly",
+          "text": "Save as status-view.ts and run it. The switch narrows by kind. In the default branch, no current variant reaches the typed assignment to never. Add a stalled variant, compile with strict checks, and observe that the assignment fails until you add its case. A runtime throw covers malformed values that bypassed a validated caller, while the never check catches unfinished variant handling while building a typed feature.",
+          "code": "type State =\n  | {kind: 'idle'}\n  | {kind: 'success'; device: string}\n  | {kind: 'error'; message: string};\n\nfunction describe(state: State): string {\n  switch (state.kind) {\n    case 'idle': return 'waiting';\n    case 'success': return 'ready ' + state.device;\n    case 'error': return 'cannot continue ' + state.message;\n    default: {\n      const unexpected: never = state;\n      throw new Error('Unexpected state ' + String(unexpected));\n    }\n  }\n}\n\nconsole.log(describe({kind: 'idle'}));\nconsole.log(describe({kind: 'success', device: 'edge'}));\nconsole.log(describe({kind: 'error', message: 'missing reading'}));",
+          "example": {
+            "runtime": "typescript",
+            "filename": "status-view.ts",
+            "expected": "waiting\nready edge\ncannot continue missing reading"
+          }
+        },
+        {
+          "title": "Review the failure policy with actual fixtures",
+          "text": "Distinguish malformed JSON text from valid JSON with rejected fields. The fixtures all contain valid JSON; syntax errors would arise before decode runs. Handle syntax failures at the parsing boundary and report them separately when callers need that distinction. In older JavaScript, a code path may intentionally accept numeric strings. For this contract keep validation exact so new optional conversions do not silently loosen behavior. Add fixtures for zero latency, a negative number, an empty device, a missing field, and extra fields. The decoder should accept zero, reject invalid required fields, and copy only the fields the application needs. Tests should also confirm the successful formatting path uses a real numeric value."
+        }
+      ],
+      "exercise": "Add {\"device\":\"access\",\"latency\":0} and verify access 0. Add a sample with a blank device and verify invalid device. Add a syntax-error case caught distinctly from decoder failure. Then introduce the stalled state in status-view.ts, run a strict compiler check, implement its branch, and add an exact output line.",
+      "references": [
+        {
+          "title": "TypeScript Handbook narrowing",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+          "organization": "TypeScript project",
+          "accessed": "2026-12-26",
+          "authority": "Describes runtime control-flow narrowing and checking discriminated unions with never."
+        },
+        {
+          "title": "JSON.parse",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/parse",
+          "organization": "MDN Web Docs",
+          "accessed": "2026-12-26",
+          "authority": "Defines JSON value conversion and the syntax errors reported before decoding."
+        }
+      ],
+      "questions": [
+        {
+          "id": "ts-runtime-status-decoding-q1",
+          "difficulty": "beginner",
+          "prompt": "What is a sound starting type for a value coming from JSON before validation?",
+          "options": [
+            "unknown",
+            "The final Reading type with no checks",
+            "never because all JSON fails",
+            "string even for valid numbers and objects"
+          ],
+          "answer": 0,
+          "explanation": "Unknown obliges code to narrow the result before access."
+        },
+        {
+          "id": "ts-runtime-status-decoding-q2",
+          "difficulty": "beginner",
+          "prompt": "What does the sample with \"latency\":\"4\" return?",
+          "options": [
+            "A valid reading with latency 4",
+            "invalid latency",
+            "The syntax error is malformed JSON",
+            "expected an object"
+          ],
+          "answer": 1,
+          "explanation": "A string value is valid JSON but violates this decoder’s numeric property policy."
+        },
+        {
+          "id": "ts-runtime-status-decoding-q3",
+          "difficulty": "advanced",
+          "prompt": "Why is input === null part of the guard?",
+          "options": [
+            "typeof null returns object",
+            "null is always an array",
+            "JSON.parse deletes null inputs",
+            "Finite-number checks can only operate on null"
+          ],
+          "answer": 0,
+          "explanation": "The typeof check alone would not distinguish null from an actual object."
+        },
+        {
+          "id": "ts-runtime-status-decoding-q4",
+          "difficulty": "advanced",
+          "prompt": "Why does assigning state to never catch an omitted case?",
+          "options": [
+            "It mutates the state at runtime",
+            "It automatically creates a switch branch",
+            "An unhandled declared variant still reaches default and is not assignable to never",
+            "JavaScript no longer accepts a switch with default"
+          ],
+          "answer": 2,
+          "explanation": "The type of the narrowed state must be impossible at that point if all variants are handled."
+        },
+        {
+          "id": "ts-runtime-status-decoding-q5",
+          "difficulty": "interview",
+          "prompt": "Why might you return a freshly constructed Reading instead of the original input object?",
+          "options": [
+            "To remove extra fields from this output and preserve only validated values",
+            "Because validation always erases extra JavaScript properties",
+            "To skip reading from the input",
+            "To disable static analysis"
+          ],
+          "answer": 0,
+          "explanation": "Constructing an explicit result creates a runtime boundary with deliberate fields."
+        },
+        {
+          "id": "ts-runtime-status-decoding-q6",
+          "difficulty": "interview",
+          "prompt": "The same screen should distinguish a malformed message from a device that failed validation. Where should handlers live?",
+          "options": [
+            "Put all checks in CSS",
+            "Catch syntax failure around parsing and represent validity failures in the decoder result",
+            "Use a type assertion and ignore both errors",
+            "Replace zero latency with null without a requirement"
+          ],
+          "answer": 1,
+          "explanation": "Parsing and semantic validation have separate scopes and should produce distinct evidence when the caller needs it."
+        }
+      ]
     }
   ]
 }

@@ -613,6 +613,851 @@
           "explanation": "A pure calculation can be exercised with direct calls and predictable results."
         }
       ]
+    },
+    {
+      "id": "python-lazy-pipelines",
+      "revision": 1,
+      "title": "Stream records with iterators and generators",
+      "summary": "Build a bounded event reader and predict exactly when its source advances, stops, or reports malformed data.",
+      "minutes": 40,
+      "skill": "Python iteration",
+      "level": "intermediate",
+      "objectives": [
+        "Distinguish an iterable from its stateful iterator.",
+        "Trace when a generator resumes and stops reading upstream.",
+        "Validate records with line numbers while keeping downstream work bounded.",
+        "Explain why an exhausted iterator cannot be reused."
+      ],
+      "prerequisites": [
+        "python-collections",
+        "python-data-structures"
+      ],
+      "revisionNotes": "Review the flow, predict the original output, and reproduce the failing case in the exercise before attempting the interview questions.",
+      "flow": {
+        "title": "Trace the program",
+        "steps": [
+          {
+            "label": "Ask for a record",
+            "detail": "The consumer advances the iterator with next, directly or through a for loop."
+          },
+          {
+            "label": "Validate one row",
+            "detail": "The generator reads one upstream line at a time and skips only documented blank or comment rows."
+          },
+          {
+            "label": "Yield and suspend",
+            "detail": "A valid event is returned without discarding the generator's local variables."
+          },
+          {
+            "label": "Stop at the budget",
+            "detail": "islice asks for two accepted events. The defective fourth row is never parsed by that consumer."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "An iterable can create a cursor",
+          "text": "A tuple is an iterable. Calling iter(tuple) normally makes a separate iterator, which stores its own position. An iterator is also iterable and returns itself from iter. Calling next(iterator) advances that one object. At the end, next raises StopIteration. A for loop performs those operations implicitly, separating the consumer from the source's representation.\n\nThis distinction matters if a function accepts an Iterable rather than a concrete Sequence. Some inputs can be traversed twice. A generator as input is already a single-use iterator. If two algorithms need the same records, make the second traversal explicit by reopening the file, accepting a factory, or materializing a bounded collection."
+        },
+        {
+          "title": "Suspension explained",
+          "text": "A function that contains yield is a generator function. Calling it produces a generator object without running its body. The first next call runs it up to a yield or completion. On each subsequent request, execution resumes after the previous yield with its variables intact. filter, map, and itertools.islice also consume input on demand, so a consumer can stop the sequence before the source is exhausted.\n\nLazy traversal does not automatically imply bounded memory. A stage may hold a growing set of distinct IDs. list(source) makes a complete copy of the remaining results. Sorting a large stream generally requires buffering everything or using an external sort. Identify which stages own accumulating state before making a memory claim."
+        },
+        {
+          "title": "Run the complete example",
+          "text": "Save this program as stream_events.py and run python3 stream_events.py. Compare its output with the expected result before changing the inputs.",
+          "code": "from collections.abc import Iterable, Iterator\nfrom itertools import islice\n\n\ndef events(lines: Iterable[str]) -> Iterator[tuple[str, int]]:\n    for number, raw in enumerate(lines, start=1):\n        line = raw.strip()\n        if not line or line.startswith(\"#\"):\n            continue\n        name, separator, value = line.partition(\",\")\n        if not separator or not name:\n            raise ValueError(f\"line {number}: expected name,count\")\n        try:\n            count = int(value)\n        except ValueError as error:\n            raise ValueError(f\"line {number}: bad count\") from error\n        if count < 0:\n            raise ValueError(f\"line {number}: negative count\")\n        yield name, count\n\n\nrecords = events((\"# sample\", \"switch-a,3\", \"switch-b,5\", \"switch-c,bad\"))\nfor name, count in islice(records, 2):\n    print(f\"{name}: {count}\")\ntry:\n    next(records)\nexcept ValueError as error:\n    print(error)\n",
+          "example": {
+            "runtime": "python",
+            "filename": "stream_events.py",
+            "expected": "switch-a: 3\nswitch-b: 5\nline 4: bad count"
+          }
+        },
+        {
+          "title": "The worked trace",
+          "text": "enumerate(lines, start=1) pairs each raw string with its original row number. The clean text is split once on the first comma. Requiring the separator and a nonempty name prevents a missing column from being mistaken for a valid event. int may reject nonnumeric input, and the error is chained so both the row-level message and underlying conversion error are available for debugging. The count budget applies to valid events, not scanned lines.\n\nAt first next, the generator skips the comment and yields switch-a. At the second, it resumes, reads switch-b, and suspends. islice then ends without asking for the next item. The final explicit next asks for row four, where validation raises ValueError. A partial read has validated only the rows consumed."
+        },
+        {
+          "title": "Operational use and failure cases",
+          "text": "Process large exports using a streaming reader when consumers only need the first matching incidents, a rolling aggregate, or a limited dashboard view. A bare split defines a simple record format. It has no quoted CSV support, so use csv.reader if commas or newlines may be embedded in a field. Treat schema changes as input errors rather than an opportunity to reinterpret malformed records.\n\nPassing two references to the same generator gives both callers the same cursor. Replaying captured iterator values requires an explicit buffer. File ownership also matters: consume a generator inside the with block that owns its file unless the generator owns and manages that file itself."
+        }
+      ],
+      "exercise": "Replace switch-c,bad with switch-c,7 and print next(records). It should return ('switch-c', 7). Then call next(records, None) twice and verify both results are None. In a second test, make row two blank. Explain why a consumer asking for two accepted records must scan one extra line. Finally sketch a time and memory estimate in terms of raw rows read and records retained.",
+      "references": [
+        {
+          "title": "Python Language Reference, yield expressions",
+          "url": "https://docs.python.org/3/reference/expressions.html#yield-expressions",
+          "organization": "Python Software Foundation",
+          "accessed": "2026-12-26",
+          "authority": "Defines suspension and resumption semantics for Python generators."
+        },
+        {
+          "title": "Python built-in iterator types",
+          "url": "https://docs.python.org/3/library/stdtypes.html#iterator-types",
+          "organization": "Python Software Foundation",
+          "accessed": "2026-12-26",
+          "authority": "Defines the iterable and iterator protocol."
+        },
+        {
+          "title": "Python itertools.islice documentation",
+          "url": "https://docs.python.org/3/library/itertools.html#itertools.islice",
+          "organization": "Python Software Foundation",
+          "accessed": "2026-12-26",
+          "authority": "Documents the consumption behavior of the bounded iterator adapter."
+        }
+      ],
+      "questions": [
+        {
+          "id": "iterator-position",
+          "difficulty": "beginner",
+          "prompt": "What does next(records) do?",
+          "options": [
+            "Advances the same cursor to one result",
+            "Restarts at the first row",
+            "Copies the complete input",
+            "Opens another file"
+          ],
+          "answer": 0,
+          "explanation": "Each call asks the existing iterator to produce the next element or report exhaustion."
+        },
+        {
+          "id": "generator-call",
+          "difficulty": "beginner",
+          "prompt": "What happens when a generator function is called?",
+          "options": [
+            "The whole input is read immediately",
+            "It creates a generator without running its body",
+            "It raises StopIteration immediately",
+            "Every result is placed in a tuple"
+          ],
+          "answer": 1,
+          "explanation": "Execution starts when an iteration method drives the generator, not at object creation."
+        },
+        {
+          "id": "row-budget",
+          "difficulty": "advanced",
+          "prompt": "Why can the first loop print valid records despite row four being invalid?",
+          "options": [
+            "ValueError is ignored by islice",
+            "int accepts malformed text",
+            "The consumer never requests the third record",
+            "A generator validates only even rows"
+          ],
+          "answer": 2,
+          "explanation": "islice bounds the number of yielded events. Work downstream of the last requested item is not evaluated."
+        },
+        {
+          "id": "separate-cursors",
+          "difficulty": "advanced",
+          "prompt": "A and B both reference the same event generator. After A consumes the first event, what does next(B) return?",
+          "options": [
+            "The first event again",
+            "A copy of A's cursor",
+            "All remaining events",
+            "The next event from the same cursor"
+          ],
+          "answer": 3,
+          "explanation": "Aliases refer to one generator object, whose state was advanced by A."
+        },
+        {
+          "id": "validate-all",
+          "difficulty": "interview",
+          "prompt": "A batch contract requires rejecting any malformed row, including after the first result. What design fits?",
+          "options": [
+            "Consume and validate the whole source before committing the batch",
+            "Always stop after the first valid row",
+            "Disable conversion errors",
+            "Assume any unconsumed rows are valid"
+          ],
+          "answer": 0,
+          "explanation": "All-record validation requires actually reading the entire stream. Delay durable output until the validation boundary your contract promises."
+        },
+        {
+          "id": "pipeline-memory",
+          "difficulty": "interview",
+          "prompt": "A downstream stage retains every distinct ID it has seen. What can you say about memory?",
+          "options": [
+            "It stays constant because the upstream uses yield",
+            "It can grow with the number of distinct IDs",
+            "It is constant if the input is a tuple",
+            "It is always proportional to total bytes even when all IDs match"
+          ],
+          "answer": 1,
+          "explanation": "The generator reduces upstream buffering, but a distinct-key table can grow with distinct keys."
+        }
+      ]
+    },
+    {
+      "id": "python-context-managers",
+      "revision": 1,
+      "title": "Own resources and publish files with context managers",
+      "summary": "Understand cleanup on every exit path and build a same-directory staging context that preserves the old file when generation fails.",
+      "minutes": 45,
+      "skill": "Python resource management",
+      "level": "intermediate",
+      "objectives": [
+        "Explain the enter, body, and exit execution order.",
+        "Write a context manager that propagates errors and cleans up staging files.",
+        "Separate a successful replacement from durability and concurrency guarantees.",
+        "Verify both failed and successful writes with a private temporary directory."
+      ],
+      "prerequisites": [
+        "python-files-errors",
+        "python-functions"
+      ],
+      "revisionNotes": "Review the flow, predict the original output, and reproduce the failing case in the exercise before attempting the interview questions.",
+      "flow": {
+        "title": "Trace the program",
+        "steps": [
+          {
+            "label": "Enter and stage",
+            "detail": "Make a temporary file next to the requested destination and pass the open handle into the with body."
+          },
+          {
+            "label": "Write privately",
+            "detail": "The caller prepares a new report while the published destination remains unchanged."
+          },
+          {
+            "label": "Exit and publish",
+            "detail": "Normal exit closes the staging file, then invokes the platform's replace operation."
+          },
+          {
+            "label": "Clean up on every path",
+            "detail": "The finally block removes a remaining staging path after a write or replacement failure."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Who owns the handle?",
+          "text": "A file object stays open until closed explicitly or by its manager. with groups the acquire and cleanup around the smallest block that needs the resource. With a class-based context manager, Python calls __enter__, binds its result after as, then calls __exit__ after entering successfully. The body may return, finish, or raise; cleanup still runs. An exception from __enter__ itself is different, since the manager was never successfully entered.\n\n@contextmanager turns a generator into a one-yield context manager. The code before yield acquires resources. The body uses the yielded value. If the body raises, the exception is thrown back at the yield point, allowing finally to run. Catch and suppress that exception only if suppression is the manager's documented purpose."
+        },
+        {
+          "title": "Separate writing from publishing",
+          "text": "Writing directly into the live destination can remove the old contents before validation or calculation succeeds. A staging path lets the program write a candidate first. The path is in the target directory so a path on another filesystem is not selected by default. The example assumes the destination directory already exists and is controlled by the caller.\n\nNamedTemporaryFile reserves a unique name with an already-open handle. delete=False is deliberate because a later step needs the path after close. This setting transfers responsibility for deletion to the context manager. Closing before replace also avoids asking a platform to rename an open file when its rules disallow it."
+        },
+        {
+          "title": "Run the complete example",
+          "text": "Save this program as publish_snapshot.py and run python3 publish_snapshot.py. Compare its output with the expected result before changing the inputs.",
+          "code": "from collections.abc import Iterator\nfrom contextlib import contextmanager\nfrom pathlib import Path\nfrom tempfile import NamedTemporaryFile, TemporaryDirectory\nfrom typing import TextIO\n\n\n@contextmanager\ndef staged_text(destination: Path) -> Iterator[TextIO]:\n    draft: Path | None = None\n    try:\n        with NamedTemporaryFile(\n            mode=\"w\", encoding=\"utf-8\", newline=\"\\n\",\n            dir=destination.parent, prefix=\".snapshot-\", delete=False,\n        ) as handle:\n            draft = Path(handle.name)\n            yield handle\n        draft.replace(destination)\n    finally:\n        if draft is not None:\n            draft.unlink(missing_ok=True)\n\n\nwith TemporaryDirectory() as directory:\n    target = Path(directory) / \"summary.txt\"\n    target.write_text(\"old snapshot\", encoding=\"utf-8\")\n    try:\n        with staged_text(target) as output:\n            output.write(\"incomplete\")\n            raise ValueError(\"invalid input record\")\n    except ValueError:\n        print(\"after failure:\", target.read_text(encoding=\"utf-8\"))\n    with staged_text(target) as output:\n        output.write(\"new snapshot\")\n    print(\"after success:\", target.read_text(encoding=\"utf-8\"))\n    print(\"staging files:\", len(list(target.parent.glob(\".snapshot-*\"))))\n",
+          "example": {
+            "runtime": "python",
+            "filename": "publish_snapshot.py",
+            "expected": "after failure: old snapshot\nafter success: new snapshot\nstaging files: 0"
+          }
+        },
+        {
+          "title": "Follow both executions",
+          "text": "The first block writes an incomplete snapshot and raises a ValueError. Control comes back at yield. The inner with closes the handle, the replace line is skipped, and finally deletes the draft. The caller handles ValueError and reads the unchanged destination. The second block completes normally, so the closed draft replaces the destination and the old temporary name is absent when cleanup executes.\n\nPath.unlink(missing_ok=True) ignores absence, not permission or I/O failures. If cleanup throws while a caller is already failing, preserve both error contexts when diagnosing it. Keeping the staged filename makes cleanup testable."
+        },
+        {
+          "title": "Atomic visibility and limits",
+          "text": "A successful same-filesystem replacement is atomic on POSIX. Readers opening by name see one complete file rather than a half-written candidate. A reader holding an older open descriptor may keep reading the original file. A successful close and replace do not promise persistence through sudden loss of power. Durability may need filesystem-specific syncing of both file and directory. Concurrent writers may also replace each other's output. Adding a lock, revision check, or transactional data store is a separate requirement."
+        }
+      ],
+      "exercise": "Add a third write with Unicode text and verify that the destination still decodes as UTF-8. Next use an existing nonempty directory as the target and check the platform's error while confirming draft cleanup. Explain why replacing a complete file does not serialize two independent writers. Add a unittest case that asserts the old content and zero staging files after a deliberate body error.",
+      "references": [
+        {
+          "title": "Python contextlib.contextmanager",
+          "url": "https://docs.python.org/3/library/contextlib.html#contextlib.contextmanager",
+          "organization": "Python Software Foundation",
+          "accessed": "2026-12-26",
+          "authority": "Defines generator context manager entry, error propagation, and exit behavior."
+        },
+        {
+          "title": "Python tempfile.NamedTemporaryFile",
+          "url": "https://docs.python.org/3/library/tempfile.html#tempfile.NamedTemporaryFile",
+          "organization": "Python Software Foundation",
+          "accessed": "2026-12-26",
+          "authority": "Documents creation and cleanup of a temporary file including delete=False."
+        },
+        {
+          "title": "Python os.replace",
+          "url": "https://docs.python.org/3/library/os.html#os.replace",
+          "organization": "Python Software Foundation",
+          "accessed": "2026-12-26",
+          "authority": "Documents successful rename behavior and filesystem limits."
+        }
+      ],
+      "questions": [
+        {
+          "id": "with-owns-close",
+          "difficulty": "beginner",
+          "prompt": "When is the staging file closed on normal exit?",
+          "options": [
+            "After replacement",
+            "When the inner with block exits",
+            "When finally finds no draft",
+            "Only at interpreter exit"
+          ],
+          "answer": 1,
+          "explanation": "The NamedTemporaryFile context exits before the replacement command starts."
+        },
+        {
+          "id": "publish-after-check",
+          "difficulty": "beginner",
+          "prompt": "What happens to the destination when the caller raises before normal exit?",
+          "options": [
+            "It contains the partial draft",
+            "It always disappears",
+            "The original remains",
+            "It is automatically copied to stderr"
+          ],
+          "answer": 2,
+          "explanation": "The exception skips the replacement, and finally removes the draft."
+        },
+        {
+          "id": "forced-cleanup-error",
+          "difficulty": "advanced",
+          "prompt": "If replacement fails, which action still runs?",
+          "options": [
+            "The caller gets a second yield",
+            "The draft is reused silently",
+            "The old destination is opened for write",
+            "The finally block attempts to delete the draft"
+          ],
+          "answer": 3,
+          "explanation": "The finally block is entered even when the replacement itself raises."
+        },
+        {
+          "id": "durability-boundary",
+          "difficulty": "advanced",
+          "prompt": "What can successful same-filesystem replacement on POSIX establish here?",
+          "options": [
+            "Atomic publication by name",
+            "A guarantee against all sudden power loss",
+            "Mutual exclusion among writers",
+            "A transaction spanning every file in the directory"
+          ],
+          "answer": 0,
+          "explanation": "Atomic visibility, durability, and writer coordination are different guarantees."
+        },
+        {
+          "id": "avoid-shared-temp",
+          "difficulty": "interview",
+          "prompt": "Why put the staging file in the destination directory?",
+          "options": [
+            "It gives the file world-readable permissions",
+            "It avoids choosing another filesystem where rename might fail",
+            "It means failure does not need cleanup",
+            "It avoids every possible symlink risk"
+          ],
+          "answer": 1,
+          "explanation": "Cross-filesystem moves can require copying or fail. Staging under the same parent avoids that specific default mismatch."
+        },
+        {
+          "id": "long-lived-reader",
+          "difficulty": "interview",
+          "prompt": "A reader holds an already open handle to the previous destination on POSIX. What should you expect after replacement?",
+          "options": [
+            "The handle is forced to show the new data",
+            "The OS always closes the handle immediately",
+            "The handle can still see the original file",
+            "The rename must always wait until it closes"
+          ],
+          "answer": 2,
+          "explanation": "Path resolution and the lifetime of an already-open file description are separate."
+        }
+      ]
+    },
+    {
+      "id": "python-structural-typing",
+      "revision": 1,
+      "title": "Design typed Python boundaries with Protocol",
+      "summary": "Keep runtime input validation separate from static interfaces and connect multiple sinks without inheritance.",
+      "minutes": 44,
+      "skill": "Python typing",
+      "level": "intermediate",
+      "objectives": [
+        "Use a Protocol to describe an interface by behavior.",
+        "Transform a runtime object into a validated domain value.",
+        "Explain why a dataclass annotation does not validate JSON.",
+        "Exercise multiple storage adapters against the same application rule."
+      ],
+      "prerequisites": [
+        "python-functions",
+        "python-collections",
+        "python-files-errors"
+      ],
+      "revisionNotes": "Review the flow, predict the original output, and reproduce the failing case in the exercise before attempting the interview questions.",
+      "flow": {
+        "title": "Trace the program",
+        "steps": [
+          {
+            "label": "Treat incoming data as unknown",
+            "detail": "The parser accepts object and verifies that it has the expected shape before constructing a record."
+          },
+          {
+            "label": "Construct a domain value",
+            "detail": "The frozen dataclass contains a name and integer latency ready for application logic."
+          },
+          {
+            "label": "Route through a typed interface",
+            "detail": "publish calls write on an EventSink without knowing which class implements it."
+          },
+          {
+            "label": "Observe adapter boundaries",
+            "detail": "MemorySink records both events, while TextSink renders a readable message for the console."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Type comments are not a parser",
+          "text": "Function annotations express assumptions to humans, tooling, and static type checkers. The interpreter permits calling a function with values that contradict its annotations unless the program actually checks them. Treat input from a file, a network response, or a user form as untrusted data. Parse and validate at the boundary before calling application logic that assumes a known representation.\n\nA frozen dataclass generates construction and comparison behavior and blocks ordinary attribute reassignment. It does not validate argument types or deeply freeze mutable contained objects. Here the fields are strings and integers and the parser establishes the range before constructing the record."
+        },
+        {
+          "title": "A Protocol describes a shape",
+          "text": "An EventSink is any value with a compatible write method. A class does not need to declare inheritance from EventSink. A static checker can match method parameter types and return type by inspecting the implementations. That is structural typing. It lets the program select an adapter without making its entire class hierarchy part of the application design.\n\nType compatibility is more than a matching spelling. An implementation that only accepts a narrower set than callers are promised cannot safely satisfy the interface. The lesson uses no runtime check on Protocol. A runtime_checkable protocol is not a replacement for full signature validation."
+        },
+        {
+          "title": "Run the complete example",
+          "text": "Save this program as typed_events.py and run python3 typed_events.py. Compare its output with the expected result before changing the inputs.",
+          "code": "from dataclasses import dataclass\nfrom typing import Protocol\n\n\n@dataclass(frozen=True)\nclass Event:\n    name: str\n    latency_ms: int\n\n\nclass EventSink(Protocol):\n    def write(self, event: Event) -> None: ...\n\n\nclass MemorySink:\n    def __init__(self) -> None:\n        self.events: list[Event] = []\n\n    def write(self, event: Event) -> None:\n        self.events.append(event)\n\n\nclass TextSink:\n    def write(self, event: Event) -> None:\n        print(f\"console: {event.name} {event.latency_ms}ms\")\n\n\ndef parse_event(raw: object) -> Event:\n    if not isinstance(raw, dict):\n        raise ValueError(\"record must be an object\")\n    name, latency = raw.get(\"name\"), raw.get(\"latency\")\n    if not isinstance(name, str) or not name.strip():\n        raise ValueError(\"name must be nonempty text\")\n    if type(latency) is not int or not 0 <= latency <= 60_000:\n        raise ValueError(\"latency must be an integer in range\")\n    return Event(name.strip(), latency)\n\n\ndef publish(event: Event, sink: EventSink) -> None:\n    sink.write(event)\n\n\nfirst = parse_event({\"name\": \"api\", \"latency\": 8})\nsecond = parse_event({\"name\": \"queue\", \"latency\": 12})\nmemory = MemorySink()\npublish(first, memory)\npublish(second, memory)\npublish(second, TextSink())\nprint(\"latency total:\", sum(event.latency_ms for event in memory.events))\ntry:\n    parse_event({\"name\": \"api\", \"latency\": True})\nexcept ValueError as error:\n    print(error)\n",
+          "example": {
+            "runtime": "python",
+            "filename": "typed_events.py",
+            "expected": "console: queue 12ms\nlatency total: 20\nlatency must be an integer in range"
+          }
+        },
+        {
+          "title": "Read the program from input to output",
+          "text": "The parser tests that raw is a dict before calling get. Missing keys become None and fail validation. Testing type(latency) is int avoids accepting True and False, which are instances of int in Python. The explicit bound describes a local data contract, not the limits of Python integers.\n\npublish uses only sink.write. MemorySink and TextSink have the same signature, so the same caller can store an event or produce a console line. Importing these interfaces into a test does not require a server or a real database. Analyze which parts would need to change if the parser accepted decimal latency values."
+        },
+        {
+          "title": "Design for change at the boundary",
+          "text": "Keep the parser strict when downstream analytics depend on integer arithmetic. Keep adapters thin so their failure modes are visible: a real writer may raise an I/O or database exception. Do not spread format coercions across every caller. A boundary method can choose whether to report an error, skip a row, or retry, but that choice belongs to the application contract.\n\nProtocol is an abstraction tool, not a reason to introduce three layers for a one-line script. The optional MemorySink enables checking behavior without side effects, which is a concrete reason to keep the interface here."
+        }
+      ],
+      "exercise": "Implement a CountingSink that increases a counter without retaining events. Call publish twice and check count == 2. Try missing name, blank name, latency of 60001, and latency True. Record the failure message for each. Then write a class with a write method that accepts only a string and explain why it would fail to satisfy the protocol under static checking.",
+      "references": [
+        {
+          "title": "Python typing.Protocol",
+          "url": "https://docs.python.org/3/library/typing.html#typing.Protocol",
+          "organization": "Python Software Foundation",
+          "accessed": "2026-12-26",
+          "authority": "Defines protocol classes and static structural matching."
+        },
+        {
+          "title": "Python built-in types",
+          "url": "https://docs.python.org/3/library/stdtypes.html",
+          "organization": "Python Software Foundation",
+          "accessed": "2026-12-26",
+          "authority": "Documents the relationship between bool and int."
+        }
+      ],
+      "questions": [
+        {
+          "id": "domain-value",
+          "difficulty": "beginner",
+          "prompt": "Which function rejects a malformed input record?",
+          "options": [
+            "publish",
+            "Both sink classes",
+            "parse_event",
+            "The type annotation before execution"
+          ],
+          "answer": 2,
+          "explanation": "parse_event executes the required runtime checks and builds a domain value."
+        },
+        {
+          "id": "protocol-use",
+          "difficulty": "beginner",
+          "prompt": "Does MemorySink need to inherit EventSink to meet the static interface?",
+          "options": [
+            "Only if events is a tuple",
+            "Yes, in every program",
+            "Only for frozen data",
+            "No, matching the interface is enough"
+          ],
+          "answer": 3,
+          "explanation": "Protocols support static structural checking rather than requiring nominal inheritance."
+        },
+        {
+          "id": "boolean-boundary",
+          "difficulty": "advanced",
+          "prompt": "Why does parse_event test the exact type of latency?",
+          "options": [
+            "It intentionally rejects booleans, which otherwise satisfy isinstance(value, int)",
+            "bool and int are identical classes",
+            "isinstance cannot work on numeric types",
+            "The syntax sets the integer range"
+          ],
+          "answer": 0,
+          "explanation": "In Python bool is a subclass of int. The input contract here accepts plain integer measurements and excludes booleans."
+        },
+        {
+          "id": "variance-writing",
+          "difficulty": "advanced",
+          "prompt": "Why is a write method accepting only str unsuitable for EventSink?",
+          "options": [
+            "All protocols require a str return",
+            "Clients are allowed to pass an Event",
+            "Every implementation must keep an events list",
+            "Method names matching is sufficient"
+          ],
+          "answer": 1,
+          "explanation": "The promised method must accept Event arguments. A narrower incompatible parameter breaks the contract."
+        },
+        {
+          "id": "fake-sink",
+          "difficulty": "interview",
+          "prompt": "How can you test that two valid events reach the storage boundary without a database?",
+          "options": [
+            "Suppress exceptions around a real database",
+            "Remove input validation for the test",
+            "Pass a substitute sink that records received events",
+            "Test only the dataclass type"
+          ],
+          "answer": 2,
+          "explanation": "A recording in-memory substitute supports the same interface and exposes the precise values received."
+        },
+        {
+          "id": "mutable-frozen",
+          "difficulty": "interview",
+          "prompt": "Would frozen=True automatically make a list field inside Event immutable?",
+          "options": [
+            "Yes, dataclasses recursively freeze values",
+            "Only if its type annotation is list",
+            "Only when an EventSink receives it",
+            "No, the list still has its usual mutation methods"
+          ],
+          "answer": 3,
+          "explanation": "Frozen dataclasses restrict field assignment, not mutation of separately referenced collections."
+        }
+      ]
+    },
+    {
+      "id": "python-test-doubles",
+      "revision": 1,
+      "title": "Test error paths with fakes and scoped mocks",
+      "summary": "Write tests that check a value, a dependency call, and both expected and unexpected failures without a network or external service.",
+      "minutes": 45,
+      "skill": "Python testing",
+      "level": "intermediate",
+      "objectives": [
+        "Pass a dependency explicitly so each test controls its behavior.",
+        "Use autospec and call assertions to check the boundary contract.",
+        "Distinguish a recoverable dependency error from a programming defect.",
+        "Design tests that avoid shared state and timing dependence."
+      ],
+      "prerequisites": [
+        "python-testing",
+        "python-structural-typing"
+      ],
+      "revisionNotes": "Review the flow, predict the original output, and reproduce the failing case in the exercise before attempting the interview questions.",
+      "flow": {
+        "title": "Trace the program",
+        "steps": [
+          {
+            "label": "Arrange",
+            "detail": "Each test makes a fresh reader with an explicit expected behavior."
+          },
+          {
+            "label": "Act",
+            "detail": "The service calls the reader with the caller's name and maps its documented recoverable error."
+          },
+          {
+            "label": "Assert",
+            "detail": "Check both the domain result and the dependency interaction when each is part of the contract."
+          },
+          {
+            "label": "Report",
+            "detail": "The runner prints only the stable test count and exits nonzero if any check fails."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Define the unit by its boundary",
+          "text": "A function that both creates a connection and computes the response is hard to test in isolation. Pass the dependency into the function so the test can select a cheap deterministic replacement. A test double stands in for the real collaborator. A fake implements useful behavior, a stub returns a specific answer, and a mock can record how it was called. A single double can serve several of those roles.\n\nPrefer tests that describe external behavior. Assert exact calls only when the interaction itself is important, such as ensuring a writer receives a whole validated record or a lookup never runs with a destination omitted."
+        },
+        {
+          "title": "A failure policy is part of the API",
+          "text": "The example returns None when the reader reports a TimeoutError. The caller can render a recoverable unavailable state without confusing it with a numeric sample. A negative number is invalid and raises ValueError. A NameError is an unexpected defect and propagates. Catching Exception for every condition would conflate infrastructure failures with programming bugs and make diagnosis harder.\n\ncreate_autospec makes a mock based on SampleReader. It checks named attribute availability and calls against the signature. It does not prove the return value meets the annotation. Tests must still configure realistic results and separately cover the boundary's error behavior."
+        },
+        {
+          "title": "Run the complete example",
+          "text": "Save this program as verify_sample_reader.py and run python3 verify_sample_reader.py. Compare its output with the expected result before changing the inputs.",
+          "code": "import io\nimport unittest\nfrom unittest.mock import create_autospec\n\n\nclass SampleReader:\n    def read(self, name: str) -> int:\n        raise NotImplementedError\n\n\ndef reading(reader: SampleReader, name: str) -> int | None:\n    try:\n        value = reader.read(name)\n    except TimeoutError:\n        return None\n    if value < 0:\n        raise ValueError(\"negative latency\")\n    return value\n\n\nclass ReadingTests(unittest.TestCase):\n    def setUp(self) -> None:\n        self.reader = create_autospec(SampleReader, instance=True)\n\n    def test_value_and_boundary(self) -> None:\n        self.reader.read.return_value = 24\n        self.assertEqual(reading(self.reader, \"api\"), 24)\n        self.reader.read.assert_called_once_with(\"api\")\n\n    def test_timeout_is_recoverable(self) -> None:\n        self.reader.read.side_effect = TimeoutError(\"sample expired\")\n        self.assertIsNone(reading(self.reader, \"queue\"))\n\n    def test_negative_sample_is_rejected(self) -> None:\n        self.reader.read.return_value = -1\n        with self.assertRaisesRegex(ValueError, \"negative latency\"):\n            reading(self.reader, \"api\")\n\n    def test_programmer_error_is_not_hidden(self) -> None:\n        self.reader.read.side_effect = NameError(\"invalid adapter state\")\n        with self.assertRaises(NameError):\n            reading(self.reader, \"api\")\n\n\nstream = io.StringIO()\nsuite = unittest.defaultTestLoader.loadTestsFromTestCase(ReadingTests)\nresult = unittest.TextTestRunner(stream=stream).run(suite)\nif not result.wasSuccessful():\n    print(stream.getvalue())\n    raise SystemExit(1)\nprint(f\"verified {result.testsRun} cases\")\n",
+          "example": {
+            "runtime": "python",
+            "filename": "verify_sample_reader.py",
+            "expected": "verified 4 cases"
+          }
+        },
+        {
+          "title": "Trace the four assertions",
+          "text": "The valid test uses return_value then checks assert_called_once_with so an extra retry would be visible. The timeout and unexpected tests use side_effect to make the dependency raise. The negative case proves validation cannot be bypassed just because the dependency returned normally. Each test creates its own double, so execution order is irrelevant.\n\nThe custom runner captures the usual test output and prints a stable summary so you can compare it across machines. If a test fails, its captured diagnostics are printed. Do not discard a traceback in a real CI system just to stabilize a screenshot."
+        },
+        {
+          "title": "Debug without increasing mock scope",
+          "text": "If a test fails, learn whether the result changed, the wrong input reached the collaborator, or the collaborator should not be called. Patch narrowly or pass a fake directly. Global monkeypatches can remain active unexpectedly or target the definition site rather than the name code actually uses. Favor in-process fakes for unit tests and a separate bounded integration check for the real transport or store.\n\nWall-clock waits are a common source of nondeterminism. Inject a controllable clock for an expiry rule and model a dependency timeout as an explicit failure. Those tests are faster and more repeatable than waiting for a public endpoint."
+        }
+      ],
+      "exercise": "Add a test that calls reading with a valid zero and checks it is not replaced with None. Then temporarily change except TimeoutError to except Exception and observe which test fails. Restore the narrow handler. Write an in-memory SampleReader subclass that returns known sample IDs and raises KeyError for others, then use it for one test without a mock.",
+      "references": [
+        {
+          "title": "Python unittest test framework",
+          "url": "https://docs.python.org/3/library/unittest.html",
+          "organization": "Python Software Foundation",
+          "accessed": "2026-12-26",
+          "authority": "Defines the TestCase lifecycle, discovery, assertions, and runner API."
+        },
+        {
+          "title": "Python unittest.mock autospeccing",
+          "url": "https://docs.python.org/3/library/unittest.mock.html#autospeccing",
+          "organization": "Python Software Foundation",
+          "accessed": "2026-12-26",
+          "authority": "Defines what the mock checks against a callable specification."
+        }
+      ],
+      "questions": [
+        {
+          "id": "controlled-failure",
+          "difficulty": "beginner",
+          "prompt": "Which setting makes the mock raise when called?",
+          "options": [
+            "assert_called_once_with",
+            "side_effect with an exception",
+            "return_value None",
+            "The runner's stream"
+          ],
+          "answer": 1,
+          "explanation": "side_effect can raise a configured exception when the mock is called."
+        },
+        {
+          "id": "why-inject",
+          "difficulty": "beginner",
+          "prompt": "Why does reading accept the reader as an argument?",
+          "options": [
+            "To force a real server call",
+            "To require shared global state",
+            "To let a caller or test provide a suitable implementation",
+            "To bypass automatic tests"
+          ],
+          "answer": 2,
+          "explanation": "An explicit dependency makes the function reusable and gives tests direct control over the collaborator."
+        },
+        {
+          "id": "mock-bounds",
+          "difficulty": "advanced",
+          "prompt": "What does creating an autospecced reader prove by itself?",
+          "options": [
+            "The database supports simultaneous readers",
+            "The mock's generated responses are always valid",
+            "The method cannot fail in production",
+            "Calls and attributes can be checked against the spec"
+          ],
+          "answer": 3,
+          "explanation": "Autospeccing constrains mocked interfaces, not operational behavior or all return values."
+        },
+        {
+          "id": "narrow-catch",
+          "difficulty": "advanced",
+          "prompt": "Which case fails if reading catches all Exception and returns None?",
+          "options": [
+            "The test expecting NameError propagation",
+            "The test expecting a valid positive result",
+            "The test that constructs a runner",
+            "The test checking the stream type"
+          ],
+          "answer": 0,
+          "explanation": "The broad catch hides the unexpected defect and violates the assertion about propagation."
+        },
+        {
+          "id": "choose-double",
+          "difficulty": "interview",
+          "prompt": "A requirement says each successful lookup should be made exactly once. What should the test include?",
+          "options": [
+            "Only the elapsed time",
+            "The result plus an assertion on the call count and arguments",
+            "A real public service",
+            "A snapshot of the mock's repr"
+          ],
+          "answer": 1,
+          "explanation": "The behavior contract includes both the output and a caller-visible interaction."
+        },
+        {
+          "id": "time-test",
+          "difficulty": "interview",
+          "prompt": "How do you make a timeout behavior test repeatable without waiting on the network?",
+          "options": [
+            "Delay the test for a minute",
+            "Depend on public service load",
+            "Configure the substitute reader to raise TimeoutError",
+            "Ignore the timeout branch"
+          ],
+          "answer": 2,
+          "explanation": "A direct controlled failure tests the application's policy without scheduling or availability noise."
+        }
+      ]
+    },
+    {
+      "id": "python-async-task-groups",
+      "revision": 1,
+      "title": "Bound asynchronous work with task groups and timeouts",
+      "summary": "Run related operations concurrently, predict sibling cancellation, and keep deadlines visible at the call boundary.",
+      "minutes": 52,
+      "skill": "Python asynchronous programming",
+      "level": "advanced",
+      "objectives": [
+        "Distinguish coroutine objects from scheduled tasks.",
+        "Trace sibling cancellation and ExceptionGroup propagation in TaskGroup.",
+        "Use a finally block to release a resource during cancellation.",
+        "Choose a timeout boundary and prove it with deterministic synchronization."
+      ],
+      "prerequisites": [
+        "python-files-errors",
+        "python-test-doubles"
+      ],
+      "revisionNotes": "Review the flow, predict the original output, and reproduce the failing case in the exercise before attempting the interview questions.",
+      "flow": {
+        "title": "Trace the program",
+        "steps": [
+          {
+            "label": "Schedule siblings",
+            "detail": "TaskGroup schedules both coroutine objects as child tasks."
+          },
+          {
+            "label": "Coordinate readiness",
+            "detail": "A waiter signals that it entered its protected region before the other task raises."
+          },
+          {
+            "label": "Cancel and unwind",
+            "detail": "TaskGroup asks the unfinished sibling to cancel and waits while it performs its finally cleanup."
+          },
+          {
+            "label": "Handle the boundary",
+            "detail": "The orchestrator handles the grouped ValueError and a separate deadline test observes TimeoutError."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Concurrency on an event loop",
+          "text": "Calling an async def function constructs a coroutine object without running its body immediately. Await runs or resumes that computation, yielding control when it waits for an operation that cannot yet complete. Creating a Task asks the event loop to schedule the coroutine separately. Sequentially awaiting two independent operations is different from scheduling both and then awaiting their completion.\n\nA task can monopolize a thread if it performs a long calculation or calls a blocking API without yielding. A thread executor can be appropriate for otherwise blocking I/O. CPU-bound work often needs separate processes or native implementations, depending on the runtime and workload. Concurrency and parallel execution are related but not the same guarantee."
+        },
+        {
+          "title": "Task groups define ownership",
+          "text": "async with TaskGroup() starts a scope in which the parent owns its children. On ordinary exit it waits for all tasks. When a child fails with an exception other than cancellation, the group cancels unfinished siblings and waits for their cleanup before surfacing failures. Multiple failures can be grouped. except* handles matching leaves of a group while allowing unmatched exceptions to propagate.\n\nCancellation is cooperative and normally reaches a coroutine at an await point. A finally block can declare cleanup reliably at that boundary. Blanket suppression of CancelledError can defeat structured cancellation. If catching it explicitly to add context, propagate it unless the coroutine has a precise contract and reason to consume it."
+        },
+        {
+          "title": "Run the complete example",
+          "text": "Save this program as structured_tasks.py and run python3 structured_tasks.py. Compare its output with the expected result before changing the inputs.",
+          "code": "import asyncio\n\n\nasync def wait_for_sample(ready: asyncio.Event) -> None:\n    try:\n        ready.set()\n        await asyncio.Event().wait()\n    finally:\n        print(\"waiting task cleaned up\")\n\n\nasync def reject_sample(ready: asyncio.Event) -> None:\n    await ready.wait()\n    raise ValueError(\"sample lacked a device ID\")\n\n\nasync def main() -> None:\n    ready = asyncio.Event()\n    try:\n        async with asyncio.TaskGroup() as tasks:\n            tasks.create_task(wait_for_sample(ready))\n            tasks.create_task(reject_sample(ready))\n    except* ValueError as group:\n        print(f\"record errors: {len(group.exceptions)}\")\n    try:\n        async with asyncio.timeout(0):\n            await asyncio.Event().wait()\n    except TimeoutError:\n        print(\"deadline exceeded\")\n\n\nasyncio.run(main())\n",
+          "example": {
+            "runtime": "python",
+            "filename": "structured_tasks.py",
+            "expected": "waiting task cleaned up\nrecord errors: 1\ndeadline exceeded"
+          }
+        },
+        {
+          "title": "Trace the program, not wall-clock timing",
+          "text": "The first Event coordinates readiness. The waiter enters try, signals ready, and waits on a second Event that is never set. The second child waits for readiness, then raises ValueError. TaskGroup interrupts the unfinished wait, the finally block prints its cleanup message, and the parent handles the resulting one-leaf group. No arbitrary sleep is used to guess whether the waiter has actually started.\n\nThe timeout example awaits an unset Event with an already-due deadline. asyncio.timeout uses cancellation internally in the current task and converts the deadline-induced cancellation into TimeoutError at the outside of that context. An external cancellation has a separate meaning. Testing a deadline at the protected boundary avoids catching it in the wrong scope."
+        },
+        {
+          "title": "Apply the pattern to services",
+          "text": "Imagine one request fetching two independent facts from device inventories. A task group is appropriate when either failure means the combined answer is unusable. If one result may be omitted, catch that expected failure inside its child and return a documented partial value. A per-operation timeout protects one call. A deadline around the whole group protects the client's total request budget. Both may be appropriate, but choose what the caller can act on.\n\nBound the number of outstanding tasks when processing large input. An unbounded loop creating one child per incoming item can still exhaust resources. A bounded queue and fixed workers make backpressure visible and define where overload is handled."
+        }
+      ],
+      "exercise": "Use Python 3.11 or later. Add one task that returns a value immediately after the readiness event. Inspect its result after a second TaskGroup that exits successfully. In the failing group, replace ValueError with TypeError and verify except* ValueError does not hide it. Keep the Events rather than replacing them with arbitrary sleeps. Sketch where to place a total deadline for three inventory lookups.",
+      "references": [
+        {
+          "title": "Python asyncio task groups",
+          "url": "https://docs.python.org/3/library/asyncio-task.html#task-groups",
+          "organization": "Python Software Foundation",
+          "accessed": "2026-12-26",
+          "authority": "Defines cancellation and exception aggregation for tasks owned by a group."
+        },
+        {
+          "title": "Python asyncio timeouts",
+          "url": "https://docs.python.org/3/library/asyncio-task.html#timeouts",
+          "organization": "Python Software Foundation",
+          "accessed": "2026-12-26",
+          "authority": "Defines how deadlines are scoped and surfaced as TimeoutError."
+        }
+      ],
+      "questions": [
+        {
+          "id": "start-coroutine",
+          "difficulty": "beginner",
+          "prompt": "What does calling wait_for_sample(ready) by itself return?",
+          "options": [
+            "A scheduled OS thread",
+            "An open socket",
+            "The coroutine object",
+            "The result of running the complete body"
+          ],
+          "answer": 2,
+          "explanation": "A coroutine must be awaited or scheduled to execute."
+        },
+        {
+          "id": "taskgroup-complete",
+          "difficulty": "beginner",
+          "prompt": "On normal exit, what does a TaskGroup do with its children?",
+          "options": [
+            "Detaches unresolved children",
+            "Kills the process",
+            "Converts all returns to exceptions",
+            "Waits for them to finish"
+          ],
+          "answer": 3,
+          "explanation": "The group bounds child lifetime to its async context."
+        },
+        {
+          "id": "sibling-cleanup",
+          "difficulty": "advanced",
+          "prompt": "Why does the waiting task run finally when the second task reports ValueError?",
+          "options": [
+            "The group cancels the waiting sibling at its await point",
+            "Both Events are automatically set",
+            "finally is skipped when using async def",
+            "ValueError is thrown directly inside the waiter"
+          ],
+          "answer": 0,
+          "explanation": "The group cancels unfinished siblings, and cancellation unwinds the waiting task's stack."
+        },
+        {
+          "id": "timeout-catch",
+          "difficulty": "advanced",
+          "prompt": "Where is the deadline's TimeoutError normally handled?",
+          "options": [
+            "Inside Event.wait before any suspension",
+            "Outside the asyncio.timeout context",
+            "Inside all children separately",
+            "Only in a different thread"
+          ],
+          "answer": 1,
+          "explanation": "The timeout context transforms deadline-induced cancellation as it exits."
+        },
+        {
+          "id": "partial-results",
+          "difficulty": "interview",
+          "prompt": "One optional inventory lookup can fail without invalidating the whole request. How can you preserve other results?",
+          "options": [
+            "Swallow CancelledError in every task",
+            "Use sleep to give the others time",
+            "Handle the documented optional failure inside that child",
+            "Remove all timeouts"
+          ],
+          "answer": 2,
+          "explanation": "Treat expected optional failure as a domain outcome rather than a child exception that cancels the group."
+        },
+        {
+          "id": "avoid-unbounded",
+          "difficulty": "interview",
+          "prompt": "Input can be effectively unbounded. Which design limits outstanding work?",
+          "options": [
+            "One task for every record immediately",
+            "A list that retains every coroutine forever",
+            "An infinite default timeout",
+            "A bounded queue with a fixed number of workers"
+          ],
+          "answer": 3,
+          "explanation": "A bounded queue makes producers wait when the worker pool cannot keep up."
+        }
+      ]
     }
   ]
 }

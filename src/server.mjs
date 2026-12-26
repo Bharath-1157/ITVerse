@@ -2,6 +2,7 @@ import { chownSync, mkdirSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { createApp } from './app.mjs';
 import { openStore } from './store.mjs';
+import { createMentor } from './mentor.mjs';
 
 const onRailway = Boolean(process.env.RAILWAY_ENVIRONMENT_ID);
 const host = process.env.ITVERSE_HOST ?? (onRailway ? '0.0.0.0' : '127.0.0.1');
@@ -35,7 +36,11 @@ if (onRailway && process.getuid?.() === 0) {
   process.setuid(1000);
 }
 const store = openStore(filename);
-const server = createApp({ store, origin, railwayIngress: onRailway });
+const mentor = createMentor({
+  origin: process.env.ITVERSE_MENTOR_ORIGIN,
+  model: process.env.ITVERSE_MENTOR_MODEL,
+});
+const server = createApp({ store, origin, railwayIngress: onRailway, mentor });
 
 server.listen(port, host, () => console.log('ITVerse listening at ' + (origin ?? 'http://localhost:' + port)));
 function stop() {

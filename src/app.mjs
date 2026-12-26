@@ -5,6 +5,8 @@ import { isIP } from 'node:net';
 import { tracks, getTrack, getLesson } from './curriculum.mjs';
 import { catalogView } from './catalog.mjs';
 import { getProject, getProtocol } from './field-guides.mjs';
+import { getLayout } from './packet-tools.mjs';
+import { captureLibrary } from './capture-library.mjs';
 import { SESSION_MAX_AGE_SECONDS } from './store.mjs';
 import { renderPage } from './views.mjs';
 
@@ -18,7 +20,9 @@ const staticFiles = new Map([
   ['/switch-lab.js', ['text/javascript; charset=utf-8', '../public/switch-lab.js']],
   ['/copy-code.js', ['text/javascript; charset=utf-8', '../public/copy-code.js']],
   ['/frame-size.js', ['text/javascript; charset=utf-8', '../public/frame-size.js']],
+  ['/packet-tools.js', ['text/javascript; charset=utf-8', '../public/packet-tools.js']],
   ['/labs/ospf/hello-sample.pcap', ['application/vnd.tcpdump.pcap', '../networking-labs/ospf-basics/hello-sample.pcap', 'hello-sample.pcap']],
+  ...captureLibrary.map(entry => ['/captures/' + entry.id + '/download', ['application/vnd.tcpdump.pcap', entry.file, entry.filename]]),
 ]);
 const messages = {
   completed: 'Lesson marked complete.',
@@ -110,6 +114,17 @@ function currentAttempts(learning) {
 
 function gradeQuiz(questions, form) {
   const feedback = questions.map(question => {
+    if (question.type === 'multi-select') {
+      const selected = question.options.flatMap((_, index) => form.get(question.id + '--' + index) === '1' ? [index] : []);
+      if (!selected.length) throw new RequestError(422, 'Select at least one answer for each multiple-select question.');
+      return {
+        prompt: question.prompt,
+        selected: selected.map(index => question.options[index]).join(' · '),
+        correct: question.answers.map(index => question.options[index]).join(' · '),
+        explanation: question.explanation,
+        passed: selected.length === question.answers.length && selected.every(index => question.answers.includes(index)),
+      };
+    }
     const response = form.get(question.id);
     if (response === null || !/^\d{1,3}$/.test(response) || Number(response) >= question.options.length) {
       throw new RequestError(422, 'Select one answer for each question.');
@@ -181,7 +196,7 @@ function learningStreak(learning, time) {
   return streak;
 }
 
-export function createApp({ store, origin, railwayIngress = false, now = Date.now } = {}) {
+export function createApp({ store, origin, railwayIngress = false, mentor = null, now = Date.now } = {}) {
   const configured = origin ? new URL(origin) : null;
   if (configured && (configured.origin !== configured.href.slice(0, -1) || !['https:', 'http:'].includes(configured.protocol))) {
     throw new Error('ITVERSE_ORIGIN must be an http or https origin without a path.');
@@ -192,6 +207,7 @@ export function createApp({ store, origin, railwayIngress = false, now = Date.no
   const csrfName = prefix + 'itverse_browser';
   const csrfKey = store.getCsrfKey();
   let passwordChecks = 0;
+  let activeMentorQuestions = 0;
   const assets = new Map([...staticFiles].map(([route, [type, file, filename]]) =>
     [route, { type, filename, data: readFileSync(new URL(file, import.meta.url)) }]));
 
@@ -213,7 +229,7 @@ export function createApp({ store, origin, railwayIngress = false, now = Date.no
     let csrfToken = '';
     let message;
     function page(view, fields = {}, code = 200) {
-      const output = renderPage(view, { user, tracks, csrfToken, message, ...fields });
+      const output = renderPage(view, { user, tracks, csrfToken, message, mentorAvailable: Boolean(mentor), ...fields });
       res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(req.method === 'HEAD' ? undefined : output);
     }
@@ -283,6 +299,14 @@ export function createApp({ store, origin, railwayIngress = false, now = Date.no
           stage: url.searchParams.get('stage'),
         });
         if (path === '/standards') return page('standards', { search: (url.searchParams.get('q') ?? '').trim().slice(0, 80) });
+        if (path === '/tools/osi') return page('osi-tool');
+        if (path === '/captures') return page('captures');
+        if (path === '/mentor') return page('mentor');
+        const packetMatch = /^\/tools\/packet\/([a-z0-9-]+)$/.exec(path);
+        if (packetMatch) {
+          const layout = getLayout(packetMatch[1]);
+          return layout ? page('packet-tool', { layout }) : page('not-found', {}, 404);
+        }
         if (path === '/practice') return page('practice');
         const guideMatch = /^\/protocols\/([a-z0-9-]+)$/.exec(path);
         if (guideMatch) {
@@ -314,11 +338,17 @@ export function createApp({ store, origin, railwayIngress = false, now = Date.no
           });
         }
         if (trackMatch && track) return page('track', { track, learning: user ? store.getLearning(user.id) : null });
-        if (lesson && !action) return page('lesson', { track, lesson, learning: user ? store.getLearning(user.id) : null });
+        if (lesson && !action) {
+          const prefetch = req.headers['sec-purpose']?.includes('prefetch') || req.headers.purpose === 'prefetch';
+          if (user && req.method === 'GET' && !prefetch && req.headers['sec-fetch-site'] !== 'cross-site') {
+            store.recordLessonOpen(user.id, lesson.id);
+          }
+          return page('lesson', { track, lesson, learning: user ? store.getLearning(user.id) : null });
+        }
         if (lesson && action === 'quiz') {
           if (!user) return redirect('/login');
           const difficulty = url.searchParams.get('difficulty') ?? 'beginner';
-          const questions = quizQuestions(lesson, difficulty).map(({ id, prompt, options }) => ({ id, prompt, options }));
+          const questions = quizQuestions(lesson, difficulty).map(({ id, prompt, options, type }) => ({ id, prompt, options, type }));
           if (questions.length) return page('quiz', { track, lesson, difficulty, questions });
         }
         return page('not-found', {}, 404);
@@ -357,6 +387,30 @@ export function createApp({ store, origin, railwayIngress = false, now = Date.no
       }
 
       if (!user) return redirect('/login');
+      if (path === '/mentor') {
+        const question = (form.get('question') ?? '').trim();
+        if (!mentor) return page('mentor', {}, 503);
+        if (!question || question.length > 800) {
+          return page('mentor', { error: 'Enter a question between 1 and 800 characters.' }, 422);
+        }
+        if (activeMentorQuestions >= 2) {
+          res.setHeader('Retry-After', '5');
+          return page('mentor', { question, error: 'The mentor is busy. Try again in a few seconds.' }, 503);
+        }
+        if (!store.allowAuthAttempt('mentor:' + user.id, 10)) {
+          res.setHeader('Retry-After', '900');
+          return page('mentor', { question, error: 'Question limit reached. Try again in 15 minutes.' }, 429);
+        }
+        activeMentorQuestions += 1;
+        try {
+          const response = await mentor.ask(question);
+          return page('mentor', { question, response });
+        } catch {
+          return page('mentor', { question, error: 'The model is temporarily unavailable. Try again later.' }, 503);
+        } finally {
+          activeMentorQuestions -= 1;
+        }
+      }
       if (path === '/logout') {
         store.endSession(session);
         setCookie(res, sessionName, '', 0, secure);

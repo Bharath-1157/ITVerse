@@ -1,0 +1,35 @@
+[
+  {
+    "id": "packet-foundations",
+    "title": "Ethernet, IPv4, IPv6, TCP and DNS on an isolated link",
+    "kind": "Captured from real lab traffic",
+    "file": "packet-foundations/foundations.pcap",
+    "frames": 27,
+    "sha256": "48c0009472379db9cde7cef0fd3e5ad5851081ff237df5bb7c43614cdd78ff43",
+    "summary": "A real Linux veth trace from a controlled client/server exchange. Two private namespaces, no Internet uplink, and only documentation addresses and generated teaching traffic.",
+    "environment": "Linux 7.0.0-1024-azure, iproute2 6.19.0, tcpdump 4.99.6, TShark 4.6.4, dnsmasq 2.92, Python 3.14.4. Captured on the client Ethernet interface. No FCS is present in the stored frames.",
+    "runUrl": "https://github.com/Bharath-1157/ITVerse/actions/runs/51976747679",
+    "lesson": "network-capture-failure-triage",
+    "protocols": ["ethernet", "arp", "ipv4", "ipv6", "icmp", "ndp", "tcp", "udp", "dns", "http"],
+    "cases": [
+      {"frames": "1–4", "title": "ARP and IPv4 echo", "filter": "arp || icmp", "observation": "Frames 1 and 2 are ARP request and reply, both 42 bytes captured. Frame 3 carries 84 bytes of IPv4 in a 98-byte captured Ethernet frame."},
+      {"frames": "5–8", "title": "IPv6 neighbor discovery and echo", "filter": "icmpv6", "observation": "Look for a Neighbor Solicitation and Advertisement before echo. Frame 7 has IPv6 Payload Length 64 and frame length 118 because the 40-byte IPv6 header and 14-byte Ethernet header are counted separately."},
+      {"frames": "9–21", "title": "TCP setup, HTTP and graceful closure", "filter": "tcp.stream == 0", "observation": "SYN, SYN+ACK and ACK start the flow. The SYN has a 40-byte TCP header because options are present. Inspect HTTP request and 200 response, then follow FIN and ACK."},
+      {"frames": "22–23", "title": "DNS over UDP", "filter": "dns && dns.qry.name == \"itverse.test\"", "observation": "Query and answer share the DNS transaction ID. The UDP Length values are 38 bytes on the query and 54 bytes on the answer, including UDP headers."},
+      {"frames": "24–27", "title": "Refusal with healthy IP reachability", "filter": "frame.number >= 24 && (tcp || icmp)", "observation": "The local HTTP listener was stopped. Frame 25 returns RST+ACK with a 20-byte TCP header. Frame 27 still returns IPv4 echo, ruling out loss of basic reachability in this controlled scenario."}
+    ]
+  },
+  {
+    "id": "ospf-hello-synthetic",
+    "title": "Two illustrative OSPFv2 Hello packets",
+    "kind": "Synthetic teaching fixture",
+    "file": "ospf-basics/hello-sample.pcap",
+    "frames": 2,
+    "summary": "Constructed packet bytes for inspecting OSPF Hello fields. This fixture does not prove that the Containerlab adjacency formed.",
+    "environment": "Original synthetic Ethernet/IPv4 packets, decoded with tcpdump. Real Containerlab execution is a separate lab gate.",
+    "protocols": ["ospfv2"],
+    "cases": [
+      {"frames": "1–2", "title": "Area and timer agreement", "filter": "ospf", "observation": "Inspect the area ID, Router ID, Hello interval and Router Dead interval. Both example routers use area 0 and matching intervals."}
+    ]
+  }
+]

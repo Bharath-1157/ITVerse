@@ -962,6 +962,516 @@
           "explanation": "A failure after prior progress catches an implementation that prints a summary despite an invalid later record."
         }
       ]
+    },
+    {
+      "id": "c-tagged-unions",
+      "revision": 1,
+      "title": "Model alternatives with a tagged union",
+      "summary": "Use a tag and a payload together to represent measurements with different units while keeping dispatch portable.",
+      "minutes": 45,
+      "skill": "C data modeling",
+      "level": "advanced",
+      "objectives": [
+        "Explain the difference between struct storage and union storage.",
+        "Initialize a tag and its corresponding payload in one operation.",
+        "Dispatch on the tag before interpreting the payload.",
+        "Explain why raw object bytes are not a portable record format."
+      ],
+      "prerequisites": [
+        "c-records-enums",
+        "c-structs-ownership"
+      ],
+      "revisionNotes": "State the invariant, predict the output, and repeat a boundary case before reviewing the questions.",
+      "flow": {
+        "title": "Trace the design",
+        "steps": [
+          {
+            "label": "Choose the variant",
+            "detail": "The constructor names the measurement kind before creating a value."
+          },
+          {
+            "label": "Pair tag and payload",
+            "detail": "One designated initializer sets both the discriminator and the selected union member."
+          },
+          {
+            "label": "Check the tag",
+            "detail": "A switch branches without first reading a stored payload as the wrong type."
+          },
+          {
+            "label": "Use the matching unit",
+            "detail": "Read the relevant member and format it through the matching printf conversion."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Represent different shapes without mixing units",
+          "text": "A count and a temperature measure different things. A struct with both fields would make room for both numbers and would still need a rule describing which number is meaningful. A union lets member declarations share storage. Its size and alignment accommodate the members, including any padding required by the implementation. A tagged union adds a normal field that describes the intended interpretation of the union member.\n\nUse a containing struct so the discriminator and payload travel together across function calls. C does not enforce that a particular enum value implies a particular member. Choose one invariant and design functions around it. In this lesson READING_COUNT always pairs with payload.count and READING_TEMPERATURE with payload.celsius."
+        },
+        {
+          "title": "Protect the invariant during construction",
+          "text": "Designated initializers label each field instead of relying on field declaration order. count_reading returns a struct whose kind and union member are assigned together. temperature_reading does the same for the temperature variant. New variants need a constructor and a branch in the consumer. That discipline is more important than saving a few bytes.\n\nThe representation can be hidden inside a .c file if outside code should never construct a value directly. For a small example with visible fields, document the rule explicitly. Do not change the kind after filling the payload unless you also store the newly selected value. Changing the tag is not a numeric conversion."
+        },
+        {
+          "title": "Build and run the worked example",
+          "text": "Save the program as tagged_measurements.c. Run cc -std=c17 -Wall -Wextra -Wconversion -Werror -pedantic tagged_measurements.c -o lesson and then ./lesson.",
+          "code": "#include <stddef.h>\n#include <stdio.h>\n\nenum reading_kind { READING_COUNT, READING_TEMPERATURE };\n\nunion reading_payload {\n    unsigned count;\n    double celsius;\n};\n\nstruct reading {\n    enum reading_kind kind;\n    union reading_payload payload;\n};\n\nstatic struct reading count_reading(unsigned count)\n{\n    return (struct reading){.kind = READING_COUNT, .payload.count = count};\n}\n\nstatic struct reading temperature_reading(double celsius)\n{\n    return (struct reading){\n        .kind = READING_TEMPERATURE, .payload.celsius = celsius\n    };\n}\n\nstatic void print_reading(const struct reading *value)\n{\n    switch (value->kind) {\n    case READING_COUNT:\n        printf(\"events: %u\\n\", value->payload.count);\n        break;\n    case READING_TEMPERATURE:\n        printf(\"temperature: %.1f C\\n\", value->payload.celsius);\n        break;\n    default:\n        fputs(\"unknown reading kind\\n\", stderr);\n        break;\n    }\n}\n\nint main(void)\n{\n    const struct reading samples[] = {\n        count_reading(12U), temperature_reading(23.5), count_reading(0U)\n    };\n    for (size_t index = 0; index < sizeof samples / sizeof samples[0]; ++index) {\n        print_reading(&samples[index]);\n    }\n    return 0;\n}\n",
+          "example": {
+            "runtime": "c",
+            "standard": "c17",
+            "filename": "tagged_measurements.c",
+            "expected": "events: 12\ntemperature: 23.5 C\nevents: 0"
+          }
+        },
+        {
+          "title": "Trace what is copied and read",
+          "text": "The fixture array contains three full structs and no owning pointers. count_reading(12U) creates a count record, temperature_reading(23.5) creates a temperature record, and count_reading(0U) represents a genuine zero. The caller passes a pointer to one read-only array element. The switch checks kind and only then selects the matching field. %u formats unsigned int; %.1f prints the double to one fractional digit.\n\nThe default case reports an unexpected tag without reading the payload. It is a defensive fallback, not a proof that externally supplied bytes are valid. An external decoder should validate the input representation before constructing an in-memory reading."
+        },
+        {
+          "title": "Use explicit representation at external boundaries",
+          "text": "Union storage and struct padding are implementation-dependent. Writing a reading with fwrite(&reading, sizeof reading, 1, ...) is not a portable protocol or file format. Widths, padding, endianness, and floating point representation can differ. Instead write a defined tag plus fields in an agreed text or byte encoding, then decode with explicit range checks and constructors. An unknown tag in a stored format needs a specified reject or skip policy.\n\nSome C code uses unions to reinterpret stored representations, but that is not this type-safe variant convention. Treat tag dispatch and member access as the API. For debugging, print the tag first and trace where the producer constructed it, rather than trusting the numerical appearance of any member in a debugger."
+        }
+      ],
+      "exercise": "Add a READING_LABEL alternative storing a short fixed-size object array, or a READING_DURATION alternative storing unsigned seconds. Extend the enum, union, constructor, and switch together. Create one fixture of every variant and confirm its unit in the output. Then design a versioned text format that can carry the values between machines and say how the reader should treat unknown tags.",
+      "references": [
+        {
+          "title": "WG14 N1570 committee draft, sections 6.7.2.1 and 6.7.9",
+          "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf",
+          "organization": "ISO C Working Group WG14",
+          "accessed": "2026-12-26",
+          "authority": "C11 committee text describing structure and union layout and designated initialization, the earlier draft used for rules retained in this C17 demonstration."
+        }
+      ],
+      "questions": [
+        {
+          "id": "storage",
+          "difficulty": "beginner",
+          "prompt": "How do the members of reading_payload use storage?",
+          "options": [
+            "Every member occupies separate storage",
+            "Members occupy overlapping storage",
+            "The selected member is placed on a different heap",
+            "A union only stores a pointer"
+          ],
+          "answer": 1,
+          "explanation": "Union members share underlying storage instead of having the independent offsets of ordinary struct members."
+        },
+        {
+          "id": "zero-value",
+          "difficulty": "beginner",
+          "prompt": "Which record is produced by count_reading(0U)?",
+          "options": [
+            "An unknown tag",
+            "No record is produced",
+            "A count record whose payload is zero",
+            "A temperature record"
+          ],
+          "answer": 2,
+          "explanation": "The constructor chooses the variant independently of the numeric value."
+        },
+        {
+          "id": "tag-change",
+          "difficulty": "advanced",
+          "prompt": "What does changing the tag alone do to the payload?",
+          "options": [
+            "Converts it into the new member type",
+            "Reinitializes its bytes",
+            "Changes the entire containing struct's type",
+            "Leaves its stored bytes unchanged"
+          ],
+          "answer": 3,
+          "explanation": "The discriminator is a separate field. Updating it does not update the union member."
+        },
+        {
+          "id": "wire-format",
+          "difficulty": "advanced",
+          "prompt": "Why is sizeof(struct reading) insufficient to define a portable packet?",
+          "options": [
+            "Layout, widths, byte order, and padding need an explicit format",
+            "sizeof gives a canonical byte order",
+            "All C implementations agree on padding",
+            "Only the field names change across compilers"
+          ],
+          "answer": 0,
+          "explanation": "An implementation-defined memory layout is not an interoperability contract."
+        },
+        {
+          "id": "future-variant",
+          "difficulty": "interview",
+          "prompt": "What should you change when adding a new variant?",
+          "options": [
+            "Only the printf string",
+            "The tag, payload, construction, dispatch, and variant tests together",
+            "Only the enum constant",
+            "Replace all variants with raw casts"
+          ],
+          "answer": 1,
+          "explanation": "The new kind and payload pairing becomes part of the documented invariant."
+        },
+        {
+          "id": "opaque-boundary",
+          "difficulty": "interview",
+          "prompt": "How can an API reduce accidental tag and payload mismatches by callers?",
+          "options": [
+            "Allow callers to change any field of a record independently",
+            "Hide the tag and compare approximate numeric values",
+            "Keep the representation private and expose constructors and operations",
+            "Choose a tag by guessing from the first object byte"
+          ],
+          "answer": 2,
+          "explanation": "An opaque representation prevents outside code from directly invalidating the pairing."
+        }
+      ]
+    },
+    {
+      "id": "c-callback-contracts",
+      "revision": 1,
+      "title": "Use C function pointers and explicit callback state",
+      "summary": "Pass behavior and borrowed context into a reusable reduction without global state or function signature casts.",
+      "minutes": 43,
+      "skill": "C callback contracts",
+      "level": "advanced",
+      "objectives": [
+        "Read a function pointer typedef and use it as a parameter type.",
+        "Pass separate borrowed state to a callback using a const void pointer.",
+        "Explain why behavior, context type, and context lifetime are one contract.",
+        "Test the bounds and empty-array cases without overflowing integer arithmetic."
+      ],
+      "prerequisites": [
+        "c-pointer-lifetimes",
+        "c-arrays-pointers",
+        "c-translation-units"
+      ],
+      "revisionNotes": "State the invariant, predict the output, and repeat a boundary case before reviewing the questions.",
+      "flow": {
+        "title": "Trace the design",
+        "steps": [
+          {
+            "label": "Declare the function type",
+            "detail": "A predicate accepts one int and a pointer to caller-owned read-only state."
+          },
+          {
+            "label": "Pair behavior with state",
+            "detail": "The caller selects inside_limits and passes the address of its Limits record."
+          },
+          {
+            "label": "Reduce the array",
+            "detail": "The shared loop invokes the callback only for present elements and increments a size_t result."
+          },
+          {
+            "label": "Return without taking ownership",
+            "detail": "The caller still owns the array and the context after the synchronous call."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Callbacks split the loop from the rule",
+          "text": "A function pointer identifies a callable function rather than an object. Its type describes the function parameters and result. Reading typedef bool (*predicate_fn)(int, const void *) from the name outward gives a pointer to a function that accepts two arguments and returns bool. The parentheses are significant because a function declaration with a pointer result expresses a different type.\n\nThe reduction algorithm controls traversal. The callback decides whether a value contributes. That separation is common in sort functions, event loops, and small C libraries. The same loop can count values inside a range, count a specific state, or stop on another rule without rewriting traversal."
+        },
+        {
+          "title": "Pair context with the correct lifetime",
+          "text": "C converts object pointers to and from void pointers, preserving suitable conversion back to the original object type. Here the original object is struct limits, and the callback reads it through const struct limits *. This is possible because the caller actually passes a pointer to that object. A callback cannot inspect a const void pointer to discover a struct's type automatically.\n\nThe count function calls the predicate synchronously and does not retain it or the context pointer. A local Limits record therefore stays live through the calls. If an API stores a callback for later use, the caller needs a documented way to preserve and release the context. Never hide an incompatible function signature with a cast and then call through that pointer."
+        },
+        {
+          "title": "Build and run the worked example",
+          "text": "Save the program as count_callbacks.c. Run cc -std=c17 -Wall -Wextra -Wconversion -Werror -pedantic count_callbacks.c -o lesson and then ./lesson.",
+          "code": "#include <limits.h>\n#include <stdbool.h>\n#include <stddef.h>\n#include <stdio.h>\n\nstruct limits {\n    int low;\n    int high;\n};\n\ntypedef bool (*predicate_fn)(int value, const void *context);\n\nstatic bool inside_limits(int value, const void *context)\n{\n    const struct limits *range = context;\n    return range->low <= value && value <= range->high;\n}\n\nstatic size_t count_if(const int *values, size_t length, predicate_fn predicate,\n                       const void *context)\n{\n    size_t matches = 0;\n    for (size_t index = 0; index < length; ++index) {\n        if (predicate(values[index], context)) {\n            ++matches;\n        }\n    }\n    return matches;\n}\n\nint main(void)\n{\n    const int samples[] = {INT_MIN, 4, 12, 21, 45, INT_MAX};\n    const size_t length = sizeof samples / sizeof samples[0];\n    const struct limits working = {.low = 10, .high = 45};\n    const struct limits exact = {.low = 4, .high = 4};\n    printf(\"working range: %zu\\n\", count_if(samples, length, inside_limits, &working));\n    printf(\"one exact value: %zu\\n\", count_if(samples, length, inside_limits, &exact));\n    printf(\"empty range: %zu\\n\", count_if(samples, 0, inside_limits, &working));\n    return 0;\n}\n",
+          "example": {
+            "runtime": "c",
+            "standard": "c17",
+            "filename": "count_callbacks.c",
+            "expected": "working range: 3\none exact value: 1\nempty range: 0"
+          }
+        },
+        {
+          "title": "Read the two complete call traces",
+          "text": "count_if receives a pointer and length as separate values. Its function signature does not carry an array length, so the caller computes the count where the actual array type is still visible. Inside the loop, it calls the predicate on each element and increments matches only when the answer is true. For {INT_MIN, 4, 12, 21, 45, INT_MAX}, [10,45] accepts 12, 21, and 45; [4,4] accepts exactly one element.\n\nThe comparisons are direct, so checking INT_MIN or INT_MAX does not require computing their difference. That is a useful lesson for comparison functions: a subtraction written as a shortcut can exceed the representable signed range."
+        },
+        {
+          "title": "Make the boundary reviewable",
+          "text": "The callback and context pairing belongs in API documentation. In this example the predicate is a valid function pointer and its context always points to a live struct limits. Count with length zero deliberately does not call the predicate or dereference the array. A production function may expose a checked entry point that rejects incompatible parameters it can recognize, while still requiring correct types and live objects from callers.\n\nIf a callback needs to report failures, bool no longer provides a complete result. Consider an enum or an error return plus an output parameter. Document whether the reduction stops or continues on error. For a library, keep that policy in the declared interface rather than quietly treating errors as a normal false predicate."
+        }
+      ],
+      "exercise": "Add count_if calls for [INT_MIN, INT_MIN], [INT_MAX, INT_MAX], and an inverted range [45,10]. The first two should return one and the inverted range zero under this predicate. Add another predicate that ignores context and checks whether a value is even. If you redesign the reduction to stop on error, write out its callback and reduction signatures before changing any implementation.",
+      "references": [
+        {
+          "title": "WG14 N1570 committee draft, sections 6.3.2.3, 6.5.2.2 and 6.7.6.3",
+          "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf",
+          "organization": "ISO C Working Group WG14",
+          "accessed": "2026-12-26",
+          "authority": "Defines pointer conversions, compatible function calls, and function declarators; the example uses C17."
+        }
+      ],
+      "questions": [
+        {
+          "id": "why-callback",
+          "difficulty": "beginner",
+          "prompt": "What responsibility does inside_limits have?",
+          "options": [
+            "Choose array length",
+            "Allocate the whole array",
+            "Decide whether one value meets the range rule",
+            "Print the final count"
+          ],
+          "answer": 2,
+          "explanation": "The callback sees one element and its configured range. The reduction owns traversal and counting."
+        },
+        {
+          "id": "inclusive",
+          "difficulty": "beginner",
+          "prompt": "Which values pass [10,45] in the example?",
+          "options": [
+            "4, 12, 21",
+            "12, 21",
+            "21, 45, INT_MAX",
+            "12, 21, 45"
+          ],
+          "answer": 3,
+          "explanation": "The predicate compares both endpoints inclusively."
+        },
+        {
+          "id": "context-actual-type",
+          "difficulty": "advanced",
+          "prompt": "What makes reading context through const struct limits * valid here?",
+          "options": [
+            "The caller passed the address of a live struct limits object",
+            "Every void pointer contains type metadata",
+            "The compiler checks all runtime pointees",
+            "The typedef secretly allocates a limits record"
+          ],
+          "answer": 0,
+          "explanation": "The caller and callback agree on the actual object type. The void pointer itself supplies no runtime type check."
+        },
+        {
+          "id": "signature-compatible",
+          "difficulty": "advanced",
+          "prompt": "Can a cast make an incompatible function signature safe to call?",
+          "options": [
+            "Yes, if the parameter lists have the same count",
+            "No, calling through an incompatible function type is not valid",
+            "Yes, but only with function pointers",
+            "Yes, if the return type is smaller"
+          ],
+          "answer": 1,
+          "explanation": "Conversion of a pointer does not make otherwise incompatible call contracts interchangeable."
+        },
+        {
+          "id": "deferred-state",
+          "difficulty": "interview",
+          "prompt": "What changes if the library stores the callback and context until tomorrow?",
+          "options": [
+            "The callback must be an inline function",
+            "The array length becomes optional",
+            "The context must stay valid for the stored callback's lifetime",
+            "The void pointer automatically extends a local object's lifetime"
+          ],
+          "answer": 2,
+          "explanation": "Synchronous stack borrowing no longer suffices when calls can occur after the original scope ends."
+        },
+        {
+          "id": "failed-rule",
+          "difficulty": "interview",
+          "prompt": "A rule can fail validation independently of returning false. What should the API do?",
+          "options": [
+            "Treat every error as false",
+            "Require the callback to exit the process",
+            "Count false values as success",
+            "Give the callback an explicit error or result type"
+          ],
+          "answer": 3,
+          "explanation": "The type should reserve distinct outcomes for a valid false answer and a rule failure."
+        }
+      ]
+    },
+    {
+      "id": "c-posix-descriptor-io",
+      "revision": 1,
+      "title": "Handle partial reads and writes at a POSIX boundary",
+      "summary": "Open an isolated descriptor, loop over partial operations, and distinguish EOF, interruption, and real I/O errors.",
+      "minutes": 52,
+      "skill": "C systems programming",
+      "level": "advanced",
+      "objectives": [
+        "Distinguish a POSIX file descriptor from a C FILE pointer.",
+        "Interpret the signed result of read and write before converting it to size_t.",
+        "Make progress on partial writes and handle EINTR without dropping bytes.",
+        "Exercise normal output and cleanup on a temporary file."
+      ],
+      "prerequisites": [
+        "c-files-errors",
+        "c-arrays-pointers",
+        "c-testing-checks"
+      ],
+      "revisionNotes": "State the invariant, predict the output, and repeat a boundary case before reviewing the questions.",
+      "flow": {
+        "title": "Trace the design",
+        "steps": [
+          {
+            "label": "Create a private file",
+            "detail": "mkstemp returns an open descriptor for a uniquely named file."
+          },
+          {
+            "label": "Write the outstanding bytes",
+            "detail": "Advance the cursor only by the number accepted by write."
+          },
+          {
+            "label": "Seek back and read chunks",
+            "detail": "Use lseek on this regular file, then consume each positive read count."
+          },
+          {
+            "label": "Finish at EOF and close",
+            "detail": "Zero from read ends the loop. Every exit path after opening reaches close."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Understand the descriptor boundary",
+          "text": "A file descriptor is a small integer used by a process to refer to an open POSIX object. read, write, lseek, and close operate on descriptors. By contrast, a FILE pointer represents an ISO C library stream that may own additional buffering and state. This example is a POSIX lab, not a claim about what a freestanding C17 environment supplies. Run it on macOS or a POSIX Linux system with a writable practice directory.\n\nEach successful read or write can advance the open file offset. Duplicated descriptors may refer to the same open file description and therefore share offset behavior. The example opens a single unique regular file, writes through it, then rewinds its offset. You cannot use lseek to rewind a pipe."
+        },
+        {
+          "title": "Classify signed return values before conversion",
+          "text": "read and write return ssize_t. A nonnegative result can be interpreted as a byte count. A negative result signals a failure and errno explains what failed. If read returns zero with a positive requested count on this regular file, it reached EOF. A short positive read is valid data, not automatically EOF. Similarly, repeat a short positive write with the remaining slice; repeating the whole buffer would duplicate bytes.\n\nEINTR means an interrupted call, so the sample retries a failed call with that reported error. If a call already reports a positive partial transfer, continue from that many bytes rather than treating it as an interrupted no-op. A zero-byte write with a nonempty outstanding slice makes no progress in this example. It is handled as failure rather than spinning."
+        },
+        {
+          "title": "Build and run the worked example",
+          "text": "Save the program as descriptor_io.c. Run cc -std=c17 -Wall -Wextra -Wconversion -Werror -pedantic descriptor_io.c -o lesson and then ./lesson.",
+          "code": "#define _POSIX_C_SOURCE 200809L\n#include <errno.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <unistd.h>\n\nstatic int write_all(int descriptor, const char *bytes, size_t remaining)\n{\n    while (remaining != 0) {\n        const ssize_t written = write(descriptor, bytes, remaining);\n        if (written < 0) {\n            if (errno == EINTR) {\n                continue;\n            }\n            return -1;\n        }\n        if (written == 0) {\n            errno = EIO;\n            return -1;\n        }\n        const size_t count = (size_t)written;\n        bytes += count;\n        remaining -= count;\n    }\n    return 0;\n}\n\nstatic int print_contents(int descriptor)\n{\n    char block[4];\n    size_t total = 0;\n    for (;;) {\n        const ssize_t got = read(descriptor, block, sizeof block);\n        if (got == 0) {\n            break;\n        }\n        if (got < 0) {\n            if (errno == EINTR) {\n                continue;\n            }\n            return -1;\n        }\n        const size_t count = (size_t)got;\n        if (fwrite(block, 1, count, stdout) != count) {\n            return -1;\n        }\n        total += count;\n    }\n    return printf(\"read %zu bytes\\n\", total) < 0 ? -1 : 0;\n}\n\nint main(void)\n{\n    static const char payload[] = \"alpha\\nbeta\\n\";\n    char name[] = \"itverse-XXXXXX\";\n    const int descriptor = mkstemp(name);\n    if (descriptor == -1) {\n        perror(\"mkstemp\");\n        return EXIT_FAILURE;\n    }\n\n    int result = EXIT_FAILURE;\n    if (unlink(name) == -1) {\n        perror(\"unlink\");\n    } else if (write_all(descriptor, payload, sizeof payload - 1) == -1) {\n        perror(\"write\");\n    } else if (lseek(descriptor, 0, SEEK_SET) == (off_t)-1) {\n        perror(\"lseek\");\n    } else if (print_contents(descriptor) == -1 || fflush(stdout) == EOF) {\n        perror(\"I/O\");\n    } else {\n        result = EXIT_SUCCESS;\n    }\n    if (close(descriptor) == -1) {\n        perror(\"close\");\n        result = EXIT_FAILURE;\n    }\n    return result;\n}\n",
+          "example": {
+            "runtime": "c",
+            "standard": "c17",
+            "filename": "descriptor_io.c",
+            "expected": "alpha\nbeta\nread 11 bytes"
+          }
+        },
+        {
+          "title": "Follow the sample without relying on terminators",
+          "text": "The payload contains alpha, a newline, beta, and a newline for 11 bytes. The sample writes sizeof payload minus its trailing C string terminator. After a successful lseek to offset zero, read fills a four-byte array up to the returned length. fwrite prints exactly that many bytes, so it never needs the block to be null-terminated. The last positive transfer may be shorter than the block, and only a subsequent zero ends the loop.\n\nThe signed read value is checked first. Casting a negative result directly to size_t would produce a large unsigned value rather than a usable byte count. The sample read total is bounded by the small known input. For general input, document a total-size limit and check addition before accumulating sizes."
+        },
+        {
+          "title": "Different objects require different policies",
+          "text": "On a nonblocking stream a call can fail because no progress is possible now. Do not loop infinitely on that condition. A real design waits for readiness or exits with a deadline; the demonstration uses a blocking regular file. If durability matters, a successful write alone does not guarantee bytes will survive a power failure. Durable replacement and syncing require a separate stated contract.\n\nThe file is unlinked after opening, deleting its directory name while its descriptor remains valid. The safe cleanup path closes that descriptor. If unlink fails, the sample reports the failure and does not proceed silently. Clearing a descriptor twice or retrying close without understanding platform semantics is a separate lifecycle error."
+        }
+      ],
+      "exercise": "Run in a writable temporary directory and confirm no itverse-* file is left. Change the block size to one and compare the output byte-for-byte with the four-byte build. Replace the payload with an empty string and verify read 0 bytes. As a controlled error check in the same temporary directory, call print_contents(-1) in a test harness and confirm failure rather than an EOF result.",
+      "references": [
+        {
+          "title": "Linux manual: read(2)",
+          "url": "https://man7.org/linux/man-pages/man2/read.2.html",
+          "organization": "Linux man-pages project",
+          "accessed": "2026-12-26",
+          "authority": "Maintained system call documentation for bytes, EOF and errors on a relevant POSIX platform."
+        },
+        {
+          "title": "Linux manual: write(2)",
+          "url": "https://man7.org/linux/man-pages/man2/write.2.html",
+          "organization": "Linux man-pages project",
+          "accessed": "2026-12-26",
+          "authority": "Explains partial transfers, interruption, and the limits of write success."
+        },
+        {
+          "title": "Linux manual: unlink(2)",
+          "url": "https://man7.org/linux/man-pages/man2/unlink.2.html",
+          "organization": "Linux man-pages project",
+          "accessed": "2026-12-26",
+          "authority": "Documents the lifetime of an unlinked file with a still-open descriptor."
+        },
+        {
+          "title": "Linux manual · mkstemp(3)",
+          "url": "https://man7.org/linux/man-pages/man3/mkstemp.3.html",
+          "organization": "Linux man-pages project",
+          "accessed": "2026-12-26",
+          "authority": "Documents exclusive creation of a temporary file and the returned descriptor."
+        },
+        {
+          "title": "Linux manual · lseek(2)",
+          "url": "https://man7.org/linux/man-pages/man2/lseek.2.html",
+          "organization": "Linux man-pages project",
+          "accessed": "2026-12-26",
+          "authority": "Defines positioning a descriptor at the start of a seekable file and reports common failure cases."
+        }
+      ],
+      "questions": [
+        {
+          "id": "short-read",
+          "difficulty": "beginner",
+          "prompt": "Does a short positive read mean the regular file is exhausted?",
+          "options": [
+            "Always",
+            "No. Consume those bytes and continue to a zero result",
+            "Only if errno is zero",
+            "Only if the buffer is blank"
+          ],
+          "answer": 1,
+          "explanation": "The positive result is a count. A subsequent zero from the regular file marks EOF."
+        },
+        {
+          "id": "stream-length",
+          "difficulty": "beginner",
+          "prompt": "Why does fwrite use count instead of strlen(block)?",
+          "options": [
+            "fwrite needs an estimate",
+            "strlen reports file offsets",
+            "The block may have no null terminator and count is the valid length",
+            "strlen always returns zero on a descriptor"
+          ],
+          "answer": 2,
+          "explanation": "read returns bytes without imposing a C string representation."
+        },
+        {
+          "id": "eintr",
+          "difficulty": "advanced",
+          "prompt": "What does the sample do with a failed read whose errno is EINTR?",
+          "options": [
+            "Treats it as EOF",
+            "Converts -1 to a size_t and writes that amount",
+            "Reopens from the first byte",
+            "Retries the interrupted call"
+          ],
+          "answer": 3,
+          "explanation": "Only this explicitly recognized interruption path is retried."
+        },
+        {
+          "id": "offset",
+          "difficulty": "advanced",
+          "prompt": "Why call lseek before reading from the descriptor after writing?",
+          "options": [
+            "The current regular-file offset was advanced by the write loop",
+            "It grants write permission",
+            "It publishes the file name again",
+            "It changes the mode to text"
+          ],
+          "answer": 0,
+          "explanation": "Seeking to zero lets the following reads start at the beginning of the regular file."
+        },
+        {
+          "id": "partial-write",
+          "difficulty": "interview",
+          "prompt": "What should you pass to write after it accepts 3 of 10 bytes?",
+          "options": [
+            "The original buffer with length 10",
+            "The buffer advanced by 3 with 7 bytes remaining",
+            "A null pointer with length 3",
+            "A new file descriptor each time"
+          ],
+          "answer": 1,
+          "explanation": "Only the seven as-yet unwritten bytes should be submitted."
+        },
+        {
+          "id": "unlink-open",
+          "difficulty": "interview",
+          "prompt": "Why can the sample still use the unlinked temporary file?",
+          "options": [
+            "stdio recreates its path",
+            "The directory keeps a hidden second filename",
+            "The open descriptor still refers to the object",
+            "lseek reopens a named file automatically"
+          ],
+          "answer": 2,
+          "explanation": "Unlink removes a name. An open reference can keep the underlying object alive."
+        }
+      ]
     }
   ]
 }

@@ -159,6 +159,566 @@
           "explanation": "The second result reports whether the map contains the key, including when the stored value is 0."
         }
       ]
+    },
+    {
+      "id": "go-interface-boundaries",
+      "revision": 1,
+      "title": "Small Go interfaces and test doubles",
+      "summary": "Define an interface at the caller, keep error identity across the boundary, and verify behavior with controlled implementations.",
+      "minutes": 41,
+      "skill": "Go interfaces and testing",
+      "level": "intermediate",
+      "prerequisites": [
+        "go-functions-and-errors",
+        "go-slices-and-maps"
+      ],
+      "objectives": [
+        "Define a minimal interface based on operations the caller needs.",
+        "Explain implicit method-set satisfaction and distinguish nil interfaces from typed nil values.",
+        "Design deterministic success and failure cases for an injected dependency.",
+        "Preserve recognizable error identity while adding call-site detail."
+      ],
+      "revisionNotes": "Initial release with a guided example, diagnostic exercises, and graded checks.",
+      "flow": {
+        "title": "Follow a lookup through the interface",
+        "steps": [
+          {
+            "label": "Choose a name",
+            "detail": "The caller asks for api, cache, or queue."
+          },
+          {
+            "label": "Invoke the concrete method",
+            "detail": "The dynamic implementation looks up the key or returns a fixed result."
+          },
+          {
+            "label": "Interpret the result",
+            "detail": "The caller checks the error before formatting the measurement."
+          },
+          {
+            "label": "Confirm the cause",
+            "detail": "The cache request fails and errors.Is follows the wrapper to errMissing."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Start with the operation",
+          "text": "A status summary needs one latency measurement by service name. It can depend on a single Lookup method. The consumer owns that contract. A concrete map, a file reader, or a controlled fake can satisfy it by implementing the same signature. An assignment such as var _ latencySource = memorySource(nil) checks satisfaction at compile time without invoking a method."
+        },
+        {
+          "title": "Trace two different zeros",
+          "text": "Reading an absent key from a map[string]int produces 0. The two-result form gives both a value and a presence flag. The measurement 0 for api is present and valid. The absent cache record pairs a zero value with errMissing. Callers check the error before using the returned integer. The %w formatting verb adds helpful context and exposes the cause to errors.Is."
+        },
+        {
+          "title": "Run the complete example",
+          "text": "Save the program as lookup_boundary.go. Run go run lookup_boundary.go from that directory and compare standard output with the fixture below.",
+          "code": "package main\n\nimport (\n\t\"errors\"\n\t\"fmt\"\n)\n\nvar errMissing = errors.New(\"measurement missing\")\n\ntype latencySource interface {\n\tLookup(name string) (int, error)\n}\n\ntype memorySource map[string]int\n\nvar _ latencySource = memorySource(nil)\n\nfunc (entries memorySource) Lookup(name string) (int, error) {\n\tvalue, exists := entries[name]\n\tif !exists {\n\t\treturn 0, errMissing\n\t}\n\treturn value, nil\n}\n\ntype fixedSource struct {\n\tvalue int\n}\n\nfunc (source fixedSource) Lookup(_ string) (int, error) {\n\treturn source.value, nil\n}\n\nfunc report(source latencySource, name string) (string, error) {\n\tvalue, err := source.Lookup(name)\n\tif err != nil {\n\t\treturn \"\", fmt.Errorf(\"lookup %q: %w\", name, err)\n\t}\n\treturn fmt.Sprintf(\"%s latency: %d\", name, value), nil\n}\n\nfunc main() {\n\tentries := memorySource{\"api\": 0}\n\tline, err := report(entries, \"api\")\n\tif err != nil {\n\t\tpanic(err)\n\t}\n\tfmt.Println(line)\n\n\t_, err = report(entries, \"cache\")\n\tfmt.Println(\"missing recognized:\", errors.Is(err, errMissing))\n\n\tline, err = report(fixedSource{value: 12}, \"queue\")\n\tif err != nil {\n\t\tpanic(err)\n\t}\n\tfmt.Println(line)\n}\n",
+          "example": {
+            "runtime": "go",
+            "filename": "lookup_boundary.go",
+            "expected": "api latency: 0\nmissing recognized: true\nqueue latency: 12"
+          }
+        },
+        {
+          "title": "Read the method set",
+          "text": "A method on a value receiver belongs to the method sets of T and *T. A method declared with a *T receiver belongs to the method set of *T. Go may take the address automatically for a method call on an addressable variable. Putting the value T into an interface still requires the interface methods to belong to T itself. A failing compile-time assignment can catch this mismatch at the implementation boundary."
+        },
+        {
+          "title": "Review the nil boundary",
+          "text": "An interface has a dynamic type and a dynamic value when a concrete value is assigned. Assigning a nil *store gives the interface a pointer type and a nil dynamic value. The result compares unequal to nil. A call can still enter a method with a nil receiver, where dereferencing it can panic. For constructor or factory failures, return nil as the interface value and return an error rather than returning a typed nil pointer."
+        },
+        {
+          "title": "Test the caller’s contract",
+          "text": "The fake deliberately returns 12 for any key. That makes it easy to test the caller’s formatting independently from map lookup. Add a separate fake returning an unrelated error such as errUnavailable and verify errors.Is still recognizes it through the wrapper. In table-driven tests, write inputs and expected outputs side by side. Check successful values exactly, then check error identity on failure rather than matching complete messages. Keep persistent storage behavior in tests for the concrete source."
+        }
+      ],
+      "exercise": "Create lookup_boundary_test.go next to the example and write a table-driven TestReport. Include a valid zero, a missing entry, and a fixed source returning 12. Assert the successful strings and errors.Is for the missing entry. Add a source returning an independent errUnavailable and assert that it remains identifiable after wrapping. Run go test lookup_boundary.go lookup_boundary_test.go. Change %w to %v to observe which cases fail, then restore %w.",
+      "references": [
+        {
+          "title": "Go specification · Interface types",
+          "url": "https://go.dev/ref/spec#Interface_types",
+          "organization": "The Go Project",
+          "accessed": "2026-12-26",
+          "authority": "Language rules for interface method sets and satisfaction."
+        },
+        {
+          "title": "Go specification · Method sets",
+          "url": "https://go.dev/ref/spec#Method_sets",
+          "organization": "The Go Project",
+          "accessed": "2026-12-26",
+          "authority": "Defines the method sets of named value and pointer types."
+        },
+        {
+          "title": "Standard library · errors.Is",
+          "url": "https://pkg.go.dev/errors#Is",
+          "organization": "The Go Project",
+          "accessed": "2026-12-26",
+          "authority": "Documents matching through a chain or tree of wrapped errors."
+        },
+        {
+          "title": "Standard library · testing",
+          "url": "https://pkg.go.dev/testing",
+          "organization": "The Go Project",
+          "accessed": "2026-12-26",
+          "authority": "Defines the Test function convention and Go test entry points."
+        }
+      ],
+      "questions": [
+        {
+          "id": "implicit-interface",
+          "difficulty": "beginner",
+          "prompt": "How does memorySource satisfy latencySource?",
+          "options": [
+            "It declares an implements clause",
+            "It supplies the Lookup method with the required signature",
+            "Its type name contains source",
+            "It imports fmt"
+          ],
+          "answer": 1,
+          "explanation": "Interface satisfaction follows from the method set. Go does not require an implements declaration."
+        },
+        {
+          "id": "valid-zero",
+          "difficulty": "beginner",
+          "prompt": "How is a stored zero distinguished from a missing map entry?",
+          "options": [
+            "Check the second result of a map lookup",
+            "Compare the value to 0",
+            "Check whether the key has three characters",
+            "Sort the map"
+          ],
+          "answer": 0,
+          "explanation": "The presence flag distinguishes an explicitly stored zero from the zero value returned for an absent key."
+        },
+        {
+          "id": "recognize-wrapped",
+          "difficulty": "advanced",
+          "prompt": "What detects errMissing after report adds context with %w?",
+          "options": [
+            "err == errMissing only",
+            "err.Error() == \"measurement missing\"",
+            "errors.Is(err, errMissing)",
+            "The length of the error text"
+          ],
+          "answer": 2,
+          "explanation": "errors.Is walks wrapped errors and can match the original sentinel."
+        },
+        {
+          "id": "fake-purpose",
+          "difficulty": "advanced",
+          "prompt": "Which test isolates formatting in report?",
+          "options": [
+            "Load a production database snapshot",
+            "Give report a fixedSource returning 12 and compare its output",
+            "Print success without checking the result",
+            "Compare memorySource keys in insertion order"
+          ],
+          "answer": 1,
+          "explanation": "A controlled source gives report a known value while keeping the test independent of storage."
+        },
+        {
+          "id": "pointer-method-set",
+          "difficulty": "interview",
+          "prompt": "A method is changed to use a *store receiver. Which assignment works when that is the sole required method?",
+          "options": [
+            "var s source = store{}",
+            "Both store{} and &store{}",
+            "var s source = &store{}",
+            "Neither until the interface is embedded"
+          ],
+          "answer": 2,
+          "explanation": "The pointer method belongs to the method set of *store. Automatic address-taking in some calls does not add the method to the value type."
+        },
+        {
+          "id": "typed-nil",
+          "difficulty": "interview",
+          "prompt": "With var p *store followed by var s source = p, and *store satisfying source, what is s == nil?",
+          "options": [
+            "True because p is nil",
+            "False because the interface has dynamic type *store",
+            "True only after the first method call",
+            "An operation rejected at compile time"
+          ],
+          "answer": 1,
+          "explanation": "The pointer is nil, but the interface holds its concrete type and therefore is not the zero interface value."
+        }
+      ]
+    },
+    {
+      "id": "go-cancellable-channel",
+      "revision": 1,
+      "title": "Cancelable Go pipelines and worker shutdown",
+      "summary": "Ship results through an unbuffered channel, cancel a blocked producer, and verify that its shutdown completes.",
+      "minutes": 48,
+      "skill": "Go concurrency and cancellation",
+      "level": "advanced",
+      "prerequisites": [
+        "go-functions-and-errors",
+        "go-slices-and-maps"
+      ],
+      "objectives": [
+        "Explain how unbuffered channels impose backpressure.",
+        "Give potentially blocked sends a cancellation path using context and select.",
+        "Distinguish a cancellation request from confirmation that the worker has exited.",
+        "Explain how channel buffering and shared slices change shutdown assumptions."
+      ],
+      "revisionNotes": "Initial release with a guided example, diagnostic exercises, and graded checks.",
+      "flow": {
+        "title": "Trace cancellation and completion",
+        "steps": [
+          {
+            "label": "Handshake",
+            "detail": "The worker sends 2 while the caller waits to receive it."
+          },
+          {
+            "label": "Stop requesting totals",
+            "detail": "The caller cancels and waits for cleanup through done."
+          },
+          {
+            "label": "Exit the send attempt",
+            "detail": "The next send has no receiver and the canceled context is readable."
+          },
+          {
+            "label": "Verify cleanup",
+            "detail": "The worker closes results before done and the final receive confirms closure."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Identify the blocked operation",
+          "text": "A producer keeps a running total. After the first result, the caller decides it has enough information and stops receiving. An unbuffered channel requires a receiver to be ready before a send can complete. A goroutine stuck at an unconditional send will stay there even if its caller loses interest. The cancellation branch must be inside the select that also owns the send."
+        },
+        {
+          "title": "Assign lifecycle ownership",
+          "text": "The caller creates a cancelable context and owns cancel. The worker creates and closes its two channels. Results carries running totals and done confirms that the worker has returned from its loop and closed results. Defer calls execute in reverse order, so results closes before done. Receivers get read-only channel views and cannot close either channel."
+        },
+        {
+          "title": "Run the complete example",
+          "text": "Save the program as cancel_pipeline.go. Run go run cancel_pipeline.go from that directory and compare standard output with the fixture below.",
+          "code": "package main\n\nimport (\n\t\"context\"\n\t\"fmt\"\n)\n\nfunc runningTotal(ctx context.Context, values []int) (<-chan int, <-chan struct{}) {\n\tresults := make(chan int)\n\tdone := make(chan struct{})\n\n\tgo func() {\n\t\tdefer close(done)\n\t\tdefer close(results)\n\t\ttotal := 0\n\t\tfor _, value := range values {\n\t\t\ttotal += value\n\t\t\tselect {\n\t\t\tcase <-ctx.Done():\n\t\t\t\treturn\n\t\t\tcase results <- total:\n\t\t\t}\n\t\t}\n\t}()\n\n\treturn results, done\n}\n\nfunc main() {\n\tctx, cancel := context.WithCancel(context.Background())\n\tdefer cancel()\n\n\tresults, done := runningTotal(ctx, []int{2, 3, 5})\n\tfirst, ok := <-results\n\tif !ok {\n\t\tpanic(\"worker stopped before its first result\")\n\t}\n\tfmt.Println(\"first total:\", first)\n\n\tcancel()\n\t<-done\n\t_, ok = <-results\n\tfmt.Println(\"results closed:\", !ok)\n}\n",
+          "example": {
+            "runtime": "go",
+            "filename": "cancel_pipeline.go",
+            "expected": "first total: 2\nresults closed: true"
+          }
+        },
+        {
+          "title": "Explain why the output is stable",
+          "text": "The caller receives exactly one total before canceling. It does not receive again until done is closed. Therefore the next unbuffered send cannot proceed during shutdown. A closed ctx.Done channel is readable and lets the worker exit even while the consumer is absent. A final receive from the closed results channel yields zero with ok=false. A legitimate total of zero would come with ok=true."
+        },
+        {
+          "title": "Cooperate across the whole pipeline",
+          "text": "A cancellation signal alone does not interrupt arbitrary computation or a function blocked on I/O. Check it at intervals during expensive work and use APIs that accept a context or honor a deadline. A multi-stage pipeline must consider waits for input and output. In a stage where both a send and cancellation can proceed, select can choose either ready operation. Document whether in-flight work may produce a final result. A strict stop boundary needs a protocol controlling who may commit results."
+        },
+        {
+          "title": "Test ownership as well as timing",
+          "text": "The worker reads the supplied slice after runningTotal returns. Reading and writing the same element concurrently without synchronization creates a data race. Either keep the slice immutable until done or copy it before starting the worker if the caller retains a mutable reference. Run concurrency tests with go test -race on a supported platform. Use channels to establish ordering and use a test deadline to expose a hang."
+        }
+      ],
+      "exercise": "Write TestRunningTotal with subtests that drain [2, -2, 3] to [2, 0, 3], cancel after the first result, and verify empty input closes both channels. Use a select with a test deadline when waiting for done in the cancel case. Run go test -race -count=25 cancel_pipeline.go cancel_pipeline_test.go. Change results to a buffered channel of capacity two and test the set of permitted outputs after cancellation. Explain why a buffer can retain results even when done is closed.",
+      "references": [
+        {
+          "title": "Standard library · context",
+          "url": "https://pkg.go.dev/context",
+          "organization": "The Go Project",
+          "accessed": "2026-12-26",
+          "authority": "Defines cancellation propagation, Done, deadline behavior, and ownership of cancel functions."
+        },
+        {
+          "title": "Go specification · Select statements",
+          "url": "https://go.dev/ref/spec#Select_statements",
+          "organization": "The Go Project",
+          "accessed": "2026-12-26",
+          "authority": "Defines when a selected channel operation proceeds and how ready cases are chosen."
+        },
+        {
+          "title": "Go specification · Receive operator",
+          "url": "https://go.dev/ref/spec#Receive_operator",
+          "organization": "The Go Project",
+          "accessed": "2026-12-26",
+          "authority": "Defines the value and status returned by a channel receive."
+        },
+        {
+          "title": "Go project · Data race detector",
+          "url": "https://go.dev/doc/articles/race_detector",
+          "organization": "The Go Project",
+          "accessed": "2026-12-26",
+          "authority": "Explains how to run the race detector and how execution coverage affects what it can observe."
+        }
+      ],
+      "questions": [
+        {
+          "id": "unbuffered-send",
+          "difficulty": "beginner",
+          "prompt": "What does a send on an unbuffered channel normally need before it can complete?",
+          "options": [
+            "A matching receiver",
+            "A clock tick",
+            "At least two queued values",
+            "The recipient to close the channel"
+          ],
+          "answer": 0,
+          "explanation": "An unbuffered channel exchanges a value directly between a sender and receiver."
+        },
+        {
+          "id": "receive-state",
+          "difficulty": "beginner",
+          "prompt": "How does a receiver tell a real total of zero from a closed and drained results channel?",
+          "options": [
+            "A real total is never zero",
+            "Check the second result of the receive",
+            "Check whether the receiver also owns the done channel",
+            "Check how often it has received"
+          ],
+          "answer": 1,
+          "explanation": "The receive status remains true for a sent zero and is false after the channel is closed and drained."
+        },
+        {
+          "id": "after-cancel",
+          "difficulty": "advanced",
+          "prompt": "What does the caller wait on to verify the worker has completed channel cleanup?",
+          "options": [
+            "A second call to cancel",
+            "A fixed sleep",
+            "The done channel",
+            "A larger loop counter"
+          ],
+          "answer": 2,
+          "explanation": "Cancellation requests a stop. The worker closes done after closing results."
+        },
+        {
+          "id": "guard-send",
+          "difficulty": "advanced",
+          "prompt": "Where must the cancellation branch be to escape a send blocked by an abandoned consumer?",
+          "options": [
+            "In a select with that send",
+            "In main after waiting for done",
+            "In a log statement after the send",
+            "In a test that retries the consumer"
+          ],
+          "answer": 0,
+          "explanation": "Selecting between cancellation and the send gives the worker a way to proceed when the send cannot."
+        },
+        {
+          "id": "both-ready",
+          "difficulty": "interview",
+          "prompt": "A buffered results channel has room and ctx.Done is already closed. Both cases are ready. What can select do?",
+          "options": [
+            "Only cancel",
+            "Only send",
+            "Choose either ready case",
+            "Panic because the cases disagree"
+          ],
+          "answer": 2,
+          "explanation": "Cancellation has no built-in priority in select. An independent contract is required for a stricter stop boundary."
+        },
+        {
+          "id": "slice-ownership",
+          "difficulty": "interview",
+          "prompt": "Which change addresses a caller mutating an input element while the worker reads it?",
+          "options": [
+            "Increase the channel capacity",
+            "Copy the slice contents before starting the goroutine",
+            "Close done before results",
+            "Convert each total to a string"
+          ],
+          "answer": 1,
+          "explanation": "Copying before the worker starts gives it a separate slice backing array. A documented immutable handoff is another valid ownership policy."
+        }
+      ]
+    },
+    {
+      "id": "go-http-handler-contracts",
+      "revision": 1,
+      "title": "Go HTTP handlers and in-process contract tests",
+      "summary": "Validate methods and query input, send deliberate JSON responses, and verify status, headers, and data without a server process.",
+      "minutes": 44,
+      "skill": "Go HTTP services",
+      "level": "intermediate",
+      "prerequisites": [
+        "go-functions-and-errors",
+        "go-slices-and-maps",
+        "go-interface-boundaries"
+      ],
+      "objectives": [
+        "Define status, headers, and body for valid and invalid HTTP requests.",
+        "Handle malformed, absent, duplicate, and blank query input.",
+        "Pin handler behavior with httptest request and response fixtures.",
+        "Describe when testing a real server is needed to verify transport behavior."
+      ],
+      "revisionNotes": "Initial release with a guided example, diagnostic exercises, and graded checks.",
+      "flow": {
+        "title": "Follow each request from parsing to response",
+        "steps": [
+          {
+            "label": "Route by path",
+            "detail": "The mux matches /health and passes the request to health."
+          },
+          {
+            "label": "Enforce the method",
+            "detail": "Non-GET requests receive 405 with Allow set to GET."
+          },
+          {
+            "label": "Validate the query",
+            "detail": "Reject decoding errors, duplicates, empty values, and absent names."
+          },
+          {
+            "label": "Send and inspect the response",
+            "detail": "Set headers and status before writing JSON, then inspect the recorded response."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Write down the endpoint contract",
+          "text": "The /health handler accepts GET with exactly one nonblank name value. A valid request returns 200 and JSON containing the name and status. Missing, repeated, or whitespace-only values return 400. The endpoint rejects other methods with 405 and an Allow header listing GET. Tests should give these outcomes separately so a broad 200 or 400 response cannot mask behavior."
+        },
+        {
+          "title": "Validate even partially parsed queries",
+          "text": "url.ParseQuery exposes decoding errors and may return the valid fields parsed before or alongside an invalid field. A handler that ignores its error can accidentally accept a request containing both a usable name and a malformed value. Parse the raw query, handle the error, then check that name has one entry. strings.TrimSpace turns decoded whitespace such as %20 into an empty name."
+        },
+        {
+          "title": "Run the complete example",
+          "text": "Save the program as handler_contract.go. Run go run handler_contract.go from that directory and compare standard output with the fixture below.",
+          "code": "package main\n\nimport (\n\t\"encoding/json\"\n\t\"fmt\"\n\t\"log\"\n\t\"net/http\"\n\t\"net/http/httptest\"\n\t\"net/url\"\n\t\"strings\"\n)\n\nfunc jsonReply(w http.ResponseWriter, status int, body map[string]string) {\n\tdata, err := json.Marshal(body)\n\tif err != nil {\n\t\thttp.Error(w, \"cannot encode response\", http.StatusInternalServerError)\n\t\treturn\n\t}\n\tw.Header().Set(\"Content-Type\", \"application/json\")\n\tw.WriteHeader(status)\n\tif _, err := w.Write(append(data, '\\n')); err != nil {\n\t\tlog.Printf(\"write health response: %v\", err)\n\t}\n}\n\nfunc health(w http.ResponseWriter, r *http.Request) {\n\tif r.Method != http.MethodGet {\n\t\tw.Header().Set(\"Allow\", http.MethodGet)\n\t\tjsonReply(w, http.StatusMethodNotAllowed, map[string]string{\"error\": \"method not allowed\"})\n\t\treturn\n\t}\n\n\tquery, err := url.ParseQuery(r.URL.RawQuery)\n\tif err != nil {\n\t\tjsonReply(w, http.StatusBadRequest, map[string]string{\"error\": \"invalid query encoding\"})\n\t\treturn\n\t}\n\n\tnames := query[\"name\"]\n\tif len(names) != 1 || strings.TrimSpace(names[0]) == \"\" {\n\t\tjsonReply(w, http.StatusBadRequest, map[string]string{\"error\": \"expected one name\"})\n\t\treturn\n\t}\n\tjsonReply(w, http.StatusOK, map[string]string{\n\t\t\"name\": strings.TrimSpace(names[0]),\n\t\t\"status\": \"ok\",\n\t})\n}\n\nfunc main() {\n\tmux := http.NewServeMux()\n\tmux.HandleFunc(\"/health\", health)\n\tcases := []struct {\n\t\tmethod string\n\t\ttarget string\n\t}{\n\t\t{http.MethodGet, \"/health?name=dns\"},\n\t\t{http.MethodGet, \"/health?name=dns&name=api\"},\n\t\t{http.MethodGet, \"/health?name=%20\"},\n\t\t{http.MethodGet, \"/health?name=dns&value=%ZZ\"},\n\t\t{http.MethodPost, \"/health?name=dns\"},\n\t}\n\n\tfor _, item := range cases {\n\t\trequest := httptest.NewRequest(item.method, item.target, nil)\n\t\trecorder := httptest.NewRecorder()\n\t\tmux.ServeHTTP(recorder, request)\n\t\tfmt.Printf(\"%d %s\", recorder.Code, recorder.Body.String())\n\t\tif allow := recorder.Header().Get(\"Allow\"); allow != \"\" {\n\t\t\tfmt.Println(\"allow:\", allow)\n\t\t}\n\t}\n}\n",
+          "example": {
+            "runtime": "go",
+            "filename": "handler_contract.go",
+            "expected": "200 {\"name\":\"dns\",\"status\":\"ok\"}\n400 {\"error\":\"expected one name\"}\n400 {\"error\":\"expected one name\"}\n400 {\"error\":\"invalid query encoding\"}\n405 {\"error\":\"method not allowed\"}\nallow: GET"
+          }
+        },
+        {
+          "title": "Commit headers, status, and body in order",
+          "text": "Encode the JSON before committing a response. Set Content-Type and any conditional headers first. Call WriteHeader with the chosen status. Writing a body before selecting a status would send an implicit 200. After sending a status, a body write can fail because a client disconnected. Changing the status at that point cannot repair the response, so the example treats a write error as diagnostic information."
+        },
+        {
+          "title": "Build a handler contract matrix",
+          "text": "The recorder sends a synthetic request straight to ServeHTTP and records status, headers, and bytes. Start with the five cases in the example. In a test, compare status and the Allow header exactly, parse Content-Type, then decode JSON and compare fields. Decoding keeps harmless differences in formatting from turning into failures. For interactions involving TCP, client redirects, or request cancellation, write separate tests using a loopback httptest.Server and its client."
+        },
+        {
+          "title": "Give server shutdown a deadline",
+          "text": "A deployed server needs lifecycle management beyond this handler. http.Server.Shutdown closes listeners and idle connections and waits for active ones to become idle, bounded by the supplied context. A process should use a fresh deadline context for that wait so an already canceled request context does not end it immediately. Test an active handler that completes during shutdown and an overlong handler that reaches the shutdown deadline before depending on that behavior."
+        }
+      ],
+      "exercise": "Create handler_contract_test.go and add table-driven TestHealth subtests for the five requests shown. Also check GET /health (400), GET /health?name=one+two (200 with name one two), and GET /unknown (404 through the mux). Compare the status and Allow header, then decode the handler’s JSON and verify the values. Run go test handler_contract.go handler_contract_test.go. Change query parsing to r.URL.Query() and observe the malformed-encoding case before restoring explicit error handling.",
+      "references": [
+        {
+          "title": "Standard library · net/http.ResponseWriter",
+          "url": "https://pkg.go.dev/net/http#ResponseWriter",
+          "organization": "The Go Project",
+          "accessed": "2026-12-26",
+          "authority": "Defines response header mutation, status selection, and body writes."
+        },
+        {
+          "title": "Standard library · net/http/httptest",
+          "url": "https://pkg.go.dev/net/http/httptest",
+          "organization": "The Go Project",
+          "accessed": "2026-12-26",
+          "authority": "Provides test requests, in-process response recorders, and loopback HTTP test servers."
+        },
+        {
+          "title": "Standard library · net/url.ParseQuery",
+          "url": "https://pkg.go.dev/net/url#ParseQuery",
+          "organization": "The Go Project",
+          "accessed": "2026-12-26",
+          "authority": "Documents partial parsing and the returned decoding error."
+        },
+        {
+          "title": "Standard library · encoding/json.Marshal",
+          "url": "https://pkg.go.dev/encoding/json#Marshal",
+          "organization": "The Go Project",
+          "accessed": "2026-12-26",
+          "authority": "Describes JSON encoding and sorted string map keys, which give this sample stable output."
+        },
+        {
+          "title": "Standard library · net/http.Server.Shutdown",
+          "url": "https://pkg.go.dev/net/http#Server.Shutdown",
+          "organization": "The Go Project",
+          "accessed": "2026-12-26",
+          "authority": "Documents graceful server shutdown and the caller-supplied context deadline."
+        }
+      ],
+      "questions": [
+        {
+          "id": "method-rejected",
+          "difficulty": "beginner",
+          "prompt": "Which response does this handler send for POST /health?name=dns?",
+          "options": [
+            "200",
+            "304",
+            "405 and Allow: GET",
+            "404 and Allow: POST"
+          ],
+          "answer": 2,
+          "explanation": "The path is matched but POST is outside the endpoint contract."
+        },
+        {
+          "id": "no-port",
+          "difficulty": "beginner",
+          "prompt": "Why can this example exercise the handler without opening a port?",
+          "options": [
+            "The recorder and request pass directly through ServeHTTP in memory",
+            "HTTP always shares a process socket",
+            "The query string bypasses the handler",
+            "The OS chooses an invisible port"
+          ],
+          "answer": 0,
+          "explanation": "The test builds a synthetic request and sends it to the mux with an in-process response recorder."
+        },
+        {
+          "id": "ignored-query-error",
+          "difficulty": "advanced",
+          "prompt": "Why should the handler check the ParseQuery error even if name is present?",
+          "options": [
+            "ParseQuery may return valid fields alongside an invalid field",
+            "ParseQuery strips all accepted names on success",
+            "It appends a second name on every failure",
+            "It changes GET to POST on failure"
+          ],
+          "answer": 0,
+          "explanation": "A partially parsed query can contain a valid name and still violate the endpoint contract."
+        },
+        {
+          "id": "headers-first",
+          "difficulty": "advanced",
+          "prompt": "What can happen if a handler writes JSON before selecting status 400?",
+          "options": [
+            "The earlier write can commit an implicit 200",
+            "The receiver waits forever for the status",
+            "The body is always discarded",
+            "The query automatically becomes invalid"
+          ],
+          "answer": 0,
+          "explanation": "Writing a body first sends an implicit success status. An ordinary later status write cannot replace it."
+        },
+        {
+          "id": "contract-test-boundary",
+          "difficulty": "interview",
+          "prompt": "Which check calls for a loopback httptest.Server instead of a direct handler recorder?",
+          "options": [
+            "A duplicate query returns 400",
+            "A POST returns Allow: GET",
+            "A client observes redirect behavior over HTTP",
+            "The body decodes into an expected name field"
+          ],
+          "answer": 2,
+          "explanation": "Redirect behavior involves an actual HTTP client and transport. A recorder directly tests the handler’s response."
+        },
+        {
+          "id": "shutdown-context",
+          "difficulty": "interview",
+          "prompt": "Why use a fresh deadline context for http.Server.Shutdown?",
+          "options": [
+            "It makes all active requests return 200",
+            "It bounds the wait while giving active handlers time to finish",
+            "It removes the need for tests",
+            "It turns shutdown into an immediate response close"
+          ],
+          "answer": 1,
+          "explanation": "The shutdown context controls how long the server waits for connections. Starting with a canceled context gives the wait no budget."
+        }
+      ]
     }
   ]
 }

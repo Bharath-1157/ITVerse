@@ -226,6 +226,332 @@
           "explanation": "details defines a disclosure widget, and summary supplies its interactive label."
         }
       ]
+    },
+    {
+      "id": "html-form-feedback",
+      "revision": 1,
+      "title": "Give a form accessible validation feedback",
+      "summary": "Associate labels and instructions with controls, keep native validation, and report errors and success in context.",
+      "minutes": 41,
+      "skill": "HTML form validation and accessibility",
+      "level": "intermediate",
+      "prerequisites": [
+        "html-document-structure",
+        "html-forms"
+      ],
+      "objectives": [
+        "Give a control a visible accessible name and separate guidance text.",
+        "Respond to native constraint failures without replacing the browser’s validation mechanism.",
+        "Verify invalid, corrected, and successful submission flows using a keyboard."
+      ],
+      "revisionNotes": "Initial release with executable examples and boundary exercises.",
+      "flow": {
+        "title": "Accessible feedback follows the field’s lifecycle",
+        "steps": [
+          {
+            "label": "Identify",
+            "detail": "The label for attribute matches the control id."
+          },
+          {
+            "label": "Guide",
+            "detail": "aria-describedby connects the help text and optional error message."
+          },
+          {
+            "label": "Validate",
+            "detail": "Native email and required constraints check the submitted value."
+          },
+          {
+            "label": "Recover",
+            "detail": "The field remains editable and a status region confirms success."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Use different elements for name, guidance, and status",
+          "text": "The label is the control’s name. With for=\"contact\" and id=\"contact\", selecting the label can focus the associated control and assistive technology can announce its name. A placeholder is only a hint and can disappear when text is entered. Place durable guidance in a separate paragraph and reference its ID through aria-describedby. If a correction is needed, place a dedicated error near the control and reference it alongside the guidance. aria-invalid declares an error state for assistive technology, while Constraint Validation is a separate set of browser checks.\n\nUse fieldset and legend for a related group when a question needs multiple controls. A persistent form-wide result belongs in a status region if the user should hear a successful operation without moving focus. For an error requiring work, say what needs to change and keep a direct route back to the affected control. Built-in constraints can check whether an email field is nonempty and syntactically acceptable. That does not verify ownership of an email address or remove the requirement for server-side validation."
+        },
+        {
+          "title": "Keep HTML constraints active and add helpful feedback",
+          "text": "Save as form-feedback.html and open the file. Leave Email address empty and press Save. The browser should block submission and focus or identify the invalid control. After the error appears, type use@example.com and press Save again. The status reads Sample saved. This local demonstration prevents real submission and does not send addresses to any server. Use synthetic values. The invalid event is captured on the form because it does not bubble from the input.",
+          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Contact preference</title>\n<main>\n  <h1>Contact preference</h1>\n  <form id=\"preferences\" method=\"post\">\n    <label for=\"contact\">Email address</label>\n    <p id=\"contact-help\">Use an example address for this local exercise.</p>\n    <input id=\"contact\" name=\"email\" type=\"email\" required\n           aria-describedby=\"contact-help contact-error\">\n    <p id=\"contact-error\"></p>\n    <button>Save</button>\n  </form>\n  <p id=\"result\" role=\"status\"></p>\n</main>\n<script>\n  const form = document.querySelector('#preferences');\n  const field = document.querySelector('#contact');\n  const error = document.querySelector('#contact-error');\n  form.addEventListener('invalid', (event) => {\n    if (event.target !== field) return;\n    field.setAttribute('aria-invalid', 'true');\n    error.textContent = field.validity.valueMissing\n      ? 'Enter an email address.'\n      : 'Use an address in the form name@example.com.';\n  }, true);\n  field.addEventListener('input', () => {\n    if (field.validity.valid) {\n      field.removeAttribute('aria-invalid');\n      error.textContent = '';\n    }\n  });\n  form.addEventListener('submit', (event) => {\n    event.preventDefault();\n    document.querySelector('#result').textContent = 'Sample saved.';\n  });\n</script>\n</html>"
+        },
+        {
+          "title": "Trace the two control paths independently",
+          "text": "The submit button starts native validation. When a field fails, invalid is dispatched and the usual submit listener is not called. The capture handler marks the field and writes a correction using textContent. When a later input has a valid value, it clears that custom error. Once all current constraints pass, submit runs and updates the status. Pressing Enter from the field can also invoke normal form submission, so attaching the only application handler to a button click would miss a common interaction.\n\nA matching control id, visible label, and the help and error IDs should each be unique in the document. If two forms are displayed on the same screen, giving them both id=\"contact\" can associate the second label or script with the wrong control. Inspect the DOM when native validation behavior seems unrelated to the focused field. For important user-facing forms, include at least one real keyboard path and one assistive technology check. Native error popup appearance and screen reader announcement timing differ across browsers."
+        },
+        {
+          "title": "Use observable acceptance checks instead of visual guesses",
+          "text": "Verify a malformed address produces a local error and prevents success. Verify that correcting it clears aria-invalid, returns the input to a valid state, and reports success in the existing status region. As a separate test, tab to the field and make sure the visible label and nearby instructions are meaningful even without color. For a production service, return associated field errors after the server rejects a submission, retain values that are safe to redisplay, and provide a form-level summary for several failures. Give the same input reasonable guidance before and after submission so users do not have to infer what the form expects."
+        }
+      ],
+      "exercise": "Open the example and use a keyboard to submit a blank value, a value such as not-an-address, and demo@example.com. Record the two distinct inline messages and Sample saved. Duplicate the form in a separate fixture, assign distinct IDs and names where needed, and verify clicking each label focuses the correct input. Do not enter personal data into the local demonstration.",
+      "references": [
+        {
+          "title": "HTML Standard label element",
+          "url": "https://html.spec.whatwg.org/multipage/forms.html#the-label-element",
+          "organization": "WHATWG HTML Standard",
+          "accessed": "2026-12-26",
+          "authority": "Defines association of a label with its control through for and id."
+        },
+        {
+          "title": "HTML Standard constraint validation",
+          "url": "https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#constraint-validation",
+          "organization": "WHATWG HTML Standard",
+          "accessed": "2026-12-26",
+          "authority": "Defines invalid states and where native validation prevents normal submission."
+        },
+        {
+          "title": "WAI forms tutorial on user notification",
+          "url": "https://www.w3.org/WAI/tutorials/forms/notifications/",
+          "organization": "W3C Web Accessibility Initiative",
+          "accessed": "2026-12-26",
+          "authority": "Provides accessible feedback patterns for errors and successful form submission."
+        }
+      ],
+      "questions": [
+        {
+          "id": "html-form-feedback-q1",
+          "difficulty": "beginner",
+          "prompt": "What connects the visible Email address text to the control?",
+          "options": [
+            "The placeholder alone",
+            "The label’s for matching the control id",
+            "The error paragraph",
+            "The CSS width of the input"
+          ],
+          "answer": 1,
+          "explanation": "The matching identifier creates a semantic label relationship."
+        },
+        {
+          "id": "html-form-feedback-q2",
+          "difficulty": "beginner",
+          "prompt": "What happens when the learner presses Save with the required input empty?",
+          "options": [
+            "The status says Sample saved",
+            "The browser blocks normal submission",
+            "The input becomes a password field",
+            "The browser exports the form to a file"
+          ],
+          "answer": 1,
+          "explanation": "Native constraint validation prevents a normal submit event when a required field is missing."
+        },
+        {
+          "id": "html-form-feedback-q3",
+          "difficulty": "advanced",
+          "prompt": "Why pass true when registering invalid on the form?",
+          "options": [
+            "To use the capture phase for a control event that does not bubble",
+            "To disable constraint validation",
+            "To make malformed email values valid",
+            "To guarantee status text is read aloud before focus changes"
+          ],
+          "answer": 0,
+          "explanation": "The capture listener observes the event dispatched on the input."
+        },
+        {
+          "id": "html-form-feedback-q4",
+          "difficulty": "advanced",
+          "prompt": "What does aria-describedby add?",
+          "options": [
+            "A second control with the same id",
+            "Email authentication",
+            "An accessible description assembled from the referenced help and error nodes",
+            "The field value saved to disk"
+          ],
+          "answer": 2,
+          "explanation": "The described-by references connect supplemental descriptions without replacing the control’s name."
+        },
+        {
+          "id": "html-form-feedback-q5",
+          "difficulty": "interview",
+          "prompt": "A valid-looking form is submitted by a custom client that skipped the browser. What is the service’s responsibility?",
+          "options": [
+            "Accept any value if required was present in HTML",
+            "Validate submitted data on the server independently",
+            "Only add more CSS",
+            "Assume type=email verified the account"
+          ],
+          "answer": 1,
+          "explanation": "Browser validation improves interaction but does not define the server trust boundary."
+        },
+        {
+          "id": "html-form-feedback-q6",
+          "difficulty": "interview",
+          "prompt": "A user sees a red field but cannot tell what went wrong without color. Which change improves the design?",
+          "options": [
+            "Use a darker red alone",
+            "Hide the label when there is an error",
+            "Replace the field with a paragraph",
+            "Add a specific text error associated with the field and keep the label visible"
+          ],
+          "answer": 3,
+          "explanation": "Useful text and semantic association do not rely on color alone."
+        }
+      ]
+    },
+    {
+      "id": "html-accessible-svg",
+      "revision": 1,
+      "title": "Embed an accessible technical diagram with SVG",
+      "summary": "Use an SVG viewBox, a visible legend, and a text alternative to explain a simple technical path.",
+      "minutes": 40,
+      "skill": "HTML diagrams and structured media",
+      "level": "intermediate",
+      "prerequisites": [
+        "html-document-structure",
+        "html-tables-disclosure"
+      ],
+      "objectives": [
+        "Use a figure and caption to group an illustration with its explanation.",
+        "Predict how a viewBox maps diagram coordinates to a rendered viewport.",
+        "Provide an accessible name and equivalent textual path for an informative inline SVG."
+      ],
+      "revisionNotes": "Initial release with executable examples and boundary exercises.",
+      "flow": {
+        "title": "A diagram has both visual coordinates and explanatory text",
+        "steps": [
+          {
+            "label": "Group",
+            "detail": "figure places the artwork and its caption together."
+          },
+          {
+            "label": "Map",
+            "detail": "viewBox maps a 540 by 150 user space to the visible SVG area."
+          },
+          {
+            "label": "Name",
+            "detail": "The graphic exposes a named, described image to accessibility APIs."
+          },
+          {
+            "label": "Explain",
+            "detail": "A visible caption presents the same path without relying on lines or color."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Use semantic grouping to explain why the image is there",
+          "text": "A technical illustration should explain a relationship that readers can describe in words. In this exercise a client asks a service for data and a router forwards the request between them. The SVG draws boxes and arrows, while a figure caption states the path. A visible caption helps scan the page, especially when labels are hard to read at a small size. The graphic still needs its own accessible name when it is exposed as an image. Use an identifiable title and a description for the illustration, and use a longer adjacent explanation for concepts that do not fit in a short label.\n\nSVG uses a coordinate space. viewBox=\"0 0 540 150\" maps a rectangle starting at zero to a drawing 540 units wide and 150 units high. A text element at x=16 y=83 starts near the left of the drawing and its y value is a text baseline. A line or path drawn between nodes represents the connection, while text labels make the connection meaningful without depending on color. Prefer using the same dimensions as the viewBox for the inline size ratio so the layout scales as expected."
+        },
+        {
+          "title": "Render a complete standalone figure",
+          "text": "Save as packet-path.html and open it in a browser. The page should show one labeled drawing with Client, Router, and Service going left to right. Shrink the viewport and confirm it scales with its container. The same route appears in the caption below. Inspect the accessibility tree and look for an image named Packet path from client to service. If you need more than a simplified drawing, write a separate nested list explaining the actual steps.",
+          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Packet path</title>\n<style>\n  .network-diagram {\n    display: block;\n    inline-size: 100%;\n    max-inline-size: 540px;\n    block-size: auto;\n    background: #f4f7fc;\n    color: #172334;\n  }\n  .node { fill: #fff; stroke: currentColor; }\n  figcaption { margin-block-start: 0.6rem; max-inline-size: 52ch; }\n</style>\n<main>\n  <h1>Read the packet path</h1>\n  <figure>\n    <svg class=\"network-diagram\" width=\"540\" height=\"150\"\n         viewBox=\"0 0 540 150\" role=\"img\"\n         aria-labelledby=\"path-title\" aria-describedby=\"path-desc\">\n      <title id=\"path-title\">Packet path from client to service</title>\n      <desc id=\"path-desc\">The client sends a packet to the router, and the router forwards it to the service.</desc>\n      <g class=\"node\">\n        <rect x=\"12\" y=\"53\" width=\"120\" height=\"48\" rx=\"6\"/>\n        <rect x=\"210\" y=\"53\" width=\"120\" height=\"48\" rx=\"6\"/>\n        <rect x=\"408\" y=\"53\" width=\"120\" height=\"48\" rx=\"6\"/>\n      </g>\n      <g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\">\n        <path d=\"M 132 77 H 205 M 198 70 L 205 77 L 198 84\"/>\n        <path d=\"M 330 77 H 403 M 396 70 L 403 77 L 396 84\"/>\n      </g>\n      <g fill=\"currentColor\" text-anchor=\"middle\">\n        <text x=\"72\" y=\"82\">Client</text>\n        <text x=\"270\" y=\"82\">Router</text>\n        <text x=\"468\" y=\"82\">Service</text>\n      </g>\n    </svg>\n    <figcaption>Client → Router → Service. The client sends, the router selects a next hop, and the service receives.</figcaption>\n  </figure>\n</main>\n</html>"
+        },
+        {
+          "title": "Choose the embedding form for the interaction",
+          "text": "Inline SVG is part of the HTML document and can be styled or referenced directly. An external file loaded by img can be cached separately and should have text in its alt attribute when it communicates information. For decorative art that adds no information, use the appropriate empty alternative or hide the separate decoration from assistive technology. For an interactive feature with keyboard controls, keep semantic controls and name each action. An SVG with role=\"img\" represents one meaningful image in this example, so avoid putting essential interactive controls inside it and assuming they will all be exposed independently."
+        },
+        {
+          "title": "Debug a diagram as both a picture and a document",
+          "text": "If the graphic is clipped, check whether any coordinates or text extend outside the viewBox. If the diagram appears very tall or small, compare the host width, height, and intrinsic aspect ratio. If the label is missing, inspect the accessibility tree and verify each referenced ID exists exactly once on the page. Reusing the snippet twice without changing IDs can make one diagram read the other’s description. For a network class, add protocol details in HTML beside the SVG, such as which device chooses a next hop. Device labels and a text alternative should remain intelligible when the drawing is displayed at a narrow viewport width or printed without color."
+        }
+      ],
+      "exercise": "Resize the example to a narrow viewport and verify all three nodes and the caption remain readable. Add a fourth step in a separate figure with unique title and description IDs, then measure whether nearest labels collide. Update the caption and accessible text to match that figure, and verify each graphic is exposed using its own name.",
+      "references": [
+        {
+          "title": "SVG 2 description and title elements",
+          "url": "https://www.w3.org/TR/SVG2/struct.html#DescriptionAndTitleElements",
+          "organization": "W3C SVG Working Group",
+          "accessed": "2026-12-26",
+          "authority": "Specifies descriptive title and desc elements and their role in exposing information about an SVG."
+        },
+        {
+          "title": "SVG viewBox attribute",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/SVG/Reference/Attribute/viewBox",
+          "organization": "MDN Web Docs",
+          "accessed": "2026-12-26",
+          "authority": "Explains the SVG user-space rectangle and viewport mapping used to scale the diagram."
+        },
+        {
+          "title": "HTML Standard figure element",
+          "url": "https://html.spec.whatwg.org/multipage/grouping-content.html#the-figure-element",
+          "organization": "WHATWG HTML Standard",
+          "accessed": "2026-12-26",
+          "authority": "Defines figures and captions as meaningful related content."
+        }
+      ],
+      "questions": [
+        {
+          "id": "html-accessible-svg-q1",
+          "difficulty": "beginner",
+          "prompt": "What does the figure caption provide that still works without seeing color?",
+          "options": [
+            "The labeled three-step path and its meaning",
+            "A CSS grid fractional unit",
+            "A second viewport definition",
+            "The operating system’s network device addresses"
+          ],
+          "answer": 0,
+          "explanation": "The caption presents the path in visible text."
+        },
+        {
+          "id": "html-accessible-svg-q2",
+          "difficulty": "beginner",
+          "prompt": "Which attribute connects the image to its title in the example?",
+          "options": [
+            "width",
+            "aria-labelledby",
+            "viewBox",
+            "stroke-width"
+          ],
+          "answer": 1,
+          "explanation": "aria-labelledby references the unique title ID for the image’s accessible name."
+        },
+        {
+          "id": "html-accessible-svg-q3",
+          "difficulty": "advanced",
+          "prompt": "What does viewBox=\"0 0 540 150\" establish?",
+          "options": [
+            "A mapping from a 540 by 150 rectangle in user space to the SVG viewport",
+            "A fixed requirement for a 540-pixel-wide screen",
+            "Four different images",
+            "Only the title text’s width"
+          ],
+          "answer": 0,
+          "explanation": "viewBox defines the coordinate rectangle scaled into the displayed viewport."
+        },
+        {
+          "id": "html-accessible-svg-q4",
+          "difficulty": "advanced",
+          "prompt": "What can go wrong if the inline SVG is duplicated without changing its title and description IDs?",
+          "options": [
+            "The viewBox becomes invalid because its width is reused",
+            "Each caption becomes a button",
+            "The document has duplicate IDs, so an accessible reference can point to the wrong node",
+            "All text becomes decorative"
+          ],
+          "answer": 2,
+          "explanation": "ID references should resolve uniquely in the embedding document."
+        },
+        {
+          "id": "html-accessible-svg-q5",
+          "difficulty": "interview",
+          "prompt": "An SVG contains one overall image role and a required interactive control. What is a useful first design change?",
+          "options": [
+            "Only increase stroke width",
+            "Place the interactive control in accessible surrounding HTML and retain a labeled illustration",
+            "Hide the figure caption",
+            "Use text-anchor for every event"
+          ],
+          "answer": 1,
+          "explanation": "The role img groups the graphic for accessibility. Surrounding semantic controls can remain independently focusable and actionable."
+        },
+        {
+          "id": "html-accessible-svg-q6",
+          "difficulty": "interview",
+          "prompt": "Label positions collide after a diagram is resized. What first helps keep the explanation available to learners?",
+          "options": [
+            "Remove the textual explanation so there is more space",
+            "Require a wide monitor",
+            "Collapse the description into only colored dots",
+            "Retain a complete caption or text equivalent while adjusting the SVG view and label layout"
+          ],
+          "answer": 3,
+          "explanation": "The text equivalent keeps the relationship accessible even while improving the visual presentation."
+        }
+      ]
     }
   ]
 }

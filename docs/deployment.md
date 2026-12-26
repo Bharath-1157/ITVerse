@@ -4,7 +4,9 @@ The default app binds to loopback. For a hosted instance, run Node.js 24 behind 
 
 Run one application instance with a durable local volume for the database. `ITVERSE_DB_PATH` controls where migrations and learning data are applied. Keep the database and SQLite companion files on the same disk. For a simple offline backup, stop the app cleanly and copy the database plus any remaining WAL file together. Validate backups by restoring into a separate directory and checking that the copy starts and contains the expected records. Keep backup access restricted and expire backups according to your learner data policy.
 
-The current app applies account and source address limits to auth requests. Behind a reverse proxy the app sees the proxy address, so configure appropriate request limits at the edge before a multi-user launch. Add appropriate account recovery, service monitoring, and tested restore procedures before a public learner rollout.
+Use `node scripts/backup-sqlite.mjs /path/to/live.sqlite /private-backups/itverse-YYYY-MM-DD.sqlite` to write an online SQLite snapshot including committed state from WAL. The destination directory must already exist and the filename must be unused. The script verifies the snapshot and publishes it with owner-only permissions. Keep a copy on separate storage with the same access controls and run the documented restore against an isolated service before relying on it. The tool does not schedule a production backup on its own.
+
+The current app applies account and source address limits to auth requests. Behind a generic reverse proxy the app sees the proxy address, so configure appropriate request limits at the edge before a broad launch. Account recovery, service monitoring, and a scheduled production restore drill remain operational work.
 
 The repository can be public independently of the web deployment. The app health endpoint is `GET /healthz`.
 

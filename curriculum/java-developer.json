@@ -222,6 +222,870 @@
           "explanation": "A specific failure report is actionable and lets unexpected failures stay visible."
         }
       ]
+    },
+    {
+      "id": "java-streams-resource-lifetime",
+      "revision": 1,
+      "title": "Process a stream while its source is open",
+      "summary": "Build a lazy data pipeline, close its source predictably, and distinguish processing failures from cleanup failures.",
+      "minutes": 44,
+      "skill": "Java streams and resource management",
+      "level": "intermediate",
+      "prerequisites": [
+        "java-build-methods",
+        "java-maps-input-errors"
+      ],
+      "objectives": [
+        "Describe how a terminal operation pulls elements through a stream pipeline.",
+        "Keep a line stream inside its reader’s lifetime and close the reader with try-with-resources.",
+        "Use ordinary catches and suppressed exceptions to understand how two failures are reported."
+      ],
+      "revisionNotes": "Initial release with executable examples and boundary exercises.",
+      "flow": {
+        "title": "A stream consumes data inside its resource scope",
+        "steps": [
+          {
+            "label": "Open",
+            "detail": "Create a reader in the try-with-resources header."
+          },
+          {
+            "label": "Describe",
+            "detail": "Define the lazy map and filter stages without consuming input."
+          },
+          {
+            "label": "Consume",
+            "detail": "A terminal operation reads the lines and materializes the result."
+          },
+          {
+            "label": "Close",
+            "detail": "The reader is closed when control leaves the scope, even on failure."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Keep the pipeline and its source distinct",
+          "text": "A Reader provides characters. A BufferedReader batches reads and can produce one line at a time. The lines() method returns a Stream<String> that reads lazily. Each stream operation after it has a role. An intermediate operation such as map defines a transformation and returns a new stage. A terminal operation such as count or toList traverses the pipeline and lets the reader supply data. A qualifying stream may short-circuit at a terminal operation such as findFirst. Do not use traversal side effects to guarantee all source elements were visited.\n\nThe reader in this example accepts a StringReader. A production tool could use Files.newBufferedReader with StandardCharsets.UTF_8 for a file. Both approaches can be used with try-with-resources. The declaration within try(...) ties the reader’s lifetime to that scope. In a lines() pipeline, an I/O failure during traversal can become UncheckedIOException, which differs from NumberFormatException raised by conversion in map. Keep enough context to report the filename and operation without incorrectly labeling corrupt input as a permission problem."
+        },
+        {
+          "title": "Turn an incident log into a deterministic report",
+          "text": "Save as IncidentStream.java and run javac --release 17 -Xlint:all -Werror IncidentStream.java followed by java IncidentStream. The sample is a two-field demonstration, so splitting at the comma is acceptable here. For CSV with quoted separators or embedded line breaks, choose a real CSV parser. A record provides named accessors for the two fields. Parse maps a line to a typed Entry. Filter retains a count of at least two, sorted orders device labels, and toList consumes the stream before the reader closes.",
+          "code": "import java.io.BufferedReader;\nimport java.io.IOException;\nimport java.io.StringReader;\n\npublic class IncidentStream {\n    record Entry(String device, int incidents) {}\n\n    static Entry parse(String line) {\n        String[] fields = line.split(\",\", -1);\n        if (fields.length != 2 || fields[0].isBlank()) {\n            throw new IllegalArgumentException(\"expected device and incident count\");\n        }\n        return new Entry(fields[0], Integer.parseInt(fields[1]));\n    }\n\n    public static void main(String[] args) throws IOException {\n        String input = \"edge,1\\ncore,4\\naccess,2\\n\";\n        try (var reader = new BufferedReader(new StringReader(input))) {\n            var devices = reader.lines()\n                    .map(IncidentStream::parse)\n                    .filter(entry -> entry.incidents() >= 2)\n                    .map(Entry::device)\n                    .sorted()\n                    .toList();\n            System.out.println(String.join(\",\", devices));\n        }\n    }\n}",
+          "example": {
+            "runtime": "java",
+            "filename": "IncidentStream.java",
+            "expected": "access,core"
+          }
+        },
+        {
+          "title": "Retain evidence from body and close failures",
+          "text": "Try-with-resources closes even when the body throws. If the body and close both throw, the caught exception is normally the body failure and the cleanup failure is attached as suppressed. This example deliberately uses an in-memory AutoCloseable fixture so it never needs a real failing file. Read getSuppressed when diagnosing cleanup problems, and retain both the primary failure and relevant cleanup detail in development logs.",
+          "code": "import java.io.IOException;\n\npublic class StreamCloseTrace {\n    static class Instrument implements AutoCloseable {\n        void read() throws IOException {\n            throw new IOException(\"read failed\");\n        }\n\n        @Override\n        public void close() throws IOException {\n            throw new IOException(\"close failed\");\n        }\n    }\n\n    public static void main(String[] args) {\n        try (var instrument = new Instrument()) {\n            instrument.read();\n        } catch (IOException failure) {\n            System.out.println(\"primary \" + failure.getMessage());\n            for (Throwable other : failure.getSuppressed()) {\n                System.out.println(\"suppressed \" + other.getMessage());\n            }\n        }\n    }\n}",
+          "example": {
+            "runtime": "java",
+            "filename": "StreamCloseTrace.java",
+            "expected": "primary read failed\nsuppressed close failed"
+          }
+        },
+        {
+          "title": "Diagnose common mistakes in log pipelines",
+          "text": "Returning reader.lines() from inside a try scope leaves a stream whose backing resource has already been closed by the time the caller consumes it. One safer design returns an immutable materialized result. Another makes the caller explicitly responsible for opening and closing the stream that represents a file. In a long file, materialization may consume more memory than the task needs. A single incremental reduction can use constant extra memory for a total, while sorting often requires holding elements before emitting them. The toList result is unmodifiable, so callers who need to mutate a copy can construct a new ArrayList. Pick an ordering, error policy, and result type that represent the real use of the report."
+        }
+      ],
+      "exercise": "Add transit,3 and verify the sorted output access,core,transit. Replace access,2 with access,bad and confirm the parser stops with NumberFormatException. Extend parse to reject negative counts with a specific IllegalArgumentException and create a second fixture that catches it and prints the input line that failed. Keep terminal consumption inside the reader scope.",
+      "references": [
+        {
+          "title": "BufferedReader lines",
+          "url": "https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/io/BufferedReader.html#lines()",
+          "organization": "Oracle Java SE 17 documentation",
+          "accessed": "2026-12-26",
+          "authority": "Specifies lazy line reading and how I/O exceptions surface during traversal."
+        },
+        {
+          "title": "Stream operations and toList",
+          "url": "https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/stream/Stream.html",
+          "organization": "Oracle Java SE 17 documentation",
+          "accessed": "2026-12-26",
+          "authority": "Defines intermediate and terminal behavior and the contract of the result list."
+        },
+        {
+          "title": "Java Language Specification, try-with-resources",
+          "url": "https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.20.3",
+          "organization": "Oracle Java SE 17 documentation",
+          "accessed": "2026-12-26",
+          "authority": "Defines resource initialization, cleanup, and suppression when operations fail."
+        }
+      ],
+      "questions": [
+        {
+          "id": "java-streams-resource-lifetime-q1",
+          "difficulty": "beginner",
+          "prompt": "Which call starts consuming the line pipeline in the example?",
+          "options": [
+            "reader.lines()",
+            "A method reference by itself",
+            "toList()",
+            "The Entry record declaration"
+          ],
+          "answer": 2,
+          "explanation": "toList is the terminal operation that requests the data through the stages."
+        },
+        {
+          "id": "java-streams-resource-lifetime-q2",
+          "difficulty": "beginner",
+          "prompt": "What is the output order for core and access in the sample?",
+          "options": [
+            "core,access",
+            "access,core",
+            "Only core",
+            "Random each run"
+          ],
+          "answer": 1,
+          "explanation": "Both match the filter and sorted arranges the resulting labels in order."
+        },
+        {
+          "id": "java-streams-resource-lifetime-q3",
+          "difficulty": "advanced",
+          "prompt": "When both the operation and AutoCloseable.close fail, which failure is normally primary?",
+          "options": [
+            "The body failure, with the close failure suppressed",
+            "The close failure always erases the body evidence",
+            "Neither because try discards failures",
+            "Two separate exceptions reach the same catch independently"
+          ],
+          "answer": 0,
+          "explanation": "Try-with-resources preserves the body failure and attaches the cleanup failure for diagnostics."
+        },
+        {
+          "id": "java-streams-resource-lifetime-q4",
+          "difficulty": "advanced",
+          "prompt": "What error can appear when BufferedReader.lines encounters an I/O failure while the pipeline is consumed?",
+          "options": [
+            "NumberFormatException for every source failure",
+            "IllegalMonitorStateException",
+            "UncheckedIOException wrapping the I/O exception",
+            "AssertionError from a sorted list"
+          ],
+          "answer": 2,
+          "explanation": "The lazy stream surfaces underlying reader errors through UncheckedIOException."
+        },
+        {
+          "id": "java-streams-resource-lifetime-q5",
+          "difficulty": "interview",
+          "prompt": "A method opens a reader and returns reader.lines() from its try block. What should you review first?",
+          "options": [
+            "Change the class name",
+            "Whether the reader is closed before the caller consumes the data",
+            "The operating system thread priority",
+            "Whether the String class is mutable"
+          ],
+          "answer": 1,
+          "explanation": "The stream still needs the reader at terminal consumption, and closing it in the factory breaks that lifetime."
+        },
+        {
+          "id": "java-streams-resource-lifetime-q6",
+          "difficulty": "interview",
+          "prompt": "A report only needs the number of matching lines from a large input. Which change avoids materializing all matching entries?",
+          "options": [
+            "Convert all input to a single String",
+            "Sort it before counting",
+            "Use a mutable copy of toList",
+            "Filter and then consume with count"
+          ],
+          "answer": 3,
+          "explanation": "A count summarizes matches without needing a result list for every accepted line."
+        }
+      ]
+    },
+    {
+      "id": "java-executors-futures",
+      "revision": 1,
+      "title": "Return worker results and failures with futures",
+      "summary": "Use a bounded worker pool for a fixed task batch, retrieve results deliberately, and shut down the executor.",
+      "minutes": 47,
+      "skill": "Java concurrency",
+      "level": "advanced",
+      "prerequisites": [
+        "java-build-methods",
+        "java-maps-input-errors"
+      ],
+      "objectives": [
+        "Distinguish submitting a task, waiting for its result, and closing the executor lifecycle.",
+        "Use Future.get to collect typed results and inspect task failures.",
+        "Compare independent results and synchronized mutation."
+      ],
+      "revisionNotes": "Initial release with executable examples and boundary exercises.",
+      "flow": {
+        "title": "Submit, observe, and release worker threads",
+        "steps": [
+          {
+            "label": "Submit",
+            "detail": "An ExecutorService assigns Callable tasks to worker threads."
+          },
+          {
+            "label": "Work",
+            "detail": "Each task computes a result or exits with an exception."
+          },
+          {
+            "label": "Collect",
+            "detail": "Future.get waits and returns the value or wraps the failure."
+          },
+          {
+            "label": "Release",
+            "detail": "The executor is shut down when the caller no longer needs its workers."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Separate scheduling and result collection",
+          "text": "A task expresses work and an executor owns the details of scheduling it. An ExecutorService can receive a Callable<T> whose call returns a typed value or throws. submit returns a Future<T> so the caller can continue working while the executor plans or runs the task. Future.get waits if necessary. A Future can finish with a value, a task exception, or cancellation. An exception thrown by the worker reaches get as an ExecutionException, which exposes the original cause. An InterruptedException from get describes the thread waiting for the result, so it needs a separate handling policy.\n\nA fixed pool limits the number of active worker threads. Its standard implementation has an unbounded work queue, which is acceptable for a small known batch and requires a different admission policy for an unbounded request stream. Submitting unrelated tasks before waiting permits them to overlap. Iterating futures in submission order prints in predictable order, but a slow first task can delay processing a second result that is already ready. If completion order matters, consider an ExecutorCompletionService or another explicit queue design."
+        },
+        {
+          "title": "Collect results and report the original task failure",
+          "text": "Save as FutureReport.java and compile with javac --release 17 -Xlint:all -Werror FutureReport.java. Run java FutureReport. The future types match the lambda result types. The failure fixture throws an IllegalStateException inside a worker rather than before submission. Retrieval prints the original message from the cause. Java 17 ExecutorService is not a try-with-resources dependency, so the finally block shuts down the pool regardless of the success or failure of a task.",
+          "code": "import java.util.concurrent.Callable;\nimport java.util.concurrent.ExecutionException;\nimport java.util.concurrent.Executors;\n\npublic class FutureReport {\n    public static void main(String[] args) throws InterruptedException, ExecutionException {\n        var pool = Executors.newFixedThreadPool(2);\n        try {\n            var first = pool.submit(() -> 4 * 3);\n            var second = pool.submit(() -> 5 * 3);\n            var failure = pool.submit((Callable<Integer>) () -> {\n                throw new IllegalStateException(\"missing measurement\");\n            });\n            System.out.println(\"total \" + (first.get() + second.get()));\n            try {\n                failure.get();\n            } catch (ExecutionException problem) {\n                System.out.println(\"task \" + problem.getCause().getMessage());\n            }\n        } finally {\n            pool.shutdownNow();\n        }\n    }\n}",
+          "example": {
+            "runtime": "java",
+            "filename": "FutureReport.java",
+            "expected": "total 27\ntask missing measurement"
+          }
+        },
+        {
+          "title": "Compare atomic mutation to independent results",
+          "text": "AtomicInteger exposes indivisible operations such as incrementAndGet. Replacing an ordinary int with an AtomicInteger and using separate get then set calls would still leave a compound update susceptible to interference. This example uses the correct compound operation and waits for both worker threads before reading the count. When independent partial results can be combined, using futures to return those results can eliminate shared mutation entirely.",
+          "code": "import java.util.concurrent.atomic.AtomicInteger;\n\npublic class AtomicEventCount {\n    public static void main(String[] args) throws InterruptedException {\n        var events = new AtomicInteger();\n        Runnable increment = () -> {\n            for (int index = 0; index < 50; index++) {\n                events.incrementAndGet();\n            }\n        };\n        var first = new Thread(increment);\n        var second = new Thread(increment);\n        first.start();\n        second.start();\n        first.join();\n        second.join();\n        System.out.println(\"events \" + events.get());\n    }\n}",
+          "example": {
+            "runtime": "java",
+            "filename": "AtomicEventCount.java",
+            "expected": "events 100"
+          }
+        },
+        {
+          "title": "Make the operational contract explicit",
+          "text": "On a real service request, choose a timeout measured against the time available to the caller. A timeout from Future.get does not stop the task. If the deadline makes the result irrelevant, separately request cancellation and ensure the worker cooperates with interruption or another stop signal. Avoid catching an interruption and continuing a loop as if nothing happened. Decide whether the layer owns the policy or should propagate the signal. Clean shutdown usually begins with shutdown to stop accepting work, then waits for submitted work within a specified budget. A final shutdownNow is a best-effort attempt to interrupt still-running tasks and does not promise immediate termination. In this small example all checked futures complete before cleanup."
+        }
+      ],
+      "exercise": "Add a Callable that reports 8 and include its Future result in the total. Confirm total 35 still appears before task missing measurement. Add a standalone check that prints the cause class as IllegalStateException. In AtomicEventCount, change each worker to 75 increments and verify events 150.",
+      "references": [
+        {
+          "title": "ExecutorService",
+          "url": "https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ExecutorService.html",
+          "organization": "Oracle Java SE 17 documentation",
+          "accessed": "2026-12-26",
+          "authority": "Defines task submission, executor shutdown, and result happens-before guarantees."
+        },
+        {
+          "title": "Future",
+          "url": "https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/Future.html",
+          "organization": "Oracle Java SE 17 documentation",
+          "accessed": "2026-12-26",
+          "authority": "Defines waiting, cancellation, interruption, and result and failure retrieval."
+        },
+        {
+          "title": "AtomicInteger",
+          "url": "https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/atomic/AtomicInteger.html",
+          "organization": "Oracle Java SE 17 documentation",
+          "accessed": "2026-12-26",
+          "authority": "Documents the indivisible update and its returned value."
+        }
+      ],
+      "questions": [
+        {
+          "id": "java-executors-futures-q1",
+          "difficulty": "beginner",
+          "prompt": "What does submit return for the Callable in the example?",
+          "options": [
+            "Its final Integer immediately",
+            "A Future<Integer>",
+            "A lock held by the caller",
+            "The task exception directly"
+          ],
+          "answer": 1,
+          "explanation": "The future represents the outcome and may be retrieved before that outcome is available."
+        },
+        {
+          "id": "java-executors-futures-q2",
+          "difficulty": "beginner",
+          "prompt": "What does Future.get do while a task is still running?",
+          "options": [
+            "Waits for the result",
+            "Always returns zero",
+            "Silently cancels the worker",
+            "Runs the task again"
+          ],
+          "answer": 0,
+          "explanation": "The no-timeout form waits until the result is available, the task fails, cancellation occurs, or the waiting thread is interrupted."
+        },
+        {
+          "id": "java-executors-futures-q3",
+          "difficulty": "advanced",
+          "prompt": "Where is the original worker IllegalStateException found?",
+          "options": [
+            "Future.toString()",
+            "A static JVM counter",
+            "The cause of ExecutionException",
+            "The output of shutdownNow"
+          ],
+          "answer": 2,
+          "explanation": "ExecutionException wraps the failure raised by the worker."
+        },
+        {
+          "id": "java-executors-futures-q4",
+          "difficulty": "advanced",
+          "prompt": "Does get with a timeout automatically cancel overdue work?",
+          "options": [
+            "Always",
+            "Only after a successful result",
+            "Only when the worker is a lambda",
+            "No, cancellation is a distinct operation"
+          ],
+          "answer": 3,
+          "explanation": "A caller that no longer needs the result should decide whether to request cancellation and support cooperation."
+        },
+        {
+          "id": "java-executors-futures-q5",
+          "difficulty": "interview",
+          "prompt": "A fixed pool handles an unpredictable web request rate. What must be addressed beyond the number of workers?",
+          "options": [
+            "The queue and admission policy",
+            "Whether Future class names are unique",
+            "The class file extension",
+            "Making all parameters static"
+          ],
+          "answer": 0,
+          "explanation": "Limiting threads alone can still allow unbounded queued work to consume memory and increase latency."
+        },
+        {
+          "id": "java-executors-futures-q6",
+          "difficulty": "interview",
+          "prompt": "Why might a report combine completed futures instead of using one counter across all workers?",
+          "options": [
+            "Futures disable validation",
+            "It avoids shared per-item mutation while preserving the outcome of each task",
+            "A future makes any arbitrary mutable object thread-safe",
+            "Each worker must consume all queued tasks"
+          ],
+          "answer": 1,
+          "explanation": "Returning independent values separates work ownership and supports deterministic aggregation."
+        }
+      ]
+    },
+    {
+      "id": "java-parser-test-matrix",
+      "revision": 1,
+      "title": "Build a table-driven test for a Java contract",
+      "summary": "Keep a Java parser testable, compile with explicit diagnostics, and make checks reliable with or without assertions enabled.",
+      "minutes": 43,
+      "skill": "Java engineering and verification",
+      "level": "intermediate",
+      "prerequisites": [
+        "java-build-methods",
+        "java-maps-input-errors"
+      ],
+      "objectives": [
+        "Define exact conditions for accepted user input and represent failed parses explicitly.",
+        "Use a table of named expected cases to verify inclusive boundaries and malformed input.",
+        "Explain the difference between Java assertions and a release-independent test harness."
+      ],
+      "revisionNotes": "Initial release with executable examples and boundary exercises.",
+      "flow": {
+        "title": "One named row produces one verdict",
+        "steps": [
+          {
+            "label": "Fixture",
+            "detail": "A record names the input and expected OptionalInt."
+          },
+          {
+            "label": "Call",
+            "detail": "The same pure parser handles every row."
+          },
+          {
+            "label": "Compare",
+            "detail": "The harness compares outcome to the documented expectation."
+          },
+          {
+            "label": "Report",
+            "detail": "Any mismatch raises a failure with the case name."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Test a function at the boundary that matters",
+          "text": "A service accepts a retry limit entered as text. Define the policy separately from the interface. A valid value contains ASCII digits only, is an integer between 1 and 10, and consumes the entire input. Empty values and nonnumeric text are rejected, and the exact type must represent a rejected input separately from successful zero. OptionalInt is useful when the caller cares only about acceptance or rejection. A richer application might need a dedicated validation result that describes which rule failed. Neither design should push lexical details into the core retry calculation.\n\nTest one consistent behavior per row. An upper boundary case with value 10 exercises an inclusive rule, while 11 confirms the adjacent out-of-range value is rejected. A huge positive digit string tests overflow separately from a plain domain error. Character validation rejects +5 and a trailing letter before parsing. This implementation deliberately limits accepted digits to the ASCII form exchanged by the service contract. Supporting localized numerals would require a different policy and its own cases."
+        },
+        {
+          "title": "Build the parser and its release-independent fixtures",
+          "text": "Save as RetryLimitTest.java. Run javac --release 17 -Xlint:all -Werror RetryLimitTest.java and java RetryLimitTest. The record stores expected results without overloading a valid value as an error sentinel. Each loop case checks object equality on its OptionalInt. A failed row throws AssertionError explicitly. Java’s assertion switch does not disable the explicit throw, so the shell reports a failing process in any configuration.",
+          "code": "import java.util.List;\nimport java.util.OptionalInt;\n\npublic class RetryLimitTest {\n    record Case(String name, String input, OptionalInt expected) {}\n\n    static OptionalInt parse(String input) {\n        if (input.isEmpty()) {\n            return OptionalInt.empty();\n        }\n        for (int index = 0; index < input.length(); index++) {\n            char digit = input.charAt(index);\n            if (digit < '0' || digit > '9') {\n                return OptionalInt.empty();\n            }\n        }\n        try {\n            int value = Integer.parseInt(input);\n            return value >= 1 && value <= 10 ? OptionalInt.of(value) : OptionalInt.empty();\n        } catch (NumberFormatException invalid) {\n            return OptionalInt.empty();\n        }\n    }\n\n    public static void main(String[] args) {\n        var cases = List.of(\n                new Case(\"minimum\", \"1\", OptionalInt.of(1)),\n                new Case(\"maximum\", \"10\", OptionalInt.of(10)),\n                new Case(\"too low\", \"0\", OptionalInt.empty()),\n                new Case(\"too high\", \"11\", OptionalInt.empty()),\n                new Case(\"suffix\", \"3ms\", OptionalInt.empty()),\n                new Case(\"empty\", \"\", OptionalInt.empty()),\n                new Case(\"overflow\", \"9999999999999\", OptionalInt.empty()));\n        for (Case test : cases) {\n            var result = parse(test.input());\n            if (!result.equals(test.expected())) {\n                throw new AssertionError(\"Mismatch for \" + test.name());\n            }\n        }\n        System.out.println(cases.size() + \" retry limit checks passed\");\n    }\n}",
+          "example": {
+            "runtime": "java",
+            "filename": "RetryLimitTest.java",
+            "expected": "7 retry limit checks passed"
+          }
+        },
+        {
+          "title": "Check whether Java assert is active",
+          "text": "This small diagnostics program uses an assertion to set a value only to show whether the JVM evaluates its expression. Run java AssertionMode with default options and compare with java -ea AssertionMode. Do not put required side effects in assertions in production. The CI fixture below expects the default mode, so disabled is the expected result without an explicit switch.",
+          "code": "public class AssertionMode {\n    public static void main(String[] args) {\n        boolean enabled = false;\n        assert enabled = true;\n        System.out.println(enabled ? \"assertions enabled\" : \"assertions disabled\");\n    }\n}",
+          "example": {
+            "runtime": "java",
+            "filename": "AssertionMode.java",
+            "expected": "assertions disabled"
+          }
+        },
+        {
+          "title": "Make a failing build useful",
+          "text": "Use a known language and target release instead of relying on a developer’s default JDK. javac --release 17 targets Java 17 language rules and platform APIs. Strict warnings are a useful policy in small teaching examples where you can investigate every reported issue. A compiler finding and a failed test are different signals. The compiler checks source-level rules, while the test checks observed behavior against an expectation. When a parser bug appears in production, turn one sanitized example of the bad input into a regression row before fixing it. A larger project can move the same cases into a test framework, keeping the parser unchanged and using the framework to isolate methods and report multiple failures."
+        }
+      ],
+      "exercise": "Add whitespace and sign cases that reject \" 4\" and \"+4\". Add a leading zero policy case that accepts \"04\" as 4 and verify ten checks pass. Then change the expected result of the maximum row temporarily and confirm the process fails with Mismatch for maximum even when you run java without -ea. Restore the correct row afterward.",
+      "references": [
+        {
+          "title": "Integer.parseInt",
+          "url": "https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Integer.html#parseInt(java.lang.String)",
+          "organization": "Oracle Java SE 17 documentation",
+          "accessed": "2026-12-26",
+          "authority": "Defines Java integer conversion and the exception raised when a value cannot be represented."
+        },
+        {
+          "title": "OptionalInt",
+          "url": "https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/OptionalInt.html",
+          "organization": "Oracle Java SE 17 documentation",
+          "accessed": "2026-12-26",
+          "authority": "Documents the absent and present integer result cases."
+        },
+        {
+          "title": "Java Language Specification, assert",
+          "url": "https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.10",
+          "organization": "Oracle Java SE 17 documentation",
+          "accessed": "2026-12-26",
+          "authority": "Defines evaluation of an enabled or disabled Java assertion."
+        }
+      ],
+      "questions": [
+        {
+          "id": "java-parser-test-matrix-q1",
+          "difficulty": "beginner",
+          "prompt": "What verifies that the retry limit maximum is inclusive?",
+          "options": [
+            "Expect OptionalInt.empty for \"10\"",
+            "Expect OptionalInt.of(10) for \"10\"",
+            "Only use the example \"3\"",
+            "Turn off all bounds checks"
+          ],
+          "answer": 1,
+          "explanation": "The maximum is 10 and belongs to the accepted domain."
+        },
+        {
+          "id": "java-parser-test-matrix-q2",
+          "difficulty": "beginner",
+          "prompt": "How does the parser represent rejection?",
+          "options": [
+            "Null for every numeric value",
+            "OptionalInt.empty()",
+            "A string containing Main",
+            "An int whose type is boolean"
+          ],
+          "answer": 1,
+          "explanation": "The empty optional communicates that no accepted integer was parsed."
+        },
+        {
+          "id": "java-parser-test-matrix-q3",
+          "difficulty": "advanced",
+          "prompt": "Which case specifically exercises overflow in Integer.parseInt rather than a normal domain boundary?",
+          "options": [
+            "\"1\"",
+            "\"11\"",
+            "\"9999999999999\"",
+            "\"3ms\""
+          ],
+          "answer": 2,
+          "explanation": "The digits are individually valid, but the whole numeric value cannot be stored in an int."
+        },
+        {
+          "id": "java-parser-test-matrix-q4",
+          "difficulty": "advanced",
+          "prompt": "Which construct remains effective even when java runs without -ea?",
+          "options": [
+            "An assertion expression that only executes with -ea",
+            "An explicit conditional throw new AssertionError(...)",
+            "A disabled read-only assertion",
+            "A comment stating a precondition"
+          ],
+          "answer": 1,
+          "explanation": "Throw executes if its controlling branch runs and is independent of the JVM assertion mode."
+        },
+        {
+          "id": "java-parser-test-matrix-q5",
+          "difficulty": "interview",
+          "prompt": "A bug accepts \"3ms\" as 3. What best protects against it returning after the fix?",
+          "options": [
+            "A named fixture expecting an empty result for \"3ms\"",
+            "A visible 500 response for all valid input",
+            "Changing the filename",
+            "Returning zero on conversion errors"
+          ],
+          "answer": 0,
+          "explanation": "A regression row exercises the exact behavior the contract forbids."
+        },
+        {
+          "id": "java-parser-test-matrix-q6",
+          "difficulty": "interview",
+          "prompt": "Why pin the intended JDK release in a shared example?",
+          "options": [
+            "To avoid having to compile",
+            "To force a single operating system",
+            "To make assertion mode irrelevant",
+            "To avoid accidentally using language features or platform APIs unavailable to learners on that release"
+          ],
+          "answer": 3,
+          "explanation": "Explicit release selection makes the compiler check the shared target rather than whatever features happen to be installed."
+        }
+      ]
+    },
+    {
+      "id": "java-class-initialization",
+      "revision": 1,
+      "title": "Trace what triggers JVM class initialization",
+      "summary": "Follow source code into bytecode and identify when static initializers run or a compile-time constant can be inlined.",
+      "minutes": 50,
+      "skill": "JVM runtime and diagnostics",
+      "level": "advanced",
+      "prerequisites": [
+        "java-build-methods",
+        "java-classes-invariants"
+      ],
+      "objectives": [
+        "Explain loading, linking, and initialization as different JVM stages.",
+        "Predict why a compile-time constant read may not initialize a class.",
+        "Compare javap bytecode and observed runtime order before attributing startup work."
+      ],
+      "revisionNotes": "Initial release with executable examples and boundary exercises.",
+      "flow": {
+        "title": "A class can be known before it initializes",
+        "steps": [
+          {
+            "label": "Compile",
+            "detail": "javac emits bytecode and constant-pool references."
+          },
+          {
+            "label": "Link",
+            "detail": "The JVM verifies and prepares class structures and can resolve references lazily."
+          },
+          {
+            "label": "Active use",
+            "detail": "A method invocation or qualifying static field access triggers initialization."
+          },
+          {
+            "label": "Initialized",
+            "detail": "Later active uses normally observe initialized static state without rerunning the initializer."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Separate the class stages",
+          "text": "The JDK supplies compiler and inspection tools such as javac and javap. JVM implementations load binary class definitions and execute the resulting program. Loading locates or defines a class. Linking verifies its binary form, prepares class state, and can resolve symbolic references when needed. Initialization executes the class initialization method generated from static field initializers and static blocks where necessary. These terms answer different diagnostic questions. A class file can be on a runtime path yet fail verification, and a class may be loaded before its static initializer runs.\n\nAn active use triggers initialization in defined cases, including instance creation, invoking a static method declared by that class, or reading a static field that is not a constant variable. Java constant variables are final variables of primitive or String type initialized by a constant expression. Clients can inline those values when compiled, which means reading such a field can avoid a runtime field lookup. Rebuilding only the library after changing an exported compile-time constant can leave an older client using the previous value."
+        },
+        {
+          "title": "Predict static initialization in a fresh JVM process",
+          "text": "Save as ClassInitTrace.java and run javac --release 17 -Xlint:all -Werror ClassInitTrace.java followed by java ClassInitTrace. The final int initialized from 4 is a compile-time constant. The final Integer object uses a reference type and is not a constant variable. Its initializer and static block run when the first call to limit actively uses Settings. A second invocation observes the earlier value without another initialization line.",
+          "code": "public class ClassInitTrace {\n    static class Settings {\n        static final int DEFAULT_LIMIT = 4;\n        static final Integer BOXED_LIMIT = 7;\n\n        static {\n            System.out.println(\"initialize settings\");\n        }\n\n        static int limit() {\n            return BOXED_LIMIT;\n        }\n    }\n\n    public static void main(String[] args) {\n        System.out.println(\"constant \" + Settings.DEFAULT_LIMIT);\n        System.out.println(\"method \" + Settings.limit());\n        System.out.println(\"again \" + Settings.limit());\n    }\n}",
+          "example": {
+            "runtime": "java",
+            "filename": "ClassInitTrace.java",
+            "expected": "constant 4\ninitialize settings\nmethod 7\nagain 7"
+          }
+        },
+        {
+          "title": "Do not assume one static expression implies initialization",
+          "text": "Access to class metadata using a class literal does not itself trigger initialization of the named class. The example obtains a Class reference and prints a simple name, then creates an instance. The static block prints during initialization before the constructor prints. Run each comparison as a fresh JVM process rather than running both scenarios in a JVM where you already initialized the class.",
+          "code": "public class ClassLiteralTrace {\n    static class Service {\n        static {\n            System.out.println(\"initialize service\");\n        }\n\n        Service() {\n            System.out.println(\"construct service\");\n        }\n    }\n\n    public static void main(String[] args) {\n        Class<?> type = Service.class;\n        System.out.println(\"metadata \" + type.getSimpleName());\n        new Service();\n    }\n}",
+          "example": {
+            "runtime": "java",
+            "filename": "ClassLiteralTrace.java",
+            "expected": "metadata Service\ninitialize service\nconstruct service"
+          }
+        },
+        {
+          "title": "Inspect bytecode and confirm the direction of causality",
+          "text": "Run javap -c -p ClassInitTrace after compiling the first example. Locate the code corresponding to constant 4 and compare it with the invokestatic instruction invoking Settings.limit. Exact constant-pool indexes vary between builds, so follow symbolic method names and instruction roles. Compile with a compatible target because incompatible class file versions can fail before initialization. Bytecode inspection can also tell you whether a client performs a runtime field or method lookup or captured a copied constant from a prior build. Keep static initialization focused on cheap, deterministic setup. Hidden network or file work in an initializer can delay startup or surface a failure at the first active use in a surprising place."
+        }
+      ],
+      "exercise": "Change the first println to use Settings.BOXED_LIMIT and predict that initialize settings moves before the first output line. Compile and verify. Then restore the original and inspect javap -c -p ClassInitTrace to find the static method call. Remove new Service() from ClassLiteralTrace and verify only metadata Service appears in a fresh invocation.",
+      "references": [
+        {
+          "title": "Java Language Specification, execution and class initialization",
+          "url": "https://docs.oracle.com/javase/specs/jls/se17/html/jls-12.html#jls-12.4.1",
+          "organization": "Oracle Java SE 17 documentation",
+          "accessed": "2026-12-26",
+          "authority": "Defines active uses and explains the constant variable exception to static field initialization."
+        },
+        {
+          "title": "javap command",
+          "url": "https://docs.oracle.com/en/java/javase/17/docs/specs/man/javap.html",
+          "organization": "Oracle Java SE 17 documentation",
+          "accessed": "2026-12-26",
+          "authority": "Documents disassembly and visibility options for observing the compiled artifact."
+        }
+      ],
+      "questions": [
+        {
+          "id": "java-class-initialization-q1",
+          "difficulty": "beginner",
+          "prompt": "Which program compiles a .java file to a .class file?",
+          "options": [
+            "javap",
+            "javac",
+            "wish",
+            "The boxed Integer class"
+          ],
+          "answer": 1,
+          "explanation": "javac is the Java source compiler."
+        },
+        {
+          "id": "java-class-initialization-q2",
+          "difficulty": "beginner",
+          "prompt": "What line appears first in ClassInitTrace?",
+          "options": [
+            "initialize settings",
+            "method 7",
+            "constant 4",
+            "again 7"
+          ],
+          "answer": 2,
+          "explanation": "The primitive compile-time constant can be resolved by the compiler without initializing the nested class."
+        },
+        {
+          "id": "java-class-initialization-q3",
+          "difficulty": "advanced",
+          "prompt": "Why is static final Integer BOXED_LIMIT not a constant variable under the JLS rule?",
+          "options": [
+            "The type is not primitive or String",
+            "The variable name is uppercase",
+            "The module defines a main method",
+            "All variables declared final qualify"
+          ],
+          "answer": 0,
+          "explanation": "A boxed number is a reference type outside the primitive-or-String requirement."
+        },
+        {
+          "id": "java-class-initialization-q4",
+          "difficulty": "advanced",
+          "prompt": "Which event triggers Service initialization in ClassLiteralTrace?",
+          "options": [
+            "Reading Service.class alone",
+            "Calling getSimpleName alone",
+            "Adding a comment above the class",
+            "Executing new Service()"
+          ],
+          "answer": 3,
+          "explanation": "Instance creation actively uses the class and triggers initialization before construction."
+        },
+        {
+          "id": "java-class-initialization-q5",
+          "difficulty": "interview",
+          "prompt": "A client still prints the old value after a library released a changed static final int constant. What should you check?",
+          "options": [
+            "Whether the caller inlined a value and must be recompiled",
+            "Whether JVM garbage collection always caches strings forever",
+            "Whether the library needs usleep",
+            "Whether both values were read through the same network port"
+          ],
+          "answer": 0,
+          "explanation": "A change to an exported compile-time constant may not propagate to a client compiled against its older value."
+        },
+        {
+          "id": "java-class-initialization-q6",
+          "difficulty": "interview",
+          "prompt": "Which operation helps distinguish a copied constant from a runtime static method call?",
+          "options": [
+            "Delete the JDK",
+            "Disassemble the calling .class file with javap -c",
+            "Increase the socket backlog",
+            "Change List to Set"
+          ],
+          "answer": 1,
+          "explanation": "The emitted bytecode shows the constant load or invokestatic operation."
+        }
+      ]
+    },
+    {
+      "id": "java-loopback-http-service",
+      "revision": 1,
+      "title": "Test a loopback HTTP service contract",
+      "summary": "Start a JDK HTTP service on an ephemeral loopback port and verify methods, paths, response sizes, and shutdown.",
+      "minutes": 53,
+      "skill": "Java service development",
+      "level": "advanced",
+      "prerequisites": [
+        "java-build-methods",
+        "java-classes-invariants",
+        "java-executors-futures"
+      ],
+      "objectives": [
+        "Build a small handler with an explicit method and path contract.",
+        "Count encoded response bytes and set appropriate headers and statuses.",
+        "Exercise successful, unsupported, and unmatched requests using the real loopback transport."
+      ],
+      "revisionNotes": "Initial release with executable examples and boundary exercises.",
+      "flow": {
+        "title": "Verify a request across the real application boundary",
+        "steps": [
+          {
+            "label": "Listen",
+            "detail": "Bind the test server to loopback and let the OS select a free port."
+          },
+          {
+            "label": "Route",
+            "detail": "The context handler checks the full path and request method."
+          },
+          {
+            "label": "Respond",
+            "detail": "Encode the body, set headers, and write exactly the response bytes."
+          },
+          {
+            "label": "Verify and stop",
+            "detail": "The client asserts response contracts and finally stops the server."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Write the smallest useful service contract",
+          "text": "A service should specify what the caller can rely on before focusing on a framework. In this example GET /health returns status 200, UTF-8 text ready followed by a newline, and a Content-Type header. POST /health is a known path with an unsupported method, so it returns 405 and Allow: GET. /health/details falls under the JDK context prefix but is outside the exact endpoint, so the handler returns 404. Method and path checks stay outside response encoding, which makes each decision easy to verify. Java’s jdk.httpserver module is suitable for a small loopback teaching exercise and does not stand in for decisions about production TLS, authentication, queues, or observability.\n\nResponse sizes use bytes in a defined encoding. Java String.length() counts UTF-16 code units, which need not match the size of a UTF-8 body. Encode the full response before setting its length. Network fixtures should avoid unpredictable public endpoints and hardcoded port conflicts. Binding to 127.0.0.1 with port zero confines this test to the current host while letting the operating system choose an available port."
+        },
+        {
+          "title": "Exercise three requests against the same handler",
+          "text": "Save as LoopbackHealth.java and run javac --release 17 -Xlint:all -Werror LoopbackHealth.java followed by java LoopbackHealth. HttpServer.create binds the listener, createContext registers the handler, and start starts accepting traffic. The context matches its path prefix, so the handler checks getRequestURI().getPath() itself. Response headers are sent before the body. An exchange is closed on every exit. The test builds each request with a short timeout and stops the server in finally so a failed check does not leave the listener running.",
+          "code": "import com.sun.net.httpserver.HttpExchange;\nimport com.sun.net.httpserver.HttpServer;\nimport java.io.IOException;\nimport java.net.InetSocketAddress;\nimport java.net.URI;\nimport java.net.http.HttpClient;\nimport java.net.http.HttpRequest;\nimport java.net.http.HttpResponse;\nimport java.nio.charset.StandardCharsets;\nimport java.time.Duration;\n\npublic class LoopbackHealth {\n    static void route(HttpExchange exchange) throws IOException {\n        try (exchange) {\n            if (!exchange.getRequestURI().getPath().equals(\"/health\")) {\n                exchange.sendResponseHeaders(404, -1);\n            } else if (!exchange.getRequestMethod().equals(\"GET\")) {\n                exchange.getResponseHeaders().set(\"Allow\", \"GET\");\n                exchange.sendResponseHeaders(405, -1);\n            } else {\n                byte[] body = \"ready\\n\".getBytes(StandardCharsets.UTF_8);\n                exchange.getResponseHeaders().set(\"Content-Type\", \"text/plain; charset=utf-8\");\n                exchange.sendResponseHeaders(200, body.length);\n                try (var output = exchange.getResponseBody()) {\n                    output.write(body);\n                }\n            }\n        }\n    }\n\n    static void expect(boolean valid, String message) {\n        if (!valid) {\n            throw new AssertionError(message);\n        }\n    }\n\n    public static void main(String[] args) throws Exception {\n        var server = HttpServer.create(new InetSocketAddress(\"127.0.0.1\", 0), 8);\n        server.createContext(\"/health\", LoopbackHealth::route);\n        server.start();\n        try {\n            var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();\n            String base = \"http://127.0.0.1:\" + server.getAddress().getPort();\n            var ok = HttpRequest.newBuilder(URI.create(base + \"/health\"))\n                    .timeout(Duration.ofSeconds(3)).GET().build();\n            var post = HttpRequest.newBuilder(URI.create(base + \"/health\"))\n                    .timeout(Duration.ofSeconds(3)).POST(HttpRequest.BodyPublishers.noBody()).build();\n            var unknown = HttpRequest.newBuilder(URI.create(base + \"/health/details\"))\n                    .timeout(Duration.ofSeconds(3)).GET().build();\n            var ready = client.send(ok, HttpResponse.BodyHandlers.ofString());\n            expect(ready.statusCode() == 200 && ready.body().equals(\"ready\\n\"), \"GET contract\");\n            expect(ready.headers().firstValue(\"Content-Type\").orElse(\"\").equals(\"text/plain; charset=utf-8\"),\n                    \"response media type\");\n            var refused = client.send(post, HttpResponse.BodyHandlers.ofString());\n            expect(refused.statusCode() == 405 && refused.headers().firstValue(\"Allow\").orElse(\"\").equals(\"GET\"),\n                    \"method contract\");\n            var missing = client.send(unknown, HttpResponse.BodyHandlers.ofString());\n            expect(missing.statusCode() == 404, \"path contract\");\n            System.out.println(\"GET 200 ready\");\n            System.out.println(\"POST 405 Allow GET\");\n            System.out.println(\"GET details 404\");\n        } finally {\n            server.stop(0);\n        }\n    }\n}",
+          "example": {
+            "runtime": "java",
+            "filename": "LoopbackHealth.java",
+            "expected": "GET 200 ready\nPOST 405 Allow GET\nGET details 404"
+          }
+        },
+        {
+          "title": "Measure encoded length independently of the network",
+          "text": "A quick isolated fixture proves why the response buffer, rather than the String, defines Content-Length. The accented letter in café occupies one UTF-16 code unit but two UTF-8 bytes. This source file uses a Unicode escape for that character so it compiles even on systems where the source file default encoding varies. Always choose an encoding explicitly at a network or filesystem boundary.",
+          "code": "import java.nio.charset.StandardCharsets;\n\npublic class ResponseByteCount {\n    public static void main(String[] args) {\n        String message = \"caf\\u00e9\";\n        byte[] bytes = message.getBytes(StandardCharsets.UTF_8);\n        System.out.println(\"UTF-16 units \" + message.length());\n        System.out.println(\"UTF-8 bytes \" + bytes.length);\n    }\n}",
+          "example": {
+            "runtime": "java",
+            "filename": "ResponseByteCount.java",
+            "expected": "UTF-16 units 4\nUTF-8 bytes 5"
+          }
+        },
+        {
+          "title": "Find the right failing boundary",
+          "text": "A connection error indicates the client never reached a listening endpoint, whereas an HTTP 404 or 405 proves a server returned an application-layer answer. First check host, port, and timeout. Then record path, method, response headers, and status. Check the Content-Type and body independently. More realistic deployment tests must cover proxy behavior, supported methods, path normalization, slow clients, expected traffic, error recovery, metrics, and shutdown sequencing. A liveness route answers whether the process is responsive. A readiness route may need to represent whether the service can accept work, which depends on the application’s dependencies and should have its own explicit contract."
+        }
+      ],
+      "exercise": "Change the GET message to \"café\\n\" using a Unicode escape in the source, update the test expectation, and verify the client still reads the exact string. Add a request with GET /health/ and confirm it returns 404 under the exact-path contract. Temporarily remove the timeout from one request and explain why an end-to-end test should retain a deadline even on loopback.",
+      "references": [
+        {
+          "title": "HttpServer",
+          "url": "https://docs.oracle.com/en/java/javase/17/docs/api/jdk.httpserver/com/sun/net/httpserver/HttpServer.html",
+          "organization": "Oracle Java SE 17 documentation",
+          "accessed": "2026-12-26",
+          "authority": "Defines loopback-bindable server creation, context matching, lifecycle and clean shutdown behavior."
+        },
+        {
+          "title": "HttpExchange",
+          "url": "https://docs.oracle.com/en/java/javase/17/docs/api/jdk.httpserver/com/sun/net/httpserver/HttpExchange.html",
+          "organization": "Oracle Java SE 17 documentation",
+          "accessed": "2026-12-26",
+          "authority": "Defines status and length semantics, response headers, and stream close responsibilities."
+        },
+        {
+          "title": "HttpRequest.Builder",
+          "url": "https://docs.oracle.com/en/java/javase/17/docs/api/java.net.http/java/net/http/HttpRequest.Builder.html",
+          "organization": "Oracle Java SE 17 documentation",
+          "accessed": "2026-12-26",
+          "authority": "Documents methods, timeouts, and request construction for the loopback fixture."
+        }
+      ],
+      "questions": [
+        {
+          "id": "java-loopback-http-service-q1",
+          "difficulty": "beginner",
+          "prompt": "Which request succeeds with ready in the sample?",
+          "options": [
+            "POST /health",
+            "GET /health/details",
+            "GET /health",
+            "HEAD /health when the test specifies GET only"
+          ],
+          "answer": 2,
+          "explanation": "The handler accepts the exact path /health when its request method is GET."
+        },
+        {
+          "id": "java-loopback-http-service-q2",
+          "difficulty": "beginner",
+          "prompt": "Why bind to port zero in this integration test?",
+          "options": [
+            "To reserve a fixed public internet port",
+            "To let the operating system choose an available port",
+            "To disable HTTP entirely",
+            "To share the host’s port 80"
+          ],
+          "answer": 1,
+          "explanation": "The bound server chooses an available ephemeral port and the test obtains it from getAddress."
+        },
+        {
+          "id": "java-loopback-http-service-q3",
+          "difficulty": "advanced",
+          "prompt": "What should determine the fixed response body length in the HTTP call?",
+          "options": [
+            "The length of the encoded byte array",
+            "The number of UTF-16 code units in every case",
+            "The number of words in the response",
+            "The number of packet fragments"
+          ],
+          "answer": 0,
+          "explanation": "HTTP framing counts bytes in the actual body; the encoded array is the body being written."
+        },
+        {
+          "id": "java-loopback-http-service-q4",
+          "difficulty": "advanced",
+          "prompt": "Why does the context registered as /health still need to verify the path?",
+          "options": [
+            "That context removes all method information",
+            "Context matching is prefix-based and may select /health/details",
+            "It prevents the UTF-8 encoder from operating",
+            "java does not support URI path inspection"
+          ],
+          "answer": 1,
+          "explanation": "The HTTP server can route longer paths within the registered prefix to the same handler."
+        },
+        {
+          "id": "java-loopback-http-service-q5",
+          "difficulty": "interview",
+          "prompt": "What is the clean distinction between a socket connection refusal and an HTTP 405?",
+          "options": [
+            "No distinction under Java",
+            "Both prove the handler accepted a valid body",
+            "The first means the HTTP server returned an application response and the second is a firewall counter",
+            "Refusal happens before an HTTP response, while 405 is a response from a server that rejected the method"
+          ],
+          "answer": 3,
+          "explanation": "Inspect transport reachability first, then interpret application statuses if a response arrives."
+        },
+        {
+          "id": "java-loopback-http-service-q6",
+          "difficulty": "interview",
+          "prompt": "How does the fixture prevent a failed expectation from leaving a listener running?",
+          "options": [
+            "Only by comparing body length",
+            "The client and server share the route string",
+            "It stops the server in finally",
+            "The process begins by opening a fixed public port"
+          ],
+          "answer": 2,
+          "explanation": "Finally executes even when response verification or request processing throws."
+        }
+      ]
     }
   ]
 }

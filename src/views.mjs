@@ -1,5 +1,7 @@
 import { getLesson, getSyllabus, getTrack } from './curriculum.mjs';
 import { getProtocol, projects, protocols, rfcReadingIndex, stagesInOrder } from './field-guides.mjs';
+import { getLayout, layouts, osiModel, packetSegments } from './packet-tools.mjs';
+import { captureLibrary } from './capture-library.mjs';
 
 const difficultyLabels = {
   beginner: 'Beginner',
@@ -12,6 +14,9 @@ const pageTitles = {
   learn: 'Learning paths',
   protocols: 'Network protocol field guide',
   standards: 'RFC study index',
+  'osi-tool': 'Interactive OSI walkthrough',
+  mentor: 'ITVerse Mentor',
+  captures: 'Packet capture library',
   practice: 'Programming projects',
   dashboard: 'Dashboard',
   login: 'Log in',
@@ -96,6 +101,7 @@ function siteHeader(page, model) {
         <a href="/learn"${isLearning ? ' data-active' : ''}${page === 'learn' ? ' aria-current="page"' : ''}>Learn</a>
         <a href="/protocols"${['protocols', 'protocol'].includes(page) ? ' data-active' : ''}${page === 'protocols' ? ' aria-current="page"' : ''}>Protocols</a>
         <a href="/practice"${['practice', 'project'].includes(page) ? ' data-active' : ''}${page === 'practice' ? ' aria-current="page"' : ''}>Projects</a>
+        ${model.mentorAvailable ? `<a href="/mentor"${page === 'mentor' ? ' data-active aria-current="page"' : ''}>Mentor</a>` : ''}
         ${model.user ? `<a href="/dashboard"${page === 'dashboard' ? ' data-active aria-current="page"' : ''}>Dashboard</a>` : ''}
       </nav>
       <div class="site-actions">
@@ -311,7 +317,7 @@ function trackPage(model) {
         ${alerts(model)}
         <div class="button-row">
           <a class="button button--primary" href="${lessonUrl(next)}">${publishedCompleted === 0 ? 'Start learning' : firstIncomplete ? 'Continue learning' : 'Revisit lessons'} →</a>
-          ${project ? `<a class="button button--secondary" href="${projectUrl(project)}">Try the guided project</a>` : '<a class="button button--secondary" href="/protocols">Protocol field guide</a>'}
+          ${project ? `<a class="button button--secondary" href="${projectUrl(project)}">Try the guided project</a>` : '<a class="button button--secondary" href="/protocols">Protocol field guide</a><a class="text-link" href="/tools/osi">Interactive OSI walkthrough →</a>'}
         </div>
       </div>
       <div class="course-metrics">
@@ -353,9 +359,11 @@ function difficultyLinks(lesson, current, questionList) {
 }
 
 function referenceItem(reference) {
-  const metadata = [reference.status, reference.published].filter(Boolean).join(' · ');
+  const metadata = [reference.organization, reference.status, reference.published,
+    reference.accessed && 'Accessed ' + reference.accessed].filter(Boolean).join(' · ');
   return `<li><a href="${escapeHtml(externalUrl(reference.url))}">${escapeHtml(reference.title)} ${arrow()}</a>
     ${metadata ? `<span class="small muted reference-meta">${escapeHtml(metadata)}</span>` : ''}
+    ${reference.authority ? `<span class="small muted reference-meta">${escapeHtml(reference.authority)}</span>` : ''}
   </li>`;
 }
 
@@ -418,7 +426,7 @@ function lessonPage(model) {
       </aside>
       <article class="lesson-article">
         <header class="page-head lesson-head">
-          <p class="eyebrow">Lesson ${index + 1} of ${track.lessons.length} <span aria-hidden="true">·</span> ${lesson.minutes} min</p>
+          <p class="eyebrow">Lesson ${index + 1} of ${track.lessons.length} <span aria-hidden="true">·</span> ${lesson.minutes} min${lesson.level ? ' · ' + escapeHtml(lesson.level) : ''}</p>
           <h1>${escapeHtml(lesson.title)}</h1>
           <p class="lede">${escapeHtml(lesson.summary)}</p>
           ${alerts(model)}
@@ -427,6 +435,13 @@ function lessonPage(model) {
             ${postButton(model, baseUrl + '/bookmark', bookmarked ? 'Remove bookmark' : 'Bookmark lesson')}
           </div>` : ''}
         </header>
+        ${lesson.objectives ? `<section class="panel content-panel lesson-objectives">
+          <h2>What you’ll be able to do</h2>
+          <ul class="scope-list">${lesson.objectives.map(objective => `<li>${escapeHtml(objective)}</li>`).join('')}</ul>
+          ${lesson.prerequisites.length ? `<p><strong>Before starting</strong></p><ul class="scope-list">
+            ${lesson.prerequisites.map(getLesson).map(prerequisite => `<li><a href="${lessonUrl(prerequisite)}">${escapeHtml(prerequisite.title)}</a></li>`).join('')}
+          </ul>` : ''}
+        </section>` : ''}
         <details class="lesson-index panel" open><summary>In this lesson</summary>
           <ul>${lesson.body.map((section, sectionIndex) => `<li><a href="#section-${sectionIndex + 1}">${escapeHtml(section.title)}</a></li>`).join('')}
             ${isSwitchLesson ? '<li><a href="#switch-lab">Trace a frame through the switch</a></li>' : ''}
@@ -437,7 +452,12 @@ function lessonPage(model) {
           <h2>${escapeHtml(section.title)}</h2>
           ${paragraphs(section.text)}
           ${section.code ? `<pre tabindex="0"><code>${escapeHtml(section.code)}</code></pre>` : ''}
+          ${section.example ? `<details class="module-scope"><summary>Expected program output</summary>
+            <pre tabindex="0"><code>${escapeHtml(section.example.expected)}</code></pre></details>` : ''}
         </section>`).join('')}
+        ${lesson.flow ? `<section class="lesson-section panel content-panel"><h2>${escapeHtml(lesson.flow.title)}</h2>
+          <ol class="learning-flow">${lesson.flow.steps.map(step => `<li><strong>${escapeHtml(step.label)}</strong><span>${escapeHtml(step.detail)}</span></li>`).join('')}</ol>
+        </section>` : ''}
         ${isSwitchLesson ? switchLab() : ''}
         <section class="panel content-panel lesson-practice" id="practice"><h2>Try it yourself</h2>${paragraphs(lesson.exercise)}</section>
         ${lesson.id === 'network-ospf' ? `<section class="panel content-panel lesson-practice">
@@ -452,6 +472,8 @@ function lessonPage(model) {
           <h2>References</h2><ul>${lesson.references.map(referenceItem).join('')}</ul>
         </section>` : ''}
         ${relatedGuides.length ? `<section class="section"><h2>Read the packet and CLI guides</h2>${guideLinks(relatedGuides)}</section>` : ''}
+        ${captureLibrary.some(entry => entry.lesson === lesson.id) ? '<p><a class="button button--secondary" href="/captures#packet-foundations">Open the verified capture and Wireshark walkthrough →</a></p>' : ''}
+        ${lesson.revisionNotes ? `<details class="module-scope"><summary>Revision notes</summary><p>${escapeHtml(lesson.revisionNotes)}</p></details>` : ''}
         <section class="panel content-panel lesson-practice">
           <h2>Check your understanding</h2>
           ${model.user ? difficultyLinks(lesson, null, lesson.questions) : '<p><a href="/login">Log in</a> or <a href="/register">create an account</a> to take a quiz and save your results.</p>'}
@@ -486,8 +508,11 @@ function quizPage(model) {
       ${csrf(model)}<input type="hidden" name="difficulty" value="${escapeHtml(difficulty)}">
       ${questions.map((question) => `<fieldset class="panel quiz-question">
         <legend>${escapeHtml(question.prompt)}</legend>
+        ${question.type === 'multi-select' ? '<p class="small muted">Select all that apply.</p>' : ''}
         ${question.options.map((option, index) => `<label class="quiz-option">
-          <input type="radio" name="${escapeHtml(question.id)}" value="${index}" required>
+          ${question.type === 'multi-select'
+            ? `<input type="checkbox" name="${escapeHtml(question.id)}--${index}" value="1">`
+            : `<input type="radio" name="${escapeHtml(question.id)}" value="${index}" required>`}
           <span>${escapeHtml(option)}</span>
         </label>`).join('')}
       </fieldset>`).join('')}
@@ -541,6 +566,7 @@ function dashboard(model) {
   const { user, learning, recommendation, readiness = [], streak, tracks } = model;
   const currentTrack = tracks.find((track) => track.id === learning.goal);
   const lessons = new Map(tracks.flatMap((track) => track.lessons.map((lesson) => [lesson.id, lesson])));
+  const resumeLesson = lessons.get(learning.resumeLessonId);
   const attemptRows = learning.attempts.slice(0, 8).map((attempt) => {
     const lesson = lessons.get(attempt.lessonId);
     return `<li class="activity-row">
@@ -561,10 +587,11 @@ function dashboard(model) {
     <div class="dashboard-grid section">
       <section class="panel content-panel recommendation">
         <h2>Continue learning</h2>
+        ${resumeLesson ? `<p><a class="button button--secondary" href="${lessonUrl(resumeLesson)}">Resume ${escapeHtml(resumeLesson.title)} →</a></p>` : ''}
         ${recommendation ? `<p class="muted">${escapeHtml(recommendation.track.title)}</p><h3>${escapeHtml(recommendation.lesson.title)}</h3>
           <p>${escapeHtml(recommendation.reason)}</p><a class="button button--primary" href="${lessonUrl(recommendation.lesson)}">Open lesson ${arrow()}</a>`
         : currentTrack
-          ? `<p>You’ve finished every lesson in ${escapeHtml(currentTrack.title)}. Revisit the path to practice a topic again.</p>
+          ? `<p>You’ve finished the published lessons in ${escapeHtml(currentTrack.title)}. The syllabus shows topics still planned.</p>
             <a class="text-link" href="${trackUrl(currentTrack)}">Review your path →</a>`
           : '<p>Pick a career goal to get your next lesson.</p><a class="text-link" href="/learn">Browse learning paths →</a>'}
       </section>
@@ -701,12 +728,13 @@ function protocolIndex(model) {
   return `<div class="container page-shell">
     <div class="page-head">
       <div class="button-row"><a class="text-link" href="/tracks/networking-engineer">← Networking syllabus</a>
-        <a class="text-link" href="/standards">RFC study index →</a></div>
+        <a class="text-link" href="/standards">RFC study index →</a>
+        <a class="text-link" href="/captures">Packet capture library →</a></div>
       <h1>Network protocol field guide</h1>
       <p class="lede">Follow the exchange, read the frame or packet field by field, and verify what the device does using the CLI or a capture.</p>
     </div>
     <nav class="protocol-sequence panel" aria-label="Suggested networking study sequence">
-      <a href="/lessons/network-packet-journey"><strong>Start with the packet journey</strong><span>Follow one request across the stack.</span></a>
+      <a href="/tools/osi"><strong>Start with the OSI walkthrough</strong><span>Follow one request across the stack in both directions.</span></a>
       <a href="/lessons/network-l1-links"><strong>Check the physical link</strong><span>Read media, link state, speed, and duplex.</span></a>
       <a href="#protocol-query"><strong>Open a protocol guide</strong><span>Study its fields, commands, and lab.</span></a>
     </nav>
@@ -798,6 +826,7 @@ function frameCalculator() {
 }
 
 function protocolPage({ guide }) {
+  const relatedCaptures = captureLibrary.filter(entry => entry.protocols.includes(guide.id));
   const headings = guide.sections.map((section, index) => ['concept-' + (index + 1), section.title]);
   const outline = [...headings, ['wire-format', 'Wire format'], ['configuration', 'Commands and configuration'], ['guided-lab', 'Guided lab'], ['sources', 'References']];
   return `<div class="container page-shell">
@@ -814,6 +843,7 @@ function protocolPage({ guide }) {
           ${section.code ? codeBlock(section.code) : ''}
         </section>`).join('')}
         <section class="lesson-section" id="wire-format"><h2>Wire format</h2>
+          ${getLayout(guide.id) ? `<a class="text-link" href="/tools/packet/${guide.id}">Open the interactive bit and byte decoder →</a>` : ''}
           ${guide.wire.map(wireFormat).join('')}
           ${['ethernet', 'dot1q', 'qinq'].includes(guide.id) ? frameCalculator() : ''}
         </section>
@@ -831,6 +861,7 @@ function protocolPage({ guide }) {
           <ol class="scope-list">${guide.lab.tasks.map(task => `<li>${escapeHtml(task)}</li>`).join('')}</ol>
           <h3>Check your result</h3><ul class="scope-list">${guide.lab.expected.map(result => `<li>${escapeHtml(result)}</li>`).join('')}</ul>
           ${guide.id === 'dot1q' ? '<a class="text-link" href="https://github.com/Bharath-1157/ITVerse/tree/main/networking-labs/vlan-forwarding">Run the Linux access VLAN lab →</a>' : ''}
+          ${relatedCaptures.map(entry => `<p><a class="text-link" href="/captures#${entry.id}">${escapeHtml(entry.kind)} — open the capture walkthrough →</a></p>`).join('')}
         </section>
         <section class="lesson-section references" id="sources"><h2>Primary references</h2>
           <ul>${guide.references.map(referenceItem).join('')}</ul>
@@ -840,6 +871,124 @@ function protocolPage({ guide }) {
         <script src="/copy-code.js" defer></script>
       </article>
     </div>
+  </div>`;
+}
+
+function capturesPage() {
+  return `<div class="container page-shell"><div class="page-head">
+    <a class="text-link" href="/protocols">← Network protocol field guide</a>
+    <h1>Packet capture library</h1>
+    <p class="lede">Open a PCAP in Wireshark and use the listed filters to follow the actual frames. Each file identifies its lab or synthetic origin.</p>
+  </div><div class="syllabus-sections">
+    ${captureLibrary.map(entry => `<article class="panel content-panel syllabus-module" id="${entry.id}">
+      <p class="eyebrow">${escapeHtml(entry.kind)} · ${entry.frames} frames</p>
+      <h2>${escapeHtml(entry.title)}</h2><p>${escapeHtml(entry.summary)}</p><p class="small muted">${escapeHtml(entry.environment)}</p>
+      <div class="button-row"><a class="button button--primary" href="/captures/${entry.id}/download">Download PCAP ↓</a>
+        ${entry.lesson ? `<a class="button button--secondary" href="${lessonUrl(getLesson(entry.lesson))}">Open the graded walkthrough</a>` : ''}
+        ${entry.runUrl ? `<a class="text-link" href="${escapeHtml(externalUrl(entry.runUrl))}">Linux CI evidence ${arrow()}</a>` : ''}
+      </div>
+      <p class="small muted">SHA-256 <code class="packet-binary">${entry.sha256}</code></p>
+      <ul class="capture-cases">${entry.cases.map(capture => `<li>
+        <h3>${escapeHtml(capture.title)}</h3><span class="small muted">Frames ${escapeHtml(capture.frames)}</span>
+        ${codeBlock(capture.filter)}<p>${escapeHtml(capture.observation)}</p>
+      </li>`).join('')}</ul>
+    </article>`).join('')}
+  </div><script src="/copy-code.js" defer></script></div>`;
+}
+
+function osiPage() {
+  return `<div class="container page-shell" data-osi-model>
+    <div class="page-head"><a class="text-link" href="/tracks/networking-engineer">← Networking syllabus</a>
+      <h1>Follow one request through the OSI layers</h1>
+      <p class="lede">Read each layer from the sender and receiver sides. This example uses cleartext HTTP/1.1 over established TCP, IPv4 and one untagged Ethernet hop.</p>
+    </div>
+    <div class="syllabus-layout">
+      <div class="outline-nav panel"><strong>Choose a layer</strong>
+        <div class="diagram-controls" data-osi-controls hidden>
+          ${osiModel.layers.map(layer => `<button type="button" data-osi-layer aria-pressed="false"><span>${layer.number}</span> ${escapeHtml(layer.name)}</button>`).join('')}
+        </div><p class="small muted" role="status" data-osi-status></p>
+      </div>
+      <article class="lesson-article technical-guide">
+        ${osiModel.layers.map(layer => `<section class="panel content-panel layer-detail" data-osi-detail>
+          <p class="eyebrow">Layer ${layer.number} · ${escapeHtml(layer.unit)}</p>
+          <h2>${escapeHtml(layer.name)}</h2>
+          <dl class="scenario-details">
+            <div><dt>Sender</dt><dd>${escapeHtml(layer.outbound)}</dd></div>
+            <div><dt>Receiver</dt><dd>${escapeHtml(layer.inbound)}</dd></div>
+            <div><dt>Addressing</dt><dd>${escapeHtml(layer.address)}</dd></div>
+            <div><dt>Where it happens</dt><dd>${escapeHtml(layer.devices)}</dd></div>
+            <div><dt>How to troubleshoot</dt><dd>${escapeHtml(layer.verify)}</dd></div>
+          </dl>
+          ${layer.number === 7 ? codeBlock(osiModel.example) : ''}
+        </section>`).join('')}
+        <section class="section"><h2>Read the wire layouts</h2>
+          <nav class="path-links" aria-label="Packet decoders">${layouts.map(layout => `<a href="/tools/packet/${layout.id}">${escapeHtml(layout.title)}</a>`).join('')}</nav>
+          <p class="small muted"><a href="${escapeHtml(externalUrl(osiModel.source.url))}">${escapeHtml(osiModel.source.title)} ${arrow()}</a></p>
+        </section>
+      </article>
+    </div>
+    <script src="/packet-tools.js" defer></script>
+  </div>`;
+}
+
+function packetFigure(layout) {
+  const rows = Math.ceil(layout.bytes.length / 4);
+  return `<svg class="packet-figure" viewBox="0 0 640 ${rows * 45 + 25}" aria-hidden="true">
+    ${[0, 8, 16, 24].map(bit => `<text x="${bit * 20 + 5}" y="16" class="packet-ruler">${bit}</text>`).join('')}
+    ${packetSegments(layout).map(segment => `<g data-field="${segment.index}">
+      <title>${escapeHtml(segment.label)}</title>
+      <rect x="${segment.start * 20 + 1}" y="${segment.row * 45 + 23}" width="${segment.length * 20 - 2}" height="39" rx="3"></rect>
+      ${segment.length >= 4 ? `<text x="${segment.start * 20 + 7}" y="${segment.row * 45 + 47}">${escapeHtml(segment.label.slice(0, Math.floor(segment.length * 2.3)))}</text>` : ''}
+    </g>`).join('')}
+  </svg>`;
+}
+
+function packetToolPage({ layout }) {
+  return `<div class="container page-shell" data-packet-layout>
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/protocols/${layout.id}">Protocol guide</a><span> / </span><a href="/tools/osi">OSI walkthrough</a></nav>
+    <header class="page-head"><p class="eyebrow">Interactive wire decoder</p><h1>${escapeHtml(layout.title)}</h1>
+      <p class="lede">${escapeHtml(layout.context)}</p></header>
+    <section class="panel content-panel packet-panel" aria-labelledby="packet-layout-title">
+      <h2 id="packet-layout-title">Header layout</h2>
+      <p>Each row is at most 32 bits. Choose a field to see its bit range, meaning and Wireshark display filter. Highlighted bytes can contain parts of more than one field.</p>
+      ${packetFigure(layout)}
+      <div class="packet-bytes" aria-label="Selected header in hexadecimal">
+        ${layout.bytes.map((byte, index) => `<code data-packet-byte title="Byte ${index}">${escapeHtml(byte)}</code>`).join('')}
+      </div>
+      <div class="packet-controls" aria-label="Header fields" data-field-controls hidden>
+        ${layout.fields.map((field, index) => `<button type="button" class="button button--secondary button--small" data-field="${index}" data-start="${field.start}" data-width="${field.bits}" aria-pressed="false">${escapeHtml(field.name)}</button>`).join('')}
+      </div>
+      <p class="small muted" data-field-status role="status"></p>
+      ${layout.fields.map(field => `<section class="field-detail" data-field-detail>
+        <h3>${escapeHtml(field.name)}</h3>
+        <p>Offset ${field.start} bits · ${field.bits} bits (${field.bits / 8} bytes)</p>
+        <p><code class="packet-binary">${escapeHtml(field.binary)}</code></p>
+        <p>${escapeHtml(field.meaning)}</p>
+        <p>Wireshark <code>${escapeHtml(field.wireshark)}</code></p>
+      </section>`).join('')}
+      <p><a href="${escapeHtml(externalUrl(layout.source.url))}">${escapeHtml(layout.source.title)} ${arrow()}</a></p>
+    </section>
+    <script src="/packet-tools.js" defer></script>
+  </div>`;
+}
+
+function mentorPage(model) {
+  const body = !model.mentorAvailable
+    ? '<p>This deployment has no inference model connected. You can still use the <a href="/learn">curriculum</a> and <a href="/protocols">protocol guides</a>.</p>'
+    : !model.user ? '<p><a href="/login">Sign in</a> to ask about a published lesson, wire field or lab.</p>'
+    : `<form class="stack-form" method="post" action="/mentor">${csrf(model)}
+        <label for="mentor-question">Study question</label>
+        <textarea id="mentor-question" name="question" maxlength="800" rows="4" required>${escapeHtml(model.question ?? '')}</textarea>
+        <p class="small muted">Your question and relevant published excerpts go to the configured model. Leave passwords, private captures, and learner records out of the text.</p>
+        <button class="button button--primary" type="submit">Ask the mentor</button>
+      </form>`;
+  return `<div class="container narrow page-shell"><header class="page-head"><h1>ITVerse Mentor</h1>
+    <p class="lede">Ask a question about published ITVerse material.</p>${alerts(model)}</header>
+    <section class="panel content-panel">${body}</section>
+    ${model.response ? `<section class="section panel content-panel"><h2>Explanation</h2>${paragraphs(model.response.answer)}
+      ${model.response.sources.length ? `<h3>ITVerse sources</h3><ul class="reference-links">
+        ${model.response.sources.map(source => `<li><a href="${escapeHtml(source.url)}">${escapeHtml(source.title)}</a></li>`).join('')}</ul>` : ''}
+    </section>` : ''}
   </div>`;
 }
 
@@ -893,6 +1042,10 @@ function renderBody(page, model) {
     case 'protocols': return protocolIndex(model);
     case 'protocol': return protocolPage(model);
     case 'standards': return standardsPage(model);
+    case 'osi-tool': return osiPage();
+    case 'packet-tool': return packetToolPage(model);
+    case 'mentor': return mentorPage(model);
+    case 'captures': return capturesPage();
     case 'practice': return practiceIndex();
     case 'project': return projectPage(model);
     case 'track': return trackPage(model);
@@ -911,7 +1064,7 @@ function renderBody(page, model) {
 export function renderPage(page, model) {
   const title = page === 'quiz' || page === 'result'
     ? model.lesson.title + (page === 'quiz' ? ' quiz' : ' quiz results')
-    : pageTitles[page] ?? model.guide?.title ?? model.project?.title ?? model.lesson?.title ?? model.track?.title ?? 'IT learning';
+    : pageTitles[page] ?? model.layout?.title ?? model.guide?.title ?? model.project?.title ?? model.lesson?.title ?? model.track?.title ?? 'IT learning';
   return `<!doctype html>
 <html lang="en">
 <head>

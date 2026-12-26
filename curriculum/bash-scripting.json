@@ -148,6 +148,524 @@
           "explanation": "Standard output is the data channel. Standard error carries diagnostics and an exit status reports success or failure."
         }
       ]
+    },
+    {
+      "id": "bash-tabular-awk",
+      "revision": 1,
+      "title": "Validate and aggregate tab-separated metrics with awk",
+      "summary": "Use awk as a small record processor with a fixed input schema, useful diagnostics, and deterministic output.",
+      "minutes": 35,
+      "skill": "Shell data pipelines",
+      "level": "intermediate",
+      "objectives": [
+        "Describe Bash argument quoting and awk field splitting as different operations.",
+        "Validate a tab-separated row before using string fields in arithmetic.",
+        "Detect a bad record and guarantee the pipeline does not print a partial aggregate."
+      ],
+      "prerequisites": [
+        "bash-arguments-and-quoting",
+        "bash-read-input-and-status"
+      ],
+      "revisionNotes": "Initial publication with an executable example, explicit checks, and reviewed primary references.",
+      "flow": {
+        "title": "One metric record through a validating pipeline",
+        "steps": [
+          {
+            "label": "Produce",
+            "detail": "Send fixed test rows or trusted stdin into the same parser."
+          },
+          {
+            "label": "Split",
+            "detail": "Use TAB as the field separator and enforce exactly three fields."
+          },
+          {
+            "label": "Validate",
+            "detail": "Reject invalid identifiers, unknown status values, and out-of-bound latencies."
+          },
+          {
+            "label": "Summarize",
+            "detail": "Only ERROR increments counts and duration. Emit nothing if any record failed validation."
+          },
+          {
+            "label": "Order",
+            "detail": "Sort rows in the C locale. pipefail preserves a parser failure when sort finishes normally."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Agree on the input format before writing a regex",
+          "text": "The input consists of one logical record per line, with three TAB-separated fields: service, status and elapsed milliseconds. Service names use ASCII letters, digits, underscore or hyphen. Status is OK or ERROR. The latency fixture accepts one to three decimal digits. These bounds are intentionally small so learners can test all boundary cases by hand. A program consuming true CSV should use a CSV parser; this example does not attempt to handle quoted tabs, quoted newlines, or CSV escaping.\n\nWith default awk field separation, consecutive whitespace is usually treated as a single delimiter and leading whitespace can be skipped. That is convenient for human-formatted listing output but it can hide an empty field in a tabular protocol. Set FS explicitly to a single TAB so an empty field remains observable and must be rejected under the declared rules."
+        },
+        {
+          "title": "Use awk’s record model deliberately",
+          "text": "awk reads one record at a time. $0 is the whole input record, $1 through $3 are its fields, NF is its number of fields, and NR counts records read. Each pattern is checked for every record and executes its associated block when it matches. Associative arrays such as counts[$1] accumulate per-service state. The END block runs after records have been read, and is where the report can decide whether to publish its totals.\n\nThe shell passes the awk program as a single-quoted argument. That keeps Bash from replacing $1 and $3 with shell positional parameters. Field splitting performed by awk is different from shell word splitting. Keeping the program fixed and reading records as data also avoids treating input text as a program or shell command."
+        },
+        {
+          "title": "Run the validated report",
+          "text": "Save this fixture as metric_report.sh and run bash metric_report.sh. Pass only a dash to read from standard input, for example bash metric_report.sh - < metrics.tsv. The demonstration never reads a path taken from an input record. The digit check rejects signs, decimals, extra characters, and empty values before numeric coercion. Passing data through counts and duration then yields two report lines. The explicit C locale makes the sort order stable between machines.",
+          "code": "#!/usr/bin/env bash\nset -euo pipefail\nexport LC_ALL=C\n\nemit_fixture() {\n  printf '%s\\t%s\\t%s\\n' api ERROR 20 api OK 10 \\\n    search ERROR 5 api ERROR 30\n}\n\nsummarize() {\n  awk -F '\\t' '\n    NF != 3 ||\n    $1 !~ /^[[:alnum:]_-]+$/ ||\n    $2 !~ /^(OK|ERROR)$/ ||\n    $3 !~ /^[0-9]+$/ ||\n    length($3) > 3 {\n      printf \"invalid metric at line %d\\n\", NR > \"/dev/stderr\"\n      invalid = 1\n      next\n    }\n    $2 == \"ERROR\" { count[$1]++; duration[$1] += $3 }\n    END {\n      if (invalid) exit 2\n      for (name in count) {\n        printf \"%s|%d|%d\\n\", name, count[name], duration[name]\n      }\n    }\n  ' | sort\n}\n\ncase \"$#:$*\" in\n  0:) emit_fixture | summarize ;;\n  1:-) summarize ;;\n  *) printf 'usage: %s [-]\\n' \"$0\" >&2; exit 64 ;;\nesac",
+          "example": {
+            "runtime": "bash",
+            "filename": "metric_report.sh",
+            "expected": "api|2|50\nsearch|1|5"
+          }
+        },
+        {
+          "title": "Reproduce and localize a malformed input",
+          "text": "First provide a valid row, followed by a row with an empty service name. The first record contributes internally, but the second sets the invalid flag and the END block exits 2 without emitting any aggregate. stderr reports the record position. This is important when downstream software treats a partial report as the complete answer. pipefail carries the parser failure through sort, which could otherwise exit 0 after reading no rows.",
+          "code": "printf 'api\\tERROR\\t30\\n\\tERROR\\t4\\n' | bash metric_report.sh -\nstatus=$?\nprintf 'status=%s\\n' \"$status\""
+        },
+        {
+          "title": "Build a bounded and inspectable operations report",
+          "text": "Test validation, arithmetic and presentation separately. A well-formed input with only OK rows legitimately produces an empty report and status zero. A bad input can also produce no rows, so callers must check the status rather than counting lines. Running with LC_ALL=C makes identifiers and lexical order predictable in this fixture. Production input may require Unicode service names, larger numbers, and timestamps; change the stated schema and tests before broadening the validator.\n\nUse printf with a fixed format so data is never interpreted as formatting directives. The associative-array print order is unspecified, making the final sort necessary for deterministic fixtures. The script retains one aggregate per service rather than every record; memory grows with distinct services. If untrusted ingest can introduce millions of distinct names, set a resource limit or choose a batch database tool."
+        }
+      ],
+      "exercise": "Run the fixture and verify api|2|50 and search|1|5. Append a well-formed api ERROR record of 7 ms; the api line must become api|3|57. Then append a row with status WARN or a duration of 1000, and check that stdout is empty and the captured exit status is 2. Explain why an empty valid report alone is not evidence of failure.",
+      "references": [
+        {
+          "title": "GAWK manual on records and field separators",
+          "url": "https://www.gnu.org/software/gawk/manual/gawk.pdf#page=97",
+          "organization": "GNU Project",
+          "authority": "Describes fields, the field separator, and how one record becomes multiple awk fields.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "GAWK manual on printing and output separators",
+          "url": "https://www.gnu.org/software/gawk/manual/gawk.pdf#page=125",
+          "organization": "GNU Project",
+          "authority": "Describes explicit output formatting and record boundaries.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Bash manual on pipelines",
+          "url": "https://www.gnu.org/software/bash//manual/bash.pdf#page=16",
+          "organization": "GNU Project",
+          "authority": "Defines pipeline exit status and the effect of pipefail.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "questions": [
+        {
+          "id": "tab-field-parser",
+          "difficulty": "beginner",
+          "prompt": "Which tool splits the TSV record into its three fields here?",
+          "options": [
+            "Bash expands $1 before invoking awk",
+            "awk uses FS when it processes each record",
+            "sort splits each input record into fields"
+          ],
+          "answer": 1,
+          "explanation": "The single-quoted awk program receives the field references literally, then awk applies the explicit TAB field separator."
+        },
+        {
+          "id": "error-only-totals",
+          "difficulty": "beginner",
+          "prompt": "How many api errors and milliseconds are in the supplied fixture?",
+          "options": [
+            "3 errors, 60 ms",
+            "2 errors, 50 ms",
+            "1 error, 20 ms"
+          ],
+          "answer": 1,
+          "explanation": "Only the 20 and 30 ms ERROR rows contribute. The OK row is validated but excluded from aggregation."
+        },
+        {
+          "id": "validation-before-arithmetic",
+          "difficulty": "advanced",
+          "prompt": "Why validate the duration string before adding it in awk?",
+          "options": [
+            "Arithmetic addition can coerce input strings into numbers",
+            "awk arithmetic never accepts decimal values",
+            "NF can only be read after adding the row"
+          ],
+          "answer": 0,
+          "explanation": "The declared protocol accepts bounded digit strings. Relying on arithmetic coercion could treat malformed input as a number."
+        },
+        {
+          "id": "detect-invalid-empty",
+          "difficulty": "advanced",
+          "prompt": "Both an all-OK fixture and a malformed fixture have empty stdout. What distinguishes them?",
+          "options": [
+            "The valid input returns zero and invalid input returns 2",
+            "Both always succeed because the process printed no rows",
+            "sort prints an implicit error row for invalid input"
+          ],
+          "answer": 0,
+          "explanation": "The invalid flag prevents publishing results and awk exits 2; pipefail ensures the caller sees that failure."
+        },
+        {
+          "id": "deterministic-order",
+          "difficulty": "interview",
+          "prompt": "Why does the fixture sort rows after printing the associative array?",
+          "options": [
+            "awk guarantees insertion order only when FS is TAB",
+            "Passing mutable input values to the shell is necessary",
+            "Iteration order is unspecified, so sort establishes repeatable output"
+          ],
+          "answer": 2,
+          "explanation": "A deterministic report orders results deliberately rather than relying on a particular awk implementation’s associative-array iteration."
+        },
+        {
+          "id": "distinguish-csv",
+          "difficulty": "interview",
+          "prompt": "How should the tool change if the input permits quoted fields containing tabs and newlines?",
+          "options": [
+            "Keep the fixed-field parsing unchanged and accept corrupt records",
+            "Choose a parser for the precisely specified format and test escaping and record boundaries",
+            "Only change the locale"
+          ],
+          "answer": 1,
+          "explanation": "The current line and delimiter contract excludes quoted delimiters and multiline records. A richer format needs the corresponding parser semantics."
+        }
+      ]
+    },
+    {
+      "id": "bash-pipeline-stage-status",
+      "revision": 1,
+      "title": "Inspect every Bash pipeline stage before trusting its output",
+      "summary": "Demonstrate partial output from a failed producer, compare the default status with pipefail, and capture PIPESTATUS without accidentally replacing it.",
+      "minutes": 33,
+      "skill": "Pipeline failure and testing",
+      "level": "advanced",
+      "objectives": [
+        "Trace byte flow and process exit status separately for a pipeline.",
+        "Capture the aggregate status and stage statuses in one expansion immediately after the pipeline.",
+        "Design explicit pipeline tests that handle an expected failure without assuming set -e will exit."
+      ],
+      "prerequisites": [
+        "bash-tabular-awk"
+      ],
+      "revisionNotes": "Initial publication with an executable example, explicit checks, and reviewed primary references.",
+      "flow": {
+        "title": "Follow both data and exit statuses",
+        "steps": [
+          {
+            "label": "Write",
+            "detail": "A producer emits two valid-looking rows, then returns status 7."
+          },
+          {
+            "label": "Consume",
+            "detail": "A consumer sees two rows and exits normally. It does not know the producer failed."
+          },
+          {
+            "label": "Inspect",
+            "detail": "Read $? and PIPESTATUS together before any print or assignment changes the recorded command."
+          },
+          {
+            "label": "Decide",
+            "detail": "By default the last stage determines pipeline status. With pipefail an earlier failed stage can reach the caller."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "A stream can carry valid data from a failed process",
+          "text": "A pipe transfers bytes between a writer and a reader. It does not automatically include why the producer stopped writing. A collector can therefore receive a few correctly formatted rows before an upstream API, command, or parser fails. Counting the rows is a valid observation about the bytes received, but it is not proof that the upstream operation succeeded.\n\nA default Bash pipeline reports the rightmost command's exit status. An earlier producer can fail while a downstream count or sort exits successfully. With pipefail enabled, a foreground pipeline has status zero only when its stages succeed. Otherwise Bash reports the rightmost nonzero stage's status. This is an aggregate status, not a map of where every failure occurred."
+        },
+        {
+          "title": "Capture status in a single expansion",
+          "text": "Bash keeps PIPESTATUS as one entry per command in the most recent foreground pipeline. Even a single simple command can replace it. Writing result=$? first and reading PIPESTATUS on a subsequent line can therefore report the assignment's status instead of the pipeline's. Expand both in the same array assignment immediately after the pipeline finishes.\n\nThe sample uses an if condition to handle expected failure explicitly. Commands used to test a condition behave differently under errexit, so the producer explicitly returns 7 instead of depending on set -e to stop anything. The else branch is normal control flow for the experiment. With status[0] holding the aggregate and subsequent entries holding individual stages, debugging can name both the failed stage and the bytes produced."
+        },
+        {
+          "title": "Run a producer/consumer comparison",
+          "text": "Run bash pipeline_status.sh. The experiment runs twice in subshells, keeping its pipefail changes local. The awk process prints how many records actually arrived. Both runs count two rows. The first aggregate status is 0 because the consumer succeeded; the second aggregate status is 7 because pipefail preserves an upstream failure. Stage status always remains 7 then 0.",
+          "code": "#!/usr/bin/env bash\nset -eu\n\nproduce() {\n  printf '%s\\n' first second\n  return 7\n}\n\nconsume() {\n  awk 'END { print \"rows=\" NR }'\n}\n\nexperiment() (\n  local mode=$1\n  local -a status\n  if [[ \"$mode\" == default ]]; then\n    set +o pipefail\n  else\n    set -o pipefail\n  fi\n\n  if produce | consume; then\n    status=( \"$?\" \"${PIPESTATUS[@]}\" )\n  else\n    status=( \"$?\" \"${PIPESTATUS[@]}\" )\n  fi\n  printf '%s status=%s producer=%s consumer=%s\\n' \\\n    \"$mode\" \"${status[0]}\" \"${status[1]}\" \"${status[2]}\"\n)\n\nexperiment default\nexperiment pipefail",
+          "example": {
+            "runtime": "bash",
+            "filename": "pipeline_status.sh",
+            "expected": "rows=2\ndefault status=0 producer=7 consumer=0\nrows=2\npipefail status=7 producer=7 consumer=0"
+          }
+        },
+        {
+          "title": "Compare three stages and identify the rightmost failure",
+          "text": "This independent sample makes the first two stages return nonzero. The rightmost stage is successful. When pipefail applies, the aggregate is 10, the value from the middle failed stage rather than 9 from the first. Inspecting the list keeps both failures visible. The diagnostic command is the first command after the pipeline, so its argument expansion still sees the original PIPESTATUS values.",
+          "code": "#!/usr/bin/env bash\nset -o pipefail\n(exit 9) | (exit 10) | (exit 0)\nprintf 'aggregate=%s stages=%s,%s,%s\\n' \\\n  \"$?\" \"${PIPESTATUS[0]}\" \"${PIPESTATUS[1]}\" \"${PIPESTATUS[2]}\"",
+          "example": {
+            "runtime": "bash",
+            "filename": "pipeline_multiple_status.sh",
+            "expected": "aggregate=10 stages=9,10,0"
+          }
+        },
+        {
+          "title": "Make the policy match the job",
+          "text": "Sometimes a consumer intentionally stops early after finding the data it needs. A producer still writing can then receive SIGPIPE. pipefail may surface its nonzero status even if the consumer completed the intended task. Treat that case as an explicit, documented policy boundary. Do not blanket-ignore all nonzero upstream statuses because those statuses can also signal real input corruption.\n\nIf the pipeline produces an artifact, use a job status check before making it visible. In tests replace the producer with one that emits both success and failure cases. Verify stdout, stderr, and the pipeline status separately. For shell portability, keep Bash-only constructs such as PIPESTATUS in scripts invoked with Bash; a script invoked with sh is not made compatible by a Bash shebang."
+        }
+      ],
+      "exercise": "Change the first fixture so produce returns 0. Both experiment modes must then say status=0 producer=0 consumer=0. Restore return 7 and insert a harmless printf before capturing the array. Compare what the broken version records with the checked fixture and explain which command replaced the original pipeline status. Finally name one case where a closed pipe should not be misreported as data corruption.",
+      "references": [
+        {
+          "title": "Bash manual on pipelines and pipefail",
+          "url": "https://www.gnu.org/software/bash//manual/bash.pdf#page=16",
+          "organization": "GNU Project",
+          "authority": "Specifies how the default and pipefail modes derive a pipeline status.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Bash manual on PIPESTATUS",
+          "url": "https://www.gnu.org/software/bash//manual/bash.pdf#page=93",
+          "organization": "GNU Project",
+          "authority": "Defines the array as statuses from the most recent foreground pipeline.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Bash manual on set and errexit",
+          "url": "https://www.gnu.org/software/bash/manual/bash.html#The-Set-Builtin",
+          "organization": "GNU Project",
+          "authority": "Specifies conditions where shell error-exit behavior does not apply.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "questions": [
+        {
+          "id": "data-vs-success",
+          "difficulty": "beginner",
+          "prompt": "Both consumers print rows=2. Does this prove the producer succeeded?",
+          "options": [
+            "Yes because records were valid",
+            "No because the producer can fail after writing some rows",
+            "Only if stdout ends with a newline"
+          ],
+          "answer": 1,
+          "explanation": "The writer can produce bytes before returning nonzero. Counting those bytes says nothing about the writer’s final status."
+        },
+        {
+          "id": "default-pipeline-status",
+          "difficulty": "beginner",
+          "prompt": "With the supplied producer returning 7 and consumer returning 0, what is the default aggregate status?",
+          "options": [
+            "0",
+            "7",
+            "Cannot be known in Bash"
+          ],
+          "answer": 0,
+          "explanation": "By default Bash chooses the rightmost command’s exit status, which is the successful consumer’s 0."
+        },
+        {
+          "id": "rightmost-failing-stage",
+          "difficulty": "advanced",
+          "prompt": "With pipefail enabled, what status is returned for stages 9, 10, 0 in that order?",
+          "options": [
+            "9",
+            "10",
+            "0"
+          ],
+          "answer": 1,
+          "explanation": "The rightmost nonzero result is 10. PIPESTATUS still retains 9, 10, and 0 separately."
+        },
+        {
+          "id": "overwritten-stage-array",
+          "difficulty": "advanced",
+          "prompt": "Why expand $? and PIPESTATUS in one assignment rather than splitting them across separate commands?",
+          "options": [
+            "The values have internationalized digits",
+            "A separate assignment can replace the most recent pipeline’s recorded statuses",
+            "The array must be built after printing each stage"
+          ],
+          "answer": 1,
+          "explanation": "The expansion happens before the assignment updates shell state. Expanding the array later can inspect a different, single-command pipeline."
+        },
+        {
+          "id": "errexit-policy",
+          "difficulty": "interview",
+          "prompt": "An expected diagnostic failure occurs inside an if condition. What is the reliable way to handle it?",
+          "options": [
+            "Assume set -e always terminates a failed condition",
+            "Capture statuses and explicitly branch according to the operation’s contract",
+            "Disable validation and inspect the output visually"
+          ],
+          "answer": 1,
+          "explanation": "Bash conditional tests are an errexit exception. Explicitly evaluate both the output and status and act accordingly."
+        },
+        {
+          "id": "sigpipe-early-consumer",
+          "difficulty": "interview",
+          "prompt": "A consumer exits after the first match and the producer is still writing. What should an operator check?",
+          "options": [
+            "Whether an expected early pipe close can explain SIGPIPE",
+            "Whether the producer necessarily returned zero",
+            "Whether awk can repair a corrupt filesystem"
+          ],
+          "answer": 0,
+          "explanation": "A short-reading consumer can intentionally close the pipe. Identify expected behavior without ignoring unrelated or unexpected upstream failures."
+        }
+      ]
+    },
+    {
+      "id": "bash-traps-atomic-output",
+      "revision": 1,
+      "title": "Stage a report safely and clean up with EXIT traps",
+      "summary": "Create scratch paths safely, keep an old report on simulated failure, and publish replacement bytes with a same-directory rename.",
+      "minutes": 39,
+      "skill": "Shell operations and cleanup",
+      "level": "advanced",
+      "objectives": [
+        "Use mktemp to create a private staging directory, and limit cleanup to paths created by the example.",
+        "Capture the operation’s status as the first action of an EXIT cleanup handler.",
+        "Publish only a fully prepared report and distinguish atomic visibility from crash durability."
+      ],
+      "prerequisites": [
+        "bash-read-input-and-status",
+        "bash-tabular-awk"
+      ],
+      "revisionNotes": "Initial publication with an executable example, explicit checks, and reviewed primary references.",
+      "flow": {
+        "title": "Keep an incomplete report out of the final pathname",
+        "steps": [
+          {
+            "label": "Allocate",
+            "detail": "Create an isolated demonstration directory and a private staging directory beneath it."
+          },
+          {
+            "label": "Prepare",
+            "detail": "Write report content into staging, never directly over the live report."
+          },
+          {
+            "label": "Check",
+            "detail": "Simulate failure before publication and preserve the old report and return status."
+          },
+          {
+            "label": "Publish",
+            "detail": "On success, move the complete staged file beside the original within the same mounted filesystem."
+          },
+          {
+            "label": "Clean",
+            "detail": "Use EXIT traps to remove explicitly owned temporary paths without hiding the status of the main operation."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Think about what a reader can see",
+          "text": "An automation job publishes a report at a stable pathname. Opening that file with redirection can truncate the old contents before the producer validates any new data. A concurrent reader might then see an empty or incomplete report. If the producer fails half way through, that partial report may remain under the official name. The safer simple contract is that a reader should see either the old complete report or the new complete report.\n\nStage the new data in a temporary location where other code will not mistake it for the current output. Once it passes validation, rename it onto the final pathname in the same filesystem. A successful rename updates the name atomically relative to readers opening the path. Readers already holding an old file descriptor can still read the old file; this is expected. Atomic visibility does not guarantee power-loss durability. A production durability requirement may need file and directory synchronization and platform-specific checks."
+        },
+        {
+          "title": "Own the directory, trap its lifetime, preserve status",
+          "text": "mktemp -d creates a new directory and gives the caller its path. Generating a name without creating it leaves a race before the next writer uses that name. The example places the staging directory in the report's parent directory so the rename remains within the same filesystem. It names and removes only the staged file before trying to remove the directory. Unexpected leftover files make rmdir fail rather than being silently deleted.\n\nAn EXIT handler captures $? as its first operation, removes its own trap to avoid reentrancy, then attempts cleanup. On a successful main operation, an unexpected cleanup failure becomes status 1. On a failed main operation, cleanup cannot replace a useful original failure code. INT and TERM convert the signal into an exit status before normal EXIT cleanup. A forceful process kill such as SIGKILL cannot run a trap, so scripts that manage shared staging need an explicit recovery policy."
+        },
+        {
+          "title": "Run a failed and successful publication in one private directory",
+          "text": "Save the script as publish_report.sh and run bash publish_report.sh. It creates a private demonstration directory so it cannot overwrite your real report. The worker is a function body executed in a subshell, with an EXIT trap scoped to that invocation. The first call stages a report and exits 9 before renaming it. No data is moved and the previous report remains. The second call moves the prepared complete report in one same-filesystem operation. The remaining staging directory count must be zero.",
+          "code": "#!/usr/bin/env bash\nset -eu\numask 077\n\nclean_owned_file() {\n  local status=$? directory=$1 name=$2\n  trap - EXIT\n  if ! rm -f -- \"$directory/$name\" || ! rmdir -- \"$directory\"; then\n    printf 'could not clean owned path: %s\\n' \"$directory\" >&2\n    if ((status == 0)); then status=1; fi\n  fi\n  exit \"$status\"\n}\n\npublish() (\n  local target=$1 mode=$2 staging\n  staging=$(mktemp -d \"${target%/*}/.stage.XXXXXXXX\") || exit 1\n  trap 'clean_owned_file \"$staging\" report.txt' EXIT\n  trap 'exit 130' INT\n  trap 'exit 143' TERM\n  printf 'new report\\n' > \"$staging/report.txt\" || exit 1\n  if [[ \"$mode\" == fail ]]; then exit 9; fi\n  mv -f -- \"$staging/report.txt\" \"$target\" || exit 1\n)\n\ndemo=$(mktemp -d \"${TMPDIR:-/tmp}/itv-publish.XXXXXXXX\")\ntrap 'clean_owned_file \"$demo\" report.txt' EXIT\ntrap 'exit 130' INT\ntrap 'exit 143' TERM\n\ntarget=\"$demo/report.txt\"\nprintf 'old report\\n' > \"$target\"\nif publish \"$target\" fail; then\n  printf 'expected failure did not occur\\n' >&2\n  exit 1\nelse\n  printf 'failed worker status=%s\\n' \"$?\"\nfi\nprintf 'after failure: %s\\n' \"$(cat -- \"$target\")\"\npublish \"$target\" success\nprintf 'after success: %s\\n' \"$(cat -- \"$target\")\"\nstages=0\nfor path in \"$demo\"/.stage.*; do\n  if [[ -d \"$path\" ]]; then stages=$((stages + 1)); fi\ndone\nprintf 'staging directories=%s\\n' \"$stages\"",
+          "example": {
+            "runtime": "bash",
+            "filename": "publish_report.sh",
+            "expected": "failed worker status=9\nafter failure: old report\nafter success: new report\nstaging directories=0"
+          }
+        },
+        {
+          "title": "Inspect trap status without touching files",
+          "text": "This independent script prints the status visible inside its cleanup function, then the caller reports the same preserved status. It makes the lifetime boundary visible without running the publication scenario. The outer shell treats the subshell failure as expected. A cleanup command such as printf succeeds, so the handler explicitly exits with the saved status rather than losing the original cause.",
+          "code": "#!/usr/bin/env bash\ncleanup() {\n  local previous=$?\n  trap - EXIT\n  printf 'cleanup received=%s\\n' \"$previous\"\n  exit \"$previous\"\n}\n\nif (trap cleanup EXIT; exit 23); then\n  exit 1\nelse\n  printf 'caller received=%s\\n' \"$?\"\nfi",
+          "example": {
+            "runtime": "bash",
+            "filename": "trap_status.sh",
+            "expected": "cleanup received=23\ncaller received=23"
+          }
+        },
+        {
+          "title": "Debug common deployment surprises",
+          "text": "If the old report disappears on an aborted run, check whether a redirection wrote directly to its pathname before validation. If the report briefly shows incomplete bytes, check whether staging and publication are on different filesystems. A generic move across devices may have to copy and unlink, which does not have the same visibility property as a same-filesystem rename. The directory path and rename semantics are therefore part of the design, not implementation trivia.\n\nThis tutorial targets paths created in its own private demonstration directory. Do not reuse cleanup logic on arbitrary names in a shared directory without defining ownership and symlink handling. Multiple publishers can still race so the last successful rename wins. A business rule that permits only one publisher needs coordination, and a design that needs physical persistence needs more than the rename property."
+        }
+      ],
+      "exercise": "Run the demo and observe failure status 9, old report preserved, new report published, and zero staging directories. Change the synthetic failure from 9 to 12 and verify that the caller sees 12 while the old bytes are retained. Identify the staged and target paths in publish and explain why the chosen directory matters. For an extra check, change the new report content and confirm only the successful operation changes what is visible.",
+      "references": [
+        {
+          "title": "Bash manual on traps and shell status",
+          "url": "https://www.gnu.org/software/bash/manual/bash.html#Bourne-Shell-Builtins",
+          "organization": "GNU Project",
+          "authority": "Defines EXIT, trap behavior, and the lifetime of shell cleanup handlers.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "GNU Coreutils manual on mktemp",
+          "url": "https://www.gnu.org/software/coreutils/manual/coreutils.pdf#page=195",
+          "organization": "GNU Project",
+          "authority": "Explains safely creating a temporary directory and the name-only race to avoid.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Linux man-pages: rename(2)",
+          "url": "https://man7.org/linux/man-pages/man2/rename.2.html",
+          "organization": "Linux man-pages project",
+          "authority": "Documents atomic replacement and cross-device errors for the Linux rename syscall.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "questions": [
+        {
+          "id": "staging-visibility",
+          "difficulty": "beginner",
+          "prompt": "When should a replacement report appear at the final pathname?",
+          "options": [
+            "Before generating its first line",
+            "After staging and validation succeed",
+            "As soon as mktemp chooses a name"
+          ],
+          "answer": 1,
+          "explanation": "The final rename is the publication step. Until then, readers should still encounter the prior complete file."
+        },
+        {
+          "id": "trap-save-status",
+          "difficulty": "beginner",
+          "prompt": "What should the cleanup handler capture before it executes other commands?",
+          "options": [
+            "The length of the filename",
+            "The current working directory only",
+            "The operation’s exit status from $?"
+          ],
+          "answer": 2,
+          "explanation": "An ordinary cleanup command can replace $? with its own status. The handler saves the original so the result remains meaningful."
+        },
+        {
+          "id": "stage-same-filesystem",
+          "difficulty": "advanced",
+          "prompt": "Why does publish create the staging directory below the target’s parent directory?",
+          "options": [
+            "To create a same-filesystem move that can use rename",
+            "To bypass permission checks on the target",
+            "To ensure the report is automatically durable after a crash"
+          ],
+          "answer": 0,
+          "explanation": "A same-filesystem rename has the intended name-visibility behavior. A cross-filesystem move may copy and unlink."
+        },
+        {
+          "id": "cleanup-kill-limit",
+          "difficulty": "advanced",
+          "prompt": "Which termination cannot execute this EXIT trap?",
+          "options": [
+            "An ordinary successful exit",
+            "A SIGKILL",
+            "The simulated exit 9"
+          ],
+          "answer": 1,
+          "explanation": "SIGKILL does not let the process run handlers. Cleanup after that termination requires a separate recovery policy."
+        },
+        {
+          "id": "unexpected-files",
+          "difficulty": "interview",
+          "prompt": "Cleanup finds extra files inside the private staging directory. Why use rmdir after removing the owned file?",
+          "options": [
+            "It recursively deletes all unknown files",
+            "It returns success even if the directory still contains files",
+            "It detects unexpected leftovers without recursively deleting data"
+          ],
+          "answer": 2,
+          "explanation": "rmdir only removes an empty directory. The script can surface an ownership or cleanup problem without deleting arbitrary contents."
+        },
+        {
+          "id": "atomic-not-durable",
+          "difficulty": "interview",
+          "prompt": "A successful rename makes the full report visible. What additional question matters for crash recovery?",
+          "options": [
+            "Were the necessary file data and directory changes durably synchronized?",
+            "Did the script contain a shell shebang?",
+            "Did the synthetic failure print an error?"
+          ],
+          "answer": 0,
+          "explanation": "Atomic visibility governs what readers observe during publication. Durability after a crash depends on data and metadata persistence behavior."
+        }
+      ]
     }
   ]
 }

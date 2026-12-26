@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -8,6 +8,7 @@ import { createApp } from '../src/app.mjs';
 import { getLesson, getSyllabus, tracks } from '../src/curriculum.mjs';
 import { protocols, projects } from '../src/field-guides.mjs';
 import { openStore } from '../src/store.mjs';
+import { createBackup } from '../scripts/backup-sqlite.mjs';
 
 function browser(origin) {
   const cookies = new Map();
@@ -72,6 +73,14 @@ test('learner can study, save progress, take a quiz and manage their account', a
   const packetCapture = await learner.get('/labs/ospf/hello-sample.pcap', { method: 'HEAD' });
   assert.equal(packetCapture.status, 200);
   assert.equal(packetCapture.headers.get('content-disposition'), 'attachment; filename="hello-sample.pcap"');
+  const realCapture = await learner.get('/captures/packet-foundations/download', { method: 'HEAD' });
+  assert.equal(realCapture.status, 200);
+  assert.equal(realCapture.headers.get('content-disposition'), 'attachment; filename="foundations.pcap"');
+  assert.match((await learner.get('/captures')).body, /Refusal with healthy IP reachability/);
+  assert.match((await learner.get('/tools/osi')).body, /Follow one request through the OSI layers/);
+  assert.match((await learner.get('/tools/packet/ipv4')).body, /ip\.hdr_len/);
+  assert.equal((await learner.get('/tools/packet/missing')).status, 404);
+  assert.match((await learner.get('/mentor')).body, /no inference model connected/);
   assert.equal((await learner.get('/learn')).status, 200);
   const layerTwo = await learner.get('/learn?area=networking&q=L2');
   assert.equal(layerTwo.status, 200);
@@ -79,7 +88,7 @@ test('learner can study, save progress, take a quiz and manage their account', a
   assert.doesNotMatch(layerTwo.body, /C Programming/);
   const cCourse = await learner.get('/tracks/c-developer');
   assert.match(cCourse.body, /Published lessons/);
-  assert.match(cCourse.body, /Planned/);
+  assert.match((await learner.get('/tracks/cpp-developer')).body, /Planned/);
   assert.match(cCourse.body, /\/lessons\/c-project-study-log/);
   assert.match((await learner.get('/lessons/network-switch-forwarding')).body, /data-switch-lab/);
   assert.equal((await learner.get('/switch-lab.js')).status, 200);
@@ -150,6 +159,32 @@ test('learner can study, save progress, take a quiz and manage their account', a
   assert.match(result.body, /Correct/);
   assert.match((await learner.get('/dashboard')).body, /100%/);
 
+  const captureLesson = getLesson('network-capture-failure-triage');
+  const capturePath = '/lessons/' + captureLesson.id;
+  const captureQuestions = captureLesson.questions.filter(question => question.difficulty === 'advanced');
+  const checkboxes = captureQuestions.find(question => question.type === 'multi-select');
+  assert.ok(checkboxes);
+  const captureQuiz = await learner.get(capturePath + '/quiz?difficulty=advanced');
+  assert.match(captureQuiz.body, /Select all that apply/);
+  const captureAnswers = { difficulty: 'advanced' };
+  for (const question of captureQuestions) {
+    if (question.type === 'multi-select') {
+      for (const index of question.answers) captureAnswers[question.id + '--' + index] = '1';
+    } else {
+      captureAnswers[question.id] = String(question.answer);
+    }
+  }
+  const extra = checkboxes.options.findIndex((_, index) => !checkboxes.answers.includes(index));
+  assert.notEqual(extra, -1);
+  assert.equal((await learner.post(capturePath + '/quiz', captureQuiz, {
+    ...captureAnswers, [checkboxes.id + '--' + extra]: '1',
+  })).status, 200);
+  assert.equal((await learner.post(capturePath + '/quiz', captureQuiz, captureAnswers)).status, 200);
+  await learner.get(capturePath);
+  await learner.get(path, { headers: { 'Sec-Purpose': 'prefetch' } });
+  await learner.get(path, { method: 'HEAD' });
+  assert.match((await learner.get('/dashboard')).body, /Resume Use a real capture/);
+
   const secondRegistration = await secondLearner.get('/register');
   assertRedirect(await secondLearner.post('/register', secondRegistration, {
     name: 'Robin Learner', email: 'robin@example.test', password,
@@ -166,9 +201,27 @@ test('learner can study, save progress, take a quiz and manage their account', a
     assert.deepEqual(learning.completed, [lesson.id]);
     assert.deepEqual(learning.bookmarks, [lesson.id]);
     assert.equal(learning.notes[lesson.id], note);
-    assert.equal(learning.attempts.length, 1);
-    assert.equal(learning.attempts[0].score, questions.length);
-    assert.equal(learning.attempts[0].revision, String(lesson.revision ?? 1));
+    assert.equal(learning.resumeLessonId, captureLesson.id);
+    assert.equal(learning.attempts.length, 3);
+    const pythonAttempt = learning.attempts.find(attempt => attempt.lessonId === lesson.id);
+    assert.equal(pythonAttempt.score, questions.length);
+    assert.equal(pythonAttempt.revision, String(lesson.revision ?? 1));
+    assert.deepEqual(
+      learning.attempts.filter(attempt => attempt.lessonId === captureLesson.id).map(attempt => attempt.score).sort(),
+      [captureQuestions.length - 1, captureQuestions.length],
+    );
+
+    const snapshot = join(directory, 'snapshot.sqlite');
+    await createBackup(database, snapshot);
+    assert.equal((await stat(snapshot)).mode & 0o777, 0o600);
+    await assert.rejects(createBackup(database, snapshot), { code: 'EEXIST' });
+    const restored = openStore(snapshot);
+    try {
+      const restoredLearner = await restored.authenticate(account.email, password);
+      assert.deepEqual(restored.getLearning(restoredLearner.id), learning);
+    } finally {
+      restored.close();
+    }
   } finally {
     reopened.close();
   }

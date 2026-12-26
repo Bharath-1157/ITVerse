@@ -3,6 +3,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 const curriculumDirectory = new URL('../curriculum/', import.meta.url);
 const syllabusDirectory = new URL('syllabi/', curriculumDirectory);
 const difficultyLevels = ['beginner', 'advanced', 'interview'];
+const lessonLevels = ['beginner', 'intermediate', 'advanced'];
+const languageExtensions = {
+  bash: 'sh', c: 'c', cpp: 'cpp', go: 'go', java: 'java', javascript: 'mjs',
+  postgres: 'sql', python: 'py', rust: 'rs', typescript: 'ts',
+};
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const rfcNumberPattern = /^[1-9][0-9]*$/;
 const tracksById = new Map();
@@ -35,6 +40,13 @@ function validateReference(reference, context) {
   requiredText(reference.url, `${context}.url`);
   const url = URL.parse(reference.url);
   checked(url?.protocol === 'https:' && !url.username && !url.password, context, 'expected an HTTPS reference URL');
+  for (const field of ['organization', 'authority']) {
+    if (reference[field] !== undefined) requiredText(reference[field], context + '.' + field);
+  }
+  if (reference.accessed !== undefined) {
+    checked(/^\d{4}-\d{2}-\d{2}$/.test(reference.accessed) &&
+      Number.isFinite(Date.parse(reference.accessed)), context, 'accessed must be a calendar date');
+  }
 
   if (reference.kind === 'RFC') {
     checked(typeof reference.identifier === 'string' && rfcNumberPattern.test(reference.identifier), context, 'expected an RFC number');
@@ -68,7 +80,15 @@ function validateQuestions(questions, context) {
     list(question.options, `${location}.options`, 2);
     question.options.forEach((option, optionIndex) => requiredText(option, `${location}.options[${optionIndex}]`));
     checked(new Set(question.options.map(option => option.trim().toLowerCase())).size === question.options.length, location, 'duplicate options');
-    checked(Number.isInteger(question.answer) && question.answer >= 0 && question.answer < question.options.length, location, 'answer must be a zero-based option index');
+    const validIndex = answer => Number.isInteger(answer) && answer >= 0 && answer < question.options.length;
+    checked(question.type === undefined || question.type === 'multi-select', location, 'unrecognized question type');
+    if (question.type === 'multi-select') {
+      list(question.answers, location + '.answers', 2);
+      checked(question.answers.every(validIndex) && new Set(question.answers).size === question.answers.length &&
+        question.answers.length < question.options.length, location, 'expected distinct correct choices and a distractor');
+    } else {
+      checked(validIndex(question.answer), location, 'answer must be a zero-based option index');
+    }
   }
 
   checked(difficultySeen.size === difficultyLevels.length, context, 'include beginner, advanced, and interview questions');
@@ -82,6 +102,24 @@ function validateLesson(lesson, context) {
   }
   checked(Number.isSafeInteger(lesson.revision) && lesson.revision > 0, context, 'revision must be a positive integer');
   checked(Number.isSafeInteger(lesson.minutes) && lesson.minutes > 0, context, 'minutes must be a positive integer');
+  const levelsDeclared = ['level', 'objectives', 'prerequisites', 'revisionNotes', 'flow'].some(key => lesson[key] !== undefined);
+  if (levelsDeclared) {
+    checked(lessonLevels.includes(lesson.level), context, 'expected an explicit publication level');
+    list(lesson.objectives, context + '.objectives', 3);
+    lesson.objectives.forEach(objective => requiredText(objective, context + '.objectives'));
+    list(lesson.prerequisites, context + '.prerequisites', 0);
+    lesson.prerequisites.forEach(prerequisite => slug(prerequisite, context + '.prerequisites'));
+    checked(new Set(lesson.prerequisites).size === lesson.prerequisites.length, context, 'duplicate prerequisite');
+    requiredText(lesson.revisionNotes, context + '.revisionNotes');
+    object(lesson.flow, context + '.flow');
+    requiredText(lesson.flow.title, context + '.flow.title');
+    list(lesson.flow.steps, context + '.flow.steps', 2);
+    for (const step of lesson.flow.steps) {
+      object(step, context + '.flow.steps');
+      requiredText(step.label, context + '.flow.steps.label');
+      requiredText(step.detail, context + '.flow.steps.detail');
+    }
+  }
   list(lesson.body, `${context}.body`);
   for (const [index, section] of lesson.body.entries()) {
     const location = `${context}.body[${index}]`;
@@ -89,6 +127,20 @@ function validateLesson(lesson, context) {
     requiredText(section.title, `${location}.title`);
     requiredText(section.text, `${location}.text`);
     if (section.code !== undefined) requiredText(section.code, `${location}.code`);
+    if (section.example !== undefined) {
+      const example = section.example;
+      object(example, location + '.example');
+      const extension = Object.hasOwn(languageExtensions, example.runtime) && languageExtensions[example.runtime];
+      checked(extension && /^[a-zA-Z][a-zA-Z0-9_-]*\.[a-z]+$/.test(example.filename) &&
+        example.filename.endsWith('.' + extension), location, 'invalid runnable example runtime or filename');
+      const allowed = example.runtime === 'cpp' ? ['c++17', 'c++20'] :
+        example.runtime === 'rust' ? ['2021'] : example.runtime === 'c' ? ['c17'] : [];
+      checked(example.standard === undefined || allowed.includes(example.standard), location, 'unsupported example standard');
+      checked(example.testCount === undefined || (example.runtime === 'rust' &&
+        Number.isInteger(example.testCount) && example.testCount > 0), location, 'invalid embedded test count');
+      requiredText(section.code, location + '.code');
+      requiredText(example.expected, location + '.example.expected');
+    }
   }
   list(lesson.references, `${context}.references`);
   lesson.references.forEach((reference, index) => validateReference(reference, `${context}.references[${index}]`));
@@ -112,10 +164,15 @@ function readTrack(filename) {
     requiredText(track[field], `${filename}.${field}`);
   }
   list(track.lessons, `${filename}.lessons`);
+  const priorLessons = new Set();
   for (const [index, lesson] of track.lessons.entries()) {
     const context = `${filename}.lessons[${index}]`;
     validateLesson(lesson, context);
     checked(!lessonsById.has(lesson.id), context, `duplicate lesson id '${lesson.id}'`);
+    for (const prerequisite of lesson.prerequisites ?? []) {
+      checked(priorLessons.has(prerequisite), context, 'prerequisite must precede this lesson in the same track: ' + prerequisite);
+    }
+    priorLessons.add(lesson.id);
     lesson.trackId = track.id;
     lessonsById.set(lesson.id, lesson);
   }
