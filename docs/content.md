@@ -26,7 +26,7 @@ Write specific objectives and prerequisites, teach the mental model, then show a
 
 For deterministic executable examples, add an `example` object alongside the section's `code`. Provide `runtime`, `filename` and exact `expected` output. Use `args` for command-line arguments and `stdin` for console input. Include `standard` or `testCount` when the runtime requires them. For a downloadable browser document or companion source file, put its basename in `section.filename`. The CLI and browser fixtures together cover every lesson. See [the fixture runner](../scripts/check-lessons.mjs) and [CI](../.github/workflows/ci.yml) for available runtimes.
 
-Use `node scripts/check-lessons.mjs --track=c-developer --require-all` to check a track or `--lesson=c-types-conversions` to check one lesson. C examples that use POSIX threads set `threaded: true` to include the thread compiler flag. The website displays the matching local compilation command and expected output.
+Use `node scripts/check-lessons.mjs --track=c-developer --require-all` to check a track or `--lesson=c-types-conversions` to check one lesson. C examples that use POSIX threads set `threaded: true` to include the thread compiler flag. For a multi-file C or C++ example, name the other source files and headers in `example.companions`. These names resolve to code sections in the same chapter. Java fixtures default to release 17. Set `standard: "21"` when a fixture explicitly requires JDK 21. The website displays matching local commands and expected output.
 
 The lesson editor makes a local copy of authored source and offers copy, download, and restore. Run the edited file in the runtime documented by the lesson. Keep the published example and expected output visible for comparison.
 

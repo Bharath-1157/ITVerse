@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cCompileArguments } from '../src/c-example.mjs';
+import { cCompileArguments, cppCompileArguments } from '../src/compiled-examples.mjs';
 
 const postgres = process.env.ITVERSE_TEST_POSTGRES_URL;
 const probes = {
@@ -17,7 +17,6 @@ const probes = {
   typescript: ['tsc', '--version'],
 };
 const availability = new Map();
-const strictCFlags = ['-Wall', '-Wextra', '-Wconversion', '-Werror', '-pedantic'];
 
 export function fixtureRuntimeAvailable(runtime) {
   if (!availability.has(runtime)) {
@@ -49,13 +48,13 @@ export function prepareFixture(example, cwd) {
       build(['cc', ...cCompileArguments(example, 'example')], cwd);
       return ['./example'];
     case 'cpp':
-      build(['c++', '-std=' + (example.standard ?? 'c++17'), ...strictCFlags, '-pthread', file, '-o', 'example'], cwd);
+      build(['c++', ...cppCompileArguments(example, 'example')], cwd);
       return ['./example'];
     case 'go':
       build(['go', 'build', '-o', 'example', file], cwd);
       return ['./example'];
     case 'java':
-      build(['javac', '--release', '17', '-Xlint:all', '-Werror', file], cwd);
+      build(['javac', '--release', example.standard ?? '17', '-Xlint:all', '-Werror', file], cwd);
       return ['java', name];
     case 'python': return ['python3', '-B', file];
     case 'bash':

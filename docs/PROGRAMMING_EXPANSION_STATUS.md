@@ -5,8 +5,8 @@ The baseline [programming expansion audit](PROGRAMMING_EXPANSION_AUDIT.md) recor
 | Stage | Result | Evidence or next gate |
 | --- | --- | --- |
 | 1. Audit all 12 courses | Complete | 141 programming lessons, 105 modules and 1,090 tracked concepts inspected. The audit records direct coverage, partial treatment and gaps. Account flows and representative responsive pages passed before content changes. |
-| 2. Expand and validate C | Local gate passed | 43 chapters and 107 tracked concepts linked to instruction. Native examples, build bundles, responsive lesson controls and account tests passed. Linux CI provides the release gate. |
-| 3. Expand C++, Python and Java | Pending | Apply the validated chapter and practice format. Verify the applicable C++, Python and JVM versions. |
+| 2. Expand and validate C | Passed and deployed | 43 chapters and 107 tracked concepts linked to instruction. Native examples, build bundles, responsive lesson controls and account tests passed locally and in CI. Production served all lesson routes. [CI run](https://github.com/Bharath-1157/ITVerse/actions/runs/51992797935) |
+| 3. Expand C++, Python and Java | Local gate passed | 28 new chapters. All 119 CLI fixtures in this group passed on the local C++, Python and Java toolchains. CMake/CTest and the account tests passed. Linux CI provides the release gate. |
 | 4. Expand JavaScript, TypeScript, HTML and CSS | Pending | Verify browser rendering and interactions, language fixtures and strict type checks. |
 | 5. Expand SQL, Bash, Go and Rust | Pending | Verify the actual database, shell, Go and Rust runtime behavior. |
 | 6. Cross-course audit | Pending | Compare the revised course coverage, practical work, navigation, assessments and responsive behavior with the baseline. |
@@ -23,3 +23,13 @@ The baseline [programming expansion audit](PROGRAMMING_EXPANSION_AUDIT.md) recor
 | Navigation and reading | C previous and next agree with the syllabus. The app displays compiler commands, expected output and accessible worked-solution disclosures. The revised C conversion page and the editor passed keyboard and mobile checks. |
 
 Further verification includes Linux debugger and profiling practice on the documented tools, more non-Unix platform testing, hardware-backed embedded work, and additional portfolio projects. The C workspace runs via a local compiler. Learner edits and worked challenges have no hosted execution or automated coding score.
+
+## C++, Python and Java checkpoint
+
+| Course | New chapters and diagrams | Revised existing lessons | Concepts linked / inventoried | Remaining gaps |
+| --- | ---: | ---: | ---: | --- |
+| C++ | 9 | 11 | 74 / 101 | Wider C++23 library coverage, advanced template/lifetime cases, dependency tooling, platform-specific debugging, and more measured systems exercises. |
+| Python | 10 | 16 | 76 / 103 | Additional graph and heap algorithms, richer typing and error contracts, dependency locks and package assets, and production deployment exercises. |
+| Java | 9 | 10 | 60 / 94 | More API design, JVM and GC diagnostics across versions, build-tool depth, advanced enterprise integration, and more portfolio work. |
+
+The group adds 112 worked challenges in the new chapters and four challenges in each revised lesson. C++ verifies strict fixtures and an actual multi-file CMake/CTest build. Python verifies interpreter, process, SQLite, and loopback HTTP workflows. Java verifies both JDK release targets, plus separate H2, Maven/JUnit, and Spring Boot exercises. The Stage 3 source check reached all 178 distinct reference endpoints over HTTPS. The project catalog also adds an owning C++ index, a Python incident register, and a beginner Java study budget.

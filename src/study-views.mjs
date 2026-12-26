@@ -1,7 +1,7 @@
 import { escapeHtml as html } from './html.mjs';
 import { getTrack, getLesson, getSyllabus } from './curriculum.mjs';
 import { conceptStatus, lessonVisuals, trackEvidence, visualHeight, visualWidth } from './learning-evidence.mjs';
-import { cCompileArguments } from './c-example.mjs';
+import { cCompileArguments, cppCompileArguments } from './compiled-examples.mjs';
 
 function wrapWords(text, maximum, rows) {
   const lines = [];
@@ -114,15 +114,37 @@ const programmingFiletypes = {
   'bash-scripting': 'sh', 'go-developer': 'go', 'rust-developer': 'rs',
 };
 
-function cRunInstructions(example) {
-  const name = example.filename.slice(0, -2);
+function localRunInstructions(example) {
+  const file = example.filename;
+  const name = file.slice(0, file.lastIndexOf('.'));
+  let compile;
+  let run;
+  switch (example.runtime) {
+    case 'c':
+      compile = ['cc', ...cCompileArguments(example, name)];
+      run = ['./' + name];
+      break;
+    case 'cpp':
+      compile = ['c++', ...cppCompileArguments(example, name)];
+      run = ['./' + name];
+      break;
+    case 'java':
+      compile = ['javac', '--release', example.standard ?? '17', '-Xlint:all', '-Werror', file];
+      run = ['java', name];
+      break;
+    case 'python':
+      run = ['python3', '-B', file];
+      break;
+    default:
+      return '';
+  }
   const quote = value => "'" + value.replaceAll("'", "'\\''") + "'";
-  const compile = ['cc', ...cCompileArguments(example, name)].join(' ');
   const input = example.stdin === undefined ? '' : 'printf %s ' + quote(example.stdin) + ' | ';
-  const run = input + ['./' + name, ...(example.args ?? []).map(quote)].join(' ');
-  return `<details class="workspace-output"><summary>Compile and run locally</summary>
+  const command = input + [...run, ...(example.args ?? []).map(quote)].join(' ');
+  const commands = compile ? compile.join(' ') + '\n' + command : command;
+  return `<details class="workspace-output"><summary>${compile ? 'Compile and run locally' : 'Run locally'}</summary>
     ${example.companions ? `<p>Save ${example.companions.map(file => `<code>${html(file)}</code>`).join(', ')} next to this file.</p>` : ''}
-    <pre tabindex="0"><code>${html(compile + '\n' + run)}</code></pre></details>`;
+    <pre tabindex="0"><code>${html(commands)}</code></pre></details>`;
 }
 
 export function codeWorkspace(section, track, id) {
@@ -146,7 +168,7 @@ ${html(section.code)}</textarea></div>
     </div>
     <p class="small workspace-status" data-editor-status role="status"></p>
     <textarea class="workspace-copy-fallback" data-copy-fallback aria-label="Code selected for manual copying" rows="4" readonly hidden></textarea>
-    ${section.example?.runtime === 'c' ? cRunInstructions(section.example) : ''}
+    ${section.example ? localRunInstructions(section.example) : ''}
     ${section.example ? `<details class="workspace-output"><summary>Expected program output</summary><pre tabindex="0"><code>${html(section.example.expected)}</code></pre></details>` : ''}
   </section>`;
 }

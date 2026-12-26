@@ -88,6 +88,11 @@ test('learner can study, save progress, take a quiz and manage their account', a
   assert.equal((await learner.get('/tools/packet/missing')).status, 404);
   assert.match((await learner.get('/mentor')).body, /no inference model connected/);
   assert.equal((await learner.get('/learn')).status, 200);
+  const pythonSearch = await learner.get('/learn?area=programming&track=python-developer&q=generator');
+  assert.equal(pythonSearch.status, 200);
+  assert.match(pythonSearch.body, /value="python-developer" selected/);
+  assert.match(pythonSearch.body, /\/lessons\/python-generator-frame-visual/);
+  assert.doesNotMatch(pythonSearch.body, /href="\/lessons\/(?:c-|network-)/);
   const layerTwo = await learner.get('/learn?area=networking&q=L2');
   assert.equal(layerTwo.status, 200);
   assert.match(layerTwo.body, /Spanning Tree and loop free forwarding/);
@@ -312,17 +317,18 @@ test('every published lesson has a timing breakdown, a walkthrough, and an execu
   }
 });
 
-test('C study paths include worked challenges, prerequisites and project links', () => {
-  const trackId = 'c-developer';
-  const syllabus = getSyllabus(trackId);
-  const lessons = getStudyLessons(trackId);
-  assert.deepEqual(lessons.map(lesson => lesson.id), syllabus.modules.flatMap(module => module.lessonIds));
-  for (const lesson of lessons) {
-    assert.ok(lesson.objectives.length >= 3, lesson.id + ' learning objectives');
-    assert.deepEqual(lesson.challenges.map(challenge => challenge.level).sort(),
-      ['advanced', 'beginner', 'intermediate', 'interview'], lesson.id + ' challenge levels');
-    for (const id of lesson.projectIds ?? []) {
-      assert.ok(projects.some(project => project.trackId === trackId && project.id === id), lesson.id + ' project link');
+test('expanded courses have ordered study paths, worked challenges, and valid project links', () => {
+  for (const trackId of ['c-developer', 'cpp-developer', 'python-developer', 'java-developer']) {
+    const syllabus = getSyllabus(trackId);
+    const lessons = getStudyLessons(trackId);
+    assert.deepEqual(lessons.map(lesson => lesson.id), syllabus.modules.flatMap(module => module.lessonIds));
+    for (const lesson of lessons) {
+      assert.ok(lesson.objectives.length >= 3, lesson.id + ' learning objectives');
+      assert.deepEqual(lesson.challenges.map(challenge => challenge.level).sort(),
+        ['advanced', 'beginner', 'intermediate', 'interview'], lesson.id + ' challenge levels');
+      for (const id of lesson.projectIds ?? []) {
+        assert.ok(projects.some(project => project.trackId === trackId && project.id === id), lesson.id + ' project link');
+      }
     }
   }
 });

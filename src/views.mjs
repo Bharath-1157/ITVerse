@@ -240,7 +240,7 @@ function searchResults(model) {
 }
 
 function learn(model) {
-  const { courses, query, area } = model.catalog;
+  const { courses, query, area, availableCourses, selectedCourse } = model.catalog;
   const programming = courses.filter(track => track.icon !== 'network');
   const networking = courses.filter(track => track.icon === 'network');
   return `<div class="container page-shell">
@@ -248,10 +248,13 @@ function learn(model) {
       <h1>Curriculum</h1><p class="lede">Search for a concept or choose a path. Each syllabus shows published lessons and topics planned for later.</p>
       ${alerts(model)}
       <form class="catalog-search" action="/learn" method="get" role="search">
-        <label for="catalog-query">Search lessons and topics</label>
         ${area === 'all' ? '' : `<input type="hidden" name="area" value="${area}">`}
-        <div><input id="catalog-query" name="q" type="search" value="${escapeHtml(query)}" placeholder="Try pointers, VLANs, or TCP" maxlength="80">
-        <button class="button button--primary" type="submit">Search</button></div>
+        <div class="catalog-fields">
+          <label for="catalog-query">Search lessons and topics<input id="catalog-query" name="q" type="search" value="${escapeHtml(query)}" placeholder="Try pointers, VLANs, or TCP" maxlength="80"></label>
+          <label for="catalog-track">Course<select id="catalog-track" name="track"><option value="">All courses</option>
+            ${availableCourses.map(track => `<option value="${escapeHtml(track.id)}"${selectedCourse?.id === track.id ? ' selected' : ''}>${escapeHtml(track.shortTitle)}</option>`).join('')}</select></label>
+          <button class="button button--primary" type="submit">Search</button>
+        </div>
       </form>
     </div>
     <nav class="catalog-tabs" aria-label="Curriculum areas">
@@ -259,6 +262,9 @@ function learn(model) {
         const params = new URLSearchParams();
         if (id !== 'all') params.set('area', id);
         if (query) params.set('q', query);
+        if (selectedCourse && (id === 'all' || (id === 'networking') === (selectedCourse.icon === 'network'))) {
+          params.set('track', selectedCourse.id);
+        }
         return `<a href="/learn${params.size ? '?' + escapeHtml(params.toString()) : ''}"${area === id ? ' aria-current="page"' : ''}>${label}</a>`;
       }).join('')}
     </nav>

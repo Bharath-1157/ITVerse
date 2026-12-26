@@ -46,6 +46,13 @@ try {
     assert.equal(run(adapters, './' + name + '/platform_choice'), 'zero=0 early=2 capped=3');
   }
   console.log('PASS C compile/link probe and ISO fallback');
+
+  const cpp = sources('cpp-project-linkage-and-cmake');
+  run(cpp, 'cmake', '-S', '.', '-B', 'build');
+  run(cpp, 'cmake', '--build', 'build');
+  run(cpp, 'ctest', '--test-dir', 'build', '--output-on-failure');
+  assert.equal(run(cpp, './build/cpp_progress'), 'weighted batches: 6\none inline object: true');
+  console.log('PASS C++ source bundle and CTest');
 } finally {
   rmSync(workspace, { recursive: true, force: true });
 }

@@ -165,7 +165,8 @@ function validateLesson(lesson, context) {
       checked(extension && typeof example.filename === 'string' && filenamePattern.test(example.filename) &&
         example.filename.endsWith('.' + extension), location, 'invalid runnable example runtime or filename');
       const allowed = example.runtime === 'cpp' ? ['c++17', 'c++20'] :
-        example.runtime === 'rust' ? ['2021'] : example.runtime === 'c' ? ['c17'] : [];
+        example.runtime === 'rust' ? ['2021'] : example.runtime === 'c' ? ['c17'] :
+        example.runtime === 'java' ? ['17', '21'] : [];
       checked(example.standard === undefined || allowed.includes(example.standard), location, 'unsupported example standard');
       checked(example.testCount === undefined || (example.runtime === 'rust' &&
         Number.isInteger(example.testCount) && example.testCount > 0), location, 'invalid embedded test count');
@@ -173,11 +174,12 @@ function validateLesson(lesson, context) {
         location, 'invalid POSIX threads build option');
       if (example.companions !== undefined) {
         list(example.companions, location + '.example.companions');
-        checked(example.runtime === 'c' && new Set(example.companions).size === example.companions.length &&
+        const companionType = example.runtime === 'c' ? /\.[ch]$/ : example.runtime === 'cpp' ? /\.(cpp|hpp|h)$/ : null;
+        checked(companionType && new Set(example.companions).size === example.companions.length &&
           example.companions.every(name => typeof name === 'string' && filenamePattern.test(name) &&
-            /\.[ch]$/.test(name) && name !== example.filename &&
+            companionType.test(name) && name !== example.filename &&
             lesson.body.some(candidate => candidate.filename === name && typeof candidate.code === 'string')),
-        location, 'invalid C companion source or header');
+        location, 'invalid companion source or header');
       }
       if (example.args !== undefined) {
         list(example.args, location + '.example.args', 0);

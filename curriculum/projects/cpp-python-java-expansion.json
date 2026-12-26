@@ -1,0 +1,289 @@
+[
+  {
+    "id": "cpp-developer-owning-index",
+    "trackId": "cpp-developer",
+    "title": "Build an owning service index",
+    "summary": "Parse borrowed request fields, retain independent strings for the index, and publish only fully validated metrics.",
+    "level": "interview",
+    "setup": "Save index.cpp and use a C++17 compiler. Supply service:milliseconds arguments. Service names contain only lowercase letters, and each duration must be between 0 and 60000.",
+    "filename": "index.cpp",
+    "code": "#include <algorithm>\n#include <charconv>\n#include <cstddef>\n#include <iostream>\n#include <map>\n#include <string>\n#include <string_view>\n#include <system_error>\n\nstruct Metrics {\n    std::size_t count = 0;\n    unsigned maximum = 0;\n};\n\nstatic bool add_reading(std::map<std::string, Metrics>& index, std::string_view reading) {\n    const auto separator = reading.find(':');\n    if (separator == reading.npos || separator == 0 || separator + 1 == reading.size()) {\n        return false;\n    }\n    const auto name = reading.substr(0, separator);\n    if (!std::all_of(name.begin(), name.end(), [](char c) { return c >= 'a' && c <= 'z'; })) {\n        return false;\n    }\n    const auto text = reading.substr(separator + 1);\n    unsigned latency = 0;\n    const auto result = std::from_chars(text.data(), text.data() + text.size(), latency);\n    if (result.ec != std::errc{} || result.ptr != text.data() + text.size() || latency > 60000) {\n        return false;\n    }\n    auto& entry = index[std::string(name)];\n    ++entry.count;\n    entry.maximum = std::max(entry.maximum, latency);\n    return true;\n}\n\nint main(int argc, char* argv[]) {\n    std::map<std::string, Metrics> index;\n    for (int i = 1; i < argc; ++i) {\n        const std::string reading = argv[i];\n        if (!add_reading(index, reading)) {\n            std::cerr << \"invalid reading \" << i << '\\n';\n            return 1;\n        }\n    }\n    for (const auto& [name, metric] : index) {\n        std::cout << name << \" count=\" << metric.count << \" max=\" << metric.maximum << '\\n';\n    }\n}\n",
+    "run": "c++ -std=c++17 -Wall -Wextra -Wconversion -Werror -pedantic index.cpp -o index\n./index api:5 dns:7 api:35",
+    "expected": "api count=2 max=35\ndns count=1 max=7",
+    "steps": [
+      {
+        "title": "Validate the record shape",
+        "text": "Locate the delimiter, validate the label and require a numeric field. Reject invalid records before adding a key."
+      },
+      {
+        "title": "Read the numeric field completely",
+        "text": "std::from_chars reports both an error and the position where reading stopped. A valid prefix with trailing bytes still fails the full-field contract."
+      },
+      {
+        "title": "Own the retained label",
+        "text": "The parser borrows a view into one local reading. Construct a std::string to ensure the map has its own key after that argument’s local string ends."
+      },
+      {
+        "title": "Produce stable output",
+        "text": "Map order makes the report predictable independently of input sequence. Write the report after all arguments pass."
+      }
+    ],
+    "checks": [
+      "Repeated api readings produce count 2 and maximum 35.",
+      "The input dns:7 appears after api in the report even when provided first.",
+      "A trailing character in the numeric field rejects the whole invocation and emits no report."
+    ],
+    "extensions": [
+      "Replace the ordered map with an unordered map and sort the emitted keys.",
+      "Check an optional lower percentile or minimum with single-entry and duplicate-ID fixtures."
+    ],
+    "references": [
+      {
+        "title": "C++ working draft · String views",
+        "url": "https://eel.is/c++draft/string.view"
+      },
+      {
+        "title": "C++ working draft · Character conversion",
+        "url": "https://eel.is/c++draft/charconv.from.chars"
+      }
+    ],
+    "verification": {
+      "runtime": "cpp",
+      "cases": [
+        {
+          "name": "accepted readings",
+          "status": 0,
+          "stdout": "api count=2 max=35\ndns count=1 max=7",
+          "stderr": "",
+          "args": [
+            "api:5",
+            "dns:7",
+            "api:35"
+          ]
+        },
+        {
+          "name": "stable key ordering",
+          "status": 0,
+          "stdout": "api count=2 max=35\ndns count=1 max=7",
+          "stderr": "",
+          "args": [
+            "dns:7",
+            "api:35",
+            "api:5"
+          ]
+        },
+        {
+          "name": "trailing bytes reject all",
+          "status": 1,
+          "stdout": "",
+          "stderr": "invalid reading 2",
+          "args": [
+            "api:5",
+            "dns:7ms"
+          ]
+        },
+        {
+          "name": "invalid label rejected",
+          "status": 1,
+          "stdout": "",
+          "stderr": "invalid reading 1",
+          "args": [
+            "DNS:7"
+          ]
+        }
+      ],
+      "standard": "c++17"
+    }
+  },
+  {
+    "id": "python-developer-incident-register",
+    "trackId": "python-developer",
+    "title": "Validate an incident register",
+    "summary": "Consume JSON Lines into an ordered incident report and reject malformed or duplicate events without partial output.",
+    "level": "intermediate",
+    "setup": "Use Python 3.11 or later. Save register.py. The input is JSON Lines with a nonempty string id and state open or closed. Whitespace-only lines are ignored.",
+    "filename": "register.py",
+    "code": "import json\nimport sys\n\n\ndef read_register(lines):\n    seen = {}\n    for number, line in enumerate(lines, start=1):\n        if not line.strip():\n            continue\n        try:\n            entry = json.loads(line)\n        except json.JSONDecodeError as error:\n            raise ValueError(f\"line {number}: invalid JSON\") from error\n        if not isinstance(entry, dict):\n            raise ValueError(f\"line {number}: expected an object\")\n        identifier = entry.get(\"id\")\n        state = entry.get(\"state\")\n        if not isinstance(identifier, str) or not identifier.strip() or state not in (\"open\", \"closed\"):\n            raise ValueError(f\"line {number}: invalid id or state\")\n        if identifier in seen:\n            raise ValueError(f\"line {number}: duplicate id\")\n        seen[identifier] = state\n    return {\"open\": sorted(key for key in seen if seen[key] == \"open\"), \"total\": len(seen)}\n\n\ndef main():\n    try:\n        report = read_register(sys.stdin)\n    except ValueError as error:\n        print(error, file=sys.stderr)\n        return 1\n    print(json.dumps(report, sort_keys=True))\n    return 0\n\n\nif __name__ == \"__main__\":\n    raise SystemExit(main())\n",
+    "run": "printf '%s\\n' '{\"id\":\"INC-2\",\"state\":\"closed\"}' '{\"id\":\"INC-1\",\"state\":\"open\"}' | python3 register.py",
+    "expected": "{\"open\": [\"INC-1\"], \"total\": 2}",
+    "steps": [
+      {
+        "title": "Choose record boundaries",
+        "text": "Use one JSON value per nonblank line. Keep the original line number in diagnostics."
+      },
+      {
+        "title": "Separate syntax from the business rule",
+        "text": "A valid JSON list is not a valid incident record. Check the outer type, the required fields and the allowed states after decoding."
+      },
+      {
+        "title": "Own validated state",
+        "text": "Use a dictionary to detect an ID that appears twice. Defer aggregation until every record passes."
+      },
+      {
+        "title": "Report only a complete result",
+        "text": "Print a deterministic sorted list on standard output. Use standard error and nonzero exit status for invalid input."
+      }
+    ],
+    "checks": [
+      "One closed and one open incident produce total 2 and open INC-1.",
+      "An empty input reports zero incidents.",
+      "Duplicate IDs and malformed JSON produce specific stderr messages and no stdout."
+    ],
+    "extensions": [
+      "Add a summary count per state and verify counts are consistent.",
+      "Handle an explicitly declared update event through a separate state transition contract."
+    ],
+    "references": [
+      {
+        "title": "Python JSON library · Decoding and JSONDecodeError",
+        "url": "https://docs.python.org/3/library/json.html"
+      },
+      {
+        "title": "Python tutorial · Dictionaries",
+        "url": "https://docs.python.org/3/tutorial/datastructures.html#dictionaries"
+      }
+    ],
+    "verification": {
+      "runtime": "python",
+      "cases": [
+        {
+          "name": "valid sorted register",
+          "status": 0,
+          "stdout": "{\"open\": [\"INC-1\"], \"total\": 2}",
+          "stderr": "",
+          "stdin": "{\"id\":\"INC-2\",\"state\":\"closed\"}\n{\"id\":\"INC-1\",\"state\":\"open\"}"
+        },
+        {
+          "name": "empty register",
+          "status": 0,
+          "stdout": "{\"open\": [], \"total\": 0}",
+          "stderr": "",
+          "stdin": "\n"
+        },
+        {
+          "name": "invalid JSON",
+          "status": 1,
+          "stdout": "",
+          "stderr": "line 2: invalid JSON",
+          "stdin": "{\"id\":\"X\",\"state\":\"open\"}\n{bad"
+        },
+        {
+          "name": "duplicate id",
+          "status": 1,
+          "stdout": "",
+          "stderr": "line 2: duplicate id",
+          "stdin": "{\"id\":\"X\",\"state\":\"open\"}\n{\"id\":\"X\",\"state\":\"closed\"}"
+        }
+      ]
+    }
+  },
+  {
+    "id": "java-developer-study-budget",
+    "trackId": "java-developer",
+    "title": "Keep a study budget within its limit",
+    "summary": "Parse command-line readings and check arithmetic before reporting completed and remaining study time.",
+    "level": "beginner",
+    "setup": "Save StudyBudget.java and use JDK 17 or later. First supply a budget from 0 through 1440, followed by any number of nonnegative study blocks. A block cannot push the sum above that budget.",
+    "filename": "StudyBudget.java",
+    "code": "public final class StudyBudget {\n    private static final int MAX_BUDGET = 1440;\n\n    private StudyBudget() {}\n\n    private static int checkedAmount(String text, int limit) {\n        int value = Integer.parseInt(text);\n        if (value < 0 || value > limit) {\n            throw new IllegalArgumentException(\"minutes outside the remaining budget\");\n        }\n        return value;\n    }\n\n    private static int run(String[] args) {\n        if (args.length == 0) {\n            System.err.println(\"usage: StudyBudget BUDGET [BLOCK...]\");\n            return 2;\n        }\n\n        try {\n            int budget = checkedAmount(args[0], MAX_BUDGET);\n            int total = 0;\n            for (int i = 1; i < args.length; i++) {\n                total += checkedAmount(args[i], budget - total);\n            }\n            System.out.printf(\"blocks=%d minutes=%d remaining=%d%n\",\n                args.length - 1, total, budget - total);\n            return 0;\n        } catch (NumberFormatException error) {\n            System.err.println(\"enter whole minutes\");\n            return 1;\n        } catch (IllegalArgumentException error) {\n            System.err.println(error.getMessage());\n            return 1;\n        }\n    }\n\n    public static void main(String[] args) {\n        System.exit(run(args));\n    }\n}\n",
+    "run": "javac --release 17 -Xlint:all -Werror StudyBudget.java\njava StudyBudget 60 15 25 15",
+    "expected": "blocks=3 minutes=55 remaining=5",
+    "steps": [
+      {
+        "title": "Set the input contract",
+        "text": "The first argument is the budget. The remaining arguments form the sequence of study blocks. Define zero as a valid entry."
+      },
+      {
+        "title": "Parse and check separately",
+        "text": "Integer.parseInt maps text to an int and reports invalid whole-number syntax. A successfully parsed negative value still violates the business rule."
+      },
+      {
+        "title": "Maintain a running invariant",
+        "text": "The running total cannot exceed budget. Compare the new block with budget minus total before performing addition. This keeps the sum inside the policy range."
+      },
+      {
+        "title": "Keep output predictable",
+        "text": "Print one summary on success. Invalid data prints a specific stderr line, and the process returns a nonzero status."
+      }
+    ],
+    "checks": [
+      "Add 15, 25 and 15 to a budget of 60. Expect 5 minutes remaining.",
+      "Accept budget zero with no study blocks.",
+      "Reject a block taking the running total past budget.",
+      "Treat bad number syntax and absent arguments as distinct outcomes."
+    ],
+    "extensions": [
+      "Add a friendly label for each study block and store each completed block in a List.",
+      "Add tests at the 1440-minute budget boundary and at an integer that does not fit in int."
+    ],
+    "references": [
+      {
+        "title": "Java 17 Integer.parseInt API",
+        "url": "https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Integer.html#parseInt(java.lang.String)"
+      }
+    ],
+    "verification": {
+      "runtime": "java",
+      "cases": [
+        {
+          "name": "three blocks",
+          "status": 0,
+          "stdout": "blocks=3 minutes=55 remaining=5",
+          "stderr": "",
+          "args": [
+            "60",
+            "15",
+            "25",
+            "15"
+          ]
+        },
+        {
+          "name": "zero blocks",
+          "status": 0,
+          "stdout": "blocks=0 minutes=0 remaining=0",
+          "stderr": "",
+          "args": [
+            "0"
+          ]
+        },
+        {
+          "name": "coverage boundary",
+          "status": 0,
+          "stdout": "blocks=1 minutes=60 remaining=0",
+          "stderr": "",
+          "args": [
+            "60",
+            "60"
+          ]
+        },
+        {
+          "name": "exceeded budget",
+          "status": 1,
+          "stdout": "",
+          "stderr": "minutes outside the remaining budget",
+          "args": [
+            "5",
+            "4",
+            "2"
+          ]
+        },
+        {
+          "name": "malformed number",
+          "status": 1,
+          "stdout": "",
+          "stderr": "enter whole minutes",
+          "args": [
+            "5",
+            "oops"
+          ]
+        },
+        {
+          "name": "no arguments",
+          "status": 2,
+          "stdout": "",
+          "stderr": "usage: StudyBudget BUDGET [BLOCK...]"
+        }
+      ]
+    }
+  }
+]
