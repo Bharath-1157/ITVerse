@@ -44,3 +44,9 @@ sudo containerlab destroy -t ospfv3.clab.yml --cleanup
 The capture is intentionally scoped to post-recovery behavior. The validator transcript records the down and recovered forwarding states.
 
 [RFC 5340, OSPF for IPv6](https://www.rfc-editor.org/rfc/rfc5340.html) · [FRRouting 10.7 OSPFv3 commands](https://docs.frrouting.org/en/stable-10.7/ospf6d.html)
+
+## Verified reference run
+
+Run [51986293901](https://github.com/Bharath-1157/ITVerse/actions/runs/51986293901) passed with Linux 7.0.0-1020-azure, Containerlab 0.83.0, FRRouting 10.7.1, and TShark 4.2.2. Both routers reached Full, installed the opposite /128, withdrew it with the link down, then recovered it. Loopback probes succeeded in both directions before and after the outage.
+
+The 12-frame artifact contains eight 94-byte Hellos, two Link State Acknowledgments, and two IPv6 Neighbor Discovery packets. The SHA-256 is `a024ee171e1860ab63ea5589dd51d75388280c48e05a81bb5341114c549d94f7`. For other tested scenarios, see the [lab validation report](../../docs/LAB_VALIDATION_REPORT.md).

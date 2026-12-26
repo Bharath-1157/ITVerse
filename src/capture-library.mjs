@@ -6,7 +6,8 @@ const labRoot = new URL('../networking-labs/', import.meta.url);
 const ids = new Set();
 export const captureLibrary = Object.freeze(entries.map(entry => {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(entry.id) || ids.has(entry.id) ||
-      !/^[a-z-]+\/[a-z-]+\.pcap(?:ng)?$/.test(entry.file) || !Array.isArray(entry.cases) || !entry.cases.length) {
+      !/^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*\.pcap(?:ng)?$/.test(entry.file) ||
+      !Array.isArray(entry.cases) || !entry.cases.length) {
     throw new Error('Invalid capture registry entry: ' + entry.id);
   }
   ids.add(entry.id);

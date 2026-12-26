@@ -948,6 +948,7 @@ function configurationIndex({ search, platformFilter }) {
         <a href="/captures#vxlan-overlay">VXLAN forwarding and VNI mismatch</a>
         <a href="/captures#bgp-prefix-policy">eBGP prefix policy and withdrawal</a>
         <a href="/captures#ospf-live-link">OSPFv2 adjacency and recovery</a>
+        <a href="/protocols/ospfv3">OSPFv3 IPv6 routes and recovery</a>
         <a href="/captures#packet-foundations">Ethernet, TCP and DNS troubleshooting</a>
       </div>
       <p class="small muted">Other entries are source-checked command references. Open the live lab evidence where available.</p>

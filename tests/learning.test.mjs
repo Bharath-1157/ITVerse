@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { createApp } from '../src/app.mjs';
 import { getLesson, getSyllabus, tracks } from '../src/curriculum.mjs';
+import { trackEvidence, visualsForLesson } from '../src/learning-evidence.mjs';
 import { protocols, projects } from '../src/field-guides.mjs';
 import { openStore } from '../src/store.mjs';
 import { createBackup } from '../scripts/backup-sqlite.mjs';
@@ -263,5 +264,16 @@ test('each published lesson has traceable references and a quiz at every level',
       assert.deepEqual([...new Set(lesson.questions.map(question => question.difficulty))].sort(),
         ['advanced', 'beginner', 'interview']);
     }
+  }
+});
+
+test('every published course has a concept inventory and visual teaching evidence', () => {
+  for (const track of tracks) {
+    const evidence = trackEvidence(track.id);
+    assert.ok(evidence, track.id + ' concept inventory');
+    assert.equal(evidence.modules.length, getSyllabus(track.id).modules.length);
+    assert.ok(evidence.identified > evidence.modules.length);
+    assert.ok(evidence.written > 0 && evidence.written <= evidence.identified);
+    assert.ok(track.lessons.some(lesson => visualsForLesson(lesson.id).length > 0), track.id + ' lesson walkthrough');
   }
 });

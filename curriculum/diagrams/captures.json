@@ -244,6 +244,49 @@
     ]
   },
   {
+    "id": "ospfv3-live-link",
+    "title": "OSPFv3 Hellos and IPv6 neighbor discovery after recovery",
+    "kind": "Captured from real lab traffic",
+    "file": "ospfv3-basics/ospfv3-link.pcapng",
+    "frames": 12,
+    "sha256": "a024ee171e1860ab63ea5589dd51d75388280c48e05a81bb5341114c549d94f7",
+    "summary": "Two FRRouting routers formed a Full OSPFv3 adjacency over an isolated IPv6 link. Both remote /128 routes disappeared during link failure and returned after recovery. The capture shows the recovered link.",
+    "environment": "Linux 7.0.0-1020-azure, Containerlab 0.83.0, FRRouting 10.7.1, TShark 4.2.2. The PCAPNG preserves r1:eth1 as the capture interface.",
+    "runUrl": "https://github.com/Bharath-1157/ITVerse/actions/runs/51986293901",
+    "lesson": "network-ospfv3-ipv6-adjacency",
+    "protocols": [
+      "ethernet",
+      "ipv6",
+      "ospfv3"
+    ],
+    "cases": [
+      {
+        "frames": "1–2, 5–7, 10–12",
+        "title": "Read both post-recovery Hellos",
+        "filter": "ospf.version == 3 && ospf.msg == 1",
+        "observation": "Frame 2 is from Router ID 198.51.100.1 and lists 198.51.100.2. Frame 1 is the inverse. Compare area zero, instance zero, the two-second Hello interval, and the eight-second Dead interval. Protocol length is 40 bytes; the captured Ethernet frame is 94 bytes."
+      },
+      {
+        "frames": "1–7, 10–12",
+        "title": "Identify IP protocol 89 and local multicast",
+        "filter": "ipv6.nxt == 89 && ipv6.dst == ff02::5 && ipv6.hlim == 1",
+        "observation": "Every OSPFv3 frame goes to the AllSPFRouters link-local IPv6 group and has Hop Limit 1. The same frames use Ethernet destination 33:33:00:00:00:05 and a link-local IPv6 source. The Router ID in the OSPF payload is a separate identity."
+      },
+      {
+        "frames": "3–4",
+        "title": "Identify Link State Acknowledgments",
+        "filter": "ospf.version == 3 && ospf.msg == 5",
+        "observation": "Frames 3 and 4 carry a 36-byte OSPFv3 Link State Acknowledgment, rather than a 40-byte Hello. Inspect the acknowledged LSA header and distinguish the packet length from that LSA’s advertised length."
+      },
+      {
+        "frames": "8–9",
+        "title": "Recognize IPv6 Neighbor Discovery on the same link",
+        "filter": "icmpv6.type == 135 || icmpv6.type == 136",
+        "observation": "These are Neighbor Solicitation and Neighbor Advertisement frames, not OSPF Hellos. Check IPv6 Next Header 58 and Hop Limit 255, then compare the OSPFv3 link-local exchange."
+      }
+    ]
+  },
+  {
     "id": "ospf-hello-synthetic",
     "title": "Two illustrative OSPFv2 Hello packets",
     "kind": "Synthetic teaching fixture",

@@ -1,0 +1,82 @@
+[
+  {
+    "id": "ospfv3",
+    "title": "OSPFv3 neighbors and IPv6 forwarding",
+    "layer": "L3",
+    "stage": "Advanced",
+    "summary": "Read a real OSPFv3 Hello, separate router IDs from link-local next hops, and verify what changes when a link fails.",
+    "sections": [
+      {
+        "title": "Identify the sender at three different layers",
+        "text": "Open frame 2 from the lab. Ethernet identifies the immediate sender and carries the IPv6 multicast destination on the link. The IPv6 header has a link-local source, ff02::5 for AllSPFRouters, Next Header 89, and a Hop Limit of 1. In the OSPF header, the dotted 32-bit Router ID is 198.51.100.1. The dotted spelling alone tells you nothing about an interface’s IPv4 configuration. Compare these three identifiers to separate a receive-side problem from a routing identity problem."
+      },
+      {
+        "title": "Read the Hello as a two-way reachability check",
+        "text": "Version 3 and packet type 1 establish the format before you interpret the remaining bytes. The receiving router expects this lab's backbone area and instance 0. The sender reports its own Interface ID and the Router ID of the other router at the end of the Hello. Seeing yourself in the peer's list establishes bidirectional Hello visibility. Full requires the database synchronization stages to finish. This capture follows recovery, so it cannot show all stages of adjacency formation."
+      },
+      {
+        "title": "Follow topology and prefixes into the routing table",
+        "text": "The control plane builds a topology from link-state advertisements. OSPFv3 separates prefix information from the router topology representation. Inspect Intra-Area-Prefix LSAs for the remote /128 and use the Link-LSA or interface state to identify link-local IPv6 next-hop information. The learned route is a global documentation prefix, while the next hop shown in Linux is a link-local address with a device attached. The device matters because the same link-local spelling could refer to different neighbors on different links."
+      },
+      {
+        "title": "Distinguish link state, adjacency, and reachability",
+        "text": "Start by checking whether both sides can see valid link-local Hellos for the same instance and area with agreed timers. If the neighbors stop before Full, inspect state and database exchange. If they reach Full but a loopback is absent, check prefix advertisement and installed routes before debugging an application. In the recorded lab the link was brought down, the peer /128 routes withdrew, and both routes and loopback pings recovered when the link came back."
+      }
+    ],
+    "wire": [
+      {
+        "title": "Fixed OSPFv3 header, inside IPv6",
+        "note": "The common header is 16 bytes. Length counts the OSPF packet, separate from IPv6 and Ethernet headers. This example has no extensions or authentication trailer.",
+        "fields": [
+          {"name": "Version and type", "size": "8 + 8 bits", "meaning": "3 selects OSPFv3 and 1 selects Hello."},
+          {"name": "Packet length", "size": "16 bits", "meaning": "0x0028 is 40 bytes for the one-neighbor Hello in frame 2."},
+          {"name": "Router ID and Area ID", "size": "32 + 32 bits", "meaning": "The sender's ID is 198.51.100.1 and its area is 0 in frame 2."},
+          {"name": "Checksum", "size": "16 bits", "meaning": "OSPFv3 includes the IPv6 pseudo-header in the checksum calculation."},
+          {"name": "Instance ID and reserved", "size": "8 + 8 bits", "meaning": "This lab uses the IPv6 unicast instance 0; the reserved byte is zero."}
+        ]
+      },
+      {
+        "title": "Hello body",
+        "note": "The Hello body has 20 fixed bytes and four bytes for each listed neighbor. One neighbor makes this OSPF packet 40 bytes total. IPv6 payload length is also 40 here. The captured Ethernet frame is 94 bytes because the IPv6 header contributes 40 and Ethernet contributes 14.",
+        "fields": [
+          {"name": "Interface ID", "size": "32 bits", "meaning": "Identifies the sending router's local interface. It is 5 for this r1 Hello."},
+          {"name": "Priority and options", "size": "8 + 24 bits", "meaning": "Priority is relevant to designated-router eligibility on network types that elect one. Options report capabilities."},
+          {"name": "Hello and dead intervals", "size": "16 + 16 bits", "meaning": "The isolated topology uses two and eight seconds."},
+          {"name": "Designated and backup router identifiers", "size": "32 + 32 bits", "meaning": "Both are zero on this lab's point-to-point link."},
+          {"name": "Active neighbor Router IDs", "size": "32 bits each", "meaning": "Frame 2 lists 198.51.100.2, the Router ID of the peer heard by r1."}
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "FRRouting 10.7.1 and Linux iproute2",
+        "context": "Run vtysh inside each Containerlab router. Check the kernel route in that router's network namespace. The tested configuration and script use documentation addresses and no published port.",
+        "steps": [
+          {"command": "show ipv6 ospf6 neighbor", "purpose": "Confirm the OSPFv3 peer and database-exchange state.", "expected": "Full with Router IDs 198.51.100.1 and 198.51.100.2 from opposite ends."},
+          {"command": "show ipv6 ospf6 database intra-prefix", "purpose": "Inspect the database advertisements carrying IPv6 prefix information.", "expected": "Intra-Area-Prefix LSAs for the relevant area."},
+          {"command": "show ipv6 route ospf6", "purpose": "Check which OSPF route FRR installed.", "expected": "Each side has the other router's loopback /128."},
+          {"command": "ip -6 route show exact 2001:db8:1::2/128", "purpose": "Verify the kernel route on r1.", "expected": "The remote /128 names a link-local next hop on eth1 after recovery."}
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Compare OSPFv3 Hello bytes and a live forwarding change",
+      "setup": "Use the published packet trace and run 51986293901, or reproduce the two-router lab with the pinned Containerlab and FRR builds.",
+      "tasks": [
+        "In frames 1 and 2, record the source link-local address, Router ID, packet length, interval values, and reciprocal active neighbor.",
+        "Compare an LS Ack from frames 3 or 4 with a Hello. Account for the difference between the 90-byte captured acknowledgment and the 94-byte captured Hello.",
+        "Use the validator transcript to find when the peer /128 is installed, absent, and installed again. Match the final route to the restored loopback ping."
+      ],
+      "expected": [
+        "Both routers have area 0 and instance 0, two/eight-second timers, and confirm one another in their Hellos.",
+        "The transcript records route withdrawal and recovery. The post-recovery trace supports the Hello and acknowledgement observations."
+      ]
+    },
+    "references": [
+      {"title": "RFC 5340 Appendix A.3.1, OSPFv3 header", "url": "https://www.rfc-editor.org/rfc/rfc5340.html#appendix-A.3.1", "organization": "RFC Editor", "accessed": "2026-12-26"},
+      {"title": "RFC 5340 Appendix A.3.2, Hello packet", "url": "https://www.rfc-editor.org/rfc/rfc5340.html#appendix-A.3.2", "organization": "RFC Editor", "accessed": "2026-12-26"},
+      {"title": "FRRouting OSPFv3 command reference", "url": "https://docs.frrouting.org/en/stable-10.7/ospf6d.html", "organization": "FRRouting", "accessed": "2026-12-26"}
+    ],
+    "lessonIds": ["network-ospfv3-ipv6-adjacency"]
+  }
+]

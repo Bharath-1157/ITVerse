@@ -919,5 +919,122 @@
         "wireshark": "bgp.update.path_attributes.length"
       }
     ]
+  },
+  {
+    "id": "ospfv3-hello",
+    "protocol": "ospfv3",
+    "title": "OSPFv3 Hello with one active neighbor",
+    "hex": "03 01 00 28 c6 33 64 01 00 00 00 00 06 53 00 00 00 00 00 05 01 00 00 13 00 02 00 08 00 00 00 00 00 00 00 00 c6 33 64 02",
+    "context": "The full 40-byte OSPFv3 Hello in frame 2 after the lab recovers. The Ethernet and IPv6 headers contribute another 54 bytes before this packet. Compare its common header and Hello body with the OSPFv2 decoder.",
+    "source": {
+      "title": "RFC 5340 · OSPFv3 Hello format",
+      "url": "https://www.rfc-editor.org/rfc/rfc5340.html#appendix-A.3.2",
+      "organization": "RFC Editor",
+      "accessed": "2026-12-26",
+      "authority": "Defines the base 16-byte OSPFv3 header and Hello body."
+    },
+    "capture": {
+      "id": "ospfv3-live-link",
+      "frame": 2,
+      "offset": 54
+    },
+    "fields": [
+      {
+        "name": "Version",
+        "bits": 8,
+        "meaning": "3 identifies OSPFv3.",
+        "wireshark": "ospf.version"
+      },
+      {
+        "name": "Packet type",
+        "bits": 8,
+        "meaning": "1 identifies a Hello.",
+        "wireshark": "ospf.msg"
+      },
+      {
+        "name": "Packet length",
+        "bits": 16,
+        "meaning": "40 counts the common header and complete Hello body.",
+        "wireshark": "ospf.packet_length"
+      },
+      {
+        "name": "Router ID",
+        "bits": 32,
+        "meaning": "198.51.100.1 identifies r1, independently of the IPv6 link-local source.",
+        "wireshark": "ospf.srcrouter"
+      },
+      {
+        "name": "Area ID",
+        "bits": 32,
+        "meaning": "0.0.0.0 is the backbone area in this lab.",
+        "wireshark": "ospf.area_id"
+      },
+      {
+        "name": "Checksum",
+        "bits": 16,
+        "meaning": "0x0653 is present in this captured packet. The base IPv6 OSPF checksum includes its pseudo-header.",
+        "wireshark": "ospf.checksum"
+      },
+      {
+        "name": "Instance ID",
+        "bits": 8,
+        "meaning": "0 selects the IPv6 unicast instance. Some dissector versions omit displaying the default zero value.",
+        "wireshark": "ospf.instance_id"
+      },
+      {
+        "name": "Reserved",
+        "bits": 8,
+        "meaning": "The reserved header byte is zero.",
+        "wireshark": "ospf.reserved"
+      },
+      {
+        "name": "Interface ID",
+        "bits": 32,
+        "meaning": "5 is the sender’s local interface identifier in this capture.",
+        "wireshark": "ospf.hello.interface_id"
+      },
+      {
+        "name": "Router priority",
+        "bits": 8,
+        "meaning": "1 is the advertised priority. The point-to-point lab does not elect a DR or BDR.",
+        "wireshark": "ospf.hello.router_priority"
+      },
+      {
+        "name": "Options",
+        "bits": 24,
+        "meaning": "Capture value 0x000013 represents capability bits. Read it independently of the adjacent priority byte.",
+        "wireshark": "ospf.v3.options"
+      },
+      {
+        "name": "Hello interval",
+        "bits": 16,
+        "meaning": "2 seconds in this topology.",
+        "wireshark": "ospf.hello.hello_interval"
+      },
+      {
+        "name": "Router Dead interval",
+        "bits": 16,
+        "meaning": "8 seconds in this topology.",
+        "wireshark": "ospf.hello.router_dead_interval"
+      },
+      {
+        "name": "Designated Router",
+        "bits": 32,
+        "meaning": "Zero on this point-to-point link.",
+        "wireshark": "ospf.hello.designated_router"
+      },
+      {
+        "name": "Backup Designated Router",
+        "bits": 32,
+        "meaning": "Zero on this point-to-point link.",
+        "wireshark": "ospf.hello.backup_designated_router"
+      },
+      {
+        "name": "Neighbor Router ID",
+        "bits": 32,
+        "meaning": "198.51.100.2 is the one neighbor listed in this Hello.",
+        "wireshark": "ospf.hello.active_neighbor"
+      }
+    ]
   }
 ]

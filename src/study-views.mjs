@@ -148,7 +148,9 @@ export function visualIndex() {
   return `<div class="container page-shell">
     <header class="page-head"><h1>Visual walkthroughs</h1><p class="lede">Step through memory, execution, and packet flow. Each stage explains what changed and links back to its lesson.</p></header>
     <div class="path-links"><a href="/tools/osi">OSI and packet decoders →</a><a href="/captures">Real packet captures →</a></div>
-      ${[...groups].map(([track, visuals]) => `<section class="section"><h2>${html(track.title)}</h2>
+    <nav class="path-links" aria-label="Jump to a course">${[...groups.keys()].map(track =>
+      `<a href="#visuals-${track.id}">${html(track.shortTitle)}</a>`).join('')}</nav>
+      ${[...groups].map(([track, visuals]) => `<section class="section" id="visuals-${track.id}"><h2>${html(track.title)}</h2>
         <ul class="visual-card-grid">${visuals.map(visual => `<li class="panel"><a href="/visuals/${visual.id}"><strong>${html(visual.title)}</strong>
           <span>${html(visual.summary)}</span><small>${visual.frames.length} steps</small></a></li>`).join('')}</ul>
       </section>`).join('')}
@@ -157,9 +159,13 @@ export function visualIndex() {
 
 export function coverageIndex(tracks) {
   const evidence = tracks.map(track => trackEvidence(track.id)).filter(Boolean);
+  const totals = evidence.reduce((sum, course) => ({
+    identified: sum.identified + course.identified, written: sum.written + course.written,
+  }), { identified: 0, written: 0 });
   return `<div class="container page-shell">
     <header class="page-head"><h1>Curriculum coverage</h1><p class="lede">See which concepts have published lessons and the teaching evidence available for each course.</p></header>
-    <div class="track-grid">${evidence.map(item => `<section class="track-card panel"><h2><a href="/tracks/${item.trackId}/coverage">${html(item.track.title)}</a></h2>
+    <section class="content-panel panel coverage-overview"><h2>Across all course inventories</h2>${coverageProgress(totals)}</section>
+    <div class="track-grid section">${evidence.map(item => `<section class="track-card panel"><h2><a href="/tracks/${item.trackId}/coverage">${html(item.track.title)}</a></h2>
       ${coverageProgress(item)}
       <span class="small muted">${item.visuals} visual walkthroughs and decoders · ${item.questions} scored questions</span></section>`).join('')}</div>
   </div>`;
