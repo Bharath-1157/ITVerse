@@ -1,0 +1,59 @@
+[
+  {
+    "id": "c-conversion-order",
+    "lessonId": "c-types-conversions",
+    "title": "See where C converts the value",
+    "summary": "Follow the types through the calculation and see why the same numbers can give different results.",
+    "frames": [
+      {
+        "title": "Divide two integers",
+        "caption": "Both 3 and 8 are int. C performs integer division and truncates the fractional part toward zero. The result is 0 of type int.",
+        "nodes": [
+          {"id":"inputs","label":"3 and 8","detail":"int and int","kind":"active","x":28,"y":122,"w":190,"h":78},
+          {"id":"operator","label":"Divide","detail":"Integer arithmetic","x":308,"y":122,"w":184,"h":78},
+          {"id":"result","label":"0","detail":"Result is int","kind":"warning","x":584,"y":122,"w":190,"h":78}
+        ],
+        "edges": [{"from":"inputs","to":"operator"},{"from":"operator","to":"result"}],
+        "line": "3 / 8"
+      },
+      {
+        "title": "Convert an already computed value",
+        "caption": "The parentheses in (double)(3 / 8) put integer division inside the cast. The value reaching the cast is already 0. Promoting it to double gives 0.0.",
+        "nodes": [
+          {"id":"inputs","label":"(3 / 8)","detail":"Already evaluated to int 0","kind":"warning","x":28,"y":122,"w":190,"h":78},
+          {"id":"cast","label":"Cast to double","detail":"Convert the existing zero","x":308,"y":122,"w":184,"h":78},
+          {"id":"result","label":"0.0","detail":"Result is double","kind":"active","x":584,"y":122,"w":190,"h":78}
+        ],
+        "edges": [{"from":"inputs","to":"cast"},{"from":"cast","to":"result"}],
+        "line": "double cast_after = (double)(3 / 8);"
+      },
+      {
+        "title": "Convert before dividing",
+        "caption": "In (double)3 / 8, the left operand is a double before division. C converts the other operand to double for the operation. The result keeps the fraction.",
+        "nodes": [
+          {"id":"inputs","label":"3.0 and 8","detail":"double and int","kind":"active","x":28,"y":122,"w":190,"h":78},
+          {"id":"operator","label":"Divide","detail":"8 converts to double","x":308,"y":122,"w":184,"h":78},
+          {"id":"result","label":"0.375","detail":"Result is double","kind":"success","x":584,"y":122,"w":190,"h":78}
+        ],
+        "edges": [{"from":"inputs","to":"operator"},{"from":"operator","to":"result"}],
+        "line": "double cast_before = (double)3 / 8;"
+      },
+      {
+        "title": "Watch a mixed comparison",
+        "caption": "Comparing int −1 to unsigned int 1u converts the signed operand to unsigned int. The converted value is UINT_MAX, which is greater than 1u. The less-than test evaluates to 0.",
+        "nodes": [
+          {"id":"inputs","label":"−1 and 1u","detail":"int and unsigned int","kind":"active","x":28,"y":122,"w":190,"h":78},
+          {"id":"operator","label":"Compare","detail":"−1 becomes UINT_MAX","kind":"warning","x":308,"y":122,"w":184,"h":78},
+          {"id":"result","label":"0 (false)","detail":"Result is int","x":584,"y":122,"w":190,"h":78}
+        ],
+        "edges": [{"from":"inputs","to":"operator"},{"from":"operator","to":"result"}],
+        "line": "-1 < 1u"
+      }
+    ],
+    "notes": [
+      "The boxes describe expression values and types. They do not describe processor instructions or register contents.",
+      "Compare the type of each operand before examining the type of the assignment target.",
+      "In division.c, the signed-to-unsigned cast is explicit to keep strict compiler warnings enabled. The diagram shows the corresponding implicit comparison."
+    ]
+  }
+]

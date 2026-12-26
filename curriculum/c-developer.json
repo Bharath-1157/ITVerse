@@ -85,29 +85,48 @@
       "id": "c-types-conversions",
       "revision": 1,
       "title": "Choose C types and reason about conversions",
-      "summary": "Explain integer division, prevent accidental conversions, and use the right type for a count or a ratio.",
-      "minutes": 23,
+      "summary": "Trace when C changes a type, predict an integer or floating-point result, and test a percentage calculation at its boundaries.",
+      "minutes": 12,
       "skill": "C fundamentals",
       "body": [
         {
-          "title": "Choose a type for the job",
-          "text": "An int is a reasonable default for small signed quantities, but its width is determined by the implementation. Read INT_MIN and INT_MAX in <limits.h> instead of assuming an int is 32 bits. Array lengths and the result of sizeof use size_t. Use a double for a ratio when the result can include a fraction. A format specifier is part of the interface to printf: %zu reads a size_t and %.1f prints a double to one decimal place."
+          "title": "Choose a type for the value you represent",
+          "text": "Use int for small signed quantities such as a correction of −1. Look up INT_MIN and INT_MAX in <limits.h> when the range matters. C does not fix int at 32 bits. Use size_t for the result of sizeof and for nonnegative object sizes or indexes. Use double for a ratio that can have a fractional part.\n\nLiterals also carry types: 3 is an int, 1u is unsigned int, and 3.0 is double. Inside many arithmetic expressions, a narrow integer such as unsigned char or short first promotes to int if int can represent every value of that type. Otherwise it promotes to unsigned int. The type of the destination matters only after the expression has been evaluated."
         },
         {
-          "title": "Predict the calculation before running it",
-          "text": "Save as progress.c and build it with clang -std=c17 -Wall -Wextra -pedantic progress.c -o progress. Three of eight lessons make 37.5%. The expression done / assigned would first divide two integers and yield zero. Convert before dividing to select floating-point arithmetic. The function rejects a zero denominator and inconsistent counts before calculating.",
-          "code": "#include <stdbool.h>\n#include <stddef.h>\n#include <stdio.h>\n\nstatic bool completion_percent(size_t done, size_t assigned, double *result) {\n    if (assigned == 0 || done > assigned) {\n        return false;\n    }\n    *result = (double)done / (double)assigned * 100.0;\n    return true;\n}\n\nint main(void) {\n    const size_t assigned = 8;\n    double percent;\n    if (!completion_percent(3, assigned, &percent)) {\n        fputs(\"Invalid lesson counts\\n\", stderr);\n        return 1;\n    }\n    printf(\"Assigned: %zu, complete: %.1f%%\\n\", assigned, percent);\n    return 0;\n}"
+          "title": "Trace a cast before and after division",
+          "text": "Predict the first two output lines before running division.c. In (double)(3 / 8), the inner parentheses divide two ints first. C discards the fractional part toward zero, so the cast converts 0 to 0.0. In (double)3 / 8, one operand is already double. C converts 8 to double for that division, which produces 0.375.\n\nThe negative example exposes the direction of truncation: -7 / 3 is -2, not -3, and its remainder is -1. The last three lines compare -1 with signed 1, then show what happens after conversion to unsigned int. An implicit comparison between int and unsigned int chooses that same unsigned type, so -1 < 1u is false. The code spells out the conversion so it can build under strict warning flags.\n\nSave both downloadable programs under their displayed filenames. Build this one with cc -std=c17 -Wall -Wextra -Wconversion -Werror -pedantic division.c -o division, then run ./division.",
+          "code": "#include <limits.h>\n#include <stdio.h>\n\nint main(void) {\n    const double cast_after = (double)(3 / 8);\n    const double cast_before = (double)3 / 8;\n    const int adjustment = -1;\n\n    printf(\"Cast after division: %.3f\\n\", cast_after);\n    printf(\"Cast before division: %.3f\\n\", cast_before);\n    printf(\"Negative quotient: %d; remainder: %d\\n\", -7 / 3, -7 % 3);\n    printf(\"Signed comparison: %d\\n\", adjustment < 1);\n    printf(\"Unsigned conversion reaches UINT_MAX: %d\\n\",\n           (unsigned int)adjustment == UINT_MAX);\n    printf(\"Comparison after unsigned conversion: %d\\n\",\n           (unsigned int)adjustment < 1u);\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "division.c",
+            "standard": "c17",
+            "expected": "Cast after division: 0.000\nCast before division: 0.375\nNegative quotient: -2; remainder: -1\nSigned comparison: 1\nUnsigned conversion reaches UINT_MAX: 1\nComparison after unsigned conversion: 0"
+          }
         },
         {
-          "title": "Guard arithmetic at the boundary",
-          "text": "The output pointer names a double that the caller owns. The function only writes it on success. The same design works whenever zero is a valid result and an invalid calculation still needs a separate status. Keep related counts in a consistent type. In a comparison such as -1 < 1u, the int -1 converts to unsigned int before the comparison, so the expression is false. Adding to a signed value past its type’s limit has undefined behavior. Check the range before computing or converting an external value."
+          "title": "Keep counts and presentation separate",
+          "text": "Formatting belongs at the output boundary. In printf, %d expects an int, %u expects an unsigned int, and %zu expects a size_t. The %.1f conversion expects a double and formats it with one digit after the decimal point. It does not modify the stored value. Use %% for a literal percent sign.\n\nWhen converting external input to a smaller type, check that its value is representable before casting it. For instance, reject a negative correction before treating it as an unsigned count. A cast can silence a warning while preserving the wrong behavior. To check the diagnostic yourself, put #include <stddef.h> followed by size_t count_from_int(int n) { return n; } in warning.c on separate lines and run cc -std=c17 -Wsign-conversion -fsyntax-only warning.c. Read the warning before changing the code.\n\nApply the same order to arithmetic boundaries. For a nonnegative int increment, check total > INT_MAX - increment before adding. Computing the signed sum first can already trigger undefined behavior if it is out of range."
+        },
+        {
+          "title": "Run and inspect the percentage boundary tests",
+          "text": "Build with cc -std=c17 -Wall -Wextra -Wconversion -Werror -pedantic progress.c -o progress, then run ./progress. Read all five results and pay particular attention to valid zero versus invalid input.\n\nThe first branch rejects an assigned count of zero or a done count above assigned. Only valid inputs reach the expression that casts, divides, and scales by 100.0. A single double operand is enough to choose floating-point division. Casting both counts makes both conversions explicit under the compiler’s warning flags. The bool result reports whether the calculation succeeded. Passing &percent gives the function access to the caller’s variable; *result writes into it on success.\n\nThe loop runs a table of different cases against the same function. It starts percent at -1.0 to check the output contract: a rejected case leaves that starting value alone, while 0/8 is accepted and writes 0.0. In the printing branch, %.1f%% formats the result and adds the percent sign.",
+          "code": "#include <stdbool.h>\n#include <stddef.h>\n#include <stdio.h>\n\nstatic bool completion_percent(size_t done, size_t assigned, double *result) {\n    if (assigned == 0 || done > assigned) {\n        return false;\n    }\n    *result = (double)done / (double)assigned * 100.0;\n    return true;\n}\n\nint main(void) {\n    const size_t cases[][2] = {{3, 8}, {0, 8}, {8, 8}, {9, 8}, {0, 0}};\n    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {\n        const size_t done = cases[i][0];\n        const size_t assigned = cases[i][1];\n        double percent = -1.0;\n        if (completion_percent(done, assigned, &percent)) {\n            printf(\"%zu/%zu: %.1f%%\\n\", done, assigned, percent);\n        } else {\n            if (percent != -1.0) {\n                return 1;\n            }\n            printf(\"%zu/%zu: invalid; result unchanged\\n\", done, assigned);\n        }\n    }\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "progress.c",
+            "standard": "c17",
+            "expected": "3/8: 37.5%\n0/8: 0.0%\n8/8: 100.0%\n9/8: invalid; result unchanged\n0/0: invalid; result unchanged"
+          }
         }
       ],
-      "exercise": "Test counts 0/8, 8/8, 9/8, and 0/0. Expect 0.0%, 100.0%, an error, and an error. Then calculate 53.75% and display one decimal place with printf. Explain why the percent routine must select its arithmetic type before dividing.",
+      "exercise": "1. Before compiling, predict how the cast position changes the result and which two rows in progress.c will fail.\n\n2. Build and run both examples. Compare the actual output to the expected output shown below each file. Explain why the invalid rows preserve the original result but 0/8 replaces it.\n\n3. Add {5, 8} to the case table. Verify that it prints 62.5%. Then change (double)done / (double)assigned to (double)(done / assigned) and run the table again. Explain the surprising result for 3/8 and 5/8, then restore the original expression.",
       "references": [
         {
-          "title": "WG14 N1570 · §§6.3.1, 6.5.5, 7.19, and 7.21.6.1 on arithmetic conversions and formatting",
-          "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf"
+          "title": "WG14 N1570 · §§6.3.1.1, 6.3.1.3, 6.3.1.8, 6.5.3.4, 6.5.5, and 7.21.6.1",
+          "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf",
+          "organization": "ISO C working group (WG14)",
+          "authority": "Defines integer promotions, signed and unsigned conversions, sizeof, integer division, and formatted output."
         }
       ],
       "questions": [
@@ -150,7 +169,11 @@
           "answer": 0,
           "explanation": "A status result separates input validation from a valid numeric answer and leaves reporting to the caller."
         }
-      ]
+      ],
+      "timing": {
+        "study": 5,
+        "practice": 7
+      }
     },
     {
       "id": "c-control-flow",

@@ -102,6 +102,12 @@ function validateLesson(lesson, context) {
   }
   checked(Number.isSafeInteger(lesson.revision) && lesson.revision > 0, context, 'revision must be a positive integer');
   checked(Number.isSafeInteger(lesson.minutes) && lesson.minutes > 0, context, 'minutes must be a positive integer');
+  if (lesson.timing !== undefined) {
+    object(lesson.timing, context + '.timing');
+    const { study, practice } = lesson.timing;
+    checked([study, practice].every(value => Number.isSafeInteger(value) && value > 0) &&
+      study + practice === lesson.minutes, context, 'study and practice minutes must add up to the lesson estimate');
+  }
   const levelsDeclared = ['level', 'objectives', 'prerequisites', 'revisionNotes', 'flow'].some(key => lesson[key] !== undefined);
   if (levelsDeclared) {
     checked(lessonLevels.includes(lesson.level), context, 'expected an explicit publication level');

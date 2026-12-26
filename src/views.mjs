@@ -197,11 +197,15 @@ function progressBar(value, total, label) {
   </div>`;
 }
 
+function lessonDuration(lesson) {
+  return lesson.minutes + ' min' + (lesson.timing ? ' with practice' : '');
+}
+
 function lessonRows(lessons, completed) {
   return `<ul class="curriculum-list">${lessons.map(lesson => `<li>
     <a class="curriculum-row" href="${lessonUrl(lesson)}">
       <span><strong>${escapeHtml(lesson.title)}</strong><span class="row-description">${escapeHtml(lesson.summary)}</span></span>
-      <span class="curriculum-meta">${completed.includes(lesson.id) ? '<span class="success-text">Complete</span>' : ''}<span>${lesson.minutes} min</span><span aria-hidden="true">→</span></span>
+      <span class="curriculum-meta">${completed.includes(lesson.id) ? '<span class="success-text">Complete</span>' : ''}<span>${lessonDuration(lesson)}</span><span aria-hidden="true">→</span></span>
     </a>
   </li>`).join('')}</ul>`;
 }
@@ -224,7 +228,7 @@ function searchResults(model) {
     </ul></section>` : ''}
     ${lessons.length ? `<section><h2>Published lessons</h2>
       <ul class="activity-list results-stack">${lessons.map(({ track, lesson }) => `<li class="panel">
-        <a href="${lessonUrl(lesson)}"><small>${escapeHtml(track.shortTitle)} · ${lesson.minutes} min</small><strong>${escapeHtml(lesson.title)}</strong></a>
+        <a href="${lessonUrl(lesson)}"><small>${escapeHtml(track.shortTitle)} · ${lessonDuration(lesson)}</small><strong>${escapeHtml(lesson.title)}</strong></a>
       </li>`).join('')}</ul></section>` : ''}
     ${modules.length ? `<section><h2>Syllabus modules</h2>
       <ul class="activity-list results-stack">${modules.map(({ track, module }) => `<li class="panel">
@@ -428,9 +432,10 @@ function lessonPage(model) {
       </aside>
       <article class="lesson-article">
         <header class="page-head lesson-head">
-          <p class="eyebrow">Lesson ${index + 1} of ${track.lessons.length} <span aria-hidden="true">·</span> ${lesson.minutes} min${lesson.level ? ' · ' + escapeHtml(lesson.level) : ''}</p>
+          <p class="eyebrow">Lesson ${index + 1} of ${track.lessons.length} <span aria-hidden="true">·</span> ${lessonDuration(lesson)}${lesson.level ? ' · ' + escapeHtml(lesson.level) : ''}</p>
           <h1>${escapeHtml(lesson.title)}</h1>
           <p class="lede">${escapeHtml(lesson.summary)}</p>
+          ${lesson.timing ? `<p class="small muted lesson-timing">About ${lesson.timing.study} min to read and trace, plus ${lesson.timing.practice} min to run and modify the examples. Compiler setup and the quiz are separate.</p>` : ''}
           ${alerts(model)}
           ${model.user ? `<div class="button-row">
             ${completed ? '<span class="status success-text">✓ Lesson complete</span>' : postButton(model, baseUrl + '/complete', 'Mark complete')}

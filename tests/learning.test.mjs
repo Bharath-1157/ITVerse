@@ -96,6 +96,15 @@ test('learner can study, save progress, take a quiz and manage their account', a
   assert.match(cCourse.body, /Published lessons/);
   assert.match((await learner.get('/tracks/cpp-developer')).body, /module-class-design/);
   assert.match(cCourse.body, /\/lessons\/c-project-study-log/);
+  const cConversions = await learner.get('/lessons/c-types-conversions');
+  assert.equal(cConversions.status, 200);
+  assert.match(cConversions.body, /12 min with practice/);
+  assert.match(cConversions.body, /About 5 min to read and trace, plus 7 min/);
+  assert.match(cConversions.body, /division\.c/);
+  assert.match(cConversions.body, /progress\.c/);
+  assert.match(cConversions.body, /Expected program output/);
+  assert.doesNotMatch(cConversions.body, /23 min/);
+  assert.equal((await learner.get('/visuals/c-conversion-order')).status, 200);
   assert.match((await learner.get('/lessons/network-switch-forwarding')).body, /data-switch-lab/);
   assert.equal((await learner.get('/switch-lab.js')).status, 200);
   const protocolIndex = await learner.get('/protocols?q=LACP');

@@ -18,6 +18,8 @@ Run `npm run check:projects` to check installed runtimes, or use `npm run check:
 
 Each track has a stable identifier, title, summary and ordered lessons. Each lesson includes its ID, title, estimated minutes, skill label, structured body, exercise, sources, and questions. Follow an existing track file when adding a lesson. IDs must stay stable after publication because learners' progress and bookmarks refer to them. Increment the lesson revision when you edit assessment questions or answers.
 
+When an estimate includes hands-on practice, set `timing.study` to the estimated reading and tracing time and `timing.practice` to the estimated time for running and modifying the examples. Use whole minutes that add up to `minutes`. Estimate from the tasks on the page and exclude initial tool setup and quizzes.
+
 Write specific objectives and prerequisites, teach the mental model, then show a worked example and measurable practice. Include beginner, advanced, and interview questions, with explanations for each answer. Quiz options are zero indexed in source. Single-choice questions use `answer`. Questions with `"type": "multi-select"` use an `answers` array and award credit only for the exact selection. Keep the answer keys on the server.
 
 For deterministic executable examples, add an `example` object alongside the section's `code`. Provide `runtime`, `filename` and exact `expected` output. Include `standard`, `testCount` or input fields when the runtime and fixture require them. See [the fixture runner](../scripts/check-lessons.mjs) for supported runtimes and [CI](../.github/workflows/ci.yml) for the PostgreSQL test service.
