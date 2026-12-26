@@ -2,8 +2,9 @@
 
 - **Public app** [ITVerse on Railway](https://itverse-production.up.railway.app/)
 - **Source** [Bharath-1157/ITVerse](https://github.com/Bharath-1157/ITVerse)
-- **Production build** ITVerse v0.7.1. [Deployed revision 5a14351](https://github.com/Bharath-1157/ITVerse/commit/5a143518d26bc64d704a4d518bb81a57e8bcde2b) · [Railway deployment 0960be3a](https://railway.com/project/ce089616-4d94-423c-ad54-e343c8434a35/service/220d5bd5-f579-499d-ae20-66f419c48138?id=0960be3a-fcf6-493c-9ac2-b8b7cef2c8ae)
-- **C conversions update** TESTED. The public lesson and C syllabus show the 12-minute estimate with practice. Both example outputs and the four diagram frames are served in production. Both C17 programs passed strict compilation and output checks. [Exact revision CI run 51988563654](https://github.com/Bharath-1157/ITVerse/actions/runs/51988563654)
+- **Production build** ITVerse v0.8.0. Railway reported SUCCESS. [Deployed revision 7f87285](https://github.com/Bharath-1157/ITVerse/commit/7f87285375c3526d7b4c0254a7c713ea94d52eda) · [Railway deployment eb57c7cc](https://railway.com/project/ce089616-4d94-423c-ad54-e343c8434a35/service/220d5bd5-f579-499d-ae20-66f419c48138?id=eb57c7cc-9f13-4606-b55f-b1c9135d2e23)
+- **Public lessons** TESTED. Production served all 174 lessons with study and practice estimates, code and a walkthrough. All 174 standalone walkthroughs, 13 syllabi and coverage pages, the signup page, and the DNS lab link also passed.
+- **CI** TESTED. All 226 CLI lesson fixtures and 32 Chromium lesson fixtures passed. TShark verified 17 observations across seven existing captures and decoded a new live DNS truncation and TCP retry capture. [Exact revision CI run 51990643023](https://github.com/Bharath-1157/ITVerse/actions/runs/51990643023) · [Lab evidence](LAB_VALIDATION_REPORT.md)
 
 ## v0.7.0 baseline checks
 
