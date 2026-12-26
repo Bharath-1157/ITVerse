@@ -2,7 +2,11 @@
 
 - **Public app** [ITVerse on Railway](https://itverse-production.up.railway.app/)
 - **Source** [Bharath-1157/ITVerse](https://github.com/Bharath-1157/ITVerse)
-- **Production build** ITVerse v0.7.0. [Deployed revision a7c54ab](https://github.com/Bharath-1157/ITVerse/commit/a7c54ab170d050a61c7ea4381507a529bedf989d) · [Railway deployment 97b7b1e5](https://railway.com/project/ce089616-4d94-423c-ad54-e343c8434a35/service/220d5bd5-f579-499d-ae20-66f419c48138?id=97b7b1e5-c077-4317-9733-39cefbbffc0b)
+- **Production build** ITVerse v0.7.1. [Deployed revision 5a14351](https://github.com/Bharath-1157/ITVerse/commit/5a143518d26bc64d704a4d518bb81a57e8bcde2b) · [Railway deployment 0960be3a](https://railway.com/project/ce089616-4d94-423c-ad54-e343c8434a35/service/220d5bd5-f579-499d-ae20-66f419c48138?id=0960be3a-fcf6-493c-9ac2-b8b7cef2c8ae)
+- **C conversions update** TESTED. The public lesson and C syllabus show the 12-minute estimate with practice. Both example outputs and the four diagram frames are served in production. Both C17 programs passed strict compilation and output checks. [Exact revision CI run 51988563654](https://github.com/Bharath-1157/ITVerse/actions/runs/51988563654)
+
+## v0.7.0 baseline checks
+
 - **App and volume** TESTED. Railway reported SUCCESS. The Dockerfile build started without legacy `railway.toml`. The original 500 MB learner volume remained ready at `/app/data`.
 - **Public smoke** TESTED. All 174 lesson pages rendered an assessment entry. Production checks covered the 13 course checklists, 21 visual walkthroughs, 16 packet decoders, eight capture checksums, CLI search, and 36 project downloads. A visitor registered, completed a lesson and quiz, saved a note and a bookmark, and resumed progress after signing back in. A second temporary learner's note and completion survived the deployment. Both test accounts were deleted.
 - **CI** TESTED. All 116 executable lesson fixtures passed, including native PostgreSQL 16. Chromium checked the project and lesson examples, mobile diagram layout, keyboard and no-script walkthroughs, edit/copy/download/restore, and quiz progress. TShark verified ten packet decoders against their original frames, including the full OSPFv3 Hello. [Exact revision CI run 51987273444](https://github.com/Bharath-1157/ITVerse/actions/runs/51987273444) · [Separate lab evidence](LAB_VALIDATION_REPORT.md)
