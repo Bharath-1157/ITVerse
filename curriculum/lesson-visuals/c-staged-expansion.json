@@ -1,0 +1,3854 @@
+[
+  {
+    "id": "c-translation-stages-walkthrough",
+    "lessonId": "c-translation-stages",
+    "title": "Which stage produced the artifact?",
+    "summary": "Follow one source file to the hosted executable and compare the freestanding branch.",
+    "frames": [
+      {
+        "title": "Expand the macro",
+        "caption": "The preprocessed source includes a concrete integer constant before the C expression is type checked.",
+        "line": "-E translation_demo.c",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Source .c",
+            "detail": "TICK_MS in a return",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Preprocessor",
+            "detail": "Expand and include",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Preprocessed .i",
+            "detail": "seconds * 1000",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Emit instructions",
+        "caption": "The compiler checks the translation unit and emits target assembly.",
+        "line": "-S translation_demo.i",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Preprocessed .i",
+            "detail": "C tokens",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Compiler",
+            "detail": "Type check and lower",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Assembly .s",
+            "detail": "Target syntax",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Assemble and link",
+        "caption": "The assembler writes a relocatable object. The linker resolves its external references and combines it with startup and library code.",
+        "line": "-c translation_demo.s; cc translation_demo.o -o translation_demo",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Assembly .s",
+            "detail": "Target instructions",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Object .o",
+            "detail": "Code and relocations",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Executable",
+            "detail": "Ready to launch",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Select a freestanding target",
+        "caption": "The portable units calculation still compiles when the standard-mode macro omits the hosted harness.",
+        "line": "cc -ffreestanding -c units_boundary.c",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "units_boundary.c",
+            "detail": "Core plus harness",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Freestanding mode",
+            "detail": "__STDC_HOSTED__ = 0",
+            "kind": "warning",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Core object",
+            "detail": "Caller provides entry",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Each frame labels the input, the selected build step and its output.",
+      "An assembly example records one target; use the checked output as the portable contract."
+    ]
+  },
+  {
+    "id": "c-integer-representation-walkthrough",
+    "lessonId": "c-integer-representation",
+    "title": "Trace the bit positions into four bytes",
+    "summary": "Watch an integer field move between source spelling, bit positions and a portable record.",
+    "frames": [
+      {
+        "title": "Read the value",
+        "caption": "The three constants have one value. Their spelling determines how the literal parser interprets the digits.",
+        "line": "42 == 052 && 052 == 0x2a",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Decimal",
+            "detail": "42",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Octal",
+            "detail": "052",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Hexadecimal",
+            "detail": "0x2a",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Set the flag and field",
+        "caption": "Shift the severity to positions nine and eight, then OR in bit zero.",
+        "line": "(2u << 8) | 1u",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Severity",
+            "detail": "2 in low bits",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Shift 8",
+            "detail": "0x200",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Add flag 1",
+            "detail": "0x201",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Encode four octets",
+        "caption": "Each step selects the next octet from highest significance to lowest.",
+        "line": "encode_be(0x1234abcd, bytes)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "32-bit value",
+            "detail": "0x1234abcd",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Shifts",
+            "detail": "24, 16, 8, 0",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "External bytes",
+            "detail": "12 34 ab cd",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Reconstruct the value",
+        "caption": "Widen each byte before putting it in place. Combine the nonoverlapping fields using OR.",
+        "line": "decode_be(bytes)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Input bytes",
+            "detail": "12 34 ab cd",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Widen and place",
+            "detail": "Restore each field",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Integer result",
+            "detail": "0x1234abcd",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The byte diagram assumes eight-bit octets and a 32-bit protocol field.",
+      "Left to right in the byte row is increasing storage offset."
+    ]
+  },
+  {
+    "id": "c-floating-precision-walkthrough",
+    "lessonId": "c-floating-precision",
+    "title": "Follow one increment across the spacing boundary",
+    "summary": "See a mathematical operation, the target precision and the stored result as distinct stages.",
+    "frames": [
+      {
+        "title": "Start at 2^24",
+        "caption": "Exactly representable at both precisions, this value is the start of binary32 spacing of two above the boundary.",
+        "line": "float boundary = 16777216.0f",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Integer value",
+            "detail": "16777216",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Binary32 spacing",
+            "detail": "2 above boundary",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Stored float",
+            "detail": "16777216",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Round the in-between value",
+        "caption": "Nearest-even rounds this midpoint to the lower adjacent representable float.",
+        "line": "boundary + 1.0f",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Exact sum",
+            "detail": "16777217",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Round to float",
+            "detail": "Two nearest neighbors",
+            "kind": "warning",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Stored float",
+            "detail": "16777216",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Preserve the step in a double",
+        "caption": "A binary64 double can store the exact sum at this magnitude.",
+        "line": "(double)boundary + 1.0",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Exact sum",
+            "detail": "16777217",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Round to double",
+            "detail": "Fits 53 bits",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Stored double",
+            "detail": "16777217",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Format after calculation",
+        "caption": "The display policy applies to text. Subsequent arithmetic continues to use the original double representation.",
+        "line": "printf(\"%.2f\", decimal_sum)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Stored double",
+            "detail": "Approximate 0.3",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Format",
+            "detail": "2 fractional digits",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Displayed text",
+            "detail": "0.30",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The binary spacing frames use nearest-even mode and the measured format assumptions of the program."
+    ]
+  },
+  {
+    "id": "c-expression-sequencing-walkthrough",
+    "lessonId": "c-expression-sequencing",
+    "title": "Follow grouping and control of evaluation",
+    "summary": "Predict arithmetic tree results, then trace when the guarded observation actually executes.",
+    "frames": [
+      {
+        "title": "Bind multiplication first",
+        "caption": "The grammar groups 3 * 4 first for the arithmetic calculation.",
+        "line": "2 + 3 * 4",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Tokens",
+            "detail": "2 + 3 * 4",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Grouped operands",
+            "detail": "2 + (3 * 4)",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Value",
+            "detail": "14",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Record the old and new value",
+        "caption": "Postfix produces the earlier value; the increment is visible at the next full expression.",
+        "line": "old = counter++",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Before",
+            "detail": "counter=4",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Evaluate postfix",
+            "detail": "old gets 4",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "After statement",
+            "detail": "counter=5",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Skip the right operand",
+        "caption": "A false left comparison leads to an immediate false result without running observed.",
+        "line": "count > 0 && observed(count, &evaluated)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Left test",
+            "detail": "count > 0 is false",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Right operand",
+            "detail": "Skipped",
+            "kind": "muted",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "State",
+            "detail": "evaluated=0",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Choose one action",
+        "caption": "With count zero, the fallback is the only branch called.",
+        "line": "count > 0 ? observed(30, &evaluated) : observed(7, &evaluated)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Condition",
+            "detail": "false",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Selected call",
+            "detail": "observed(7, ...)",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "State",
+            "detail": "result=7, calls=1",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Arrows show a guaranteed order only for the specific example illustrated.",
+      "Read the syntax tree and the state trace as separate views."
+    ]
+  },
+  {
+    "id": "c-control-dispatch-cleanup-walkthrough",
+    "lessonId": "c-control-dispatch-cleanup",
+    "title": "Trace switch exits and resource cleanup",
+    "summary": "Use the exact control destination to predict state and release behavior.",
+    "frames": [
+      {
+        "title": "Start another token",
+        "caption": "A nonempty span justifies one do-while iteration, then the switch dispatches the first byte.",
+        "line": "do { switch (text[i]) { ... } } while (i < count);",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Span guard",
+            "detail": "count > 0",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Selector",
+            "detail": "text[0] = A",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Shared action",
+            "detail": "accepted increments",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Break the switch",
+        "caption": "The case break reaches the index update; the containing loop then checks its condition.",
+        "line": "case 'A': case 'a': ++accepted; break;",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Case body",
+            "detail": "accepted = 1",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Break",
+            "detail": "End switch",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Loop continuation",
+            "detail": "++i then compare",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Return from the function",
+        "caption": "The sentinel selects the early return and suppresses any later iteration.",
+        "line": "case '#': return accepted;",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Case selector",
+            "detail": "#",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Return value",
+            "detail": "accepted = 2",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Caller",
+            "detail": "Receives two",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Close the acquired stream",
+        "caption": "A ready draft and a rejected draft both reach one cleanup label with a known owner state.",
+        "line": "finish: if (draft != NULL) fclose(draft);",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Owner",
+            "detail": "Live temporary stream",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Finish",
+            "detail": "Close once",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Result",
+            "detail": "Ready or rejected",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Each break in the code names the closest enclosing switch or loop as its destination.",
+      "An arrow to cleanup states an ownership path, with release guarded by the live owner."
+    ]
+  },
+  {
+    "id": "c-function-linkage-varargs-walkthrough",
+    "lessonId": "c-function-linkage-varargs",
+    "title": "Trace call boundaries, returns and variadic cursors",
+    "summary": "Follow repeatable recursive state and the two separately advancing argument views.",
+    "frames": [
+      {
+        "title": "Start a bounded call",
+        "caption": "The entry point validates the output slot and depth before entering recursion.",
+        "line": "sum_small(3, &total)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Caller",
+            "detail": "levels = 3",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Guard",
+            "detail": "Within bound",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Recursive helper",
+            "detail": "sum_levels(3)",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Reach the base case",
+        "caption": "Each invocation has its own remaining value. The base produces zero and pending invocations compute their sums.",
+        "line": "3 + (2 + (1 + 0))",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Call at 3",
+            "detail": "Calls 2, then 1",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Base at 0",
+            "detail": "Return 0",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Return to caller",
+            "detail": "Result 6",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Promote the trailing arguments",
+        "caption": "Calls through ellipsis promote the short and float examples to the extraction types required by the contract.",
+        "line": "trace_sample(\"promoted\", count, average)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Caller types",
+            "detail": "short, float",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Promotions",
+            "detail": "int, double",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Argument cursor",
+            "detail": "Read in contract order",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Copy before advancing",
+        "caption": "The copy still sees the first unnamed argument after the other cursor reads both.",
+        "line": "va_copy(again, values)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "First cursor",
+            "detail": "Reads 7 then 1.25",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Second cursor",
+            "detail": "Still points to int",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Both ended",
+            "detail": "replay=7",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The call sequence shows language-level call state. A compiler can represent it differently after optimization.",
+      "Cursor boxes are abstract traversal state, with no register or stack assumptions."
+    ]
+  },
+  {
+    "id": "c-matrix-layout-and-strides-walkthrough",
+    "lessonId": "c-matrix-layout-and-strides",
+    "title": "See the row object and the next stride",
+    "summary": "Trace how a two-row, three-column C array maps to cells.",
+    "frames": [
+      {
+        "title": "Two rows, six int objects",
+        "caption": "The outer array has two row elements. The columns in each row are contiguous.",
+        "nodes": [
+          {
+            "id": "r0",
+            "label": "row 0",
+            "detail": "int[3]",
+            "x": 25,
+            "y": 65,
+            "w": 130,
+            "h": 62,
+            "kind": "active"
+          },
+          {
+            "id": "a0",
+            "label": "10",
+            "detail": "[0][0]",
+            "x": 205,
+            "y": 65,
+            "w": 145,
+            "h": 62,
+            "kind": "default"
+          },
+          {
+            "id": "a1",
+            "label": "20",
+            "detail": "[0][1]",
+            "x": 395,
+            "y": 65,
+            "w": 145,
+            "h": 62,
+            "kind": "default"
+          },
+          {
+            "id": "a2",
+            "label": "30",
+            "detail": "[0][2]",
+            "x": 585,
+            "y": 65,
+            "w": 145,
+            "h": 62,
+            "kind": "default"
+          },
+          {
+            "id": "r1",
+            "label": "row 1",
+            "detail": "int[3]",
+            "x": 25,
+            "y": 191,
+            "w": 130,
+            "h": 62,
+            "kind": "active"
+          },
+          {
+            "id": "b0",
+            "label": "40",
+            "detail": "[1][0]",
+            "x": 205,
+            "y": 191,
+            "w": 145,
+            "h": 62,
+            "kind": "default"
+          },
+          {
+            "id": "b1",
+            "label": "50",
+            "detail": "[1][1]",
+            "x": 395,
+            "y": 191,
+            "w": 145,
+            "h": 62,
+            "kind": "default"
+          },
+          {
+            "id": "b2",
+            "label": "60",
+            "detail": "[1][2]",
+            "x": 585,
+            "y": 191,
+            "w": 145,
+            "h": 62,
+            "kind": "default"
+          }
+        ],
+        "edges": [
+          {
+            "from": "r0",
+            "to": "a0"
+          },
+          {
+            "from": "a0",
+            "to": "a1"
+          },
+          {
+            "from": "a1",
+            "to": "a2"
+          },
+          {
+            "from": "r1",
+            "to": "b0"
+          },
+          {
+            "from": "b0",
+            "to": "b1"
+          },
+          {
+            "from": "b1",
+            "to": "b2"
+          }
+        ]
+      },
+      {
+        "title": "Advance the row pointer",
+        "caption": "Adding one to a pointer to int[3] advances by one row object.",
+        "nodes": [
+          {
+            "id": "from",
+            "label": "row pointer + 0",
+            "detail": "starts at row 0",
+            "x": 55,
+            "y": 114,
+            "w": 190,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "step",
+            "label": "sizeof(int[3])",
+            "detail": "three int objects",
+            "x": 310,
+            "y": 114,
+            "w": 179,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "to",
+            "label": "row pointer + 1",
+            "detail": "starts at row 1",
+            "x": 552,
+            "y": 114,
+            "w": 193,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "from",
+            "to": "step"
+          },
+          {
+            "from": "step",
+            "to": "to"
+          }
+        ]
+      },
+      {
+        "title": "Reject an invalid column before indexing",
+        "caption": "For a logical three-column grid, c = 3 fails even when its numeric ordinal happens to land in another row.",
+        "nodes": [
+          {
+            "id": "pair",
+            "label": "requested (0, 3)",
+            "detail": "rows 2, cols 3",
+            "x": 55,
+            "y": 114,
+            "w": 190,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "guard",
+            "label": "3 < 3",
+            "detail": "column check fails",
+            "x": 310,
+            "y": 114,
+            "w": 179,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "stop",
+            "label": "reject request",
+            "detail": "do not compute index",
+            "x": 552,
+            "y": 114,
+            "w": 193,
+            "h": 78,
+            "kind": "warning"
+          }
+        ],
+        "edges": [
+          {
+            "from": "pair",
+            "to": "guard"
+          },
+          {
+            "from": "guard",
+            "to": "stop"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "A row arrow means adjacency in that row. The second frame shows one pointer step in units of a whole row."
+    ]
+  },
+  {
+    "id": "c-string-library-contracts-walkthrough",
+    "lessonId": "c-string-library-contracts",
+    "title": "Move the bytes and keep the terminator",
+    "summary": "Follow an overlapping label shift from the original buffer to the restored label.",
+    "frames": [
+      {
+        "title": "Initial label lives in part of the array",
+        "caption": "The eight-element array has three letters and one terminator in its active string. strlen reports three.",
+        "nodes": [
+          {
+            "id": "source",
+            "label": "0:l  1:a  2:n  3:0",
+            "detail": "active string",
+            "x": 50,
+            "y": 85,
+            "w": 242,
+            "h": 76,
+            "kind": "active"
+          },
+          {
+            "id": "tail",
+            "label": "4 ... 7",
+            "detail": "spare capacity",
+            "x": 393,
+            "y": 85,
+            "w": 211,
+            "h": 76,
+            "kind": "muted"
+          }
+        ],
+        "edges": [
+          {
+            "from": "source",
+            "to": "tail",
+            "label": "same array"
+          }
+        ]
+      },
+      {
+        "title": "Move four bytes one slot right",
+        "caption": "The move includes the terminator. Positions 1 through 3 overlap the old active range, so memmove preserves the original byte values.",
+        "nodes": [
+          {
+            "id": "range",
+            "label": "read slots 0–3",
+            "detail": "l  a  n  0",
+            "x": 36,
+            "y": 118,
+            "w": 190,
+            "h": 76,
+            "kind": "active"
+          },
+          {
+            "id": "operation",
+            "label": "memmove",
+            "detail": "count = 4",
+            "x": 306,
+            "y": 118,
+            "w": 180,
+            "h": 76,
+            "kind": "default"
+          },
+          {
+            "id": "dest",
+            "label": "write slots 1–4",
+            "detail": "l  a  n  0",
+            "x": 566,
+            "y": 118,
+            "w": 192,
+            "h": 76,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "range",
+            "to": "operation"
+          },
+          {
+            "from": "operation",
+            "to": "dest"
+          }
+        ]
+      },
+      {
+        "title": "Write the marker and restore",
+        "caption": "Assign '[' to slot 0. A later left shift copies slots 1 through 4 back, returning the terminator to slot 3.",
+        "nodes": [
+          {
+            "id": "marked",
+            "label": "0:[  1:l  2:a  3:n  4:0",
+            "detail": "prints [lan",
+            "x": 36,
+            "y": 106,
+            "w": 245,
+            "h": 86,
+            "kind": "active"
+          },
+          {
+            "id": "restore",
+            "label": "move slots 1–4",
+            "detail": "four bytes to slot 0",
+            "x": 345,
+            "y": 106,
+            "w": 178,
+            "h": 86,
+            "kind": "default"
+          },
+          {
+            "id": "plain",
+            "label": "0:l  1:a  2:n  3:0",
+            "detail": "prints lan",
+            "x": 574,
+            "y": 106,
+            "w": 192,
+            "h": 86,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "marked",
+            "to": "restore"
+          },
+          {
+            "from": "restore",
+            "to": "plain"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "0 in a slot means the terminating null character, not the digit zero. Indices describe one declared buffer."
+    ]
+  },
+  {
+    "id": "c-object-alignment-and-aliasing-walkthrough",
+    "lessonId": "c-object-alignment-and-aliasing",
+    "title": "Four checks before a typed load",
+    "summary": "Connect an address to the object and access rules that justify reading it.",
+    "frames": [
+      {
+        "title": "Find the member boundary",
+        "caption": "There may be padding between state and value. The actual offset and alignment follow the implementation's struct layout.",
+        "nodes": [
+          {
+            "id": "state",
+            "label": "state",
+            "detail": "char member",
+            "x": 44,
+            "y": 113,
+            "w": 163,
+            "h": 77,
+            "kind": "active"
+          },
+          {
+            "id": "pad",
+            "label": "possible padding",
+            "detail": "implementation layout",
+            "x": 301,
+            "y": 113,
+            "w": 183,
+            "h": 77,
+            "kind": "muted"
+          },
+          {
+            "id": "value",
+            "label": "value",
+            "detail": "aligned long member",
+            "x": 571,
+            "y": 113,
+            "w": 183,
+            "h": 77,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "state",
+            "to": "pad"
+          },
+          {
+            "from": "pad",
+            "to": "value"
+          }
+        ]
+      },
+      {
+        "title": "Read via the representation",
+        "caption": "An unsigned char view enumerates the native bytes. memcpy restores those bytes to another declared int of the same type.",
+        "nodes": [
+          {
+            "id": "a",
+            "label": "declared int",
+            "detail": "123",
+            "x": 44,
+            "y": 113,
+            "w": 163,
+            "h": 77,
+            "kind": "active"
+          },
+          {
+            "id": "b",
+            "label": "character bytes",
+            "detail": "sizeof(int) bytes",
+            "x": 301,
+            "y": 113,
+            "w": 183,
+            "h": 77,
+            "kind": "default"
+          },
+          {
+            "id": "c",
+            "label": "declared int",
+            "detail": "restored 123",
+            "x": 571,
+            "y": 113,
+            "w": 183,
+            "h": 77,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "a",
+            "to": "b"
+          },
+          {
+            "from": "b",
+            "to": "c"
+          }
+        ]
+      },
+      {
+        "title": "Check the access sets",
+        "caption": "The blend function reads from source and modifies out. Distinct example arrays satisfy the restricted-pointer promises for those accesses.",
+        "nodes": [
+          {
+            "id": "source",
+            "label": "template storage",
+            "detail": "read 2, 4, 6",
+            "x": 39,
+            "y": 101,
+            "w": 189,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "op",
+            "label": "blend loop",
+            "detail": "one read + one write",
+            "x": 305,
+            "y": 101,
+            "w": 183,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "out",
+            "label": "out storage",
+            "detail": "write 12, 14, 16",
+            "x": 567,
+            "y": 101,
+            "w": 192,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "source",
+            "to": "op"
+          },
+          {
+            "from": "op",
+            "to": "out"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The padding box is optional on a given target. Access arrows refer to the exact objects read or modified."
+    ]
+  },
+  {
+    "id": "c-record-layout-and-opaque-types-walkthrough",
+    "lessonId": "c-record-layout-and-opaque-types",
+    "title": "Compare a variable record with its encoded bytes",
+    "summary": "Follow the logical members, allocated payload, and portable byte format.",
+    "frames": [
+      {
+        "title": "Fixed header and checked payload",
+        "caption": "The allocation has room for the fixed Batch object and three unsigned elements. The struct count binds the data suffix.",
+        "nodes": [
+          {
+            "id": "fixed",
+            "label": "fixed header",
+            "detail": "Identity and count 3",
+            "x": 39,
+            "y": 105,
+            "w": 223,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "p0",
+            "label": "samples[0]",
+            "detail": "4",
+            "x": 301,
+            "y": 105,
+            "w": 129,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "p1",
+            "label": "samples[1]",
+            "detail": "9",
+            "x": 464,
+            "y": 105,
+            "w": 129,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "p2",
+            "label": "samples[2]",
+            "detail": "16",
+            "x": 627,
+            "y": 105,
+            "w": 129,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "fixed",
+            "to": "p0"
+          },
+          {
+            "from": "p0",
+            "to": "p1"
+          },
+          {
+            "from": "p1",
+            "to": "p2"
+          }
+        ]
+      },
+      {
+        "title": "Encode a different logical record",
+        "caption": "The format writes version 1, active plus priority bits, and value 42. It does not expose the layout of struct Flags.",
+        "nodes": [
+          {
+            "id": "ver",
+            "label": "byte 0: 01",
+            "detail": "version 1",
+            "x": 51,
+            "y": 115,
+            "w": 183,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "flags",
+            "label": "byte 1: 0b",
+            "detail": "priority 5, active 1",
+            "x": 310,
+            "y": 115,
+            "w": 183,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "value",
+            "label": "byte 2: 2a",
+            "detail": "value 42",
+            "x": 568,
+            "y": 115,
+            "w": 183,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "ver",
+            "to": "flags"
+          },
+          {
+            "from": "flags",
+            "to": "value"
+          }
+        ]
+      },
+      {
+        "title": "Validate before decoding",
+        "caption": "Changing the version byte to 2 fails the version gate, so the decoder does not update the caller's record.",
+        "nodes": [
+          {
+            "id": "input",
+            "label": "02 0b 2a",
+            "detail": "three input bytes",
+            "x": 51,
+            "y": 115,
+            "w": 183,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "gate",
+            "label": "version gate",
+            "detail": "only accepts 1",
+            "x": 310,
+            "y": 115,
+            "w": 183,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "reject",
+            "label": "unchanged output",
+            "detail": "return false",
+            "x": 568,
+            "y": 115,
+            "w": 183,
+            "h": 78,
+            "kind": "warning"
+          }
+        ],
+        "edges": [
+          {
+            "from": "input",
+            "to": "gate"
+          },
+          {
+            "from": "gate",
+            "to": "reject"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "These are two different example records. The first shows native allocation; the second shows a separately defined wire format."
+    ]
+  },
+  {
+    "id": "c-binary-streams-and-publication-walkthrough",
+    "lessonId": "c-binary-streams-and-publication",
+    "title": "Position and validate before publishing",
+    "summary": "Trace a binary update and the candidate handoff.",
+    "frames": [
+      {
+        "title": "Write four bytes and seek",
+        "caption": "The write finishes at offset 4. Seeking to offset 1 permits reading byte 20.",
+        "nodes": [
+          {
+            "id": "memory",
+            "label": "bytes 10 20 30 40",
+            "detail": "file positions 0–3",
+            "x": 42,
+            "y": 112,
+            "w": 223,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "ask",
+            "label": "seek to 1",
+            "detail": "return value checked",
+            "x": 328,
+            "y": 112,
+            "w": 181,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "read",
+            "label": "read old byte 20",
+            "detail": "new offset 2",
+            "x": 568,
+            "y": 112,
+            "w": 184,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "memory",
+            "to": "ask"
+          },
+          {
+            "from": "ask",
+            "to": "read"
+          }
+        ]
+      },
+      {
+        "title": "Position again before writing",
+        "caption": "Move back to offset 1 before replacing a byte; this also satisfies the read-to-write transition.",
+        "nodes": [
+          {
+            "id": "offset",
+            "label": "position 2",
+            "detail": "after previous fread",
+            "x": 42,
+            "y": 112,
+            "w": 193,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "back",
+            "label": "seek back one",
+            "detail": "position becomes 1",
+            "x": 300,
+            "y": 112,
+            "w": 192,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "rewritten",
+            "label": "10 99 30 40",
+            "detail": "seek before reread",
+            "x": 564,
+            "y": 112,
+            "w": 193,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "offset",
+            "to": "back"
+          },
+          {
+            "from": "back",
+            "to": "rewritten"
+          }
+        ]
+      },
+      {
+        "title": "Candidate versus published path",
+        "caption": "The scratch fixture verifies data without renaming. A real publisher can advance only after its platform's required close and replacement checks.",
+        "nodes": [
+          {
+            "id": "candidate",
+            "label": "temporary output",
+            "detail": "complete format",
+            "x": 42,
+            "y": 112,
+            "w": 193,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "verify",
+            "label": "read back + close",
+            "detail": "reject invalid candidate",
+            "x": 300,
+            "y": 112,
+            "w": 192,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "publish",
+            "label": "platform publish",
+            "detail": "separate policy",
+            "x": 564,
+            "y": 112,
+            "w": 193,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "candidate",
+            "to": "verify"
+          },
+          {
+            "from": "verify",
+            "to": "publish"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Arrows represent operations that must complete before the next step. Byte positions count from zero."
+    ]
+  },
+  {
+    "id": "c-linked-lists-stacks-and-queues-walkthrough",
+    "lessonId": "c-linked-lists-stacks-and-queues",
+    "title": "Trace the node links and the first free stack slot",
+    "summary": "Follow FIFO ownership changes and contrast them with contiguous LIFO storage.",
+    "frames": [
+      {
+        "title": "Enqueue two linked nodes",
+        "caption": "The head points to the oldest node, while tail caches the last node. The last node's next pointer is NULL.",
+        "nodes": [
+          {
+            "id": "head",
+            "label": "head",
+            "detail": "points to 12",
+            "x": 36,
+            "y": 59,
+            "w": 163,
+            "h": 64,
+            "kind": "active"
+          },
+          {
+            "id": "first",
+            "label": "node 12",
+            "detail": "next points to 34",
+            "x": 278,
+            "y": 59,
+            "w": 193,
+            "h": 64,
+            "kind": "default"
+          },
+          {
+            "id": "last",
+            "label": "node 34",
+            "detail": "next is NULL",
+            "x": 545,
+            "y": 59,
+            "w": 192,
+            "h": 64,
+            "kind": "success"
+          },
+          {
+            "id": "tail",
+            "label": "tail",
+            "detail": "points to 34",
+            "x": 281,
+            "y": 214,
+            "w": 192,
+            "h": 64,
+            "kind": "active"
+          }
+        ],
+        "edges": [
+          {
+            "from": "head",
+            "to": "first"
+          },
+          {
+            "from": "first",
+            "to": "last"
+          },
+          {
+            "from": "tail",
+            "to": "last"
+          }
+        ]
+      },
+      {
+        "title": "Pop the last node",
+        "caption": "After 12 leaves, 34 is both head and tail. Removing 34 copies its value and resets both container pointers.",
+        "nodes": [
+          {
+            "id": "sole",
+            "label": "sole node 34",
+            "detail": "next = NULL",
+            "x": 39,
+            "y": 113,
+            "w": 190,
+            "h": 76,
+            "kind": "active"
+          },
+          {
+            "id": "pop",
+            "label": "copy and unlink",
+            "detail": "free removed node",
+            "x": 304,
+            "y": 113,
+            "w": 191,
+            "h": 76,
+            "kind": "default"
+          },
+          {
+            "id": "empty",
+            "label": "empty queue",
+            "detail": "head=tail=NULL",
+            "x": 568,
+            "y": 113,
+            "w": 192,
+            "h": 76,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "sole",
+            "to": "pop"
+          },
+          {
+            "from": "pop",
+            "to": "empty"
+          }
+        ]
+      },
+      {
+        "title": "Pop the stack's top",
+        "caption": "The live prefix contains 12 and 34. Decrement count from 2 to 1 before reading values[1].",
+        "nodes": [
+          {
+            "id": "prefix",
+            "label": "slots 0 and 1",
+            "detail": "12, 34 are live",
+            "x": 39,
+            "y": 113,
+            "w": 190,
+            "h": 76,
+            "kind": "active"
+          },
+          {
+            "id": "count",
+            "label": "count becomes 1",
+            "detail": "pop reads index 1",
+            "x": 304,
+            "y": 113,
+            "w": 191,
+            "h": 76,
+            "kind": "default"
+          },
+          {
+            "id": "rest",
+            "label": "live prefix: 12",
+            "detail": "popped value 34",
+            "x": 568,
+            "y": 113,
+            "w": 192,
+            "h": 76,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "prefix",
+            "to": "count"
+          },
+          {
+            "from": "count",
+            "to": "rest"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "In the first frame arrows are pointer links. In the later frames arrows show transitions."
+    ]
+  },
+  {
+    "id": "c-search-trees-and-hash-tables-walkthrough",
+    "lessonId": "c-search-trees-and-hash-tables",
+    "title": "Follow one tree branch and one hash probe",
+    "summary": "See how insertion shape and collisions change the work for a fixed input set.",
+    "frames": [
+      {
+        "title": "Tree lookup visits the ordered branch",
+        "caption": "For key 7 the balanced fixture checks key 4, then its right child 6, then the right child 7.",
+        "nodes": [
+          {
+            "id": "four",
+            "label": "4",
+            "detail": "target is larger",
+            "x": 40,
+            "y": 111,
+            "w": 182,
+            "h": 76,
+            "kind": "active"
+          },
+          {
+            "id": "six",
+            "label": "6",
+            "detail": "target is larger",
+            "x": 309,
+            "y": 111,
+            "w": 182,
+            "h": 76,
+            "kind": "default"
+          },
+          {
+            "id": "seven",
+            "label": "7",
+            "detail": "match on visit 3",
+            "x": 578,
+            "y": 111,
+            "w": 182,
+            "h": 76,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "four",
+            "to": "six",
+            "label": "right"
+          },
+          {
+            "from": "six",
+            "to": "seven",
+            "label": "right"
+          }
+        ]
+      },
+      {
+        "title": "Sorted insertion lengthens the path",
+        "caption": "The same keys inserted in order form a chain of right links. The lookup of 7 needs seven visits.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "1 → 2 → 3",
+            "detail": "first three visits",
+            "x": 40,
+            "y": 111,
+            "w": 199,
+            "h": 76,
+            "kind": "active"
+          },
+          {
+            "id": "mid",
+            "label": "4 → 5 → 6",
+            "detail": "next three visits",
+            "x": 304,
+            "y": 111,
+            "w": 192,
+            "h": 76,
+            "kind": "default"
+          },
+          {
+            "id": "end",
+            "label": "7",
+            "detail": "match on visit 7",
+            "x": 564,
+            "y": 111,
+            "w": 195,
+            "h": 76,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "mid"
+          },
+          {
+            "from": "mid",
+            "to": "end"
+          }
+        ]
+      },
+      {
+        "title": "Hash probing wraps",
+        "caption": "Keys 4, 9 and 14 all start at slot 4. To find 14, the lookup wraps to slot 0 and then to slot 1.",
+        "nodes": [
+          {
+            "id": "four",
+            "label": "slot 4",
+            "detail": "key 4",
+            "x": 40,
+            "y": 111,
+            "w": 182,
+            "h": 76,
+            "kind": "active"
+          },
+          {
+            "id": "zero",
+            "label": "slot 0",
+            "detail": "key 9",
+            "x": 309,
+            "y": 111,
+            "w": 182,
+            "h": 76,
+            "kind": "default"
+          },
+          {
+            "id": "one",
+            "label": "slot 1",
+            "detail": "key 14",
+            "x": 578,
+            "y": 111,
+            "w": 182,
+            "h": 76,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "four",
+            "to": "zero",
+            "label": "wrap"
+          },
+          {
+            "from": "zero",
+            "to": "one",
+            "label": "next"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "A tree edge selects a subtree by key order. A probe edge means the next slot in the collision policy."
+    ]
+  },
+  {
+    "id": "c-macros-and-conditional-compilation-walkthrough",
+    "lessonId": "c-macros-and-conditional-compilation",
+    "title": "Expand first, then select and evaluate",
+    "summary": "Walk through preprocessing, branch selection and one typed call.",
+    "frames": [
+      {
+        "title": "Expand argument tokens",
+        "caption": "The outer helper passes 7 before stringization.",
+        "line": "TEXT(LIMIT) → TEXT_INNER(7)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "LIMIT",
+            "detail": "Macro argument",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Outer substitution",
+            "detail": "Expand to 7",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "String token",
+            "detail": "\"7\"",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Choose compiled tokens",
+        "caption": "TRACE_LEVEL=1 selects the trace body before parsing.",
+        "line": "#if TRACE_LEVEL > 0",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Build value 1",
+            "detail": "Translation flag",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Condition true",
+            "detail": "Select trace body",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Compiler input",
+            "detail": "mode returns trace",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Inspect type without reading",
+        "caption": "The controller has type int. The original read happens as a call argument.",
+        "line": "_Generic(read_count() + 0, …)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Control expression",
+            "detail": "Type is int",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "report_integer",
+            "detail": "Function selected",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Evaluate argument",
+            "detail": "One sample",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Preprocessing changes tokens. Generic selection consumes type information.",
+      "Parentheses do not fix duplicated evaluations."
+    ]
+  },
+  {
+    "id": "c-build-graphs-and-libraries-walkthrough",
+    "lessonId": "c-build-graphs-and-libraries",
+    "title": "Link the same API two ways",
+    "summary": "Follow a header edge, archive extraction and shared dependency loading.",
+    "frames": [
+      {
+        "title": "Rebuild after a header edit",
+        "caption": "Both objects declare the header as a prerequisite.",
+        "line": "build_stamp.h → two object rules",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Public header",
+            "detail": "Shared declaration",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Compile sources",
+            "detail": "Two translation units",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Object inputs",
+            "detail": "Client and provider",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Resolve a static call",
+        "caption": "The known unresolved name lets the linker extract the member.",
+        "line": "stamp_main.o libstamp.a",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Client object",
+            "detail": "Needs build_stamp",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Archive member",
+            "detail": "Provides definition",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Executable",
+            "detail": "Reference satisfied",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Resolve a shared dependency",
+        "caption": "The loader needs a compatible library in the deployed layout.",
+        "line": "loader reads dependency metadata",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Shared executable",
+            "detail": "Records dependency",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Runtime loader",
+            "detail": "Search and map",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Installed library",
+            "detail": "Must match ABI",
+            "kind": "warning",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "CMake targets describe build dependencies and usage requirements.",
+      "A successful build-tree run does not prove the installation layout."
+    ]
+  },
+  {
+    "id": "c-posix-process-and-signals-walkthrough",
+    "lessonId": "c-posix-process-and-signals",
+    "title": "Follow two pipe roles through process setup",
+    "summary": "See the writer follow stdout across exec and the parent observe output before collection.",
+    "frames": [
+      {
+        "title": "Inherit endpoints",
+        "caption": "After fork, each process can see both descriptor numbers.",
+        "line": "pipe → fork",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Pipe objects",
+            "detail": "Read and write ends",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Parent",
+            "detail": "Inherits both ends",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Child",
+            "detail": "Inherits both ends",
+            "kind": "active",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Assign child output",
+        "caption": "Parent closes its writer. Child closes its reader and maps stdout to the writer.",
+        "line": "dup2(writer, STDOUT_FILENO)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Child stdout",
+            "detail": "Descriptor 1",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Pipe writer",
+            "detail": "Kept across exec",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Parent reader",
+            "detail": "Receives the line",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Drain and reap",
+        "caption": "After the last writer closes, read observes EOF. waitpid reports the separate child outcome.",
+        "line": "read → EOF → waitpid",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Drain bytes",
+            "detail": "child ready",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "EOF",
+            "detail": "No writers remain",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "waitpid",
+            "detail": "exit=0",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Pipe EOF and child termination are separate observations.",
+      "A child signal handler does not replace the parent reaping the child."
+    ]
+  },
+  {
+    "id": "c-socket-framing-and-deadlines-walkthrough",
+    "lessonId": "c-socket-framing-and-deadlines",
+    "title": "Decode the same short messages two ways",
+    "summary": "Compare framing across stream reads, datagram reads, and a deliberate idle wait.",
+    "frames": [
+      {
+        "title": "Recover a stream frame",
+        "caption": "A length byte of 3 tells the reader how many bytes to accumulate.",
+        "line": "[03][c a t][02][o k]",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Byte stream",
+            "detail": "Adjacent frames",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Read prefix 3",
+            "detail": "Budget up to 8",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Accumulate",
+            "detail": "cat across reads",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Observe native datagram boundaries",
+        "caption": "The receiver reads each of the two complete local messages separately.",
+        "line": "recv → cat, then recv → ok",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Sent messages",
+            "detail": "cat and ok",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Transport",
+            "detail": "Preserves boundaries",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Receiver",
+            "detail": "Lengths 3 and 2",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Enforce the deadline",
+        "caption": "The second wait starts after the first byte is consumed. No further input arrives.",
+        "line": "poll(timeout = deadline − now)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Peer still open",
+            "detail": "No pending byte",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Absolute deadline",
+            "detail": "Monotonic clock",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Wait result",
+            "detail": "Timeout",
+            "kind": "warning",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "A local socketpair does not expose a network service.",
+      "A framing timeout is set by the application rather than the length field."
+    ]
+  },
+  {
+    "id": "c-pthreads-and-atomic-publication-walkthrough",
+    "lessonId": "c-pthreads-and-atomic-publication",
+    "title": "Distinguish mutual exclusion from publication",
+    "summary": "See resource lifetime, locked updates, and the release-acquire edge.",
+    "frames": [
+      {
+        "title": "Initialize and create",
+        "caption": "main owns arguments and the mutex before worker creation.",
+        "line": "pthread_mutex_init → pthread_create",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "main owns objects",
+            "detail": "Counter and contexts",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Create workers",
+            "detail": "Context remains live",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Wait by joining",
+            "detail": "Before destroy",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Guard the whole update",
+        "caption": "Each thread increments only while holding the same mutex.",
+        "line": "lock → ++value → unlock",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Protect region",
+            "detail": "Acquire mutex",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Update count",
+            "detail": "Read, add and write",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "End region",
+            "detail": "Unlock mutex",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Publish an immutable result",
+        "caption": "The acquiring load sees the value written by release. The earlier payload writes may now be read.",
+        "line": "payload writes → release → acquire",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Write fields",
+            "detail": "17 and 42",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Release true",
+            "detail": "Ready flag",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Acquire true",
+            "detail": "Read 17..42",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "pthread join controls worker lifetime; atomic orders controlling visibility are separate from resource ownership.",
+      "This single-publication example permits no writes to the payload after ready becomes true."
+    ]
+  },
+  {
+    "id": "c-embedded-register-simulation-walkthrough",
+    "lessonId": "c-embedded-register-simulation",
+    "title": "Read one snapshot and acknowledge one bit",
+    "summary": "Trace the simulated observations and the effect of a write-one-to-clear mask.",
+    "frames": [
+      {
+        "title": "Take a snapshot",
+        "caption": "The program copies each simulated status reading once into a local ordinary value.",
+        "line": "snapshot = simulated_status",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Modeled device",
+            "detail": "Simulated status word",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Load once",
+            "detail": "Volatile access",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Snapshot",
+            "detail": "Test READY mask",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Check a budget",
+        "caption": "With budget one the model observes attempt zero only and expires.",
+        "line": "attempt < budget",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Attempt 0",
+            "detail": "READY absent",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Budget used",
+            "detail": "One observation",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Outcome",
+            "detail": "Expired",
+            "kind": "warning",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Acknowledge only READY",
+        "caption": "Writing the explicit mask to the simulation preserves the unrelated pending ERROR bit.",
+        "line": "0x03 & ~0x01 = 0x02",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Pending bits",
+            "detail": "READY and ERROR",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Write mask",
+            "detail": "READY only",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Status becomes",
+            "detail": "ERROR remains",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "There are no fixed hardware addresses in the simulation.",
+      "Device ordering must follow platform and equipment specifications."
+    ]
+  },
+  {
+    "id": "c-debugger-and-performance-workflow-walkthrough",
+    "lessonId": "c-debugger-and-performance-workflow",
+    "title": "Investigate correctness before comparing cost",
+    "summary": "Follow a boundary mismatch to a source predicate and a reproducible performance observation.",
+    "frames": [
+      {
+        "title": "Reproduce the failure",
+        "caption": "At 10 the intentionally strict variant rejects the element.",
+        "line": "value == cutoff",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Known inputs",
+            "detail": "9, 10, 11",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Strict predicate",
+            "detail": "10 > 10 is false",
+            "kind": "warning",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Compare count",
+            "detail": "Expected 2, got 1",
+            "kind": "warning",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Inspect the stack",
+        "caption": "Inspect the parameter values when the wrong condition runs.",
+        "line": "break meets_threshold → info args",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "main",
+            "detail": "Provides fixture",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "tally",
+            "detail": "Walks items",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "meets_threshold",
+            "detail": "Observe 10 and 10",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Measure comparable work",
+        "caption": "Equal results allow comparing strategies under the same flags and workload.",
+        "line": "scan vs prefix",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Identical data",
+            "detail": "12,000 values",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Equal totals",
+            "detail": "Verify first",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Collect timings",
+            "detail": "Repeat both variants",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Timing evidence needs named build flags and workload.",
+      "The intentionally failing variant is a defined comparison error."
+    ]
+  },
+  {
+    "id": "c-parser-generated-case-trace",
+    "lessonId": "c-parser-generated-cases",
+    "title": "Trace valid and rejected generated inputs",
+    "summary": "See the parser commit a result, retain its prior output, and verify one generated prefix.",
+    "frames": [
+      {
+        "title": "Verify an exact upper value",
+        "caption": "The parser receives a span of three bytes. Every digit is accepted and the output commits only once.",
+        "line": "parse_count(\"240\", 3, &out)",
+        "nodes": [
+          {
+            "id": "position-0",
+            "label": "Input span",
+            "detail": "2, 4, 0",
+            "kind": "active",
+            "x": 26,
+            "y": 121,
+            "w": 215,
+            "h": 83
+          },
+          {
+            "id": "position-1",
+            "label": "Check and accumulate",
+            "detail": "2 → 24 → 240",
+            "kind": "default",
+            "x": 293,
+            "y": 121,
+            "w": 215,
+            "h": 83
+          },
+          {
+            "id": "position-2",
+            "label": "Commit the output",
+            "detail": "out = 240",
+            "kind": "success",
+            "x": 560,
+            "y": 121,
+            "w": 215,
+            "h": 83
+          }
+        ],
+        "edges": [
+          {
+            "from": "position-0",
+            "to": "position-1"
+          },
+          {
+            "from": "position-1",
+            "to": "position-2"
+          }
+        ]
+      },
+      {
+        "title": "Keep the last good result",
+        "caption": "The first byte passes but the second fails. Rejection leaves the caller’s output intact.",
+        "line": "parse_count(\"9x\", 2, &out)",
+        "nodes": [
+          {
+            "id": "position-0",
+            "label": "Input span",
+            "detail": "9, x",
+            "kind": "active",
+            "x": 26,
+            "y": 121,
+            "w": 215,
+            "h": 83
+          },
+          {
+            "id": "position-1",
+            "label": "Reject x",
+            "detail": "No commit",
+            "kind": "warning",
+            "x": 293,
+            "y": 121,
+            "w": 215,
+            "h": 83
+          },
+          {
+            "id": "position-2",
+            "label": "Caller output",
+            "detail": "Still 999",
+            "kind": "success",
+            "x": 560,
+            "y": 121,
+            "w": 215,
+            "h": 83
+          }
+        ],
+        "edges": [
+          {
+            "from": "position-0",
+            "to": "position-1"
+          },
+          {
+            "from": "position-1",
+            "to": "position-2"
+          }
+        ]
+      },
+      {
+        "title": "Enumerate the next prefix",
+        "caption": "At depth two, the generator verifies 90 and can append another character before reaching the depth limit.",
+        "line": "visit(bytes, length + 1, totals)",
+        "nodes": [
+          {
+            "id": "position-0",
+            "label": "Prefix",
+            "detail": "9",
+            "kind": "active",
+            "x": 26,
+            "y": 121,
+            "w": 215,
+            "h": 83
+          },
+          {
+            "id": "position-1",
+            "label": "Add next byte",
+            "detail": "0 → 90",
+            "kind": "default",
+            "x": 293,
+            "y": 121,
+            "w": 215,
+            "h": 83
+          },
+          {
+            "id": "position-2",
+            "label": "Check both versions",
+            "detail": "Parser and oracle agree",
+            "kind": "success",
+            "x": 560,
+            "y": 121,
+            "w": 215,
+            "h": 83
+          }
+        ],
+        "edges": [
+          {
+            "from": "position-0",
+            "to": "position-1"
+          },
+          {
+            "from": "position-1",
+            "to": "position-2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The sentinel demonstrates result stability on failure. A separate boolean reports success."
+    ]
+  },
+  {
+    "id": "c-platform-adapters-walkthrough",
+    "lessonId": "c-platform-adapters",
+    "title": "Follow a platform probe to an equivalent fallback",
+    "summary": "Trace compiler evidence, provider selection and unavailable capabilities.",
+    "frames": [
+      {
+        "title": "Probe the target",
+        "caption": "The configure check compiles and normally links the candidate provider.",
+        "line": "check_c_source_compiles",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Selected toolchain",
+            "detail": "Headers and flags",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Native probe",
+            "detail": "Use function symbol",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Cache result",
+            "detail": "Feature switch",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Check matching results",
+        "caption": "Both builds enforce the same bound on the same fixture.",
+        "line": "bounded_length(full, 3)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Provider branch",
+            "detail": "POSIX or ISO C",
+            "kind": "active",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Same contract",
+            "detail": "Only three bytes",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Same result",
+            "detail": "capped=3",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Handle semantic absence",
+        "caption": "A missing monotonic provider produces an explicit unavailable result.",
+        "line": "remaining_ticks → false",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "No monotonic source",
+            "detail": "Required capability",
+            "kind": "warning",
+            "x": 28,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n1",
+            "label": "Expose failure",
+            "detail": "No substituted clock",
+            "kind": "active",
+            "x": 306,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          },
+          {
+            "id": "n2",
+            "label": "Caller decides",
+            "detail": "Disable or redesign",
+            "kind": "success",
+            "x": 585,
+            "y": 116,
+            "w": 190,
+            "h": 88
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Provider substitution is safe only when the observable contract is preserved.",
+      "A clean source build verifies only the toolchains and configurations actually run."
+    ]
+  },
+  {
+    "id": "c-network-file-capstone-walkthrough",
+    "lessonId": "c-network-file-capstone",
+    "title": "Follow one complete frame and the rejected alternatives",
+    "summary": "A local descriptor carries one bounded report toward temporary storage.",
+    "frames": [
+      {
+        "title": "Define version and size before the body",
+        "caption": "The header says version 1 and 13 payload octets. Both numbers are interpreted before asking for body bytes.",
+        "nodes": [
+          {
+            "id": "source",
+            "label": "source FILE",
+            "detail": "13 report octets",
+            "x": 34,
+            "y": 108,
+            "w": 203,
+            "h": 80,
+            "kind": "active"
+          },
+          {
+            "id": "wire",
+            "label": "header 01 00 0d",
+            "detail": "version and length",
+            "x": 299,
+            "y": 108,
+            "w": 190,
+            "h": 80,
+            "kind": "default"
+          },
+          {
+            "id": "gate",
+            "label": "24-octet limit",
+            "detail": "read only 13",
+            "x": 552,
+            "y": 108,
+            "w": 212,
+            "h": 80,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "source",
+            "to": "wire"
+          },
+          {
+            "from": "wire",
+            "to": "gate"
+          }
+        ]
+      },
+      {
+        "title": "Require the complete payload and a clean end",
+        "caption": "The receiver accumulates 13 bytes, checks that the writer ended, and parses both fields from the supplied extent.",
+        "nodes": [
+          {
+            "id": "body",
+            "label": "13 body octets",
+            "detail": "id=7, count=3",
+            "x": 34,
+            "y": 108,
+            "w": 203,
+            "h": 80,
+            "kind": "active"
+          },
+          {
+            "id": "end",
+            "label": "recv returns 0",
+            "detail": "write half ended",
+            "x": 299,
+            "y": 108,
+            "w": 190,
+            "h": 80,
+            "kind": "default"
+          },
+          {
+            "id": "valid",
+            "label": "valid Report",
+            "detail": "ready to stage",
+            "x": 552,
+            "y": 108,
+            "w": 212,
+            "h": 80,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "body",
+            "to": "end"
+          },
+          {
+            "from": "end",
+            "to": "valid"
+          }
+        ]
+      },
+      {
+        "title": "Keep failure paths out of the candidate",
+        "caption": "Premature EOF or a nondigit field has a distinct result. Neither case writes to the temporary output or changes the caller's previous values.",
+        "nodes": [
+          {
+            "id": "short",
+            "label": "4 of 13 octets",
+            "detail": "STAGE_TRUNCATED",
+            "x": 41,
+            "y": 65,
+            "w": 207,
+            "h": 68,
+            "kind": "warning"
+          },
+          {
+            "id": "shape",
+            "label": "invalid decimal",
+            "detail": "STAGE_PARSE",
+            "x": 41,
+            "y": 200,
+            "w": 207,
+            "h": 68,
+            "kind": "warning"
+          },
+          {
+            "id": "prior",
+            "label": "prior report 99, 2",
+            "detail": "candidate empty",
+            "x": 542,
+            "y": 122,
+            "w": 221,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "short",
+            "to": "prior"
+          },
+          {
+            "from": "shape",
+            "to": "prior"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The diagrams refer to application framing on local stream sockets. The temporary output remains unnamed during this exercise."
+    ]
+  }
+]

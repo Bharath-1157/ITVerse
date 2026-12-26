@@ -20,9 +20,13 @@ Each track has a stable identifier, title, summary and ordered lessons. Each les
 
 For each lesson, set `timing.study` to the estimated reading and tracing time and `timing.practice` to the estimated hands-on time. Use whole minutes that add up to `minutes`. Estimate from the tasks on the page and exclude initial tool setup and quizzes. Include a walkthrough that traces a concrete case and a practice task with an observable result.
 
+Use the syllabus for study order and place explicit prerequisites before their dependent chapters. Give substantial chapters a `challenges` list with `beginner`, `intermediate`, `advanced` and `interview` levels. Each challenge supplies a title, a prompt and a worked solution. Use the four activities to test prediction, diagnosis, implementation and design with concrete inputs or acceptance criteria. Keep lengthy project extensions separate from the core lesson estimate.
+
 Write specific objectives and prerequisites, teach the mental model, then show a worked example and measurable practice. Include beginner, advanced, and interview questions, with explanations for each answer. Quiz options are zero indexed in source. Single-choice questions use `answer`. Questions with `"type": "multi-select"` use an `answers` array and award credit only for the exact selection. Keep the answer keys on the server.
 
 For deterministic executable examples, add an `example` object alongside the section's `code`. Provide `runtime`, `filename` and exact `expected` output. Use `args` for command-line arguments and `stdin` for console input. Include `standard` or `testCount` when the runtime requires them. For a downloadable browser document or companion source file, put its basename in `section.filename`. The CLI and browser fixtures together cover every lesson. See [the fixture runner](../scripts/check-lessons.mjs) and [CI](../.github/workflows/ci.yml) for available runtimes.
+
+Use `node scripts/check-lessons.mjs --track=c-developer --require-all` to check a track or `--lesson=c-types-conversions` to check one lesson. C examples that use POSIX threads set `threaded: true` to include the thread compiler flag. The website displays the matching local compilation command and expected output.
 
 The lesson editor makes a local copy of authored source and offers copy, download, and restore. Run the edited file in the runtime documented by the lesson. Keep the published example and expected output visible for comparison.
 

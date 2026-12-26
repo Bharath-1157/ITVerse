@@ -48,6 +48,17 @@ try {
   await visible.getByText('Text description of the diagram').click();
   assert.ok(await visible.locator('dt').count() > 0);
   assert.deepEqual(await mobile.page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]), [390, 390]);
+  await mobile.page.goto(origin + '/lessons/c-types-conversions');
+  const worked = mobile.page.locator('.chapter-solution').first();
+  const showSolution = worked.getByText('Worked solution', { exact: true });
+  await showSolution.focus();
+  await showSolution.press('Enter');
+  assert.equal(await worked.getAttribute('open'), '');
+  assert.match(await worked.innerText(), /Integer|integer|double/);
+  const cExample = mobile.page.locator('[data-code-workspace]').first();
+  await cExample.getByText('Compile and run locally', { exact: true }).click();
+  assert.match(await cExample.innerText(), /cc -std=c17.*division\.c/);
+  assert.deepEqual(await mobile.page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]), [390, 390]);
   await mobile.context.close();
 
   const { context, page } = await openPage({ acceptDownloads: true });

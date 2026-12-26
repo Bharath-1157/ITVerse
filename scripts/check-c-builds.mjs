@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { getLesson } from '../src/curriculum.mjs';
+import { executeFixture } from './fixture-runtime.mjs';
+
+const workspace = mkdtempSync(join(tmpdir(), 'itverse-c-builds-'));
+
+function sources(lessonId) {
+  const directory = join(workspace, lessonId);
+  mkdirSync(directory);
+  for (const section of getLesson(lessonId).body) {
+    const filename = section.filename ?? section.example?.filename;
+    if (filename) writeFileSync(join(directory, filename), section.code + '\n');
+  }
+  return directory;
+}
+
+function run(directory, ...program) {
+  const result = executeFixture(program, directory);
+  assert.equal(result.status, 0, program.join(' ') + '\n' + result.stderr + result.stdout);
+  return result.stdout.trim();
+}
+
+try {
+  const build = sources('c-build-graphs-and-libraries');
+  run(build, 'make', '-f', 'build.mk');
+  assert.equal(run(build, './stamp'), 'stage');
+  assert.match(run(build, 'ar', 't', 'libstamp.a'), /build_stamp\.o/);
+  const rebuild = run(build, 'make', '-f', 'build.mk', '-n', '-W', 'build_stamp.h');
+  assert.match(rebuild, /-c stamp_main\.c/);
+  assert.match(rebuild, /-c build_stamp\.c/);
+
+  for (const [name, shared] of [['static', 'OFF'], ['shared', 'ON']]) {
+    run(build, 'cmake', '-S', '.', '-B', name, '-DBUILD_SHARED_LIBS=' + shared);
+    run(build, 'cmake', '--build', name);
+    assert.equal(run(build, './' + name + '/stamp'), 'stage');
+  }
+  console.log('PASS C source bundle, Make rebuild, static archive and shared library');
+
+  const adapters = sources('c-platform-adapters');
+  for (const [name, force] of [['probe', 'OFF'], ['portable', 'ON']]) {
+    run(adapters, 'cmake', '-S', '.', '-B', name, '-DITVERSE_FORCE_PORTABLE=' + force);
+    run(adapters, 'cmake', '--build', name);
+    assert.equal(run(adapters, './' + name + '/platform_choice'), 'zero=0 early=2 capped=3');
+  }
+  console.log('PASS C compile/link probe and ISO fallback');
+} finally {
+  rmSync(workspace, { recursive: true, force: true });
+}

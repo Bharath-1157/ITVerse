@@ -2,7 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { isIP } from 'node:net';
-import { tracks, getTrack, getLesson } from './curriculum.mjs';
+import { tracks, getTrack, getLesson, getStudyLessons } from './curriculum.mjs';
 import { catalogView } from './catalog.mjs';
 import { getProject, getProtocol } from './field-guides.mjs';
 import { getLayout } from './packet-tools.mjs';
@@ -149,17 +149,18 @@ function gradeQuiz(questions, form) {
 function careerRecommendation(learning) {
   const track = getTrack(learning.goal);
   if (!track) return null;
+  const lessons = getStudyLessons(track.id);
 
   const recent = new Map();
   for (const attempt of currentAttempts(learning)) {
     if (!recent.has(attempt.lessonId)) recent.set(attempt.lessonId, attempt);
   }
-  const revision = track.lessons.find(lesson => {
+  const revision = lessons.find(lesson => {
     const attempt = recent.get(lesson.id);
     return attempt && attempt.maxScore > 0 && attempt.score / attempt.maxScore < 0.6;
   });
   if (revision) return { track, lesson: revision, reason: 'Review this topic based on your most recent assessment.' };
-  const next = track.lessons.find(lesson => !learning.completed.includes(lesson.id));
+  const next = lessons.find(lesson => !learning.completed.includes(lesson.id));
   return next ? { track, lesson: next, reason: 'Next lesson in your selected career path.' } : null;
 }
 

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { createApp } from '../src/app.mjs';
-import { getLesson, getSyllabus, tracks } from '../src/curriculum.mjs';
+import { getLesson, getStudyLessons, getSyllabus, tracks } from '../src/curriculum.mjs';
 import { trackEvidence, visualsForLesson } from '../src/learning-evidence.mjs';
 import { protocols, projects } from '../src/field-guides.mjs';
 import { openStore } from '../src/store.mjs';
@@ -98,12 +98,14 @@ test('learner can study, save progress, take a quiz and manage their account', a
   assert.match(cCourse.body, /\/lessons\/c-project-study-log/);
   const cConversions = await learner.get('/lessons/c-types-conversions');
   assert.equal(cConversions.status, 200);
-  assert.match(cConversions.body, /12 min with practice/);
-  assert.match(cConversions.body, /About 5 min to read and trace, plus 7 min for hands-on practice/);
+  assert.match(cConversions.body, /24 min with practice/);
+  assert.match(cConversions.body, /About 10 min to read and trace, plus 14 min for hands-on practice/);
   assert.match(cConversions.body, /division\.c/);
   assert.match(cConversions.body, /progress\.c/);
   assert.match(cConversions.body, /Expected program output/);
-  assert.doesNotMatch(cConversions.body, /23 min/);
+  assert.match(cConversions.body, /Compile and run locally/);
+  assert.match(cConversions.body, /checked_add\.c/);
+  assert.equal((cConversions.body.match(/<summary>Worked solution<\/summary>/g) ?? []).length, 4);
   assert.equal((await learner.get('/visuals/c-conversion-order')).status, 200);
   assert.match((await learner.get('/lessons/network-services')).body,
     /networking-labs\/dns-tcp-fallback/);
@@ -269,8 +271,13 @@ test('each published lesson has traceable references and a quiz at every level',
     assert.ok(syllabus.modules.every(module => module.lessonIds.length > 0),
       track.title + ' must publish a lesson in every syllabus module');
     assert.deepEqual(syllabus.modules.flatMap(module => module.lessonIds).sort(), track.lessons.map(lesson => lesson.id).sort());
+    const order = getStudyLessons(track.id).map(lesson => lesson.id);
+    assert.deepEqual(order.toSorted(), track.lessons.map(lesson => lesson.id).sort());
     for (const lesson of track.lessons) {
       assert.equal(getLesson(lesson.id), lesson);
+      for (const prerequisite of lesson.prerequisites ?? []) {
+        assert.ok(order.indexOf(prerequisite) < order.indexOf(lesson.id), lesson.id + ' study prerequisite');
+      }
       assert.ok(lesson.references.every(reference => URL.parse(reference.url)?.protocol === 'https:'));
       assert.deepEqual([...new Set(lesson.questions.map(question => question.difficulty))].sort(),
         ['advanced', 'beginner', 'interview']);
@@ -301,6 +308,21 @@ test('every published lesson has a timing breakdown, a walkthrough, and an execu
       assert.ok(visualsForLesson(lesson.id).length > 0, lesson.id + ' walkthrough');
       assert.ok(lesson.body.some(section => section.example) || browserLessonIds.has(lesson.id),
         lesson.id + ' executable lesson fixture');
+    }
+  }
+});
+
+test('C study paths include worked challenges, prerequisites and project links', () => {
+  const trackId = 'c-developer';
+  const syllabus = getSyllabus(trackId);
+  const lessons = getStudyLessons(trackId);
+  assert.deepEqual(lessons.map(lesson => lesson.id), syllabus.modules.flatMap(module => module.lessonIds));
+  for (const lesson of lessons) {
+    assert.ok(lesson.objectives.length >= 3, lesson.id + ' learning objectives');
+    assert.deepEqual(lesson.challenges.map(challenge => challenge.level).sort(),
+      ['advanced', 'beginner', 'intermediate', 'interview'], lesson.id + ' challenge levels');
+    for (const id of lesson.projectIds ?? []) {
+      assert.ok(projects.some(project => project.trackId === trackId && project.id === id), lesson.id + ' project link');
     }
   }
 });

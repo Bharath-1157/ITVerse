@@ -4,6 +4,7 @@ const curriculumDirectory = new URL('../curriculum/', import.meta.url);
 const syllabusDirectory = new URL('syllabi/', curriculumDirectory);
 const difficultyLevels = ['beginner', 'advanced', 'interview'];
 const lessonLevels = ['beginner', 'intermediate', 'advanced'];
+const challengeLevels = [...lessonLevels, 'interview'];
 const languageExtensions = {
   bash: 'sh', c: 'c', cpp: 'cpp', go: 'go', java: 'java', javascript: 'mjs',
   postgres: 'sql', python: 'py', rust: 'rs', sqlite: 'sql', typescript: 'ts',
@@ -14,6 +15,7 @@ const rfcNumberPattern = /^[1-9][0-9]*$/;
 const tracksById = new Map();
 const lessonsById = new Map();
 const syllabiByTrack = new Map();
+const studyByTrack = new Map();
 
 function checked(condition, context, detail) {
   if (!condition) throw new Error(`Curriculum at ${context}: ${detail}`);
@@ -109,6 +111,23 @@ function validateLesson(lesson, context) {
     checked([study, practice].every(value => Number.isSafeInteger(value) && value > 0) &&
       study + practice === lesson.minutes, context, 'study and practice minutes must add up to the lesson estimate');
   }
+  if (lesson.challenges !== undefined) {
+    list(lesson.challenges, context + '.challenges', challengeLevels.length);
+    const levels = new Set();
+    for (const challenge of lesson.challenges) {
+      const location = context + '.challenges';
+      object(challenge, location);
+      checked(challengeLevels.includes(challenge.level) && !levels.has(challenge.level), location, 'expected distinct challenge levels');
+      levels.add(challenge.level);
+      for (const field of ['title', 'prompt', 'solution']) {
+        requiredText(challenge[field], location + '.' + field);
+      }
+    }
+  }
+  if (lesson.projectIds !== undefined) {
+    list(lesson.projectIds, context + '.projectIds');
+    for (const projectId of lesson.projectIds) slug(projectId, context + '.projectIds');
+  }
   const levelsDeclared = ['level', 'objectives', 'prerequisites', 'revisionNotes', 'flow'].some(key => lesson[key] !== undefined);
   if (levelsDeclared) {
     checked(lessonLevels.includes(lesson.level), context, 'expected an explicit publication level');
@@ -150,6 +169,16 @@ function validateLesson(lesson, context) {
       checked(example.standard === undefined || allowed.includes(example.standard), location, 'unsupported example standard');
       checked(example.testCount === undefined || (example.runtime === 'rust' &&
         Number.isInteger(example.testCount) && example.testCount > 0), location, 'invalid embedded test count');
+      checked(example.threaded === undefined || (example.runtime === 'c' && typeof example.threaded === 'boolean'),
+        location, 'invalid POSIX threads build option');
+      if (example.companions !== undefined) {
+        list(example.companions, location + '.example.companions');
+        checked(example.runtime === 'c' && new Set(example.companions).size === example.companions.length &&
+          example.companions.every(name => typeof name === 'string' && filenamePattern.test(name) &&
+            /\.[ch]$/.test(name) && name !== example.filename &&
+            lesson.body.some(candidate => candidate.filename === name && typeof candidate.code === 'string')),
+        location, 'invalid C companion source or header');
+      }
       if (example.args !== undefined) {
         list(example.args, location + '.example.args', 0);
         checked(example.args.every(arg => typeof arg === 'string' && !arg.includes('\0')), location, 'invalid example arguments');
@@ -245,6 +274,16 @@ function readSyllabus(syllabus, location) {
   const missing = track.lessons.filter(lesson => !mappedLessons.has(lesson.id));
   checked(missing.length === 0, location, 'syllabus does not include: ' + missing.map(lesson => lesson.id).join(', '));
   syllabiByTrack.set(track.id, freezeData(syllabus));
+
+  const ordered = new Map();
+  function includeLesson(lessonId) {
+    if (ordered.has(lessonId)) return;
+    const lesson = lessonsById.get(lessonId);
+    for (const prerequisite of lesson.prerequisites ?? []) includeLesson(prerequisite);
+    ordered.set(lessonId, lesson);
+  }
+  for (const lessonId of mappedLessons) includeLesson(lessonId);
+  studyByTrack.set(track.id, Object.freeze([...ordered.values()]));
 }
 
 const syllabusFiles = readdirSync(syllabusDirectory).filter(name => name.endsWith('.json')).sort();
@@ -261,6 +300,10 @@ export function getSyllabus(trackId) {
 
 export function getTrack(id) {
   return tracksById.get(id);
+}
+
+export function getStudyLessons(trackId) {
+  return studyByTrack.get(trackId);
 }
 
 export function getLesson(id) {

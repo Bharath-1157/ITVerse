@@ -1,6 +1,18 @@
 import { getLesson, getSyllabus, tracks } from './curriculum.mjs';
 import { protocols } from './field-guides.mjs';
-import { lessonVisuals } from './learning-evidence.mjs';
+import { lessonVisuals, trackEvidence } from './learning-evidence.mjs';
+
+const conceptsByLesson = new Map();
+for (const track of tracks) {
+  for (const module of trackEvidence(track.id)?.modules ?? []) {
+    for (const concept of module.concepts) {
+      if (!concept.lessonId) continue;
+      const names = conceptsByLesson.get(concept.lessonId) ?? [];
+      names.push(concept.title);
+      conceptsByLesson.set(concept.lessonId, names);
+    }
+  }
+}
 
 function words(text) {
   return text.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}+#]+/gu) ?? [];
@@ -27,7 +39,8 @@ export function catalogView(searchParams) {
     courses: courses.filter(track => findTerms([track.title, track.shortTitle, track.description], terms)),
     lessons: courses.flatMap(track => track.lessons
       .filter(lesson => findTerms([lesson.title, lesson.summary, lesson.skill, track.shortTitle,
-        ...(lesson.objectives ?? []), ...lesson.body.map(section => section.title)], terms))
+        ...(lesson.objectives ?? []), ...(conceptsByLesson.get(lesson.id) ?? []),
+        ...lesson.body.map(section => section.title)], terms))
       .map(lesson => ({ track, lesson }))).slice(0, 20),
     modules: courses.flatMap(track => getSyllabus(track.id).modules
       .filter(module => findTerms([module.title, module.summary, module.group, track.shortTitle, ...module.topics], terms))

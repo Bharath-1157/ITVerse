@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { cCompileArguments } from '../src/c-example.mjs';
 
 const postgres = process.env.ITVERSE_TEST_POSTGRES_URL;
 const probes = {
@@ -45,7 +46,7 @@ export function prepareFixture(example, cwd) {
   const name = file.replace(/\.[^.]+$/, '');
   switch (example.runtime) {
     case 'c':
-      build(['cc', '-std=' + (example.standard ?? 'c17'), ...strictCFlags, file, '-o', 'example'], cwd);
+      build(['cc', ...cCompileArguments(example, 'example')], cwd);
       return ['./example'];
     case 'cpp':
       build(['c++', '-std=' + (example.standard ?? 'c++17'), ...strictCFlags, '-pthread', file, '-o', 'example'], cwd);

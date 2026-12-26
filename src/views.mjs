@@ -1,4 +1,4 @@
-import { getLesson, getSyllabus, getTrack } from './curriculum.mjs';
+import { getLesson, getStudyLessons, getSyllabus, getTrack } from './curriculum.mjs';
 import { getProtocol, projectLevels, projects, protocols, rfcReadingIndex, stagesInOrder } from './field-guides.mjs';
 import { layouts, osiModel, packetSegments } from './packet-tools.mjs';
 import { captureLibrary } from './capture-library.mjs';
@@ -11,6 +11,7 @@ const difficultyLabels = {
   advanced: 'Advanced',
   interview: 'Interview',
 };
+const challengeLabels = { ...difficultyLabels, intermediate: 'Intermediate' };
 
 const pageTitles = {
   home: 'Your complete IT learning universe',
@@ -302,9 +303,10 @@ function syllabusModule(module, completed) {
 function trackPage(model) {
   const { track } = model;
   const completed = model.learning?.completed ?? [];
-  const publishedCompleted = track.lessons.filter(lesson => completed.includes(lesson.id)).length;
-  const firstIncomplete = track.lessons.find((lesson) => !completed.includes(lesson.id));
-  const next = firstIncomplete ?? track.lessons[0];
+  const lessons = getStudyLessons(track.id);
+  const publishedCompleted = lessons.filter(lesson => completed.includes(lesson.id)).length;
+  const firstIncomplete = lessons.find(lesson => !completed.includes(lesson.id));
+  const next = firstIncomplete ?? lessons[0];
   const modules = getSyllabus(track.id).modules;
   const trackProjects = projects.filter(item => item.trackId === track.id);
   const groups = groupedModules(track);
@@ -408,15 +410,17 @@ function switchLab() {
 function lessonPage(model) {
   const { lesson, track, learning } = model;
   const baseUrl = lessonUrl(lesson);
-  const index = track.lessons.findIndex((item) => item.id === lesson.id);
-  const previous = track.lessons[index - 1];
-  const next = track.lessons[index + 1];
+  const lessons = getStudyLessons(track.id);
+  const index = lessons.indexOf(lesson);
+  const previous = lessons[index - 1];
+  const next = lessons[index + 1];
   const completed = learning?.completed.includes(lesson.id);
   const bookmarked = learning?.bookmarks.includes(lesson.id);
   const module = getSyllabus(track.id).modules.find(entry => entry.lessonIds.includes(lesson.id));
   const isSwitchLesson = lesson.id === 'network-switch-forwarding';
   const relatedGuides = protocols.filter(guide => guide.lessonIds.includes(lesson.id));
   const relatedCaptures = captureLibrary.filter(entry => entry.lesson === lesson.id);
+  const relatedProjects = projects.filter(item => lesson.projectIds?.includes(item.id));
   const visuals = visualsForLesson(lesson.id);
   return `<div class="container page-shell">
     ${lessonBreadcrumbs(track, lesson)}
@@ -471,7 +475,14 @@ function lessonPage(model) {
           <ol class="learning-flow">${lesson.flow.steps.map(step => `<li><strong>${escapeHtml(step.label)}</strong><span>${escapeHtml(step.detail)}</span></li>`).join('')}</ol>
         </section>` : ''}
         ${isSwitchLesson ? switchLab() : ''}
-        <section class="panel content-panel lesson-practice" id="practice"><h2>Try it yourself</h2>${paragraphs(lesson.exercise)}</section>
+        <section class="panel content-panel lesson-practice" id="practice"><h2>Try it yourself</h2>${paragraphs(lesson.exercise)}
+          ${lesson.challenges ? `<div class="chapter-challenges">${lesson.challenges.map(challenge => `<section class="chapter-challenge">
+            <p class="small muted">${challengeLabels[challenge.level]}</p><h3>${escapeHtml(challenge.title)}</h3>
+            ${paragraphs(challenge.prompt)}
+            <details class="chapter-solution"><summary>Worked solution</summary>${paragraphs(challenge.solution)}</details>
+          </section>`).join('')}</div>` : ''}</section>
+        ${relatedProjects.length ? `<section class="panel content-panel lesson-practice"><h2>Apply it in a project</h2>
+          <ul class="reference-links">${relatedProjects.map(project => `<li><a href="/practice/${project.id}">${escapeHtml(project.title)} →</a></li>`).join('')}</ul></section>` : ''}
         ${lesson.id === 'network-ospf' ? `<section class="panel content-panel lesson-practice">
           <h2>Inspect an OSPF Hello capture</h2>
           <p>Open the two sample packets in Wireshark with the <code>ospf</code> display filter. Compare the router IDs, area, Hello interval, and neighbor list on both packets.</p>

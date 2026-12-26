@@ -1,0 +1,165 @@
+[
+  {
+    "id": "c-developer-binary-report",
+    "trackId": "c-developer",
+    "level": "advanced",
+    "title": "Validate a binary measurement report",
+    "summary": "Read versioned records, reject incomplete data and publish a single verified count and total.",
+    "setup": "Use a C17 compiler and an environment where a byte has eight bits. Save report.c and pass a small fixture on standard input. The first four bytes are S, L, version 1, and the count. Each record stores a two-byte big-endian measurement.",
+    "filename": "report.c",
+    "code": "#include <inttypes.h>\n#include <limits.h>\n#include <stddef.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n\n_Static_assert(CHAR_BIT == 8, \"the report format uses 8-bit bytes\");\n\nstatic int failure(const char *message) {\n    fprintf(stderr, \"%s\\n\", message);\n    return EXIT_FAILURE;\n}\n\nint main(void) {\n    unsigned char header[4];\n    if (fread(header, 1, sizeof header, stdin) != sizeof header) {\n        return failure(ferror(stdin) ? \"read error\" : \"incomplete header\");\n    }\n    if (header[0] != 0x53 || header[1] != 0x4c || header[2] != 1) {\n        return failure(\"unknown report format\");\n    }\n\n    size_t count = header[3];\n    uint_least32_t total = 0;\n    for (size_t i = 0; i < count; ++i) {\n        unsigned char bytes[2];\n        if (fread(bytes, 1, sizeof bytes, stdin) != sizeof bytes) {\n            return failure(ferror(stdin) ? \"read error\" : \"incomplete record\");\n        }\n        total += (uint_least32_t)bytes[0] * 256u + bytes[1];\n    }\n\n    if (fgetc(stdin) != EOF) {\n        return failure(\"unexpected bytes after last record\");\n    }\n    if (ferror(stdin)) {\n        return failure(\"read error\");\n    }\n    if (printf(\"measurements=%zu total=%\" PRIuLEAST32 \"\\n\", count, total) < 0 ||\n        fflush(stdout) == EOF) {\n        return failure(\"write error\");\n    }\n    return EXIT_SUCCESS;\n}\n",
+    "run": "cc -std=c17 -Wall -Wextra -Wconversion -Werror -pedantic report.c -o report\nprintf '\\123\\114\\001\\003\\000\\014\\001\\002\\000\\000' | ./report",
+    "expected": "measurements=3 total=270",
+    "steps": [
+      {
+        "title": "Specify the bytes and the versions",
+        "text": "The first two bytes are a signature, followed by a version and a count of records. Cardinality is bounded by a single byte. The version tells the parser which layout it is interpreting."
+      },
+      {
+        "title": "Decode an independent record",
+        "text": "Require a complete read of both bytes. The high byte contributes 256 times its value and the low byte contributes the rest. The octet sequence 01 02 represents 258."
+      },
+      {
+        "title": "Validate the entire stream",
+        "text": "Add measurements only as they are decoded. Reject EOF inside a record and unexpected bytes after the declared count. Each rejection path writes a diagnostic and leaves stdout empty."
+      },
+      {
+        "title": "Publish one deterministic summary",
+        "text": "A count of 255 times a maximum reading of 65535 fits this accumulator. Print the count and sum after successful verification, then check the output stream for failure."
+      }
+    ],
+    "checks": [
+      "The three supplied values are 12, 258 and 0. Require exactly 270 total.",
+      "A file whose count exceeds its actual records fails with incomplete record and emits no stdout.",
+      "A complete record plus an extra byte fails with unexpected bytes after last record.",
+      "A header with a new version reports unknown report format."
+    ],
+    "extensions": [
+      "Design a version 2 format with a larger count and state the new accumulator bounds before implementing it.",
+      "Add per-record IDs and a fixture that rejects a duplicate ID before reporting any totals."
+    ],
+    "references": [
+      {
+        "title": "WG14 N1570 §7.21.8 · Direct input/output",
+        "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf"
+      }
+    ],
+    "verification": {
+      "runtime": "c",
+      "standard": "c17",
+      "cases": [
+        {
+          "name": "three complete measurements",
+          "status": 0,
+          "stdout": "measurements=3 total=270",
+          "stderr": "",
+          "stdin": "SL\u0001\u0003\u0000\f\u0001\u0002\u0000\u0000"
+        },
+        {
+          "name": "empty report",
+          "status": 0,
+          "stdout": "measurements=0 total=0",
+          "stderr": "",
+          "stdin": "SL\u0001\u0000"
+        },
+        {
+          "name": "partial record",
+          "status": 1,
+          "stdout": "",
+          "stderr": "incomplete record",
+          "stdin": "SL\u0001\u0001\u0000"
+        },
+        {
+          "name": "extra byte",
+          "status": 1,
+          "stdout": "",
+          "stderr": "unexpected bytes after last record",
+          "stdin": "SL\u0001\u0000\u0001"
+        },
+        {
+          "name": "unknown version",
+          "status": 1,
+          "stdout": "",
+          "stderr": "unknown report format",
+          "stdin": "SL\u0002\u0000"
+        }
+      ]
+    }
+  },
+  {
+    "id": "c-developer-request-queue",
+    "trackId": "c-developer",
+    "level": "interview",
+    "title": "Implement a bounded request queue",
+    "summary": "Prove FIFO behavior, wraparound and rejection at a fixed capacity using exact fixtures.",
+    "setup": "Build a queue that stores three small integer request IDs. Expose a push that fails when full and a pop that fails when empty. On any failed call, keep the prior queue state and any output argument unchanged.",
+    "filename": "request_queue.c",
+    "code": "#include <stdbool.h>\n#include <stddef.h>\n#include <stdio.h>\n#include <string.h>\n\nenum { CAPACITY = 3 };\n\nstruct queue {\n    int values[CAPACITY];\n    size_t head;\n    size_t size;\n};\n\nstatic bool push(struct queue *queue, int value) {\n    if (queue->size == CAPACITY) {\n        return false;\n    }\n    size_t position = (queue->head + queue->size) % CAPACITY;\n    queue->values[position] = value;\n    ++queue->size;\n    return true;\n}\n\nstatic bool pop(struct queue *queue, int *value) {\n    if (queue->size == 0) {\n        return false;\n    }\n    *value = queue->values[queue->head];\n    queue->head = (queue->head + 1) % CAPACITY;\n    --queue->size;\n    return true;\n}\n\nint main(int argc, char *argv[]) {\n    struct queue queue = {0};\n    int value = -1;\n    if (argc == 2 && strcmp(argv[1], \"--empty\") == 0) {\n        if (pop(&queue, &value) || value != -1 || queue.size != 0) {\n            return 1;\n        }\n        puts(\"empty pop rejected; result unchanged\");\n        return 0;\n    }\n    if (argc != 1) {\n        fputs(\"usage: request_queue [--empty]\\n\", stderr);\n        return 2;\n    }\n    if (!push(&queue, 10) || !push(&queue, 20) || !push(&queue, 30)) {\n        return 1;\n    }\n    if (push(&queue, 99)) {\n        return 1;\n    }\n    puts(\"full push rejected\");\n    if (!pop(&queue, &value) || value != 10 || !push(&queue, 40)) {\n        return 1;\n    }\n    printf(\"first=%d\\n\", value);\n    const int expected[] = {20, 30, 40};\n    for (size_t i = 0; i < sizeof expected / sizeof expected[0]; ++i) {\n        if (!pop(&queue, &value) || value != expected[i]) {\n            return 1;\n        }\n        printf(\"next=%d\\n\", value);\n    }\n    return queue.size == 0 ? 0 : 1;\n}\n",
+    "run": "cc -std=c17 -Wall -Wextra -Wconversion -Werror -pedantic request_queue.c -o request_queue\n./request_queue\n./request_queue --empty",
+    "expected": "full push rejected\nfirst=10\nnext=20\nnext=30\nnext=40",
+    "steps": [
+      {
+        "title": "Define the queue invariant",
+        "text": "head is always below capacity and size is from zero through capacity. Logical item k lives at (head + k) modulo capacity. The slot after the last occupied position may wrap to zero."
+      },
+      {
+        "title": "Handle boundary failures",
+        "text": "A full push and empty pop return false before updating data, indices or the output argument. Use an explicit success value because any int can be a legitimate request ID."
+      },
+      {
+        "title": "Test order after wrapping",
+        "text": "Fill the queue, reject a fourth entry, remove the oldest and insert a new entry. The final three pops exercise both occupied slots near the end and the slot reused at zero."
+      },
+      {
+        "title": "Explain operation costs",
+        "text": "Each push or pop changes a constant number of fields and array slots. Compare this model with one that shifts all elements after every successful pop."
+      }
+    ],
+    "checks": [
+      "A full push preserves the original first item.",
+      "After wraparound the next three IDs are 20, 30 and 40.",
+      "An empty pop leaves the original output sentinel unchanged.",
+      "An invalid command-line option reports usage on stderr with status 2."
+    ],
+    "extensions": [
+      "Implement a peek operation with the same empty-state behavior and verify that it preserves size and head.",
+      "Parameterize capacity with explicitly paired storage and element count. Explain how to compute the next position without overflowing size_t."
+    ],
+    "references": [
+      {
+        "title": "WG14 N1570 §§6.5.2.1 and 6.5.5 · Array subscripting and remainder",
+        "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf"
+      }
+    ],
+    "verification": {
+      "runtime": "c",
+      "standard": "c17",
+      "cases": [
+        {
+          "name": "full push and wraparound",
+          "status": 0,
+          "stdout": "full push rejected\nfirst=10\nnext=20\nnext=30\nnext=40",
+          "stderr": ""
+        },
+        {
+          "name": "empty state",
+          "status": 0,
+          "stdout": "empty pop rejected; result unchanged",
+          "stderr": "",
+          "args": [
+            "--empty"
+          ]
+        },
+        {
+          "name": "invalid option",
+          "status": 2,
+          "stdout": "",
+          "stderr": "usage: request_queue [--empty]",
+          "args": [
+            "--invalid"
+          ]
+        }
+      ]
+    }
+  }
+]
