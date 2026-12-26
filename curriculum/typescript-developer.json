@@ -567,6 +567,534 @@
           "explanation": "Parsing and semantic validation have separate scopes and should produce distinct evidence when the caller needs it."
         }
       ]
+    },
+    {
+      "id": "ts-class-module-boundaries",
+      "title": "Design TypeScript classes and package boundaries",
+      "summary": "Use class contracts, runtime-private state and matching declarations to build an interface consumers can trust.",
+      "minutes": 45,
+      "skill": "TypeScript runtime validation",
+      "revision": 1,
+      "level": "intermediate",
+      "prerequisites": [
+        "ts-types-objects",
+        "ts-generics"
+      ],
+      "objectives": [
+        "Separate instance contracts from constructors and runtime state.",
+        "Choose import type and preserve actual ESM exports.",
+        "Design and consumer-test a package declaration boundary."
+      ],
+      "body": [
+        {
+          "title": "Begin with the capability consumers need",
+          "text": "An interface names the methods callers rely on. An implements clause checks the instance shape while allowing an independent constructor design. An abstract base can share behavior and require subclasses to fill in a method or data source. Use composition if sharing an inheritance chain would couple validation, I/O and display. Ordinary TypeScript private is checked statically while JavaScript #private is enforced at runtime."
+        },
+        {
+          "title": "Share an invariant without exporting storage",
+          "text": "The abstract class gives callers consistent missing-record behavior. The subclass chooses how lookup is done. The MemoryLabels map is a JavaScript runtime-private field. The Reader interface can instead be used by a plain object for a lightweight fixture.",
+          "code": "interface Reader {\n  read(id: string): string | undefined;\n}\nabstract class LabelRepository implements Reader {\n  abstract read(id: string): string | undefined;\n  describe(id: string): string { return this.read(id) ?? 'unregistered'; }\n}\nclass MemoryLabels extends LabelRepository {\n  #labels = new Map<string,string>([['edge', 'Edge router']]);\n  read(id: string): string | undefined { return this.#labels.get(id); }\n}\nconst labels = new MemoryLabels();\nconsole.log(labels.describe('edge'));\nconsole.log(labels.describe('missing'));",
+          "example": {
+            "runtime": "typescript",
+            "filename": "storage-boundary.ts",
+            "expected": "Edge router\nunregistered"
+          }
+        },
+        {
+          "title": "Align type resolution and runtime resolution",
+          "text": "Import a type with import type when the runtime module has no value export with that name. A normal import of a constructor has to survive to JavaScript. Choose module resolution to match where the artifact runs. With Node ESM, the file extension that executes must match built output; bundler resolution may allow specifiers Node rejects. Check package exports and ESM entry points rather than assuming tsconfig paths changes Node’s loader."
+        },
+        {
+          "title": "Ship declarations beside the matching executable exports",
+          "text": "A .d.ts file describes runtime shape but contains no implementation. Generate declarations from the same sources as the shipped JavaScript. Test a tiny package consumer against the packed artifact, including type import, actual construction and error cases. If a JavaScript dependency lacks types, write a small ambient declaration for the documented API and confirm the implementation through a smoke test. Declaration merging can describe deliberate augmentation, but a declaration alone cannot add runtime behavior."
+        },
+        {
+          "title": "Investigate broken package combinations",
+          "text": "If a consumer can import a type but construction throws, inspect emitted JavaScript and package exports separately. If a type appears to vanish, inspect declaration generation, conditions and consumer module mode. Pair the emitted entry and declaration for each supported path and avoid exposing build internals as path aliases."
+        }
+      ],
+      "flow": {
+        "title": "Follow the implementation",
+        "steps": [
+          {
+            "label": "Begin with the capability consumers need",
+            "detail": "An interface names the methods callers rely on."
+          },
+          {
+            "label": "Share an invariant without exporting storage",
+            "detail": "The abstract class gives callers consistent missing-record behavior."
+          },
+          {
+            "label": "Align type resolution and runtime resolution",
+            "detail": "Import a type with import type when the runtime module has no value export with that name."
+          },
+          {
+            "label": "Ship declarations beside the matching executable exports",
+            "detail": "A .d.ts file describes runtime shape but contains no implementation."
+          },
+          {
+            "label": "Investigate broken package combinations",
+            "detail": "If a consumer can import a type but construction throws, inspect emitted JavaScript and package exports separately."
+          }
+        ]
+      },
+      "exercise": "Extract Reader and MemoryLabels to separate modules, then write one type-only import and one runtime import. Build declarations and inspect the two generated files. Run a pack/install smoke test against a consumer with strict checking, test existing and missing labels, and demonstrate a failure caused by omitting the actual constructor export.",
+      "references": [
+        {
+          "title": "TypeScript handbook on classes",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/classes.html",
+          "organization": "Microsoft TypeScript",
+          "accessed": "2026-12-26",
+          "authority": "Official rules for class members, abstract classes and visibility."
+        },
+        {
+          "title": "TypeScript module reference",
+          "url": "https://www.typescriptlang.org/docs/handbook/modules/reference.html",
+          "organization": "Microsoft TypeScript",
+          "accessed": "2026-12-26",
+          "authority": "Official rules for resolution, declaration files, import types and interop."
+        },
+        {
+          "title": "Node 24 TypeScript type stripping",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/typescript.html",
+          "organization": "Node.js",
+          "accessed": "2026-12-26",
+          "authority": "Maintainer documentation for erasable syntax and the distinct runtime and type-checking responsibilities."
+        }
+      ],
+      "questions": [
+        {
+          "id": "ts-class-module-boundaries-q1",
+          "prompt": "Which class member is checked by JavaScript private-field semantics?",
+          "options": [
+            "A private modifier alone",
+            "An implements clause",
+            "#labels",
+            "An interface field"
+          ],
+          "answer": 2,
+          "difficulty": "beginner",
+          "explanation": "The # syntax is actual JavaScript runtime private state."
+        },
+        {
+          "id": "ts-class-module-boundaries-q2",
+          "prompt": "What does an implements clause check?",
+          "options": [
+            "A remote service response",
+            "The npm protocol",
+            "The class output path",
+            "The class instance shape"
+          ],
+          "answer": 3,
+          "difficulty": "beginner",
+          "explanation": "The clause checks that instances satisfy the stated requirements."
+        },
+        {
+          "id": "ts-class-module-boundaries-q3",
+          "prompt": "Why use import type for Reader?",
+          "options": [
+            "Reader is erased and has no runtime export",
+            "Reader is a constructor that must execute",
+            "It disables all class checks",
+            "It forces Node to compile packages"
+          ],
+          "answer": 0,
+          "difficulty": "advanced",
+          "explanation": "A type-only import disappears when the executable module is produced."
+        },
+        {
+          "id": "ts-class-module-boundaries-q4",
+          "prompt": "What can a declaration file actually supply?",
+          "options": [
+            "A runtime augmentation automatically",
+            "Type information about an implementation",
+            "The executable implementation itself",
+            "A server-side network connection"
+          ],
+          "answer": 1,
+          "difficulty": "advanced",
+          "explanation": "Declarations provide static descriptions but do not create JavaScript values."
+        },
+        {
+          "id": "ts-class-module-boundaries-q5",
+          "prompt": "A package type-checks but Node cannot resolve the public entry. What should you inspect?",
+          "options": [
+            "Only TypeScript indentation",
+            "Only local node_modules timestamps",
+            "Runtime exports, filenames and files in the artifact",
+            "Only the interface names"
+          ],
+          "answer": 2,
+          "difficulty": "interview",
+          "explanation": "Type resolution and runtime resolution are separate contracts that should match the published entry."
+        },
+        {
+          "id": "ts-class-module-boundaries-q6",
+          "prompt": "What catches a mismatched .d.ts and .js artifact?",
+          "options": [
+            "Run the source tree type check only",
+            "Change all imports to any",
+            "Compare source filenames but do not pack",
+            "Install from the actual pack and type-check plus run a consumer"
+          ],
+          "answer": 3,
+          "difficulty": "interview",
+          "explanation": "Testing the packed artifact probes both generated deliverables together."
+        }
+      ],
+      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+    },
+    {
+      "id": "ts-compiler-contracts",
+      "title": "Verify TypeScript source, declarations and emitted JavaScript",
+      "summary": "Design compiler settings and separate type experiments, artifact execution and compatibility checks.",
+      "minutes": 55,
+      "skill": "TypeScript runtime validation",
+      "revision": 1,
+      "level": "advanced",
+      "prerequisites": [
+        "ts-class-module-boundaries",
+        "ts-runtime-status-decoding"
+      ],
+      "objectives": [
+        "Choose target, lib, strictness and compatible module resolution.",
+        "Write a failing type assertion that must remain a failure.",
+        "Use project references and build artifacts in CI without trusting caches blindly."
+      ],
+      "body": [
+        {
+          "title": "Choose policies instead of inheriting compiler defaults",
+          "text": "Target controls emitted JavaScript syntax and influences default libraries. Lib is the ambient type vocabulary, not a polyfill deployment. Strict turns on a family of type checks. Module and moduleResolution should reflect your host, and your runtime versions need explicit coverage. A library can compile using a DOM type accidentally while its Node consumers have no such object."
+        },
+        {
+          "title": "Check a deliberately rejected type at compile time",
+          "text": "The type test is defined but never executed. If the compiler stops finding an error, the unused expect-error triggers a diagnostic. The successful runtime path verifies executable behavior separately. Run tsc in CI because Node type stripping does not perform this check.",
+          "code": "type Priority = 'urgent' | 'normal';\ninterface Ticket { id: string; priority: Priority }\nconst ticket = { id:'r1', priority:'urgent' } satisfies Ticket;\nfunction normalize(row: Ticket): string { return row.id + ':' + row.priority; }\nconsole.log(normalize(ticket));\nfunction checkCompilerOnly(): void {\n  // @ts-expect-error This value must not become a valid Priority.\n  const wrong: Priority = 'untracked';\n  void wrong;\n}\nvoid checkCompilerOnly;",
+          "example": {
+            "runtime": "typescript",
+            "filename": "configuration-contract.ts",
+            "expected": "r1:urgent"
+          }
+        },
+        {
+          "title": "Design different checks for different outputs",
+          "text": "Use tsc with noEmit for fast static feedback, including public examples and intentional failures. On the production build decide whether noEmitOnError is required and test the emitted .js using the supported Node or browser. Generate declarations and source maps where appropriate. Match browser source maps to release assets before reading traces. Import syntax accepted by a transpiler can still fail during production resolution."
+        },
+        {
+          "title": "Scale through composite project boundaries",
+          "text": "Use composite projects to declare independent library units with explicit dependencies and outputs. A solution tsconfig can build them with tsc -b in dependency order. A warm incremental build answers a different question from a clean build. Scope cache keys to TypeScript version, configuration, lockfile and relevant source changes. Avoid importing generated files from the previous build by accident."
+        },
+        {
+          "title": "Make verification part of the release contract",
+          "text": "Install with the lockfile, use a pinned compiler in CI, run no-emit type tests and execute runtime tests against the output, then package and test a consumer when publishing a library. Measure cold and repeated compile times separately. If a dependency update changes overload resolution, a focused type assertion can localize the contract change earlier than a whole-project runtime error."
+        }
+      ],
+      "flow": {
+        "title": "Follow the implementation",
+        "steps": [
+          {
+            "label": "Choose policies instead of inheriting compiler defaults",
+            "detail": "Target controls emitted JavaScript syntax and influences default libraries."
+          },
+          {
+            "label": "Check a deliberately rejected type at compile time",
+            "detail": "The type test is defined but never executed."
+          },
+          {
+            "label": "Design different checks for different outputs",
+            "detail": "Use tsc with noEmit for fast static feedback, including public examples and intentional failures."
+          },
+          {
+            "label": "Scale through composite project boundaries",
+            "detail": "Use composite projects to declare independent library units with explicit dependencies and outputs."
+          },
+          {
+            "label": "Make verification part of the release contract",
+            "detail": "Install with the lockfile, use a pinned compiler in CI, run no-emit type tests and execute runtime tests against the output, then package and test a consumer when publishing a library."
+          }
+        ]
+      },
+      "exercise": "Build two TypeScript packages in a workspace. Give the model package declaration output and reference it from the adapter. Add a compile-only expected rejection and a runtime assertion that checks an invalid payload. Record cold and warm builds, then test the generated entry with a clean workspace and no stale outputs.",
+      "references": [
+        {
+          "title": "TypeScript compiler options",
+          "url": "https://www.typescriptlang.org/tsconfig/",
+          "organization": "Microsoft TypeScript",
+          "accessed": "2026-12-26",
+          "authority": "Maintainer options reference for strictness, emit, target, source maps and declarations."
+        },
+        {
+          "title": "TypeScript project references",
+          "url": "https://www.typescriptlang.org/docs/handbook/project-references.html",
+          "organization": "Microsoft TypeScript",
+          "accessed": "2026-12-26",
+          "authority": "Maintainer documentation for composite projects and build mode."
+        },
+        {
+          "title": "Node 24 TypeScript type stripping",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/typescript.html",
+          "organization": "Node.js",
+          "accessed": "2026-12-26",
+          "authority": "Maintainer documentation for erasable syntax and the distinct runtime and type-checking responsibilities."
+        }
+      ],
+      "questions": [
+        {
+          "id": "ts-compiler-contracts-q1",
+          "prompt": "What does lib primarily provide?",
+          "options": [
+            "Runtime polyfills",
+            "A bundler entry server",
+            "Automatic module exports",
+            "Ambient type declarations"
+          ],
+          "answer": 3,
+          "difficulty": "beginner",
+          "explanation": "Project lib settings change the compiler vocabulary; deployment supplies executable APIs."
+        },
+        {
+          "id": "ts-compiler-contracts-q2",
+          "prompt": "What happens when an expect-error line no longer raises a diagnostic?",
+          "options": [
+            "TypeScript raises an unused directive error",
+            "Node automatically rolls back the file",
+            "The compiler adds a runtime throw",
+            "The package becomes CommonJS"
+          ],
+          "answer": 0,
+          "difficulty": "beginner",
+          "explanation": "The directive checks that an error remains present."
+        },
+        {
+          "id": "ts-compiler-contracts-q3",
+          "prompt": "Why run tsc if Node can execute the file by stripping types?",
+          "options": [
+            "tsc is the Node event loop",
+            "Node stripping does not type-check the program",
+            "Node evaluates every type at runtime",
+            "tsc sends HTTP output"
+          ],
+          "answer": 1,
+          "difficulty": "advanced",
+          "explanation": "Erasing types and diagnosing type misuse are distinct outcomes."
+        },
+        {
+          "id": "ts-compiler-contracts-q4",
+          "prompt": "What does tsc -b use to build referenced projects?",
+          "options": [
+            "One implicit global package",
+            "A browser source map",
+            "The project dependency graph",
+            "The order entered by every contributor"
+          ],
+          "answer": 2,
+          "difficulty": "advanced",
+          "explanation": "Build mode can process dependencies and reuse composite outputs according to the graph."
+        },
+        {
+          "id": "ts-compiler-contracts-q5",
+          "prompt": "What evidence rules out stale declarations?",
+          "options": [
+            "One warm incremental build",
+            "One successful linter invocation",
+            "A path name in an old stack trace",
+            "A clean build and type-checked consumer of the packed artifact"
+          ],
+          "answer": 3,
+          "difficulty": "interview",
+          "explanation": "The clean consumer lacks prior local artifacts and checks the actual shipped declarations."
+        },
+        {
+          "id": "ts-compiler-contracts-q6",
+          "prompt": "Why test the generated executable files after a passing type check?",
+          "options": [
+            "Host resolution and runtime behavior can still fail",
+            "Static checks always execute all branches",
+            "Runtime verification removes the need for compatibility",
+            "Generated files use the editor state"
+          ],
+          "answer": 0,
+          "difficulty": "interview",
+          "explanation": "Production execution depends on runtime environment and emitted module graph."
+        }
+      ],
+      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+    },
+    {
+      "id": "ts-validated-events",
+      "title": "Build a typed event boundary and consumer tests",
+      "summary": "Decode untrusted values, model failure and success, and verify exhaustive rendering.",
+      "minutes": 55,
+      "skill": "TypeScript runtime validation",
+      "revision": 1,
+      "level": "advanced",
+      "prerequisites": [
+        "ts-runtime-status-decoding",
+        "ts-compiler-contracts"
+      ],
+      "objectives": [
+        "Separate unknown data from the trusted domain union.",
+        "Use a Result discriminant and verify every event variant.",
+        "Explain boundary tests, exhaustiveness and type erasure in a design review."
+      ],
+      "body": [
+        {
+          "title": "Write separate external and internal contracts",
+          "text": "Untrusted JSON starts as unknown. A discriminant is meaningful only after checking the key and compatible fields. The trusted Event union gives the renderer precise link and latency cases. Define exactly which node identifiers, numbers and payload variants are legal. A generic Result makes validation failures explicit without conflating missing data with an unexpected exception."
+        },
+        {
+          "title": "Follow the guarded data into the renderer",
+          "text": "First the decoder validates object and node identifier. Each branch then proves its discriminant and payload shape at runtime. The never binding checks that a future Event variant needs a rendering branch. It cannot validate raw input because unknown data has not earned a place in the union yet.",
+          "code": "type Event = { kind:'link'; node:string; up:boolean } |\n  { kind:'latency'; node:string; milliseconds:number };\ntype Result<T> = { ok:true; value:T } | { ok:false; error:string };\nconst bad = (error: string): Result<never> => ({ ok:false, error });\nfunction decode(input: unknown): Result<Event> {\n  if (typeof input !== 'object' || input === null || !('node' in input) ||\n      typeof input.node !== 'string' || !/^[a-z][a-z0-9-]{0,19}$/.test(input.node)) {\n    return bad('invalid node');\n  }\n  if ('kind' in input && input.kind === 'link' && 'up' in input && typeof input.up === 'boolean') {\n    return { ok:true, value:{kind:'link',node:input.node,up:input.up} };\n  }\n  if ('kind' in input && input.kind === 'latency' && 'milliseconds' in input &&\n      typeof input.milliseconds === 'number' && Number.isFinite(input.milliseconds) &&\n      input.milliseconds >= 0 && input.milliseconds <= 60000) {\n    return { ok:true, value:{kind:'latency',node:input.node,milliseconds:input.milliseconds} };\n  }\n  return bad('invalid event');\n}\nfunction render(event: Event): string {\n  switch (event.kind) {\n    case 'link': return event.node + ' ' + (event.up ? 'up' : 'down');\n    case 'latency': return event.node + ' ' + event.milliseconds + ' ms';\n    default: { const unreachable: never = event; throw new Error(String(unreachable)); }\n  }\n}\nfunction inspect(input: unknown): string {\n  const checked = decode(input);\n  return checked.ok ? render(checked.value) : 'error: ' + checked.error;\n}\n\nconsole.log(inspect({kind:'link',node:'edge-1',up:false}));\nconsole.log(inspect({kind:'latency',node:'edge-1',milliseconds:18}));\nconsole.log(inspect({kind:'latency',node:'edge-1',milliseconds:Infinity}));",
+          "example": {
+            "runtime": "typescript",
+            "filename": "typed-events.ts",
+            "expected": "edge-1 down\nedge-1 18 ms\nerror: invalid event"
+          }
+        },
+        {
+          "title": "Boundary fixtures and immutability matter",
+          "text": "Test null, array, scalar, missing fields, wrong types, unreasonable ranges and unexpected variants. Construct a fresh domain value with explicitly copied properties, so extra properties and later input mutations are excluded. A branded or exact type cannot replace checks at the input boundary. Consider whether request keys should be accepted only when owned by the parsed object, and make that policy explicit."
+        },
+        {
+          "title": "Publish and observe outcomes",
+          "text": "Expose pure decode and render functions, then test callers against their emitted signatures. A CLI adapter owns JSON parsing and exit codes while a browser adapter can show actionable field errors. Test the built JavaScript in every published runtime. Use narrow structured diagnostics on rejects and do not retain whole event payloads by default."
+        },
+        {
+          "title": "Discuss type relationships without obscuring code",
+          "text": "Result<T> separates a canonical error shape from payload type. State what callers can safely substitute if you pass producer or consumer callbacks. Demonstrate how a function that only handles latency cannot safely replace a callback expected to handle every event. Explain which properties are erased and which tests actually exercise runtime trust."
+        }
+      ],
+      "flow": {
+        "title": "Follow the implementation",
+        "steps": [
+          {
+            "label": "Write separate external and internal contracts",
+            "detail": "Untrusted JSON starts as unknown."
+          },
+          {
+            "label": "Follow the guarded data into the renderer",
+            "detail": "First the decoder validates object and node identifier."
+          },
+          {
+            "label": "Boundary fixtures and immutability matter",
+            "detail": "Test null, array, scalar, missing fields, wrong types, unreasonable ranges and unexpected variants."
+          },
+          {
+            "label": "Publish and observe outcomes",
+            "detail": "Expose pure decode and render functions, then test callers against their emitted signatures."
+          },
+          {
+            "label": "Discuss type relationships without obscuring code",
+            "detail": "Result<T> separates a canonical error shape from payload type."
+          }
+        ]
+      },
+      "exercise": "Run the fixtures and add a third event type. Observe the compile-time failure at the never check while the renderer has only two variants, then fill in the branch and add both accepted and rejected inputs. Test a consumer that imports emitted JavaScript and matching declarations.",
+      "references": [
+        {
+          "title": "TypeScript narrowing and discriminated unions",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+          "organization": "Microsoft TypeScript",
+          "accessed": "2026-12-26",
+          "authority": "Official type guard, discriminant and never examples."
+        },
+        {
+          "title": "TypeScript module reference",
+          "url": "https://www.typescriptlang.org/docs/handbook/modules/reference.html",
+          "organization": "Microsoft TypeScript",
+          "accessed": "2026-12-26",
+          "authority": "Official rules for resolution, declaration files, import types and interop."
+        },
+        {
+          "title": "Node 24 TypeScript type stripping",
+          "url": "https://nodejs.org/docs/latest-v24.x/api/typescript.html",
+          "organization": "Node.js",
+          "accessed": "2026-12-26",
+          "authority": "Maintainer documentation for erasable syntax and the distinct runtime and type-checking responsibilities."
+        }
+      ],
+      "questions": [
+        {
+          "id": "ts-validated-events-q1",
+          "prompt": "What type should represent parsed external values before checks?",
+          "options": [
+            "boolean",
+            "unknown",
+            "Event by assertion",
+            "never"
+          ],
+          "answer": 1,
+          "difficulty": "beginner",
+          "explanation": "A value of unknown requires proof before accessing its fields."
+        },
+        {
+          "id": "ts-validated-events-q2",
+          "prompt": "What property distinguishes the two checked events?",
+          "options": [
+            "a hidden local variable",
+            "the source filename",
+            "kind",
+            "milliseconds always"
+          ],
+          "answer": 2,
+          "difficulty": "beginner",
+          "explanation": "The kind literal is a discriminant shared by every variant."
+        },
+        {
+          "id": "ts-validated-events-q3",
+          "prompt": "What does a never check in the switch catch?",
+          "options": [
+            "Invalid JSON before parsing",
+            "A slow network request",
+            "A missing emitted declaration",
+            "A trusted union variant without a rendering branch"
+          ],
+          "answer": 3,
+          "difficulty": "advanced",
+          "explanation": "The compiler knows each variant and checks the remaining possibilities."
+        },
+        {
+          "id": "ts-validated-events-q4",
+          "prompt": "Which check rejects Infinity as a latency?",
+          "options": [
+            "Number.isFinite",
+            "typeof value equals number alone",
+            "Array.isArray",
+            "The Event interface"
+          ],
+          "answer": 0,
+          "difficulty": "advanced",
+          "explanation": "Infinity is a number at runtime, so a finite range check is still needed."
+        },
+        {
+          "id": "ts-validated-events-q5",
+          "prompt": "Why build a fresh value instead of returning the original object after validation?",
+          "options": [
+            "It makes every input valid",
+            "It controls stored shape and ownership",
+            "It changes the Node version",
+            "TypeScript cannot represent objects"
+          ],
+          "answer": 1,
+          "difficulty": "interview",
+          "explanation": "Copying the accepted subset avoids preserving extra untrusted properties and input identity."
+        },
+        {
+          "id": "ts-validated-events-q6",
+          "prompt": "Can a latency-only consumer replace one required to handle all Event variants?",
+          "options": [
+            "Yes, generic types execute in Node",
+            "Only if no test checks the type",
+            "No, the caller can submit a link event",
+            "Yes, every event has the same kind"
+          ],
+          "answer": 2,
+          "difficulty": "interview",
+          "explanation": "Substitution must respect every input that the caller may pass."
+        }
+      ],
+      "revisionNotes": "Initial edition with original examples, practice, and scored review."
     }
   ]
 }

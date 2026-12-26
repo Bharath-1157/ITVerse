@@ -1942,6 +1942,2119 @@
           "explanation": "A reset is transport evidence. Establish direction and capture scope, then corroborate with an authorized check of the relevant host or policy before assigning cause."
         }
       ]
+    },
+    {
+      "id": "network-vlan-routing-fib",
+      "revision": 1,
+      "level": "intermediate",
+      "title": "Route between VLANs and prove the forwarding decision",
+      "summary": "Predict the lookup, next hop, new Ethernet frame, and TTL at an IPv4 gateway, then isolate a missing VLAN or route with Linux CLI and capture evidence.",
+      "minutes": 57,
+      "skill": "routing-and-forwarding",
+      "objectives": [
+        "Apply longest-prefix match inside a selected table and distinguish it from route preference.",
+        "Build the two sides of a Linux router-on-a-stick and predict neighbor, VLAN and TTL evidence.",
+        "Distinguish an absent route, a failed Layer 2 next hop, and a path MTU limit."
+      ],
+      "prerequisites": [
+        "network-ethernet",
+        "network-vlan-trunks",
+        "network-ipv4"
+      ],
+      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions.",
+      "flow": {
+        "title": "Build a prediction and check it against evidence",
+        "steps": [
+          {
+            "label": "Draw the plan",
+            "detail": "Place 192.0.2.10 in VLAN 10 and 198.51.100.20 in VLAN 20, with a router subinterface in each VLAN."
+          },
+          {
+            "label": "Predict lookup",
+            "detail": "Write the entry the client uses and the different entry the router uses. Resolve each next-hop IP to a MAC only on that next-hop link."
+          },
+          {
+            "label": "Verify both planes",
+            "detail": "Inspect the actual Linux forwarding lookup and the tagged frames before and after the router."
+          },
+          {
+            "label": "Break and restore one condition",
+            "detail": "Remove the VLAN 20 membership in a disposable copy. Compare route, neighbor and ICMP evidence, then restore the original membership."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Connected, static, and default routes",
+          "text": "A connected route is created when an interface becomes usable with an address and prefix that installs a subnet route. A static entry is set by an operator and persists across restarts only if stored through the platform’s configuration system. A default route is a prefix of length zero, so it matches any destination that survives table selection and has no better matching route in that table.\n\nWith 192.0.2.10/24 on an access port in VLAN 10, sending to 198.51.100.20 reaches a destination outside the client’s local subnet. Its next-hop IP is 192.0.2.1, the local default gateway. The gateway’s destination lookup is still for 198.51.100.20. If its VLAN 20 subinterface owns 198.51.100.1/24, the gateway resolves 198.51.100.20 directly on VLAN 20. The outbound VLAN is selected by the routing and interface state. The original incoming tag does not continue along the routed packet."
+        },
+        {
+          "title": "Longest prefix and route preference answer different questions",
+          "text": "A /25 match covers fewer addresses than a /24, which makes it the more specific match wherever their ranges overlap. The comparison happens after choosing the applicable routing table. On a router with routes for 203.0.113.0/24 via A, 203.0.113.128/25 via B, and 0.0.0.0/0 via C, .30 uses A and .200 uses B. A host route /32 to .200 would win over both.\n\nRouting software can use administrative distance or a vendor-defined preference to choose among same-prefix candidates from different routing sources before installing them. Linux route metrics and policy rules are separate concepts from administrative distance. The displayed default route with a very low metric cannot win against an installed more-specific connected route in the selected table merely because of its metric. A route marked unreachable, unresolvable, or filtered may change the eligible candidates; use the actual lookup rather than guessing from a diagram. In the accompanying lab, the server also owns 203.0.113.77/32 on its loopback. The router reaches it through the static route 203.0.113.0/24 via 198.51.100.20. Installing a blackhole 203.0.113.77/32 makes just that destination silent even though direct traffic to 198.51.100.20 still works. Removing the /32 permits the /24 route to forward again."
+        },
+        {
+          "title": "Read the RIB, FIB, and neighbor evidence",
+          "text": "A routing information base can hold candidate routes, their attributes and a selected next hop. A forwarding information base is what the forwarding plane consults. On a software router, this distinction is often visible in user-space protocol output versus the kernel lookup; a hardware router can have another hardware programming status. A recursive route resolves its next-hop address through another entry before it can identify a directly connected adjacency. Equal-cost multipath can install several usable next hops; a flow hash usually keeps a flow on one path and can distribute a different flow differently.\n\nOn Linux, compare a normal host lookup and a simulated forwarded lookup; the latter includes incoming interface and source. If the same destination can use multiple paths, include source and destination ports so the lookup reflects the flow. An INCOMPLETE or FAILED neighbor on the chosen interface points to adjacency resolution. A valid FIB entry alone does not prove the next-hop MAC is reachable.",
+          "code": "ip -4 route show\nip -4 rule show\nip -4 route get 198.51.100.20\nip -4 route get 198.51.100.20 from 192.0.2.10 iif lan.10\nip -4 neigh show dev lan.20"
+        },
+        {
+          "title": "Set up the router end of a tagged trunk",
+          "text": "Run the example only in a dedicated Linux lab router namespace where lan already attaches to switch port trunk on bridge br0, configured to carry tagged VLANs 10 and 20. The paired switch ports access10 and access20 each carry their own access VLAN. The parent interface needs to be up. Each VLAN subinterface receives one routed gateway address. The switch access port for each client is untagged in its assigned VLAN; the router trunk carries both VLANs tagged. On platforms with a switched virtual interface, the routed endpoint is usually created as a VLAN interface associated with the bridge domain. A router subinterface instead attaches to a tagged physical or virtual parent.\n\nThe client address on VLAN 10 is 192.0.2.10/24 with default gateway 192.0.2.1. The VLAN 20 host uses 198.51.100.20/24 with gateway 198.51.100.1. With both interfaces up and forwarding on, expect two connected routes on the router and a successful round trip. Restore state by deleting the test namespace, which removes its interfaces, routes and isolated forwarding setting.",
+          "code": "ip link add link lan name lan.10 type vlan id 10\nip link add link lan name lan.20 type vlan id 20\nip link set lan up\nip link set lan.10 up\nip link set lan.20 up\nip address add 192.0.2.1/24 dev lan.10\nip address add 198.51.100.1/24 dev lan.20\nsysctl -w net.ipv4.ip_forward=1"
+        },
+        {
+          "title": "Decode the tag, TTL and frame boundary",
+          "text": "A single 802.1Q tag adds a 16-bit tag protocol identifier and 16-bit tag control information before the original EtherType. The control word contains 3 bits of priority, 1 drop eligibility bit, and 12 bits of VLAN identifier. For VLAN 10 with priority and drop eligibility zero, that control word is 0x000a. After routing onto VLAN 20 the tag on the router-side trunk becomes 0x0014 and the frame source and destination MACs change. In this topology no NAT is present, so the endpoint IPs in forwarded traffic stay the same.\n\nSuppose a ping has a 20-byte IPv4 header, 8-byte ICMP echo header and 56 bytes of echo data. IPv4 Total Length is 84 bytes, and an unpadded, single-tag Ethernet capture omitting FCS has 18 + 84 = 102 bytes. An equivalent untagged capture is 98 bytes. The IPv4 TTL is an 8-bit field and should drop by one on this route. IPv6’s 8-bit Hop Limit serves the corresponding forwarding purpose. Verify VLAN tags on the trunk because an access-port capture or some host capture paths can omit them.",
+          "code": "tcpdump -eni lan -w router-trunk.pcap \"ether proto 0x8100\"\n# Wireshark display filter:\n(vlan.id == 10 || vlan.id == 20) && (arp || icmp)"
+        },
+        {
+          "title": "Keep VRFs, policy routing, and packet size separate",
+          "text": "VRFs provide separate Layer 3 forwarding tables. If interfaces belong to different VRFs, two apparently connected prefixes may be isolated until traffic is intentionally routed between those tables. The local Linux kernel VRF model attaches an interface to the VRF master and uses an associated routing table. Check the selected table in context with ip route show vrf NAME and ip rule show. A VLAN isolates a bridge domain while a VRF scopes Layer 3 route lookups.\n\nTraceroute uses expiring TTL or Hop Limit and returned ICMP as evidence about an observed path. A missing reply is compatible with filtering and rate limiting; subsequent responding hops can still mean forwarding succeeded. Path MTU discovery is a separate test. IPv4 with DF set relies on the smaller-hop fragmentation-needed report, and IPv6 routers return ICMPv6 Packet Too Big rather than fragment. On Linux an IPv4 ping with 1472 bytes of data, 8 ICMP bytes and a 20-byte header fills a 1500-byte IP MTU. Compare with a smaller known-good request and restore any modified MTU in the test lab.",
+          "code": "ip route show vrf BLUE\nip -4 rule show\ntraceroute -n 198.51.100.20\nping -M do -c 2 -s 1472 198.51.100.20"
+        }
+      ],
+      "exercise": "Run the repository lab networking-labs/inter-vlan-routing/lab.sh on your isolated Linux lab host. Make an evidence table that includes client A’s gateway, the router’s egress interface for client B, and the next-hop IP on each link. Compare two echo request observations from the trunk. Record the VLAN change from 10 to 20, the outgoing MAC rewrite, and the one-hop TTL difference. Follow the script’s three separate failure cases. First add and remove the blackhole for 203.0.113.77/32 and compare the broad route with the more specific discard. Then remove VLAN 20 on the bridge-side trunk. Rerun the router FIB and neighbor checks. Expect the connected route to remain while VLAN 20 delivery fails if the parent and router subinterface stay up. Restore the membership and prove delivery returns. If an ARP entry was already warm, use a fresh address or wait for resolution before writing your conclusion. Trace the reverse path as well. In the final case the router lowers the VLAN 20 IP MTU from 1500 to 1200. A 1172-byte ICMP data probe fills 1200 IPv4 bytes with minimal headers; a larger DF probe crosses that threshold. Compare the small and large probes and identify the reported MTU before the script restores normal operation.",
+      "references": [
+        {
+          "title": "RFC 1812 §5.2.4.3 · IPv4 next-hop selection",
+          "url": "https://www.rfc-editor.org/rfc/rfc1812.html#section-5.2.4.3",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines route selection and forwarding behavior for IPv4 routers."
+        },
+        {
+          "title": "RFC 1191 · IPv4 path MTU discovery",
+          "url": "https://www.rfc-editor.org/rfc/rfc1191.html",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Specifies IPv4 fragmentation-needed feedback and learned path MTU."
+        },
+        {
+          "title": "RFC 8201 §3 · IPv6 path MTU discovery",
+          "url": "https://www.rfc-editor.org/rfc/rfc8201.html#section-3",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Describes Packet Too Big handling and MTU reduction at the source."
+        },
+        {
+          "title": "ip-route(8) · Linux route lookups",
+          "url": "https://man7.org/linux/man-pages/man8/ip-route.8.html",
+          "organization": "iproute2 project",
+          "accessed": "2026-12-26",
+          "authority": "Documents table selection and route get parameters."
+        },
+        {
+          "title": "Linux kernel VRF documentation",
+          "url": "https://docs.kernel.org/networking/vrf.html",
+          "organization": "Linux kernel project",
+          "accessed": "2026-12-26",
+          "authority": "Explains VRF devices and Linux routing-table scope."
+        }
+      ],
+      "questions": [
+        {
+          "id": "first-mac",
+          "difficulty": "beginner",
+          "prompt": "Client 192.0.2.10/24 sends to 198.51.100.20. Which next-hop IP does it resolve with ARP?",
+          "options": [
+            "198.51.100.20",
+            "192.0.2.1",
+            "Its own IPv4 address",
+            "0.0.0.0"
+          ],
+          "explanation": "The destination is outside the local /24, so the client resolves the selected reachable gateway on VLAN 10.",
+          "answer": 1
+        },
+        {
+          "id": "most-specific",
+          "difficulty": "beginner",
+          "prompt": "Which installed prefix matches 203.0.113.200 most specifically in a single routing table?",
+          "options": [
+            "0.0.0.0/0",
+            "203.0.113.0/24",
+            "203.0.113.128/25",
+            "203.0.113.0/25"
+          ],
+          "explanation": "The upper /25 covers .128–.255 and shares more leading bits with .200 than the /24 does.",
+          "answer": 2
+        },
+        {
+          "id": "field-rewrite",
+          "difficulty": "advanced",
+          "prompt": "Which packet/frame observations should change across the example router?",
+          "options": [
+            "The destination endpoint IP becomes the gateway IP",
+            "TTL is reduced by one",
+            "The outgoing destination MAC becomes client B’s MAC",
+            "The payload turns into an ARP packet"
+          ],
+          "explanation": "The IP packet keeps the final IP destination. The router makes a new frame and reduces the hop budget.",
+          "type": "multi-select",
+          "answers": [
+            1,
+            2
+          ]
+        },
+        {
+          "id": "trunk-byte-count",
+          "difficulty": "advanced",
+          "prompt": "How many bytes does a single-tag Ethernet capture contain for the 84-byte IPv4 echo packet when FCS is omitted?",
+          "options": [
+            "84",
+            "98",
+            "102",
+            "106"
+          ],
+          "explanation": "Four tag bytes extend the 14-byte base Ethernet header to 18 bytes.",
+          "answer": 2
+        },
+        {
+          "id": "failing-neighbor",
+          "difficulty": "interview",
+          "prompt": "Kernel lookup still selects lan.20, its connected route remains, and the neighbor is FAILED. Which comparison has the highest value?",
+          "options": [
+            "Lower the default route metric",
+            "Check VLAN 20 at both trunk endpoints and inspect ARP on each side",
+            "Update the application URL",
+            "Force a new TCP port"
+          ],
+          "explanation": "The selected IP route is already correct. Check the next-hop Ethernet path and whether both directions pass.",
+          "answer": 1
+        },
+        {
+          "id": "size-only-failure",
+          "difficulty": "interview",
+          "prompt": "Small pings work but the 1500-byte DF probe fails. Which observation most directly confirms the hypothesized smaller MTU on the routed path?",
+          "options": [
+            "A returned ICMP fragmentation-needed with a next-hop MTU",
+            "A root bridge election",
+            "A successful DNS query",
+            "A changed ARP cache age"
+          ],
+          "explanation": "A corresponding ICMP report ties that failed IPv4 probe to MTU. If absent, compare ingress and egress rather than assuming size is the only cause.",
+          "answer": 0
+        }
+      ]
+    },
+    {
+      "id": "network-tcp-flow-loss",
+      "revision": 1,
+      "level": "advanced",
+      "title": "Separate TCP window limits, loss, and reordering",
+      "summary": "Read the TCP window, SACK blocks, and sequence ranges; measure loss by combining a receiver-side capture with sender socket metrics.",
+      "minutes": 58,
+      "skill": "transport-performance",
+      "objectives": [
+        "Calculate the effective receive window and packet payload from the advertised fields and headers.",
+        "Compare loss recovery, slow-receiver symptoms, and out-of-order delivery using sequence evidence and Linux socket data.",
+        "Explain how QUIC and SCTP separate streams and how a shared path still limits all streams."
+      ],
+      "prerequisites": [
+        "network-transport",
+        "network-capture-failure-triage"
+      ],
+      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions.",
+      "flow": {
+        "title": "Build a prediction and check it against evidence",
+        "steps": [
+          {
+            "label": "Record a healthy run",
+            "detail": "Place two endpoints in a private lab and save a receiver-side capture with the handshake."
+          },
+          {
+            "label": "Change one variable",
+            "detail": "Add a delay or seeded loss qdisc on a disposable sender interface and run the same transfer."
+          },
+          {
+            "label": "Inspect the receiver",
+            "detail": "Identify the byte gap and how the ACK and SACK blocks change as the gap closes."
+          },
+          {
+            "label": "Cross-check the sender",
+            "detail": "Read the socket’s congestion window, RTT and retransmission counts, then remove the qdisc and repeat."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Two windows constrain the sender for different reasons",
+          "text": "The 16-bit window field advertises how much additional sequence space the receiver can accept beyond its cumulative acknowledgment. Window Scale is a SYN option with a one-byte shift count. Each endpoint advertises a scale for the receive window it will send, and scaling applies only after negotiation. SYN and SYN+ACK window values are unscaled. An established raw window of 32,768 with shift 3 means 262,144 bytes, not 32,768 segments.\n\nThe congestion window is held at the sender and expresses how much data the sender may have in flight under its congestion algorithm. A simplified bound is min(receiver window, congestion window), minus outstanding data, with pacing and socket buffering also relevant. A 40-segment congestion window at 1460 data bytes per segment is about 58,400 bytes, below a 262,144-byte receiver window. A zero receive window with a full receiver socket buffer suggests the application is not draining data fast enough; that evidence does not by itself establish network congestion."
+        },
+        {
+          "title": "Read cumulative ACKs and selective ACKs as ranges",
+          "text": "Suppose a receiver accepts bytes 1000–1999, misses 2000–2999, and buffers 3000–3999. It can keep ACK 2000 because nothing made byte 2000 contiguous. With SACK negotiated it can report block [3000,4000) while the cumulative ACK stays at 2000. A SACK option carries 8-bit Kind, 8-bit Length and one or more blocks, each two 32-bit edges. One block makes the option 10 bytes excluding any alignment padding and other options. When the missing interval arrives, the receiver can acknowledge 4000.\n\nDuplicate ACKs can be caused by a missing segment, by reordering, or by repeated packets. If the missing range first appears later at the receiver without being retransmitted, delivery was reordered at the capture point. Correlate both directions of one connection and, when possible, both endpoints. A capture started after the handshake may lack the window-scale negotiation needed to interpret the effective window.",
+          "code": "Receiver order: [1000,2000) → [3000,4000) → [2000,3000)\nACK progression: 2000 → 2000 with SACK [3000,4000) → 4000\nSACK left=edge included; right=edge excluded"
+        },
+        {
+          "title": "Explain congestion control and recovery without assuming one algorithm",
+          "text": "Slow start increases the congestion window quickly as acknowledgments indicate progress, until a threshold or loss signal changes behavior. Congestion avoidance grows more cautiously. The classic RFC 5681 fast retransmit detects a gap after three duplicate acknowledgments. Modern stacks can use recovery algorithms with time and selective ACK evidence, and Linux congestion-control selection may vary between systems. The absence of exactly three duplicate ACKs does not exclude recovery.\n\nA retransmission timer recovers when acknowledgment evidence is insufficient. RFC 6298 models it using a smoothed RTT and RTT variation, with a backoff after timeout. An original and retransmitted sequence range can share the same acknowledgment, so a naive RTT sample would be ambiguous unless timestamps or other reliable evidence disambiguate it. App-visible delay includes application handling, setup and propagation; measure socket RTT beside request time rather than treating them as interchangeable."
+        },
+        {
+          "title": "Account for advertised MSS and actual on-path payload",
+          "text": "IPv4 IP MTU 1500 minus 20 IPv4 bytes and 20 fixed TCP bytes leaves 1460 for base TCP payload. With 12 TCP option bytes on a data packet and 20 IPv4 bytes, only 1448 data bytes fit that 1500-byte IP packet. MSS negotiation describes maximum TCP data octets using the base headers; the sender accounts for actual option bytes when constructing a packet. TCP Data Offset is 4 bits and gives the header length in 32-bit words, so a 32-byte TCP header has a data offset of 8. Adding Ethernet or VLAN bytes changes the outer frame size rather than the IP MTU budget itself.\n\nLarge segments in a host-side capture can reflect TCP segmentation or receive offload. Capture on the peer side and document offload settings before interpreting observed lengths. Wireshark’s tcp.analysis tags are derived from observed order and missing data. They are useful findings to verify with sequence numbers and a second viewpoint, especially if a monitoring port dropped packets.",
+          "code": "ss -tin\ntshark -r receiver.pcap -Y \"tcp.len > 0\" -T fields -e frame.number -e ip.len -e tcp.hdr_len -e tcp.len\ntshark -r receiver.pcap -Y \"tcp.analysis.retransmission || tcp.analysis.out_of_order || tcp.analysis.duplicate_ack\""
+        },
+        {
+          "title": "Stage controlled impairment on a private Linux path",
+          "text": "Use a disposable veth topology with one sender, one receiver, and a fixed-size local transfer, for example a local HTTP server serving a pre-created file. Save a baseline and compare equal content sizes, duration and receiver-side captures. Apply netem to the sender’s test interface only, after the baseline and before repeating the transfer. Delay applies to that direction. A random loss fixture may yield a different number of retransmissions, even with a fixed generator seed, because packet grouping and scheduling can differ. Record qdisc drop counters and correlate at least one observed sequence range when claiming a retransmission.\n\nIf no retransmissions appear in the impaired trace, first inspect qdisc counters, the attached interface and transfer size. Only remove the qdisc you installed on the disposable interface. To distinguish a slow receiver, increase receiver-side application read delay in a separate run and watch the advertised window rather than reusing the loss dataset.",
+          "code": "tc qdisc add dev eth0 root netem delay 25ms loss random 2% seed 42\ntc -s qdisc show dev eth0\n# Repeat your local transfer and inspect the sender in this namespace.\nss -tin\ntc qdisc del dev eth0 root"
+        },
+        {
+          "title": "Compare TCP, QUIC and SCTP stream behavior",
+          "text": "TCP presents an ordered byte stream. When multiple application streams share that byte stream, a missing byte can stall later bytes for every application stream using it. QUIC runs over UDP and provides independently ordered streams. Loss that affects a given stream may delay that stream, while other complete streams can continue delivering data. One lost packet can contain frames for multiple streams. Streams also share connection-level flow control and the path’s congestion capacity. Connection IDs help a peer associate a permitted path change with an existing connection, with path validation applying as specified.\n\nSCTP is a message-oriented transport with an association that can contain multiple streams. An SCTP DATA chunk records stream information in addition to an association-wide Transmission Sequence Number. Do not infer the number of application messages from the number of transport packets in TCP or QUIC, or the number of SCTP messages from the number of IP datagrams. Compare the unit delivered by each API and the unit visible in the capture."
+        }
+      ],
+      "exercise": "Run the private baseline and impaired transfer, retaining the same content length. Record receiver-side sequence intervals, Linux sender RTT, qdisc drops, total bytes, and duration. Verify the file arrives intact. If the trace has a hole, distinguish a retransmission from reordering using the repeated byte range and a matching ACK or SACK. In a separate calculation, compute the effective window for raw 16,000 with a shift of 2, then the payload fit for IPv4 MTU 1500, 20 IP bytes and 32 TCP bytes. Expected calculations: 64,000 window bytes and 1,448 payload bytes. Remove the qdisc and confirm the baseline returns.",
+      "references": [
+        {
+          "title": "RFC 9293 §3.1 · TCP header fields",
+          "url": "https://www.rfc-editor.org/rfc/rfc9293.html#section-3.1",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines TCP header sizes and the advertised receive window."
+        },
+        {
+          "title": "RFC 7323 §2 · TCP window scaling",
+          "url": "https://www.rfc-editor.org/rfc/rfc7323.html#section-2",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Explains the option format, direction and handshake behavior."
+        },
+        {
+          "title": "RFC 2018 §3 · TCP SACK option",
+          "url": "https://www.rfc-editor.org/rfc/rfc2018.html#section-3",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines the block layout and sequence boundaries."
+        },
+        {
+          "title": "RFC 5681 §3.2 · TCP fast retransmit and recovery",
+          "url": "https://www.rfc-editor.org/rfc/rfc5681.html#section-3.2",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines classic duplicate-ACK based behavior."
+        },
+        {
+          "title": "RFC 6298 §2 · Computing the retransmission timeout",
+          "url": "https://www.rfc-editor.org/rfc/rfc6298.html#section-2",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines smoothing and RTO calculation."
+        },
+        {
+          "title": "RFC 9000 §2 · QUIC streams",
+          "url": "https://www.rfc-editor.org/rfc/rfc9000.html#section-2",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Specifies independently ordered QUIC streams and related transport abstractions."
+        },
+        {
+          "title": "RFC 9260 §1.5 · SCTP architecture",
+          "url": "https://www.rfc-editor.org/rfc/rfc9260.html#section-1.5",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines SCTP message and stream concepts."
+        },
+        {
+          "title": "Linux tc-netem(8)",
+          "url": "https://man7.org/linux/man-pages/man8/tc-netem.8.html",
+          "organization": "iproute2 project",
+          "accessed": "2026-12-26",
+          "authority": "Documents delay, random loss, and reproducible seed configuration."
+        },
+        {
+          "title": "Wireshark TCP analysis",
+          "url": "https://www.wireshark.org/docs/wsug_html_chunked/ChAdvTCPAnalysis.html",
+          "organization": "Wireshark project",
+          "accessed": "2026-12-26",
+          "authority": "Explains what its analysis flags infer from captured packets."
+        }
+      ],
+      "questions": [
+        {
+          "id": "win-shift",
+          "difficulty": "beginner",
+          "prompt": "What effective window does raw 16,000 with negotiated shift 2 advertise on an established connection?",
+          "options": [
+            "8,000 bytes",
+            "16,000 bytes",
+            "32,000 bytes",
+            "64,000 bytes"
+          ],
+          "explanation": "Window Scale is a left shift. Multiplying by 2² yields 64,000 bytes.",
+          "answer": 3
+        },
+        {
+          "id": "small-header",
+          "difficulty": "beginner",
+          "prompt": "With 20 IPv4 bytes and a 32-byte TCP header, what TCP payload fits an IP MTU of 1500 bytes?",
+          "options": [
+            "1460 bytes",
+            "1456 bytes",
+            "1448 bytes",
+            "1434 bytes"
+          ],
+          "explanation": "Subtract both IP and TCP headers. Link-layer headers do not count against this IP MTU.",
+          "answer": 2
+        },
+        {
+          "id": "sack-range",
+          "difficulty": "advanced",
+          "prompt": "The receiver ACKs 2000 and reports SACK [3000,4000). Which byte is the first missing one visible in this report?",
+          "options": [
+            "1999",
+            "2000",
+            "3000",
+            "4000"
+          ],
+          "explanation": "The cumulative acknowledgment points to the next byte needed for contiguous delivery. The later block is already buffered.",
+          "answer": 1
+        },
+        {
+          "id": "sender-evidence",
+          "difficulty": "advanced",
+          "prompt": "Which two observations best support a receiver application bottleneck?",
+          "options": [
+            "The receiver advertises a zero window",
+            "The receiver socket buffer stays full while the application stops reading",
+            "TCP uses IP protocol number 6",
+            "The packet is on a VLAN"
+          ],
+          "explanation": "The advertised window and receive-buffer state jointly point to flow control at the destination.",
+          "type": "multi-select",
+          "answers": [
+            0,
+            1
+          ]
+        },
+        {
+          "id": "quic-loss",
+          "difficulty": "interview",
+          "prompt": "A QUIC packet is lost carrying STREAM frames for streams A and B. Which expectation is sound?",
+          "options": [
+            "Only stream A can be affected",
+            "All application delivery must stop even on unaffected streams",
+            "Both A and B can have gaps; an independent complete stream can still deliver, subject to connection and path limits",
+            "The UDP checksum retransmits both streams"
+          ],
+          "explanation": "Loss applies to frames actually carried in the packet. Stream delivery can progress independently, though congestion and connection-level limits remain shared.",
+          "answer": 2
+        },
+        {
+          "id": "forced-loss",
+          "difficulty": "interview",
+          "prompt": "Wireshark labels a segment a retransmission only at one capture point. What would strengthen the diagnosis?",
+          "options": [
+            "Ignore capture order",
+            "Correlate the same byte interval at both endpoints and inspect sender counters or qdisc drops",
+            "Restart DNS",
+            "Read only the destination MAC address"
+          ],
+          "explanation": "Combined sequence, endpoint and interface evidence helps distinguish observed impairment from monitoring loss or offload artifacts.",
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "id": "network-wifi-radio-evidence",
+      "revision": 1,
+      "level": "beginner",
+      "title": "Diagnose Wi-Fi with signal, airtime, and retry evidence",
+      "summary": "Use channel, signal, retry and roaming measurements to distinguish radio problems from Ethernet, IP and application symptoms.",
+      "minutes": 53,
+      "skill": "wireless-diagnostics",
+      "objectives": [
+        "Compare channel center frequency, channel width, PHY rate, throughput and airtime.",
+        "Calculate an illustrative signal-to-noise ratio and measure changes in retry counters.",
+        "Compare association, gateway reachability and application timings before attributing a fault to Wi-Fi."
+      ],
+      "prerequisites": [
+        "network-l1-links",
+        "network-packet-journey"
+      ],
+      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions.",
+      "flow": {
+        "title": "Build a prediction and check it against evidence",
+        "steps": [
+          {
+            "label": "Start close to the AP",
+            "detail": "Identify your own test network and collect frequency, BSSID, signal and rate."
+          },
+          {
+            "label": "Capture the baseline",
+            "detail": "Record retries over a fixed interval and separately time gateway pings and a local HTTP transfer."
+          },
+          {
+            "label": "Change one variable",
+            "detail": "Move to a second location or compare controlled channel widths on the test AP, keeping the same client and load."
+          },
+          {
+            "label": "Explain the evidence",
+            "detail": "Report whether association, airtime, IP reachability or the service changed."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "A radio channel occupies spectrum",
+          "text": "A channel number represents a center frequency in a band. Width is the range of spectrum the transmission uses around the configured channel structure. A wider channel can supply more PHY capacity when clean spectrum is available, while also increasing the number of networks that may share part of it. The bands at 2.4, 5 and 6 GHz have different local regulations, allowed channels and device support. At 2.4 GHz, channels 1, 6 and 11 are commonly used together for 20 MHz deployments where those channels are permitted. Check country restrictions and local device capabilities before advising a channel plan.\n\nCompare a busy 80 MHz channel with a cleaner 40 MHz channel under equivalent load. The 80 MHz option may show a higher association rate but deliver worse tail latency if its occupied band is busier. The best comparison uses a controlled test and simultaneous airtime observations."
+        },
+        {
+          "title": "Separate received power, noise and decode quality",
+          "text": "A reported signal of −57 dBm indicates stronger received power than −72 dBm. If the comparable noise measurement is −94 dBm, estimated SNR is −57 − (−94) = 37 dB for the first observation and 22 dB for the second. The difference reflects those readings from that device and width. RSSI is a vendor-reported measure and drivers may expose different averaging, chain information or calibration. Some radios provide no useful noise floor. Avoid fabricating one from the signal value.\n\nModulation, coding, spatial streams, guard interval, width and current conditions contribute to PHY rate. Lower modulation rates may require more airtime for the same payload and remain reliable under poorer conditions. Link rate is a physical-layer indication. Application goodput also includes contention, PHY/MAC overhead, transport and server behavior."
+        },
+        {
+          "title": "Treat airtime as a shared resource",
+          "text": "802.11 transmitters usually contend for a shared channel. They assess medium availability and apply a randomized backoff under the relevant access rules. A unicast transmission may require acknowledgment and may be retried when valid confirmation is absent. Collisions, interference, poor receive conditions, hidden transmitters, and lost acknowledgments can all contribute to retries. One high retry counter over several days says less than a high retry delta during a controlled ten-second sample. Counter definitions vary by driver and retries can exceed initially transmitted frame counts.\n\nFor a simple comparison, if the same tool reports an additional 60 retry attempts and 1,000 new transmitted frames in one window, report 60 retries per 1,000 reported frames. Do not substitute that ratio for a direct frame-loss rate. Compare transmit and receive perspectives when possible."
+        },
+        {
+          "title": "Find MAC-level indicators in a controlled capture",
+          "text": "A common baseline 802.11 data MAC header has 24 bytes: 2 bytes Frame Control, 2 Duration/ID, three 6-byte addresses and 2 Sequence Control. QoS data normally adds 2 bytes of QoS Control. A fourth address, where applicable, adds 6 bytes. HT Control and other format-dependent fields can add more. The separate FCS is 4 bytes if present in the captured record. Some adapters prepend Radiotap metadata for channel, rate or signal. Radiotap was added by the capture system and is outside the over-the-air MAC frame.\n\nThe Retry flag is one bit in Frame Control. Sequence Control has a 12-bit sequence number and a 4-bit fragment number. A second observation with the same transmitter, traffic context and sequence/fragment plus Retry set is a plausible retry, subject to sequence wrap, aggregation and capture scope. Use monitor mode only on a lab adapter and capture only your authorized test traffic.",
+          "code": "wlan.fc.retry == 1\nwlan.ta == 02:00:00:00:00:10 && wlan.fc.retry == 1"
+        },
+        {
+          "title": "Compare Linux station and service evidence",
+          "text": "From a Linux client on a private AP, replace wlan0 with the device listed by iw dev. iw dev wlan0 link reports association, frequency, signal, and rate where the driver supports them. station dump can expose cumulative retries, failures and time averages. A survey may expose per-channel active and busy time and noise. Take snapshots with timestamps and compare deltas for the same frequency. If active time grows by 10 seconds and busy time by 6.2 seconds, the device estimated 62% busy during that interval. Some drivers omit these counters or expose differently accumulated surveys.\n\nPing the actual gateway address on the test network. Then use a known healthy local endpoint. Wi-Fi retries rising while both gateway and wired local service p95 inflate suggests a link-path cause. A flat local gateway path with a slow local application warrants checking the service and its socket or reverse proxy logs first.",
+          "code": "iw dev\niw dev wlan0 link\niw dev wlan0 station dump\niw dev wlan0 survey dump\nip route show default\nping -c 10 192.0.2.1"
+        },
+        {
+          "title": "Roaming, coverage and a defensible diagnosis",
+          "text": "Measure BSSID as well as SSID. An SSID can stay constant while a client changes access point; roam timing and association behavior depend on the devices, policy and available assistance. Use the client timestamps to compare last response, new BSSID, and first response after the roam. If the BSSID changes and the IP address remains valid, an existing TCP connection can yet see a short traffic disruption. If the path crosses a different IP subnet, address or routing state can change too.\n\nFor a small survey, choose two places, an expected quiet-time baseline and one known local service. Repeat under comparable user demand. Preserve pairs of signal, rate, retries and gateway response. Keep the operational recommendation tied to observed behavior. Strong signal and high busy time lead to a different remediation from weak coverage at the edge."
+        }
+      ],
+      "exercise": "On a private AP, collect 10-second or longer counter deltas at two locations using one channel and one client. Record BSSID, frequency, signal, optional noise, PHY rate and retry change, plus 10 pings to the local gateway. If noise is present, compute SNR for both observations. If the surveyed busy/active delta is 6.2/10, report 62% airtime busy for that sample, with the device and timestamp. Repeat with no setting changes first so you can distinguish variation from a real change. Write whether each set of evidence supports coverage, contention, a roam interruption, or a higher-layer cause. Where compliant lab hardware is unavailable, do the calculations with the example measurements and keep your operational conclusion explicitly hypothetical.",
+      "references": [
+        {
+          "title": "IEEE 802.11-2024 · Wireless LAN MAC and PHY",
+          "url": "https://standards.ieee.org/ieee/802.11/10548/",
+          "organization": "IEEE Standards Association",
+          "accessed": "2026-12-26",
+          "authority": "Issuing standard for wireless MAC and PHY behavior and frame variations."
+        },
+        {
+          "title": "Linux Wireless · iw",
+          "url": "https://wireless.docs.kernel.org/en/latest/en/users/documentation/iw.html",
+          "organization": "Linux Wireless project",
+          "accessed": "2026-12-26",
+          "authority": "Maintainer documentation for iw link and station querying."
+        },
+        {
+          "title": "Linux Wireless · Radiotap",
+          "url": "https://wireless.docs.kernel.org/en/latest/en/developers/documentation/radiotap.html",
+          "organization": "Linux Wireless project",
+          "accessed": "2026-12-26",
+          "authority": "Explains capture-device metadata associated with wireless frames."
+        },
+        {
+          "title": "Wireshark WLAN field reference",
+          "url": "https://www.wireshark.org/docs/dfref/w/wlan.html",
+          "organization": "Wireshark project",
+          "accessed": "2026-12-26",
+          "authority": "Maps the MAC retry and address indicators used in display filters."
+        }
+      ],
+      "questions": [
+        {
+          "id": "signal-order",
+          "difficulty": "beginner",
+          "prompt": "Which reading indicates higher received power on the same measurement scale?",
+          "options": [
+            "−57 dBm",
+            "−72 dBm",
+            "They are equal",
+            "The less negative reading means weaker power"
+          ],
+          "explanation": "A larger dBm value indicates stronger received power, so −57 dBm is stronger than −72 dBm.",
+          "answer": 0
+        },
+        {
+          "id": "signal-to-noise",
+          "difficulty": "beginner",
+          "prompt": "Signal is −72 dBm and noise is −94 dBm. What approximate SNR does this imply?",
+          "options": [
+            "−166 dB",
+            "−22 dB",
+            "22 dB",
+            "94 dB"
+          ],
+          "explanation": "Subtract the noise from the signal in dBm to calculate 22 dB.",
+          "answer": 2
+        },
+        {
+          "id": "mac-size",
+          "difficulty": "advanced",
+          "prompt": "How large is the baseline MAC header of common three-address QoS data before optional HT fields, FCS and payload?",
+          "options": [
+            "18 bytes",
+            "24 bytes",
+            "26 bytes",
+            "30 bytes"
+          ],
+          "explanation": "Add two QoS Control bytes to the 24-byte baseline.",
+          "answer": 2
+        },
+        {
+          "id": "aired-bytes",
+          "difficulty": "advanced",
+          "prompt": "A capture contains Radiotap followed by an 802.11 MAC frame. What does Radiotap represent?",
+          "options": [
+            "VLAN encapsulation",
+            "Metadata from the capture driver",
+            "An IPv6 extension",
+            "A TTL update"
+          ],
+          "explanation": "Radiotap reports capture/interface observations, which can include signal, channel and rate.",
+          "answer": 1
+        },
+        {
+          "id": "congestion-signs",
+          "difficulty": "interview",
+          "prompt": "What supports an airtime contention diagnosis despite strong RSSI?",
+          "options": [
+            "Survey busy time rises under the same traffic test",
+            "Retries and p95 gateway latency rise in the same sample",
+            "HTTP returns 401 once",
+            "The interface uses a fixed IPv4 address"
+          ],
+          "explanation": "A shared-medium measurement and local link effects line up. An application status or static address cannot establish radio contention.",
+          "type": "multi-select",
+          "answers": [
+            0,
+            1
+          ]
+        },
+        {
+          "id": "roam-proof",
+          "difficulty": "interview",
+          "prompt": "What evidence best ties a short outage to a roam?",
+          "options": [
+            "The SSID text stays the same",
+            "A BSSID change aligned with a loss/recovery interval and continued local testing",
+            "A high link rate at a different time",
+            "The default DNS server is reachable later"
+          ],
+          "explanation": "Correlate AP identity and time with the interruption, then check whether IP state also changed.",
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "id": "network-access-link-protocols",
+      "revision": 1,
+      "level": "intermediate",
+      "title": "Read Wi-Fi, EAPOL, PPPoE, and switched link state",
+      "summary": "Compare link association, port authorization, encapsulation, and bridge control using exact wire fields and platform-specific evidence.",
+      "minutes": 61,
+      "skill": "link-protocol-analysis",
+      "objectives": [
+        "Track 802.11 association and address roles across a wireless-to-wired bridge.",
+        "Decode LLC/SNAP, the EAPOL fixed header, and PPPoE length and session fields.",
+        "Separate multicast snooping, trunk negotiation, and multi-chassis forwarding when diagnosing a switch port."
+      ],
+      "prerequisites": [
+        "network-vlan-trunks",
+        "network-lacp",
+        "network-wifi-radio-evidence"
+      ],
+      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions.",
+      "flow": {
+        "title": "Build a prediction and check it against evidence",
+        "steps": [
+          {
+            "label": "Place the capture",
+            "detail": "Choose the Wi-Fi air interface, access segment or tagged bridge link for the field of interest."
+          },
+          {
+            "label": "Find the controlling exchange",
+            "detail": "Read association or EAPOL for port access, or discovery then session fields for PPPoE."
+          },
+          {
+            "label": "Verify bridge state",
+            "detail": "Use VLAN and multicast group databases alongside packet evidence."
+          },
+          {
+            "label": "Apply failure reasoning",
+            "detail": "Keep authentication, VLAN consistency, and inter-chassis health as separate checks."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "An associated station has a wireless link context",
+          "text": "For a typical infrastructure client, association establishes client/AP context after discovery and the relevant 802.11 authentication exchange. The security and access flow depends on the deployment. An association response showing success does not establish DHCP, default routing, or successful higher-layer authentication. Read management subtype and status before checking the next stage.\n\nIn a client-to-AP data frame, To DS is set and From DS is clear. Address 1 is the receiver/BSSID, Address 2 is the transmitter/source station, and Address 3 gives the final destination MAC for that path. With frames from the AP toward a station, the receiver is the station and the AP is the transmitter. Do not use the same Address 3 meaning for all directions. Wireshark’s wlan.ra and wlan.ta distinguish link transmitter/receiver from the original source/destination."
+        },
+        {
+          "title": "Port access and link protection use different evidence",
+          "text": "802.1X names a supplicant, an authenticator and typically a backend authentication service. EAP over LAN traffic can reach the authentication function while ordinary data on the controlled port is still blocked. Ethernet EAPOL uses EtherType 0x888e. Its fixed header has an 8-bit version, 8-bit packet type and 16-bit packet body length in bytes. An EAPOL-Start with an empty body therefore has a four-byte EAPOL header and no EAPOL body. Outer Ethernet padding can increase the captured record without increasing the EAPOL body length.\n\nMACsec is a separate link protection mechanism specified by 802.1AE. MKA under 802.1X manages the corresponding secure associations where deployed. A successful EAP method does not show that MACsec is active or that the physical link is configured to require it. Check the authorized state, negotiated protection state, and platform counters independently. Inspect only lab or authorized device traffic.",
+          "code": "eapol\neth.type == 0x888e\neth.type == 0x88e5"
+        },
+        {
+          "title": "Distinguish 802.3 length plus LLC/SNAP from EtherType",
+          "text": "In an 802.3 length-form frame, the post-address two-byte field describes payload length and LLC follows. The conventional RFC 1042 SNAP form for IPv4 uses three LLC bytes (DSAP aa, SSAP aa and Control 03), three bytes of organization code (00 00 00), and two bytes of protocol identifier (08 00). Thus LLC/SNAP consumes 8 bytes ahead of IPv4. With an IPv4 packet of 60 bytes, the length field is 68 in this worked format. In Ethernet II using EtherType 0x0800, IPv4 would immediately follow the protocol type.\n\nBase PPP includes link negotiation via LCP and supports Network Control Protocols for specific Layer 3 protocols. Capture format depends on PPP’s lower-layer transport. A DSL PPPoE exercise should isolate and decode the Ethernet session before assuming flags and FCS from a serial PPP framing format are present."
+        },
+        {
+          "title": "Size a PPPoE session frame and follow the discovery steps",
+          "text": "PPPoE discovery progresses from PADI to PADO to PADR to PADS. It uses EtherType 0x8863; session traffic uses 0x8864. The PPPoE header spans 6 bytes: 4-bit version, 4-bit type, 8-bit code, 16-bit session ID and 16-bit payload length. Discovery uses tag type and tag length fields, each 16 bits. During an established session, the usual code is zero and the PPP protocol identifier appears inside the payload.\n\nWith a 1500-byte Ethernet payload budget, 6 bytes of PPPoE header and a 2-byte PPP protocol field leave 1492 IP bytes. A 60-byte IP packet produces PPPoE Length 62 and an untagged Ethernet capture of 14 + 6 + 62 = 82 bytes where FCS is omitted. A negotiated larger PPP payload can change that planning limit only when the access network accommodates it. Check both the discovery phase and the negotiated L3 settings.",
+          "code": "pppoed || pppoes\neth.type == 0x8863 || eth.type == 0x8864"
+        },
+        {
+          "title": "Keep DTP, VTP, and multicast snooping in their own roles",
+          "text": "DTP is a historical Cisco trunk-negotiation protocol. VTP distributes VLAN database information in a configured Cisco domain. Neither protocol is required to forward a statically configured 802.1Q trunk between Linux and a switch. On the specifically cited Catalyst family, configure a static trunk, limit allowed VLANs to the design, and use switchport nonegotiate on a supported static Layer 2 port where DTP is unwelcome. Verify both ends after the change and consult the platform release guide instead of assuming commands are universal.\n\nIGMP or MLD snooping reads selected Layer 3 membership messages to improve Layer 2 multicast forwarding. A bridge multicast database maps a group to local relevant ports in the bridge domain. It is separate from the VLAN allowlist, the MAC forwarding database and the multicast routing table. Confirm queries and membership reports, expiration and the multicast router ports when diagnosing a stream.",
+          "code": "Cisco Catalyst operational checks:\nshow interfaces trunk\nshow interfaces gigabitEthernet1/0/1 switchport\nshow vtp status\n\nLinux bridge checks:\nbridge vlan show\nbridge fdb show br br0\nbridge mdb show dev br0"
+        },
+        {
+          "title": "Design a multi-chassis failure case before testing it",
+          "text": "MLAG makes links to a pair of switches present a coordinated link aggregation system to the attached host. The peer synchronization path coordinates forwarding state and membership; a separate health path may help determine whether the partner is alive when the peer link fails. Implementation behavior differs by vendor and deployment. If both switches become active independently without synchronized state, loops or blackholes can result. Vendor split-brain protection may suppress selected ports or place them in protocol-down state.\n\nOn Cumulus Linux, review the relevant version’s MLAG operating status with clagctl or the associated NVUE commands. Check consistency, peer link, backup reachability and downstream LACP state before changing any link. In an authorized disposable topology, withdraw one physical member, observe the remaining path, then restore and check state convergence. Keep the peer-link failure as a separate experiment with an agreed safe outcome."
+        }
+      ],
+      "exercise": "Decode three independent examples on an authorized lab topology. Sketch the address roles in a client-to-AP 802.11 data frame. Calculate the EAPOL length of an empty EAPOL-Start and the Ethernet capture length for the 60-byte IP PPPoE example. On a separate Linux switch lab, collect before and after bridge mdb show dev br0 while a receiver joins your own test multicast group, with snooping and a functioning querier. Record the group and port state, and distinguish aged entries from an absent or mis-scoped report. Finally, on a permitted lab Catalyst platform if available, save both ends’ static trunk mode and allowed VLAN evidence. Keep unsupported device checks as predictions.",
+      "references": [
+        {
+          "title": "IEEE 802.11-2024 · Wireless LAN MAC and PHY",
+          "url": "https://standards.ieee.org/ieee/802.11/10548/",
+          "organization": "IEEE Standards Association",
+          "accessed": "2026-12-26",
+          "authority": "Normative wireless frame and association foundation."
+        },
+        {
+          "title": "IEEE 802.1X · Port-based network access control",
+          "url": "https://1.ieee802.org/security/802-1x/",
+          "organization": "IEEE 802.1 Working Group",
+          "accessed": "2026-12-26",
+          "authority": "Source for controlled ports, EAPOL and MKA."
+        },
+        {
+          "title": "IEEE 802.1AE · MAC Security",
+          "url": "https://1.ieee802.org/security/802-1ae/",
+          "organization": "IEEE 802.1 Working Group",
+          "accessed": "2026-12-26",
+          "authority": "Defines Ethernet link protection."
+        },
+        {
+          "title": "RFC 1042 · LLC/SNAP with IP datagrams",
+          "url": "https://www.rfc-editor.org/rfc/rfc1042.html",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Explains the IP and ARP encapsulation using LLC/SNAP."
+        },
+        {
+          "title": "RFC 1661 §3 · PPP phase diagram",
+          "url": "https://www.rfc-editor.org/rfc/rfc1661.html#section-3",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines establishment, authentication and network-phase behavior."
+        },
+        {
+          "title": "RFC 2516 §4 · PPPoE payload",
+          "url": "https://www.rfc-editor.org/rfc/rfc2516.html#section-4",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines the fixed header and discovery/session EtherTypes."
+        },
+        {
+          "title": "RFC 4541 §2.1.1 · IPv4 snooping control forwarding",
+          "url": "https://www.rfc-editor.org/rfc/rfc4541.html#section-2.1.1",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Documents recommendations for an IGMP snooping bridge."
+        },
+        {
+          "title": "Catalyst IOS · switchport nonegotiate",
+          "url": "https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst3560/software/release/15-0_2_se/command/reference/cr3560/cli3.pdf",
+          "organization": "Cisco",
+          "accessed": "2026-12-26",
+          "authority": "Platform-specific Catalyst documentation for DTP and static Layer 2 interface behavior."
+        },
+        {
+          "title": "Cumulus Linux 5.11 · MLAG",
+          "url": "https://docs.nvidia.com/networking-ethernet-software/cumulus-linux-511/Layer-2/Multi-Chassis-Link-Aggregation-MLAG/",
+          "organization": "NVIDIA",
+          "accessed": "2026-12-26",
+          "authority": "Documents a specific implementation and its peer and backup checks."
+        }
+      ],
+      "questions": [
+        {
+          "id": "port-control",
+          "difficulty": "beginner",
+          "prompt": "Which protocol can carry authentication exchanges before normal controlled-port data is authorized?",
+          "options": [
+            "EAPOL",
+            "VTP",
+            "ARP only",
+            "OSPF"
+          ],
+          "explanation": "EAPOL is the LAN transport used by 802.1X for the link authentication exchange.",
+          "answer": 0
+        },
+        {
+          "id": "pppoe-type",
+          "difficulty": "beginner",
+          "prompt": "Which EtherType indicates established PPPoE session traffic?",
+          "options": [
+            "0x0800",
+            "0x8863",
+            "0x8864",
+            "0x88cc"
+          ],
+          "explanation": "0x8863 is discovery, while 0x8864 identifies session packets.",
+          "answer": 2
+        },
+        {
+          "id": "pppoe-length",
+          "difficulty": "advanced",
+          "prompt": "In standard PPPoE with a 2-byte PPP protocol field and 60 IP bytes, what is the PPPoE Payload Length?",
+          "options": [
+            "60",
+            "62",
+            "68",
+            "82"
+          ],
+          "explanation": "The payload includes the PPP protocol field and IP packet. The 6-byte PPPoE header and Ethernet framing are outside it.",
+          "answer": 1
+        },
+        {
+          "id": "wireless-addresses",
+          "difficulty": "advanced",
+          "prompt": "In client-to-AP infrastructure data with To DS set, which paired assignments apply?",
+          "options": [
+            "Address 1 identifies the link receiver/AP",
+            "Address 2 is the transmitting station",
+            "Address 3 always identifies the local wireless transmitter",
+            "Address 4 is mandatory"
+          ],
+          "explanation": "Addresses 1 and 2 denote wireless receiver and transmitter in that direction. The direction flags determine the third address interpretation.",
+          "type": "multi-select",
+          "answers": [
+            0,
+            1
+          ]
+        },
+        {
+          "id": "snooping-boundary",
+          "difficulty": "interview",
+          "prompt": "A VLAN trunk is healthy, but a multicast receiver gets no stream. Which first switch check is most related?",
+          "options": [
+            "Verify the intended group and receiver port in the multicast database and observe queries/reports",
+            "Replace both routers’ default route metrics",
+            "Check only the source unicast MAC",
+            "Enable VTP globally"
+          ],
+          "explanation": "Snooping can affect multicast delivery within a functioning trunk and VLAN. Membership plus query state is direct supporting evidence.",
+          "answer": 0
+        },
+        {
+          "id": "dual-active",
+          "difficulty": "interview",
+          "prompt": "Why test an independent peer-health channel when designing MLAG?",
+          "options": [
+            "It replaces Ethernet VLAN tags",
+            "It helps determine whether the peer is alive when the peer link fails",
+            "It replaces LACP on host links",
+            "It is an IP default route"
+          ],
+          "explanation": "Peer-health evidence allows the implementation to make its documented split-brain protection decision when synchronization is lost.",
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "id": "network-multicast-gateway-state",
+      "revision": 1,
+      "level": "advanced",
+      "title": "Trace multicast membership, forwarding, and gateway failover",
+      "summary": "Follow IGMP and MLD joins to multicast forwarding, then compare BFD failure detection, VRRP election, and stateful translation.",
+      "minutes": 65,
+      "skill": "multicast-and-availability",
+      "objectives": [
+        "Decode IGMPv3 and MLDv2 query or report fields and distinguish local membership from routed tree state.",
+        "Use inlet and outlet evidence to diagnose a PIM or RPF problem.",
+        "Compare BFD, VRRP, and NAT state when reviewing a gateway failover."
+      ],
+      "prerequisites": [
+        "network-vlan-routing-fib",
+        "network-bgp"
+      ],
+      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions.",
+      "flow": {
+        "title": "Build a prediction and check it against evidence",
+        "steps": [
+          {
+            "label": "Map memberships",
+            "detail": "Name the sender S, group G, receiver VLAN and querier."
+          },
+          {
+            "label": "Prove the joined path",
+            "detail": "Follow membership at the receiver and bridge, then the RPF interface and outgoing interfaces on routers."
+          },
+          {
+            "label": "Measure gateway change",
+            "detail": "Record the detection event, active gateway role, and first successful user packet separately."
+          },
+          {
+            "label": "Check flow state",
+            "detail": "Compare new and established sessions and verify whether translation state moved."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Group addressing and the scope of membership",
+          "text": "Unicast identifies an endpoint; multicast identifies a group of interested receivers. The source sends to group G and routers may build distribution state for interested paths. IPv4 multicast uses 224.0.0.0/4, including link-local control groups in 224.0.0.0/24 and administratively scoped addresses in 239.0.0.0/8. For a private example use 239.10.20.30 and sender 192.0.2.10. IPv6 multicast starts with ff and includes a scope nibble. For IPv4 source-specific multicast, 232.0.0.0/8 is the reserved range; an (S,G) join identifies a sender address as well as a group.\n\nA multicast endpoint can be attached to more than one interface and choose a different subscription on each. Bind the correct receive interface and port when testing. Linux ip maddr displays interface membership and link-layer state; a packet reaching the interface can still be delivered to no application if socket options or local policy differ."
+        },
+        {
+          "title": "Read IGMPv3 and MLDv2 queries and records",
+          "text": "The current IGMPv3 and MLDv2 documents are RFCs 9776 and 9777. These superseded RFCs 3376 and 3810 respectively. Routers use queries to check continuing membership. A report can include a source-filter type and a list of addresses for each group. An IGMPv3 group-and-source-specific Query has an initial eight bytes including type, max response code, checksum and multicast address. Additional flags/QRV, QQIC and a 16-bit source count add four fixed bytes. One IPv4 source adds four more: 16 IGMP bytes. The IP protocol number is 2, TTL is 1, and IPv4 Router Alert is carried as an IP option for these messages. With just that four-byte option, IPv4 and IGMP consume 24 + 16 = 40 bytes before Ethernet.\n\nMLDv2 uses ICMPv6. Type 143 reports use an 8-byte base, including a 16-bit number of multicast address records. One record has 20 fixed bytes before its source and auxiliary data; a single IPv6 source contributes 16 bytes, giving 44 MLDv2 bytes in total. With an 8-byte Hop-by-Hop header for Router Alert and a 40-byte IPv6 base header, the IP packet is 92 bytes. Group scope and hop limit determine link confinement. Read the actual header chain in the capture.",
+          "code": "igmp\nicmpv6.type == 130 || icmpv6.type == 143"
+        },
+        {
+          "title": "Separate bridge snooping from PIM tree selection",
+          "text": "Snooping is a bridge decision about which local VLAN ports should carry a multicast frame. PIM is a router protocol distributing forwarding state between routed links. In PIM sparse mode with any-source multicast, receivers can initially join a shared tree rooted at a rendezvous point and may transition to source-specific forwarding. Source-specific multicast can directly build (S,G) state without a rendezvous point for that service.\n\nReverse Path Forwarding classifies which interface a multicast packet should arrive on. The router derives that expected path toward the relevant source or RP via selected routing information. The downstream receiver route does not determine RPF. If state exists but traffic arrives on a different interface, inspect the source-prefix next hop, installed multicast route and ingress counters. A healthy IGMP report on a receiver VLAN cannot demonstrate upstream tree formation by itself."
+        },
+        {
+          "title": "Verify the control and data paths independently",
+          "text": "On Linux, compare ip maddr on the receiver and bridge mdb at the local switch. Save a TShark view showing the membership exchange before diagnosing filtering. On FRRouting with PIM configured, compare the receiver membership output, the upstream PIM choice and the installed multicast route. Read the incoming interface and outgoing list and compare counters while sending controlled traffic. The next hop toward 192.0.2.10 is relevant for source-tree RPF only in this worked example.\n\nA report followed by no MDB entry might indicate a wrong VLAN or a bridge with snooping disabled. An MDB entry and empty router route suggest checking the routed multicast stage next. An installed outgoing list and increasing WrongIf counters point toward path or configuration mismatch upstream. A quiet receiver with all counters increasing warrants checking multicast group, port binding and policy at the destination.",
+          "code": "Linux:\nip maddr show dev eth0\nbridge mdb show dev br0\n\nFRRouting vtysh:\nshow ip igmp groups\nshow ip pim upstream\nshow ip pim nexthop-lookup 192.0.2.10 239.10.20.30\nshow ip mroute"
+        },
+        {
+          "title": "BFD detects path failure and VRRP assigns gateway ownership",
+          "text": "BFD exchanges control messages between peers to detect disruption on a monitored path. In asynchronous operation, negotiated transmit and receive timing and the peer’s detection multiplier contribute to the local deadline. For an illustrative agreed interval of 100 ms and multiplier 3, expect a nominal 300 ms detection interval, with scheduling and implementation details measured separately. BFD can notify a routing protocol; it does not itself publish a replacement route. Inspect the peer’s state and diagnostic, then verify the routing protocol and forwarding table after the notification.\n\nVRRP elects an Active Router for a shared virtual-router address on a LAN. Advertisements include a 4-bit version, 4-bit type, 8-bit VRID, 8-bit priority, 8-bit address count, 4 reserved bits, a 12-bit Max Adver Int and a 16-bit checksum before the address list. Compare the Active/Backup roles, whether the virtual gateway address and MAC became usable from the client, and the first successful packet. Election does not guarantee convergence of all dependent state.",
+          "code": "FRRouting vtysh:\nshow bfd peers\nshow vrrp\n\nWireshark:\nbfd || vrrp"
+        },
+        {
+          "title": "Stateful NAT, port translation and continuity",
+          "text": "Traditional network address translation changes endpoint addresses at a boundary. Network address and port translation (NAPT, commonly PAT) also translates transport ports across simultaneous flows. For example 192.0.2.10:51514 can map to 203.0.113.1:40014 for a TCP connection to 198.51.100.20:443. The router associates both directions so a response addressed to the external tuple can reach the originating internal flow. A capture on each side shows which addresses and ports changed. An IPv6 deployment often routes globally scoped addresses and uses explicit firewall policy; IPv6 addressing does not replace that policy. NAT and firewall decisions should be reviewed independently.\n\nAfter a gateway election, new flows can succeed while existing translated connections fail if the new owner lacks the old mappings. Test both a continuing stream and a new connection. Time detection, VRRP ownership, neighbor update, route convergence, and stateful continuity separately. A single aggregate failover time hides which action needs engineering."
+        }
+      ],
+      "exercise": "Build an evidence log for receiver 198.51.100.20, sender 192.0.2.10 and group 239.10.20.30 in a private multicast topology. Record membership interface, report type and group, the local bridge MDB, and the router’s RPF and outgoing list. Stop the receiver and compare eventual removal against the configured query and membership timers. Explain whether remaining packets are forwarded by bridge policy or stale state. For a separate VRRP lab exercise, compare timestamps for loss detection, Active role change and first successful ping while a longer TCP transfer is running. Explain why a new TCP connection can succeed even if an established translated one was not preserved. If a lab has no multicast router, verify local membership or calculate the report byte counts and label the routed observations expected.",
+      "references": [
+        {
+          "title": "RFC 9776 §4.1 · IGMPv3 membership query",
+          "url": "https://www.rfc-editor.org/rfc/rfc9776.html#section-4.1",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Current message layout, Router Alert requirement and source-query format."
+        },
+        {
+          "title": "RFC 9777 §5.2 · MLDv2 report format",
+          "url": "https://www.rfc-editor.org/rfc/rfc9777.html#section-5.2",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Current ICMPv6 Report and multicast address record layouts."
+        },
+        {
+          "title": "RFC 7761 §3 · PIM sparse mode overview",
+          "url": "https://www.rfc-editor.org/rfc/rfc7761.html#section-3",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Explains tree, upstream path and rendezvous-point roles."
+        },
+        {
+          "title": "RFC 4607 · Source-specific multicast",
+          "url": "https://www.rfc-editor.org/rfc/rfc4607.html",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines source and group service model and address range."
+        },
+        {
+          "title": "RFC 5880 §6.8.4 · BFD detection time",
+          "url": "https://www.rfc-editor.org/rfc/rfc5880.html#section-6.8.4",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Specifies directional detection time calculation."
+        },
+        {
+          "title": "RFC 9568 §5.2 · VRRP packet format",
+          "url": "https://www.rfc-editor.org/rfc/rfc9568.html#section-5.2",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines current VRRPv3 fields; updates the standards trail after RFC 5798."
+        },
+        {
+          "title": "RFC 3022 §2.2 · Traditional NAPT",
+          "url": "https://www.rfc-editor.org/rfc/rfc3022.html#section-2.2",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Documents address and port mapping behavior."
+        },
+        {
+          "title": "FRRouting PIM operational commands",
+          "url": "https://docs.frrouting.org/en/latest/pim.html",
+          "organization": "FRRouting project",
+          "accessed": "2026-12-26",
+          "authority": "Documents multicast route, IGMP and RPF operational checks."
+        }
+      ],
+      "questions": [
+        {
+          "id": "who-joins",
+          "difficulty": "beginner",
+          "prompt": "What does an IGMP report from a receiver indicate?",
+          "options": [
+            "The receiver requests multicast membership on that link",
+            "All routers must advertise a default route",
+            "The receiver owns the active virtual gateway",
+            "An 802.1Q tag is mandatory"
+          ],
+          "explanation": "IGMP conveys IPv4 membership and, in version 3, potentially source-filtering state.",
+          "answer": 0
+        },
+        {
+          "id": "pim-role",
+          "difficulty": "beginner",
+          "prompt": "Which role is fulfilled by VRRP?",
+          "options": [
+            "Calculating TCP retransmission timers",
+            "Electing a gateway for a shared virtual-router address",
+            "Building a DNS cache",
+            "Installing bridge VLAN tags"
+          ],
+          "explanation": "VRRP assigns responsibility for the virtual router to an Active Router.",
+          "answer": 1
+        },
+        {
+          "id": "igmp-size",
+          "difficulty": "advanced",
+          "prompt": "How many IGMP bytes are in an IGMPv3 group-and-source-specific Query with one listed IPv4 source?",
+          "options": [
+            "8",
+            "12",
+            "16",
+            "40"
+          ],
+          "explanation": "Twelve fixed IGMP bytes plus one four-byte source address make 16. IPv4 header options are separate.",
+          "answer": 2
+        },
+        {
+          "id": "rpf-lookup",
+          "difficulty": "advanced",
+          "prompt": "For source-tree RPF, which IP prefix lookup is relevant?",
+          "options": [
+            "The multicast group’s position in the VLAN list",
+            "The route toward the multicast source",
+            "The router’s own BFD discriminator",
+            "The least-used outgoing interface"
+          ],
+          "explanation": "A source tree checks the path back toward the source. Outgoing interfaces are derived separately from downstream interest.",
+          "answer": 1
+        },
+        {
+          "id": "multicast-checks",
+          "difficulty": "interview",
+          "prompt": "A receiver sent a join, but forwarding fails after an upstream change. Which checks target the likely stages?",
+          "options": [
+            "Verify receiver VLAN membership/MDB",
+            "Compare intended PIM RPF interface with actual packet ingress",
+            "Assume joining once proves end-to-end multicast delivery",
+            "Disable the gateway election"
+          ],
+          "explanation": "The join and snooping establish local demand. The routed forwarding path still requires correct upstream and RPF state.",
+          "type": "multi-select",
+          "answers": [
+            0,
+            1
+          ]
+        },
+        {
+          "id": "state-lost",
+          "difficulty": "interview",
+          "prompt": "After gateway failover, new translated TCP sessions succeed but existing ones fail. Which evidence is most relevant?",
+          "options": [
+            "Whether the new gateway cloned the VLAN name",
+            "Whether existing address/port mappings were synchronized to the new owner",
+            "Whether packets use IPv4 protocol 6",
+            "Whether IGMP queriers use identical versions"
+          ],
+          "explanation": "The new owner can create fresh mappings and still lack the state needed to continue old translated sessions.",
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "id": "network-session-lifetimes",
+      "revision": 1,
+      "level": "intermediate",
+      "title": "Measure connection, session, and request lifetimes",
+      "summary": "Distinguish authenticated sessions, TCP and TLS connections, heartbeats, reconnects and safely repeatable operations.",
+      "minutes": 54,
+      "skill": "session-diagnostics",
+      "objectives": [
+        "Identify which event belongs to an IP path, a transport connection, or an application session.",
+        "Use timing and correlation identifiers to diagnose a lost response without assuming the request did not execute.",
+        "Design a bounded retry for an operation that can safely be repeated."
+      ],
+      "prerequisites": [
+        "network-transport",
+        "network-services",
+        "network-tcp-flow-loss"
+      ],
+      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions.",
+      "flow": {
+        "title": "Build a prediction and check it against evidence",
+        "steps": [
+          {
+            "label": "Name the clocks",
+            "detail": "Write the connection, idle, session and request deadlines separately."
+          },
+          {
+            "label": "Trace one conversation",
+            "detail": "Mark the transport handshake and each request’s correlation ID on a timeline."
+          },
+          {
+            "label": "Simulate a lost response",
+            "detail": "Keep the same idempotency key and verify repeat delivery does not repeat the side effect."
+          },
+          {
+            "label": "Check expiry independently",
+            "detail": "Reconnect transport and confirm whether application state survives, expires, or needs explicit resume."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Three layers of state have different owners",
+          "text": "The OSI session-layer lens describes coordination of conversations. On TCP/IP stacks, the relevant logic is often implemented at the application or protocol layer. A transport connection has endpoint addresses and ports and local state. A secure channel establishes its own handshake context. An application can then authenticate a user, store state on the server or validate a token, possibly across multiple TCP connections. An HTTP connection can stay open while the logged-in session expires. Closing a connection need not log out the user.\n\nFor example, a browser has a 30-minute login session, an intermediary has a 60-second idle connection timeout, and the user submits a report after five quiet minutes. The old socket might have closed, yet a new connection can present the still-valid session identifier. If the login expired, a successful handshake alone cannot restore it."
+        },
+        {
+          "title": "Name a cookie or token’s job without treating it as a packet field",
+          "text": "In an ordinary web login, a server can return a Set-Cookie header holding an opaque identifier. The client sends a matching Cookie header on suitable requests, and the service associates application data with that identifier. Its creation time, renewal rules, idle deadline, absolute deadline and invalidation policy belong to the application. An authenticated channel protects traffic in transit; it does not define whether server-side expiry was extended. For operational logs use a request identifier or a redacted session reference, and avoid recording the transferable credential itself.\n\nDescribe expected failure evidence. A request to an API that answers 401 completed transport and application parsing, then failed an authentication requirement. A timeout before any application response does not reveal whether a login was valid. Compare server audit events, time synchronization and the specific options on the client."
+        },
+        {
+          "title": "Interpret keepalives, heartbeats and close events",
+          "text": "TCP keepalives are optional transport probes and depend on socket and OS settings. A backend can be healthy enough to acknowledge TCP while its application worker is blocked. An application heartbeat tests a defined protocol path closer to the user experience; for example a WebSocket Ping uses opcode 9 and expects a Pong with the same application data in response to that Ping. Ordinary WebSocket Ping payloads have at most 125 bytes and are not fragmented. For a client-to-server Ping of 4 payload bytes, the WebSocket framing includes two fixed bytes and a four-byte client masking key, so the client frame has 10 bytes before underlying TLS/TCP framing.\n\nA FIN indicates orderly closure of one TCP sending direction while a reset aborts the connection. Different close causes can map to similar user symptoms. Compare deadline, last application response, idle period and peer log before labeling the fault."
+        },
+        {
+          "title": "Follow the request ID and transaction outcome separately",
+          "text": "In ONC RPC, the transaction identifier xid is a 32-bit value used to match a reply to a call. A request identifier can also appear in application logs and traces. Correlation identifies a conversation; it does not make an operation idempotent. A client may time out after a server completed a write but before the response reached it. Track arrival, side-effect completion and response independently. A deadline controls how long a party waits, and cancellation may be advisory unless both sides can prove what state was committed.\n\nOperations such as retrieving a known object are often repeatable. Applying HTTP PUT to the same resource with identical desired state is defined to be idempotent in its intended effect, although responses and side effects such as logging can differ. A POST that adds a ledger entry needs explicit duplicate handling before retrying automatically. In a real system that design must scope keys to a caller and operation, bind a request fingerprint, persist state and handle concurrency and expiry."
+        },
+        {
+          "title": "Model an uncertain write and a duplicate check",
+          "text": "In the teaching model below, a process-local dictionary stands in for durable request and result storage. The first attempt records booking job-a, then the demonstration deliberately ignores that reply. The second attempt reuses the same key and receives the same result without appending a second booking. A conflicting payload with the same key is rejected. In production this deduplication must be atomic with the effect, shared across retries and survive service restarts for the promised retention window. The toy runs locally and never opens a socket.",
+          "code": "results = {}\nbookings = []\n\ndef submit(key, purpose):\n    previous = results.get(key)\n    if previous is not None:\n        previous_purpose, identifier = previous\n        if previous_purpose != purpose:\n            raise ValueError(\"key already used for another request\")\n        return identifier\n    identifier = \"job-\" + chr(ord(\"a\") + len(bookings))\n    bookings.append((identifier, purpose))\n    results[key] = (purpose, identifier)\n    return identifier\n\nsubmit(\"request-17\", \"baseline sample\")  # Simulate a lost reply.\nprint(\"retry:\", submit(\"request-17\", \"baseline sample\"))\ntry:\n    submit(\"request-17\", \"different sample\")\nexcept ValueError as error:\n    print(\"conflict:\", error)\nprint(\"bookings:\", len(bookings))",
+          "example": {
+            "runtime": "python",
+            "filename": "repeat_operation.py",
+            "expected": "retry: job-a\nconflict: key already used for another request\nbookings: 1"
+          }
+        },
+        {
+          "title": "Log independent timings and cap reconnect work",
+          "text": "Plan a reconnect policy with a total deadline, capped exponential delay and random jitter. The cap prevents an individual reconnect loop from monopolizing resources, and jitter reduces coordinated spikes across clients. After reconnecting, distinguish restoring application state from merely establishing transport. A service that supports resumable streams can accept a confirmed cursor or sequence marker. Without that contract, explicitly choose whether to restart the subscription or request a fresh snapshot.\n\nUse a known local application and compare the timings below with service-side identifiers. DNS time is available separately where name resolution is relevant. time_connect reports connection establishment, time_appconnect reports secure-handshake completion for an applicable protocol, and time_starttransfer includes time to the first response byte. Different versions and connection reuse can affect interpretation. For this cleartext loopback example focus on connect and first-byte time.",
+          "code": "ss -ti\ncurl --silent --show-error --output /dev/null --write-out \"connect=%{time_connect} first_byte=%{time_starttransfer} total=%{time_total} status=%{http_code}\\n\" http://127.0.0.1:8080/"
+        }
+      ],
+      "exercise": "Run the example and confirm that the retry keeps the count at one. Add a second key for the same purpose and write a prediction for its ID and the final count. Then draw a timeline with a 2-second request deadline, an 8-second proxy idle timeout and a 60-second application session. Analyze two cases: a lost write response at two seconds and a fresh transport connection after ten quiet seconds. Name the server evidence needed to tell whether the write committed, and explain which timeout can expire even while TCP is usable. For the optional local service check, compare connection and first-byte timing and document whether the chosen client reused its connection.",
+      "references": [
+        {
+          "title": "RFC 1122 §4.2.3.6 · TCP keep-alives",
+          "url": "https://www.rfc-editor.org/rfc/rfc1122.html#section-4.2.3.6",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Identifies the requirements and limits of responding to optional TCP keepalives."
+        },
+        {
+          "title": "RFC 6455 §5.5.2 · WebSocket Ping",
+          "url": "https://www.rfc-editor.org/rfc/rfc6455.html#section-5.5.2",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines heartbeat operation, with control frame limits in the surrounding section."
+        },
+        {
+          "title": "RFC 9110 §9.2.2 · HTTP idempotent methods",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines idempotence and discusses when automatic repetition is permitted."
+        },
+        {
+          "title": "RFC 5531 §8 · ONC RPC message layout",
+          "url": "https://www.rfc-editor.org/rfc/rfc5531.html#section-8",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines the xid field and how calls and replies are represented."
+        },
+        {
+          "title": "RFC 6265 §4.1 · Set-Cookie",
+          "url": "https://www.rfc-editor.org/rfc/rfc6265.html#section-4.1",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Describes the server-to-client cookie header involved in the worked session example."
+        },
+        {
+          "title": "curl CLI manual · write-out timing",
+          "url": "https://curl.se/docs/manpage.html",
+          "organization": "curl project",
+          "accessed": "2026-12-26",
+          "authority": "Documents connect and first-byte timing variables."
+        }
+      ],
+      "questions": [
+        {
+          "id": "app-timeout",
+          "difficulty": "beginner",
+          "prompt": "A TCP handshake completes, but an authenticated API request returns 401. What was established?",
+          "options": [
+            "The authentication token is necessarily still valid",
+            "Transport connectivity to a service and an application response",
+            "The network gateway changed",
+            "The API write definitely committed"
+          ],
+          "explanation": "The response proves an application answered, while authentication validity and any side effect require separate evidence.",
+          "answer": 1
+        },
+        {
+          "id": "heartbeat",
+          "difficulty": "beginner",
+          "prompt": "Which test shows a WebSocket peer processed an application-protocol heartbeat?",
+          "options": [
+            "The link is up",
+            "A matching Pong is returned for the Ping",
+            "The local TCP table contains ESTABLISHED",
+            "DNS has one answer"
+          ],
+          "explanation": "A matching Pong is evidence of WebSocket-level heartbeat handling, beyond the state of the transport socket.",
+          "answer": 1
+        },
+        {
+          "id": "client-ping-length",
+          "difficulty": "advanced",
+          "prompt": "How many WebSocket bytes does the four-byte client Ping example require before TLS/TCP overhead?",
+          "options": [
+            "4",
+            "6",
+            "8",
+            "10"
+          ],
+          "explanation": "Two fixed header bytes, four masking-key bytes and four payload bytes total ten.",
+          "answer": 3
+        },
+        {
+          "id": "two-correlation-fields",
+          "difficulty": "advanced",
+          "prompt": "Which claims apply to an RPC transaction ID or application request ID?",
+          "options": [
+            "It can help match request and response",
+            "It can correlate client and server logs when both record it",
+            "It guarantees exactly-once execution",
+            "It revives expired login sessions"
+          ],
+          "explanation": "Correlation helps show which operation is being discussed. Execution guarantees and session policy need independent logic.",
+          "type": "multi-select",
+          "answers": [
+            0,
+            1
+          ]
+        },
+        {
+          "id": "missing-reply",
+          "difficulty": "interview",
+          "prompt": "A payment-like write times out after the server could have committed. What permits a safe repeat?",
+          "options": [
+            "A new idempotency key for each retry",
+            "Proof that DNS is still up",
+            "A server-enforced repeatable operation with the same validated idempotency key, or a checked prior outcome",
+            "Any established TCP session"
+          ],
+          "explanation": "A lost response does not imply a failed write. Deduplication or authoritative result lookup is needed before repeating the effect.",
+          "answer": 2
+        },
+        {
+          "id": "many-reconnects",
+          "difficulty": "interview",
+          "prompt": "Why include jitter in the reconnect plan for many clients after a shared interruption?",
+          "options": [
+            "To resume authentication without checks",
+            "To avoid aligning each client’s retries into synchronized bursts",
+            "To move the service to another port",
+            "To enlarge the TCP window"
+          ],
+          "explanation": "Spreading retries over time reduces correlated demand on an already recovering service.",
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "id": "network-bytes-and-tls",
+      "revision": 1,
+      "level": "intermediate",
+      "title": "Read application bytes and verify a TLS channel",
+      "summary": "Connect encoding, serialization and TLS record lengths to a safe local certificate and hostname verification exercise.",
+      "minutes": 55,
+      "skill": "encoding-and-tls",
+      "objectives": [
+        "Calculate encoded byte lengths and interpret big-endian fields and media-type metadata.",
+        "Identify the purpose of the TLS 1.3 messages, records, hostname, trust chain and ALPN.",
+        "Verify a loopback TLS identity with an established client and distinguish a name mismatch from socket failure."
+      ],
+      "prerequisites": [
+        "network-transport",
+        "network-session-lifetimes"
+      ],
+      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions.",
+      "flow": {
+        "title": "Build a prediction and check it against evidence",
+        "steps": [
+          {
+            "label": "Encode an example",
+            "detail": "Count UTF-8 bytes and compare a fixed numeric field in big and little byte order."
+          },
+          {
+            "label": "Follow the handshake",
+            "detail": "Find the plaintext handshake startup, agreed protocol and protected messages."
+          },
+          {
+            "label": "Check trust separately from reachability",
+            "detail": "Confirm the expected certificate identity and local trust anchor."
+          },
+          {
+            "label": "Use a negative control",
+            "detail": "Repeat with an incorrect expected hostname, compare the error and preserve verification."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Bytes, characters, and application schemas",
+          "text": "A character representation defines how text becomes bytes. UTF-8 encodes ASCII characters in one byte and other Unicode scalar values in two to four bytes. For example text café consists of four characters but five UTF-8 bytes because é encodes as c3 a9. HTTP Content-Length measures the selected message content in octets under its specified semantics. The byte length can differ from a programming language’s string length. A serializer defines how values are structured, while a schema constrains field meanings and ranges.\n\nA binary integer 258 is 0x0102. As a two-byte big-endian field it appears as 01 02, and as little-endian it appears as 02 01. JSON numbers are represented with text syntax, whereas a CBOR integer uses typed bytes. The encoding 19 01 02 represents CBOR unsigned 258: major type 0, additional information 25, followed by two big-endian bytes."
+        },
+        {
+          "title": "Build and measure a simple JSON body",
+          "text": "The JSON serializer below deliberately emits UTF-8 bytes rather than an ASCII escape for é. Field separators are compact, so the chosen JSON text has a predictable length. Replacing the representation with a JSON escape can still encode the same string value with a different byte length. Content-Type identifies the media type; Content-Encoding may describe a compression coding such as gzip. A HTTP receiver decodes the content coding before interpreting representation bytes. A failed JSON parser after successful content decoding is different from a bad compression stream.",
+          "code": "import json\n\nlabel = \"café\"\nbody = json.dumps({\"site\": label}, ensure_ascii=False, separators=(\",\", \":\")).encode(\"utf-8\")\nprint(\"characters:\", len(label))\nprint(\"label bytes:\", label.encode(\"utf-8\").hex(\" \"))\nprint(\"JSON content bytes:\", len(body))\nprint(\"integer:\", (258).to_bytes(2, \"big\").hex(\" \"))",
+          "example": {
+            "runtime": "python",
+            "filename": "encoded_body.py",
+            "expected": "characters: 4\nlabel bytes: 63 61 66 c3 a9\nJSON content bytes: 16\ninteger: 01 02"
+          }
+        },
+        {
+          "title": "Follow TLS 1.3 establishment and application protocol negotiation",
+          "text": "A client sends ClientHello with the versions and parameters it supports and can include SNI for the intended service and ALPN protocol names. ServerHello records connection parameters needed to proceed. The remaining main handshake typically includes encrypted EncryptedExtensions, Certificate, CertificateVerify and Finished in a certificate-authenticated handshake. The peer uses the certificate chain and its configured trust store to evaluate trust, and checks the reference hostname against appropriate subject alternative name entries. In TLS 1.3 the selected ALPN appears in encrypted extensions. The chosen ALPN identifies the application protocol, such as h2 or http/1.1.\n\nSession resumption can use a ticket to establish another connection, and a resumed handshake may omit a fresh certificate exchange according to the selected mode. This affects transport startup cost; the service still decides the lifetime and authorization of its application login session."
+        },
+        {
+          "title": "Account for the bytes visible in a capture",
+          "text": "The outer TLS record header spans five bytes: 8-bit content type, 16-bit legacy record version, and 16-bit fragment/ciphertext length. In TLS 1.3 protected records generally use outer type 23 and use an encrypted inner content type. As a sizing exercise, 20 bytes of application data plus 1 byte for inner content type, zero padding, and 16 bytes of overhead for the chosen authenticated encryption suite produces a 37-byte ciphertext payload and a 42-byte record. The tag size is suite-dependent and padding can increase the size. One TCP segment can contain more than one record, and one record can be split across segments.\n\nWith an ordinary capture, record sizes, endpoints and timing remain useful. Only visible handshake fields can be claimed as observations. A client hello can contain a visible server name in the basic example, but ECH can alter what is available. Avoid using production session secrets to troubleshoot ordinary connectivity; prefer safe local traffic, client logs and the information exposed by normal connection configuration.",
+          "code": "Wireshark display filters:\ntls.handshake.type == 1 || tls.handshake.type == 2\ntls.record.length"
+        },
+        {
+          "title": "Review service identity with a supported client",
+          "text": "For a disposable lab TLS endpoint listening on 127.0.0.1:8443, have a lab CA and a server certificate with DNS:itverse.test in its SAN. The trusted CA certificate is a public lab trust anchor, not the key. A working socket address does not make an unrelated DNS name valid. In OpenSSL, set SNI to itverse.test, validate the expected DNS name explicitly, require verification errors to terminate the test, and present the lab CA as the expected trust store input. For curl, resolve itverse.test to loopback only for the command, preserving hostname and trust checks.\n\nRun the negative control against the same listening endpoint using an incorrect verify hostname. A successful connection and mismatch message place the problem at validation rather than IP reachability. If even TCP is refused, check the listener and endpoint before investigating certificates. Continue to enforce verification in all success cases.",
+          "code": "openssl s_client -connect 127.0.0.1:8443 -servername itverse.test -verify_hostname itverse.test -verify_return_error -CAfile lab-ca.pem -alpn http/1.1 </dev/null\nopenssl s_client -connect 127.0.0.1:8443 -servername itverse.test -verify_hostname wrong.test -verify_return_error -CAfile lab-ca.pem </dev/null\ncurl --noproxy \"*\" --cacert lab-ca.pem --resolve itverse.test:8443:127.0.0.1 https://itverse.test:8443/"
+        },
+        {
+          "title": "Distinguish where TLS ends and where diagnostics belong",
+          "text": "If a service terminates TLS at its reverse proxy, the packet capture on the external link shows encrypted records and the backend may use a different connection with its own protection. Verify both segments separately before describing a service as protected end to end. Compare the client’s agreement (version, validated identity, ALPN) with proxy/backend health and any second TLS validation. Where the proxy forwards the request, correlate the request across both segments with an approved request identifier.\n\nPlan checks for certificate replacement and clock validity, including old and new endpoint observations and an independent client at a representative location. Keep CA materials managed through supported tooling. A clean certificate verification does not prove the application schema, media type or authentication succeeded. Use status and known-good content alongside the channel check."
+        }
+      ],
+      "exercise": "Run encoded_body.py, then hand-calculate 16 JSON octets and verify the four-character label occupies five UTF-8 bytes. Write 258 in both two-byte byte orders and explain which order the CBOR example uses. With a disposable localhost TLS endpoint and isolated lab CA available, run the hostname verification commands using the valid and deliberately wrong verify hostname. Keep the listening endpoint unchanged and report agreement, verification status and failure class. For the 20-byte TLS protected record exercise, verify the no-padding calculation gives ciphertext length 37 and record length 42 with the stated 16-byte suite overhead.",
+      "references": [
+        {
+          "title": "RFC 8259 §8.1 · JSON character encoding",
+          "url": "https://www.rfc-editor.org/rfc/rfc8259.html#section-8.1",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Specifies UTF-8 use for interoperable JSON exchange."
+        },
+        {
+          "title": "RFC 8949 §3 · CBOR data items",
+          "url": "https://www.rfc-editor.org/rfc/rfc8949.html#section-3",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines CBOR major types and additional information carrying integer data."
+        },
+        {
+          "title": "RFC 8446 §5.1 · TLS record layer",
+          "url": "https://www.rfc-editor.org/rfc/rfc8446.html#section-5.1",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines the five-byte record header and protected record behavior in the following section."
+        },
+        {
+          "title": "RFC 8446 §4 · TLS handshake protocol",
+          "url": "https://www.rfc-editor.org/rfc/rfc8446.html#section-4",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines handshake messages, indications and resumption."
+        },
+        {
+          "title": "RFC 9525 §6 · Verifying service identity",
+          "url": "https://www.rfc-editor.org/rfc/rfc9525.html#section-6",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines reference and presented identity matching behavior."
+        },
+        {
+          "title": "RFC 7301 §3.1 · ALPN extension",
+          "url": "https://www.rfc-editor.org/rfc/rfc7301.html#section-3.1",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Standardizes negotiated application protocol names."
+        },
+        {
+          "title": "RFC 9110 §8.4 · HTTP content coding",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-8.4",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines Content-Encoding semantics."
+        },
+        {
+          "title": "OpenSSL 3.4 s_client",
+          "url": "https://docs.openssl.org/3.4/man1/openssl-s_client/",
+          "organization": "OpenSSL project",
+          "accessed": "2026-12-26",
+          "authority": "Documents hostname, CA and verify-error options."
+        }
+      ],
+      "questions": [
+        {
+          "id": "utf8-count",
+          "difficulty": "beginner",
+          "prompt": "How many UTF-8 bytes are in café in the worked example?",
+          "options": [
+            "3",
+            "4",
+            "5",
+            "8"
+          ],
+          "explanation": "The first three letters need one byte each and é needs two.",
+          "answer": 2
+        },
+        {
+          "id": "identity-proof",
+          "difficulty": "beginner",
+          "prompt": "What does validating the expected service hostname add after reaching the socket?",
+          "options": [
+            "A routing advertisement",
+            "Evidence that the presented certificate identifies the requested service under the configured trust rules",
+            "A JSON checksum",
+            "Replacement of port selection"
+          ],
+          "explanation": "Connectivity alone does not link the endpoint to the named service. Hostname verification checks the reference against the certificate identities.",
+          "answer": 1
+        },
+        {
+          "id": "record-size",
+          "difficulty": "advanced",
+          "prompt": "With 20 data bytes, 1 inner type byte, no padding, and 16 bytes of suite overhead, how many bytes include the outer TLS header?",
+          "options": [
+            "21",
+            "37",
+            "42",
+            "57"
+          ],
+          "explanation": "The ciphertext has 37 bytes, plus a five-byte outer record header.",
+          "answer": 2
+        },
+        {
+          "id": "protocol-meta",
+          "difficulty": "advanced",
+          "prompt": "Which roles are distinct at a TLS-protected HTTP endpoint?",
+          "options": [
+            "ALPN selects the negotiated application protocol",
+            "Content-Type describes the HTTP representation",
+            "SNI alone verifies that a certificate is trusted",
+            "TCP Data Offset describes JSON encoding"
+          ],
+          "explanation": "ALPN selects application protocol during TLS, while Content-Type describes the representation at HTTP.",
+          "type": "multi-select",
+          "answers": [
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wrong-name",
+          "difficulty": "interview",
+          "prompt": "The same local endpoint succeeds with the expected hostname and fails when only verify_hostname changes. What does the experiment demonstrate?",
+          "options": [
+            "The default gateway is unreachable",
+            "The reference identity failed validation with the wrong name",
+            "The connection used UDP instead of TLS",
+            "The local JSON parser is broken"
+          ],
+          "explanation": "The known-working socket stays the same; only the client identity test changed.",
+          "answer": 1
+        },
+        {
+          "id": "proxy-path",
+          "difficulty": "interview",
+          "prompt": "What do you check when a reverse proxy terminates external TLS and forwards to a protected backend?",
+          "options": [
+            "External and backend secure channel configuration and verification independently",
+            "Only the edge certificate expiration",
+            "Only DNS TTL",
+            "Only one browser response status"
+          ],
+          "explanation": "There are two connections, potentially with different trust settings and identities; a working frontend handshake does not establish a protected backend hop.",
+          "answer": 0
+        }
+      ]
+    },
+    {
+      "id": "network-application-evidence",
+      "revision": 1,
+      "level": "intermediate",
+      "title": "Diagnose web, remote access, mail, and management conversations",
+      "summary": "Follow observable application messages from HTTP through SSH, SMTP and SNMP, and select the right test when the transport is healthy.",
+      "minutes": 61,
+      "skill": "application-protocol-analysis",
+      "objectives": [
+        "Interpret HTTP status and cache validation independently from DNS, TCP and TLS results.",
+        "Compare HTTP versions, WebSocket and streamed payload boundaries using tested examples and wire fields.",
+        "Select supporting SSH, SMTP or SNMP evidence from an authorized service instead of inferring success from a port number."
+      ],
+      "prerequisites": [
+        "network-services",
+        "network-session-lifetimes",
+        "network-bytes-and-tls"
+      ],
+      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions.",
+      "flow": {
+        "title": "Build a prediction and check it against evidence",
+        "steps": [
+          {
+            "label": "Start with a baseline",
+            "detail": "Record client target, resolving address, transport status and expected application reply."
+          },
+          {
+            "label": "Read semantics before framing",
+            "detail": "Identify method, status and representation before interpreting frames."
+          },
+          {
+            "label": "Trigger one failure",
+            "detail": "Request a missing file on the same healthy socket endpoint."
+          },
+          {
+            "label": "Correlate the evidence",
+            "detail": "Compare client status, timing, server request line and any reverse-proxy logs."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Turn a network symptom into a narrow HTTP question",
+          "text": "HTTP methods express intent and response status reports an outcome from the service or an intermediary. A successful GET can return a representation; a 404 indicates the responding handler does not provide the requested resource under that target; a 503 indicates a temporarily unavailable service as reported by the responding party. Identify who returned the status before assigning ownership. HTTPS means HTTP exchanged on a secured connection. A valid TLS peer can still serve a wrong path, invalid JSON, or a permission response.\n\nA REST-style API typically organizes resources and operations using agreed HTTP semantics. Logging request method, target, status and a correlation ID on both edge and origin narrows the boundary. A reverse proxy can change the upstream request path, handler or protocol. If an edge returns 502 or 504, compare its upstream event with the origin timing rather than diagnosing from the browser screenshot alone."
+        },
+        {
+          "title": "Read HTTP/1.1 boundaries, then compare HTTP/2 and HTTP/3",
+          "text": "A simple HTTP/1.1 request with a request line followed by field lines and a blank line contains a sequence of octets with CRLF boundaries. For the example below the start line is 22 bytes including CRLF, the Host field line is 20 bytes, and the empty line is two bytes: 44 octets. A persistent connection can carry further requests and responses. Body framing depends on the message and headers; never infer a body boundary from TCP segmentation.\n\nHTTP/2 uses binary framing and multiplexed streams over one transport connection. Its common frame header is nine bytes: 24-bit Length, 8-bit Type, 8-bit Flags, and a 32-bit field with one reserved bit and a 31-bit stream identifier. A frame with a 12-byte payload adds nine and consumes 21 HTTP/2 bytes. HTTP/3 maps HTTP semantics to QUIC with variable-length frame type and length fields; it does not reuse the fixed nine-byte HTTP/2 header. QUIC transports streams independently and still shares connection/path constraints.",
+          "code": "GET /health HTTP/1.1\r\nHost: example.test\r\n\r\n"
+        },
+        {
+          "title": "Test cache revalidation and long-lived delivery",
+          "text": "Suppose the origin returns status 200 with a representation and an entity tag. On a later GET a cache or client can send If-None-Match. A corresponding 304 indicates the stored representation remains valid for that request; it does not supply a replacement response body. A fresh cache may serve a stored response without contacting the origin. Compare Age, Cache-Control, Vary and validation headers plus origin request logs before declaring the origin returned stale data.\n\nA classic HTTP/1.1 WebSocket connection upgrades using a supported handshake and then switches to WebSocket message framing. An HTTP response can also stream content without switching protocols. Application chunks, HTTP frames and TCP packets have different boundaries. Check a client that explicitly shows progress, a proxy buffering configuration, and an origin log timestamp when a streamed update appears late. Gateway policies for long-lived connections deserve separate idle and read timeouts."
+        },
+        {
+          "title": "Separate SSH remote access, SFTP, FTP and SMTP",
+          "text": "SSH includes a transport layer, authentication, and logical channels for functions such as shell or file transfer. SFTP is a file transfer protocol carried as an SSH subsystem. FTP specifies separate control and data connections; baseline FTP does not supply SSH’s protections. FTPS adds TLS to FTP and remains a distinct protocol. When an SFTP transfer fails after SSH authentication, inspect subsystem availability and target path access. A successful login does not guarantee an authorized directory or a working data channel in other protocols.\n\nSMTP transfers mail between participants. A server accepting a message for delivery can queue it and deliver later. Distinguish the accepted queue identifier from actual delivery, and interpret 4xx responses as transient and 5xx as permanent for the reported operation. Inspect the legitimate relay’s log and representative response sequence. Avoid sending test mail to real recipients from a lab."
+        },
+        {
+          "title": "Read SNMP roles and object identifiers",
+          "text": "A management station polls an agent for specific values and can walk the managed objects it is authorized to see. A MIB defines names and semantics for managed objects identified by OIDs. A request ID correlates a response with a request. Unsolicited traps are notifications; informs use an acknowledgment exchange. A missing trap is not proof that the monitored state stayed healthy. Compare notification and polling evidence.\n\nUse read-only SNMPv3 with authenticated and private transport protection available to your authorized management account, following its configured access model. To troubleshoot a missing interface metric, verify target reachability, the configured context and the permitted OID view. Then run a narrow get to one authorized agent. Keep credential material outside shell history and logs, using your deployment’s protected management configuration."
+        },
+        {
+          "title": "Run an HTTP positive and negative control on loopback",
+          "text": "Create a temporary directory with a file health.txt and give it to Python’s loopback-only teaching server in one terminal. In another terminal request the file, then an absent path. Use HTTP/1.1 from the client explicitly to make the request framing predictable. The standard-library teaching server can send HTTP/1.0 responses by default; log the response version rather than claiming HTTP/1.1 on both halves. The same listening port returns 200 with the file and 404 for the missing path.\n\nKeep the ordinary server log and compare client timings. A healthy connection time with a 404, in this experiment, is direct evidence that an HTTP handler could answer. A stopped server would instead produce a refused loopback connection. For a lab trace, capture only your cleartext localhost HTTP exchange, apply an HTTP filter, and retain method, path and status rather than sharing unrelated packets.",
+          "code": "lab_dir=\"$(mktemp -d)\"\nprintf \"ready\\n\" > \"$lab_dir/health.txt\"\npython3 -m http.server 8000 --bind 127.0.0.1 --directory \"$lab_dir\"\n\n# In another terminal:\ncurl --http1.1 -i http://127.0.0.1:8000/health.txt\ncurl --http1.1 -i http://127.0.0.1:8000/missing.txt"
+        }
+      ],
+      "exercise": "Run the loopback server and save the status, response HTTP version, first line of the response, and matching server log for the successful and missing file. Use an HTTP trace if your authorized local capture tool is available. Calculate the 44-byte HTTP/1.1 request shown above and the stated HTTP/2 frame’s 21-byte total. Then draft a three-row support checklist that differentiates an SSH subsystem failure after a valid login, an SMTP accepted-queue response, and no SNMP trap despite a polling state change. Stop the local teaching server when finished and remove the temporary data.",
+      "references": [
+        {
+          "title": "RFC 9110 §15 · HTTP status codes",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines HTTP status semantics across versions."
+        },
+        {
+          "title": "RFC 9111 §4.3 · HTTP cache validation",
+          "url": "https://www.rfc-editor.org/rfc/rfc9111.html#section-4.3",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Explains validation against a stored response."
+        },
+        {
+          "title": "RFC 9112 §2.1 · HTTP/1.1 message format",
+          "url": "https://www.rfc-editor.org/rfc/rfc9112.html#section-2.1",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines line boundaries and basic syntax."
+        },
+        {
+          "title": "RFC 9113 §4.1 · HTTP/2 frame format",
+          "url": "https://www.rfc-editor.org/rfc/rfc9113.html#section-4.1",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines the nine-byte common HTTP/2 frame header."
+        },
+        {
+          "title": "RFC 9114 §7.1 · HTTP/3 frame layout",
+          "url": "https://www.rfc-editor.org/rfc/rfc9114.html#section-7.1",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines variable-length frame headers over QUIC."
+        },
+        {
+          "title": "RFC 6455 §4 · WebSocket opening handshake",
+          "url": "https://www.rfc-editor.org/rfc/rfc6455.html#section-4",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Explains HTTP/1.1 handshake and transition to WebSocket framing."
+        },
+        {
+          "title": "RFC 4251 §4 · SSH architecture",
+          "url": "https://www.rfc-editor.org/rfc/rfc4251.html#section-4",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Specifies transport, authentication and connection protocol roles."
+        },
+        {
+          "title": "OpenSSH sftp manual",
+          "url": "https://man.openbsd.org/sftp.1",
+          "organization": "OpenBSD project",
+          "accessed": "2026-12-26",
+          "authority": "Documents SFTP use over SSH and client subsystem selection."
+        },
+        {
+          "title": "RFC 959 · File Transfer Protocol",
+          "url": "https://www.rfc-editor.org/rfc/rfc959.html",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Specifies FTP control and data connection behavior."
+        },
+        {
+          "title": "RFC 5321 §4.2 · SMTP replies",
+          "url": "https://www.rfc-editor.org/rfc/rfc5321.html#section-4.2",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines temporary and permanent SMTP reply classes."
+        },
+        {
+          "title": "RFC 3416 §4.2 · SNMP protocol operations",
+          "url": "https://www.rfc-editor.org/rfc/rfc3416.html#section-4.2",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines request, response, trap and inform operations."
+        }
+      ],
+      "questions": [
+        {
+          "id": "status-health",
+          "difficulty": "beginner",
+          "prompt": "A request reaches a service and gets HTTP 404. Which finding is supported?",
+          "options": [
+            "DNS always failed",
+            "A responder processed HTTP and reported the target was unavailable",
+            "The TCP handshake was refused",
+            "The TLS certificate was necessarily false"
+          ],
+          "explanation": "An HTTP response confirms that a responder could process the request enough to return a status.",
+          "answer": 1
+        },
+        {
+          "id": "mail-acceptance",
+          "difficulty": "beginner",
+          "prompt": "What does an SMTP acceptance response for a queued test message establish?",
+          "options": [
+            "The user read it",
+            "The accepting relay took responsibility for delivery handling",
+            "The DNS MX record is absent",
+            "The mail used HTTP/3"
+          ],
+          "explanation": "Relay acceptance and final delivery are distinct outcomes; the queue record and later logs help follow the chain.",
+          "answer": 1
+        },
+        {
+          "id": "h2-total",
+          "difficulty": "advanced",
+          "prompt": "What is the wire length of an HTTP/2 frame with a 12-byte payload, excluding transport and link framing?",
+          "options": [
+            "12",
+            "18",
+            "21",
+            "24"
+          ],
+          "explanation": "The common HTTP/2 header is nine bytes, giving a total of 21.",
+          "answer": 2
+        },
+        {
+          "id": "revalidate",
+          "difficulty": "advanced",
+          "prompt": "Which pair is consistent with validating a stored HTTP representation?",
+          "options": [
+            "Sending If-None-Match with an observed entity tag",
+            "Receiving a matching 304 with no replacement representation body",
+            "Treating 304 as a connection failure",
+            "Reusing the same tag for arbitrary different representations"
+          ],
+          "explanation": "An entity tag can validate that the stored representation remains usable for the request.",
+          "type": "multi-select",
+          "answers": [
+            0,
+            1
+          ]
+        },
+        {
+          "id": "sftp-flow",
+          "difficulty": "interview",
+          "prompt": "SSH login works, but an approved SFTP upload fails. What should you inspect first?",
+          "options": [
+            "Only the path’s IPv4 TTL",
+            "SFTP subsystem availability and write access on the destination path",
+            "FTP active-mode data ports only",
+            "Whether SNMP uses port 162"
+          ],
+          "explanation": "SFTP depends on an SSH subsystem and destination policy after transport and login.",
+          "answer": 1
+        },
+        {
+          "id": "stream-bottleneck",
+          "difficulty": "interview",
+          "prompt": "Updates arrive in bursts through a proxy, while the origin logs one per second. Which check is well targeted?",
+          "options": [
+            "Compare timestamped delivery at origin and edge for buffering",
+            "Start by replacing every AP",
+            "Disable TLS verification",
+            "Assume each HTTP/2 frame must match one TCP packet"
+          ],
+          "explanation": "Locating where updates become batched is more direct than changing unrelated infrastructure.",
+          "answer": 0
+        }
+      ]
+    },
+    {
+      "id": "network-underlay-overlay-evpn",
+      "revision": 1,
+      "level": "advanced",
+      "title": "Build an underlay-to-overlay evidence chain for VXLAN and EVPN",
+      "summary": "Calculate VXLAN and MPLS overhead, map EVPN route types to forwarding jobs, and troubleshoot underlay, tenant, and multihoming state.",
+      "minutes": 69,
+      "skill": "overlay-engineering",
+      "objectives": [
+        "Calculate overlay overhead and determine the required routed underlay MTU.",
+        "Identify which EVPN route types support unicast reachability, multidestination traffic and multihoming.",
+        "Distinguish underlay transport, overlay encapsulation, control-plane import and egress state using Linux and FRRouting."
+      ],
+      "prerequisites": [
+        "network-vlan-routing-fib",
+        "network-bgp",
+        "network-multicast-gateway-state"
+      ],
+      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions.",
+      "flow": {
+        "title": "Build a prediction and check it against evidence",
+        "steps": [
+          {
+            "label": "Measure the underlay",
+            "detail": "Check VTEP loopback reachability, path MTU and expected ECMP members first."
+          },
+          {
+            "label": "Decode the encapsulation",
+            "detail": "Identify outer addresses, UDP, VNI and inner endpoints in a controlled trace."
+          },
+          {
+            "label": "Check control-plane import",
+            "detail": "Tie route target, VNI and learned MAC or prefix to the receiving leaf tables."
+          },
+          {
+            "label": "Prove one failure and recovery",
+            "detail": "Change one target, path or VNI in a disposable environment and compare application and packet evidence."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Design a leaf-spine fabric with a measurable failure budget",
+          "text": "Leaves attach hosts and VTEPs. Spines provide routed transit among leaves. Underlay ECMP can use a set of equal-cost links; hashed flows may distribute unevenly, particularly with one large transfer. When capacity planning, write both the normal and failed-uplink ratio. A leaf with 48 active 25 Gb/s host ports and four 100 Gb/s uplinks has a raw downstream-to-upstream ratio of 1,200/400 = 3:1. After losing one uplink, 1,200/300 = 4:1. Actual usable throughput and application demand need separate measurement.\n\nPlace VTEP tunnel endpoints on stable loopback addresses and verify that the underlay can deliver between them even if a single physical leg fails. Underlay routing and overlay tenant identity serve different functions. Debug next-hop reachability before interpreting tenant routing policy."
+        },
+        {
+          "title": "Read MPLS labels and the Segment Routing model",
+          "text": "MPLS forwarding label stack entries are four bytes. Each contains a 20-bit label, 3-bit Traffic Class, a one-bit Bottom of Stack marker, and an 8-bit TTL. With two labels, the top entry has Bottom of Stack clear and the last entry sets it. A router’s label lookup can swap, push or pop entries according to that path’s forwarding state. In an MPLS Segment Routing deployment a source node selects an ordered set of instructions represented by a label stack; each instruction’s scope matters. SRv6 uses an IPv6-based representation, not these four-byte MPLS label entries.\n\nA pair of MPLS labels adds eight bytes ahead of the payload. Calculate this overhead separately from VXLAN. If a transit Ethernet capture omits FCS, remove those four trailer bytes from the physical frame count, not from the MPLS header. Validate the position of each label and BoS bit directly in a capture or forwarding table of the test network."
+        },
+        {
+          "title": "Decode an outer VXLAN packet and size the underlay",
+          "text": "VXLAN inserts an 8-byte header after UDP. Its first eight bits include the I flag, which indicates the 24-bit VNI is valid. The second 32-bit word contains the VNI followed by eight reserved bits. VNI 1000 is 0x0003e8, so that word is 00 03 e8 00. Use UDP destination 4789 for standardized VXLAN and check the actual configured value on both tunnel endpoints. The outer MACs change hop-by-hop and the outer IPs identify the VTEPs. Inner Ethernet addresses identify the tenant conversation.\n\nExample inner Ethernet payload: an untagged tenant frame contains 14 inner Ethernet bytes and a 1500-byte inner IP packet. Without carried inner FCS, outer UDP length is 8 + 8 + 14 + 1500 = 1530. With minimal IPv4 outer header, the underlay IP MTU must accommodate 1550 bytes. The outer Ethernet capture without FCS or tags is 1564 bytes. For outer IPv6 with its 40-byte base header the minimum underlay IP MTU becomes 1570 bytes. Inner or outer tags and extension headers change the corresponding budget.",
+          "code": "udp.dstport == 4789 && vxlan.vni == 1000\n# Show VNI, outer addresses and measured frame size:\ntshark -r fabric.pcapng -Y \"vxlan.vni == 1000\" -T fields -e frame.len -e ip.src -e ip.dst -e vxlan.vni"
+        },
+        {
+          "title": "Map key EVPN routes to the forwarding state they supply",
+          "text": "BGP EVPN distributes control-plane information for tenants. A route distinguisher makes otherwise overlapping routes unique in the BGP control plane; route targets determine import and export policy. Type 2 advertises MAC and optionally IP binding. Type 3 inclusive multicast advertises multidestination reachability used by ingress replication or other supported flood transport. Type 1 Ethernet Auto-Discovery and Type 4 Ethernet Segment routes participate in multihoming and designated-forwarder procedures. Type 5 carries IP prefix reachability.\n\nWith symmetric IRB, ingress and egress VTEPs route using the tenant IP VRF; the L3 VNI can represent that IP VRF across the fabric. With asymmetric IRB, ingress performs the routing decision and uses the destination L2 domain toward the remote endpoint, requiring the ingress to know the relevant destination L2 domain. Corresponding anycast gateway addresses on tenant leaf switches allow guests to use a consistent first hop. Designated-forwarder and split-horizon behavior prevent duplicate delivery on multi-homed Ethernet segments. Specific behavior depends on the negotiated design and platform."
+        },
+        {
+          "title": "Separate locally configured VXLAN dataplane from EVPN control plane",
+          "text": "The Linux commands below build only the two-endpoint static data-plane segment on a disposable private VTEP host. Underlay 192.0.2.11 and 192.0.2.12 must already reach each other through uplink0, and the second host uses the reversed addresses. Attach the guest-facing interface to the bridge separately and keep the lab isolated. Using remote sets a default remote VTEP for unknown destinations in this static variant. Seeing UDP/4789 here establishes only the VXLAN data path.\n\nFor a real EVPN control-plane variant, use FRRouting after configuring routed loopbacks, address families, BGP neighbors, route targets and the appropriate VXLAN bridge and VRF mappings for the installed FRR version. Compare an advertised EVPN prefix, its import, and the dataplane FDB. Verify the UDP tunnel and VNI independently of BGP neighbor Established. The static example can be cleaned up by deleting its disposable namespace.",
+          "code": "ip link add name tenant-br type bridge\nip link add vxlan1000 type vxlan id 1000 local 192.0.2.11 remote 192.0.2.12 dev uplink0 dstport 4789\nip link set vxlan1000 master tenant-br\nip link set tenant-br up\nip link set vxlan1000 up\nbridge fdb show dev vxlan1000\n\n# FRRouting, on a separate EVPN topology:\nvtysh -c \"show bgp l2vpn evpn summary\"\nvtysh -c \"show bgp l2vpn evpn route\"\nvtysh -c \"show evpn vni\""
+        },
+        {
+          "title": "Troubleshoot traffic by failure signature and scope",
+          "text": "If a small ping between VTEPs works but a full-sized inner packet stalls, check underlay MTU, encapsulation, and whether feedback reaches the sender. A working control peering does not prove VXLAN UDP forwarding. If only one VNI fails, check local VXLAN and bridge membership, endpoint import policy, and observed outer VNI. If known unicast works while ARP or flooded traffic fails, check the Type 3 replication or multicast state and any configured ARP suppression rather than removing working unicast routes.\n\nFor host movement, collect the prior and new EVPN advertisement and compare MAC mobility sequence, next hop and installed destination. For a multihomed endpoint, compare DF state and both attachment interfaces under the single-link failure plan. Distinguish traffic capture absence from an unhealthy tunnel by checking the actual observation port, encapsulation, filtering and direction. Document actual FRR command and release output rather than relying on an illustrative run."
+        }
+      ],
+      "exercise": "Calculate the required IPv4 and IPv6 underlay IP MTU for an untagged 1500-byte inner IP packet. Then, in a disposable two-VTEP lab, first verify direct underlay reachability and measure the full outer frame. Compare inner tenant MACs and outer VTEP IPs. Change only the remote side VNI in a lab copy, retain underlay reachability, and verify loss and recovery after restoring the mapping. For the advanced separate EVPN case, capture the route Type 2 or Type 3 advertisement plus the corresponding dataplane table, and if available verify a tenant movement and recovery. Static VXLAN mode provides data-plane evidence only.",
+      "references": [
+        {
+          "title": "RFC 7348 §5 · VXLAN frame format",
+          "url": "https://www.rfc-editor.org/rfc/rfc7348.html#section-5",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines encapsulation, I flag, VNI and UDP port."
+        },
+        {
+          "title": "RFC 7432 §7 · EVPN routes",
+          "url": "https://www.rfc-editor.org/rfc/rfc7432.html#section-7",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines EVPN NLRI and route-type roles."
+        },
+        {
+          "title": "RFC 8365 §5.1 · EVPN overlay service interface",
+          "url": "https://www.rfc-editor.org/rfc/rfc8365.html#section-5.1",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Specifies EVPN use with network virtualization overlay tunnels."
+        },
+        {
+          "title": "RFC 9135 · Integrated routing and bridging",
+          "url": "https://www.rfc-editor.org/rfc/rfc9135.html",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines symmetric/asymmetric bridging and IP VRF behavior."
+        },
+        {
+          "title": "RFC 9136 · EVPN IP prefix advertisement",
+          "url": "https://www.rfc-editor.org/rfc/rfc9136.html",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Specifies EVPN Type 5 IP prefix route behavior."
+        },
+        {
+          "title": "RFC 3032 §2.1 · MPLS label stack encoding",
+          "url": "https://www.rfc-editor.org/rfc/rfc3032.html#section-2.1",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines the four-byte MPLS stack entry and BoS field."
+        },
+        {
+          "title": "RFC 8402 §2 · Segment Routing architecture",
+          "url": "https://www.rfc-editor.org/rfc/rfc8402.html#section-2",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines ordered segment instructions and technology models."
+        },
+        {
+          "title": "FRRouting EVPN documentation",
+          "url": "https://docs.frrouting.org/en/latest/evpn.html",
+          "organization": "FRRouting project",
+          "accessed": "2026-12-26",
+          "authority": "Documents FRRouting EVPN relationship to Linux VRF, bridge, and VXLAN objects."
+        }
+      ],
+      "questions": [
+        {
+          "id": "leaf-spine-ratio",
+          "difficulty": "beginner",
+          "prompt": "How much raw uplink capacity remains when one of four 100 Gb/s uplinks fails?",
+          "options": [
+            "100 Gb/s",
+            "200 Gb/s",
+            "300 Gb/s",
+            "400 Gb/s"
+          ],
+          "explanation": "Three links remain at 100 Gb/s each before protocol and load-distribution effects.",
+          "answer": 2
+        },
+        {
+          "id": "vxlan-vni",
+          "difficulty": "beginner",
+          "prompt": "Which field identifies the VXLAN virtual network?",
+          "options": [
+            "The outer IP TTL",
+            "The 24-bit VNI",
+            "The TCP checksum",
+            "The Ethernet FCS"
+          ],
+          "explanation": "The VNI identifies the overlay segment the VTEP is to associate with the packet.",
+          "answer": 1
+        },
+        {
+          "id": "underlay-mtu",
+          "difficulty": "advanced",
+          "prompt": "What IPv4 underlay IP MTU fits an untagged 1500-byte tenant IP packet in the worked example?",
+          "options": [
+            "1500",
+            "1514",
+            "1530",
+            "1550"
+          ],
+          "explanation": "The total includes inner Ethernet plus VXLAN, UDP and outer IPv4: 1500 + 14 + 8 + 8 + 20.",
+          "answer": 3
+        },
+        {
+          "id": "evpn-roles",
+          "difficulty": "advanced",
+          "prompt": "Which pairs correctly associate EVPN route type and role?",
+          "options": [
+            "Type 2 carries MAC and optional IP binding",
+            "Type 3 contributes to multidestination delivery state",
+            "Type 4 carries all customer IPv4 prefixes by definition",
+            "Type 5 advertises the underlay Ethernet FCS"
+          ],
+          "explanation": "Type 2 handles MAC/IP advertisement, and Type 3 inclusive multicast advertises multidestination reachability.",
+          "type": "multi-select",
+          "answers": [
+            0,
+            1
+          ]
+        },
+        {
+          "id": "udp-dataplane",
+          "difficulty": "interview",
+          "prompt": "BGP EVPN is Established but large tenant packets fail. What best isolates the suspected cause?",
+          "options": [
+            "Compare full-sized underlay MTU, inner and outer packet lengths, and UDP forwarding between VTEPs",
+            "Assume Established proves the dataplane",
+            "Reduce only the BGP keepalive interval",
+            "Change the tenant DNS search suffix"
+          ],
+          "explanation": "The BGP transport can work despite a separate encapsulation, UDP policy, or MTU issue.",
+          "answer": 0
+        },
+        {
+          "id": "bum-failure",
+          "difficulty": "interview",
+          "prompt": "Tenant known unicast succeeds but broadcasts do not cross VTEPs. What should be checked first?",
+          "options": [
+            "OpenSSH subsystem status",
+            "EVPN Type 3 and intended BUM replication path for the VNI",
+            "Whether every spine has the same management login",
+            "HTTP/3 support"
+          ],
+          "explanation": "A VNI can have unicast entries while its multidestination replication or forwarding path is broken.",
+          "answer": 1
+        }
+      ]
+    },
+    {
+      "id": "network-change-evidence-capstone",
+      "revision": 1,
+      "level": "advanced",
+      "title": "Validate network changes and defend an incident diagnosis",
+      "summary": "Plan and verify traffic policy, measure a controlled failure and rollback, and assemble a two-site network capstone with evidence.",
+      "minutes": 76,
+      "skill": "network-production-operations",
+      "objectives": [
+        "Measure utilization, error and queue counter changes alongside application signals.",
+        "Build a defensible change plan with test cases, rollback thresholds, and a safe access path.",
+        "Produce a capstone design, configs, observed traces and a one-fault incident writeup with stated limitations."
+      ],
+      "prerequisites": [
+        "network-vlan-routing-fib",
+        "network-tcp-flow-loss",
+        "network-underlay-overlay-evpn",
+        "network-application-evidence"
+      ],
+      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions.",
+      "flow": {
+        "title": "Build a prediction and check it against evidence",
+        "steps": [
+          {
+            "label": "Choose the invariants",
+            "detail": "Define reachability, path capacity, isolation, latency and recovery conditions that must hold."
+          },
+          {
+            "label": "Save a timestamped baseline",
+            "detail": "Capture configuration revision, topology, routes, interface counters, and positive and negative application tests."
+          },
+          {
+            "label": "Change one variable",
+            "detail": "Use a disposable namespace or lab, and capture the actual effect in the relevant table and packet trace."
+          },
+          {
+            "label": "Recover and explain",
+            "detail": "Verify the rollback, rerun the same probes, and defend which evidence supports the diagnosis."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Define success, impact and rollback before changing equipment",
+          "text": "Prepare a source/destination/service matrix, including traffic that must be allowed and intentionally denied. For each entry name the direction, VRF/VLAN, expected next hop, protocol and health threshold. A rollback criterion must be observable, such as management loss from the approved control host, more than a defined number of failed service probes, or missing routes beyond an agreed convergence window. Plan a tested management path independent of the configuration change.\n\nIn a Linux or Containerlab rehearsal, inventory versions, addresses, link roles and image references. Keep the intended configuration revision and timestamps in UTC so other observers can correlate device events. Export or snapshot before touching configuration, review the exact diff and prepare a tested undo. Document whether a port flap, policy replacement, or routing-session restart is expected and what remains healthy during the event."
+        },
+        {
+          "title": "Compute traffic and component counters over a window",
+          "text": "Take counter pairs with timestamps and compute a rate. If transmitted bytes grow from 220,000,000 to 235,000,000 over one second, the average is 120 Mb/s in the counter’s measured byte scope. On a 1 Gb/s link that is 12% of nominal line rate. Some counters omit physical overhead and some providers sample unevenly. Counter resets, restarts and wrap must be handled instead of interpreting a negative delta as a rate.\n\nCompare interface errors, drops and queue-specific drops before attributing a high p95 request time to a link outage. A one-minute average can hide short bursts over the port or queue limit. Read the counters on both sides at aligned times, consider traffic symmetry and retain the count distribution or interval length. Use an endpoint service check as corroboration rather than expecting a single device counter to locate the fault.",
+          "code": "ip -s -s link show dev eth0\ntc -s qdisc show dev eth0\nip -4 route get 198.51.100.20\nss -ti"
+        },
+        {
+          "title": "Classify, mark, schedule, police, and shape as distinct actions",
+          "text": "Classification identifies a traffic class from trusted metadata and explicit policy. Marking encodes that class on the packet. The upper six bits of the IP DS byte carry DSCP, and the lower two bits carry ECN. If DSCP is 46 (binary 101110) and ECN is zero, the byte is 10111000, or 0xb8. Decoding that field confirms a mark. It does not show which queue a particular switch assigned or how that queue was serviced.\n\nScheduling chooses which queued packets transmit next. A strict-priority queue needs a bounded policy so other queues remain usable. Policing applies a rate profile, often dropping or remarking excess traffic. Shaping buffers and delays excess within a limit, increasing queue delay and potentially dropping at capacity. The Linux token bucket filter below is a disposable-interface shaper check. Compare a steady local transfer and latency probe before and during shaping, record qdisc bytes/drops/overlimits, then remove the lab rule. The configured rate is a test input; short-term output varies with burst and scheduler timing.",
+          "code": "tc qdisc add dev eth0 root tbf rate 10mbit burst 32kb latency 50ms\ntc -s qdisc show dev eth0\n# Run a bounded transfer entirely inside the lab.\ntc qdisc del dev eth0 root"
+        },
+        {
+          "title": "Read segmentation and control-plane protection in context",
+          "text": "A segmentation policy states who may reach which service in defined directions and domains. The routing table can offer a path that forwarding policy denies. Conversely a forward permission cannot repair a missing route or VLAN membership. Use an explicit permit and an explicit negative control for an owned management or lab service. During the test confirm the listener itself works from the authorized management source. A single timeout without route, policy counter and destination evidence can reflect multiple causes.\n\nOn a supported switch or router, review forwarding-plane ACLs separately from policies for packets sent to the device control plane. Rate limits for the control plane should preserve routing, neighbor discovery and necessary return messages under expected load. Validate supported syntax with the exact platform before any rollout. In a private Linux fixture, nft --check -f verifies rule syntax without installing it; after an authorized apply, nft -a list ruleset lets you inspect counters and rule handles when configured. Do not use a generic ruleset flush as rollback. Reapply the known-good scoped configuration or destroy the disposable namespace.",
+          "code": "nft --check -f lab-rules.nft\nnft -a list ruleset"
+        },
+        {
+          "title": "Choose telemetry for the claim and document its limits",
+          "text": "A capture can prove specific packet fields at one observation point, while counter deltas describe aggregated behavior and logs record decisions. SNMP polling provides periodic counter or state snapshots, and notifications are event signals with delivery limitations. Streaming telemetry can push selected state or changes, depending on the platform and subscription. Compare intended and operational state where modeled; a saved route policy is not the same as the routes installed in forwarding state.\n\nIPFIX exports flow metadata to a collector. Its message header spans 16 bytes: 16-bit Version, 16-bit Length, 32-bit Export Time, 32-bit Sequence Number and 32-bit Observation Domain ID. A set begins with a 16-bit Set ID and a 16-bit Length. Data Sets need the applicable template for field interpretation. Note exporter, sampling, observation domain and collector gaps. Do not infer payload content from a flow summary or the root cause of a packet loss from a sample alone."
+        },
+        {
+          "title": "Build a capstone that can be replayed and reviewed",
+          "text": "Design two private sites with an explicit requirement: a client in VLAN 10 must reach an approved local service in VLAN 20 while a guest segment is intentionally denied on a separate test. Each site has its own routing domain, plus an inter-site route choice. Draw the management plane independently, define recovery time targets, and pin Linux images or router software. Start from the repository access VLAN, inter-VLAN routing, packet foundations and OSPF labs. Add IPv6, one independent BGP or VRF module, and an EVPN leg only after validating the common underlay. Test STP and LACP separately on environments that implement the named modes.\n\nProduce a topology document with addressed interfaces, a checked config revision, a verification script, an authorized lab trace with boundaries, and a rollback. A reviewer should be able to recreate the test without knowing your laptop state. Include one before/fail/recover sequence and write exact expected versus observed results. Scope every conclusion to the image, scale and failure you actually tested."
+        }
+      ],
+      "exercise": "Create a two-site lab plan with four allowed/denied reachability checks, at least one specified recovery threshold, and a saved baseline of route, interface and service evidence. Reuse the published inter-VLAN and OSPF scenarios for a minimal replayable build. On a disposable copy, withdraw only one route or one blocking-policy exception and record when the control-plane change, forwarding failure and application symptom first occur. Restore the known-good configuration and rerun the identical measurements. Derive 120 Mb/s from the example byte counters and 0xb8 from the example marking. Submit a timeline, a packet and route excerpt, what you tested and which relevant vendor/device behaviors remain unverified.",
+      "references": [
+        {
+          "title": "RFC 2474 §3 · Differentiated Services field",
+          "url": "https://www.rfc-editor.org/rfc/rfc2474.html#section-3",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines the six-bit DSCP field in the IP header."
+        },
+        {
+          "title": "RFC 3168 §5 · Explicit Congestion Notification in IP",
+          "url": "https://www.rfc-editor.org/rfc/rfc3168.html#section-5",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines the two ECN bits used in the calculation."
+        },
+        {
+          "title": "RFC 3246 §2 · Expedited Forwarding",
+          "url": "https://www.rfc-editor.org/rfc/rfc3246.html#section-2",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines Expedited Forwarding treatment and its implementation considerations."
+        },
+        {
+          "title": "RFC 7011 §3 · IPFIX message format",
+          "url": "https://www.rfc-editor.org/rfc/rfc7011.html#section-3",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines message and set headers and flow export encoding."
+        },
+        {
+          "title": "RFC 8342 §5 · Network management datastores",
+          "url": "https://www.rfc-editor.org/rfc/rfc8342.html#section-5",
+          "organization": "IETF and RFC Editor",
+          "accessed": "2026-12-26",
+          "authority": "Defines intended and operational state distinctions."
+        },
+        {
+          "title": "Linux interface statistics",
+          "url": "https://docs.kernel.org/networking/statistics.html",
+          "organization": "Linux kernel project",
+          "accessed": "2026-12-26",
+          "authority": "Documents counter sources and ip link output."
+        },
+        {
+          "title": "Linux tc-tbf(8)",
+          "url": "https://man7.org/linux/man-pages/man8/tc-tbf.8.html",
+          "organization": "iproute2 project",
+          "accessed": "2026-12-26",
+          "authority": "Documents token bucket rate, burst and latency configuration."
+        },
+        {
+          "title": "nftables administration manual",
+          "url": "https://netfilter.org/projects/nftables/manpage.html",
+          "organization": "Netfilter project",
+          "accessed": "2026-12-26",
+          "authority": "Documents safe syntax-check mode and rule enumeration."
+        },
+        {
+          "title": "Containerlab topology definition",
+          "url": "https://containerlab.dev/manual/topo-def-file/",
+          "organization": "Containerlab project",
+          "accessed": "2026-12-26",
+          "authority": "Documents topology, node, link and image inventory concepts."
+        }
+      ],
+      "questions": [
+        {
+          "id": "delta-rate",
+          "difficulty": "beginner",
+          "prompt": "A byte counter gains 15,000,000 bytes in one second. What is the average measured bit rate?",
+          "options": [
+            "15 Mb/s",
+            "60 Mb/s",
+            "120 Mb/s",
+            "1,000 Mb/s"
+          ],
+          "explanation": "Multiply the measured bytes per second by eight to obtain 120,000,000 bits per second.",
+          "answer": 2
+        },
+        {
+          "id": "marking-byte",
+          "difficulty": "beginner",
+          "prompt": "Which DS byte results from DSCP 46 with ECN 0?",
+          "options": [
+            "0x2e",
+            "0x5c",
+            "0xb8",
+            "0xee"
+          ],
+          "explanation": "Shift the six-bit DSCP value left two bits to leave the two ECN bits at zero.",
+          "answer": 2
+        },
+        {
+          "id": "shape-result",
+          "difficulty": "advanced",
+          "prompt": "What can a shaper do when excess traffic arrives before transmission tokens are ready?",
+          "options": [
+            "Queue packets up to its configured limit",
+            "Change the route target automatically",
+            "Alter each IP source address by definition",
+            "Guarantee no packet drop under arbitrary load"
+          ],
+          "explanation": "Shaping can delay excess packets within a finite queue. That delay and eventual drops are observable.",
+          "answer": 0
+        },
+        {
+          "id": "flow-header",
+          "difficulty": "advanced",
+          "prompt": "What is needed to interpret IPFIX Data Records responsibly?",
+          "options": [
+            "The relevant template",
+            "The exporter and observation domain context",
+            "An assumption that the records contain full packet payload",
+            "A single HTTP status code from the origin"
+          ],
+          "explanation": "Field interpretation requires templates and exporter/domain context. A flow summary is not a packet capture.",
+          "type": "multi-select",
+          "answers": [
+            0,
+            1
+          ]
+        },
+        {
+          "id": "acl-validation",
+          "difficulty": "interview",
+          "prompt": "What gives credible evidence of an intended segmentation change?",
+          "options": [
+            "A successful test from one source only",
+            "A positive allowed test, a known-working service control, a negative denied test and matching policy evidence",
+            "A smaller DNS TTL",
+            "The device operator can log in"
+          ],
+          "explanation": "The positive and negative controls identify whether the intended policy, rather than an unrelated service outage, explains the result.",
+          "answer": 1
+        },
+        {
+          "id": "roll-back-check",
+          "difficulty": "interview",
+          "prompt": "After restoring a previous config, what establishes recovery for the incident report?",
+          "options": [
+            "The startup config matches, with no further checks",
+            "A dashboard tile turns green once",
+            "The original probes and table/packet observations again satisfy the predeclared baseline",
+            "There are fewer log messages"
+          ],
+          "explanation": "Run the same evidence checks after rollback to confirm that forwarding, policy and user-visible health recovered.",
+          "answer": 2
+        }
+      ]
     }
   ]
 }

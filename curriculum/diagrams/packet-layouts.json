@@ -424,5 +424,358 @@
         "wireshark": "bgp.type"
       }
     ]
+  },
+  {
+    "id": "arp",
+    "title": "ARP request for an IPv4 gateway",
+    "hex": "00 01 08 00 06 04 00 01 7e 3f dc ee 76 b5 c0 00 02 0a 00 00 00 00 00 00 c0 00 02 01",
+    "context": "This 28-byte ARP message starts after the 18-byte tagged Ethernet header. Frame 1 is a broadcast from the 192.0.2.10 client asking for the gateway on VLAN 10.",
+    "source": {
+      "title": "RFC 826 · Wire format",
+      "url": "https://www.rfc-editor.org/rfc/rfc826.html",
+      "organization": "RFC Editor",
+      "accessed": "2026-12-26",
+      "authority": "Defines the relevant interoperable wire fields."
+    },
+    "capture": {
+      "id": "inter-vlan-routing",
+      "frame": 1,
+      "offset": 18
+    },
+    "fields": [
+      {
+        "name": "Hardware type",
+        "bits": 16,
+        "meaning": "Value 1 selects Ethernet.",
+        "wireshark": "arp.hw.type"
+      },
+      {
+        "name": "Protocol type",
+        "bits": 16,
+        "meaning": "0x0800 names IPv4 addresses. This field is inside ARP; the outer Ethernet payload type is 0x0806.",
+        "wireshark": "arp.proto.type"
+      },
+      {
+        "name": "Hardware address length",
+        "bits": 8,
+        "meaning": "Six bytes per Ethernet address.",
+        "wireshark": "arp.hw.size"
+      },
+      {
+        "name": "Protocol address length",
+        "bits": 8,
+        "meaning": "Four bytes per IPv4 address.",
+        "wireshark": "arp.proto.size"
+      },
+      {
+        "name": "Operation",
+        "bits": 16,
+        "meaning": "1 is request. A reply uses 2.",
+        "wireshark": "arp.opcode"
+      },
+      {
+        "name": "Sender hardware address",
+        "bits": 48,
+        "meaning": "This locally administered MAC belongs to the lab client.",
+        "wireshark": "arp.src.hw_mac"
+      },
+      {
+        "name": "Sender protocol address",
+        "bits": 32,
+        "meaning": "192.0.2.10 is the client address.",
+        "wireshark": "arp.src.proto_ipv4"
+      },
+      {
+        "name": "Target hardware address",
+        "bits": 48,
+        "meaning": "All zeroes in this request because the client still needs the gateway MAC. The outer Ethernet destination is broadcast.",
+        "wireshark": "arp.dst.hw_mac"
+      },
+      {
+        "name": "Target protocol address",
+        "bits": 32,
+        "meaning": "192.0.2.1 is local to VLAN 10. A remote IPv4 endpoint uses a next-hop lookup instead.",
+        "wireshark": "arp.dst.proto_ipv4"
+      }
+    ]
+  },
+  {
+    "id": "icmp",
+    "title": "ICMP Echo Request prefix",
+    "hex": "08 00 bf e9 0d 66 00 01",
+    "context": "Eight bytes from a real IPv4 Echo Request. Frame 3 carries 56 more ICMP data bytes. The IPv4 packet is 84 bytes, and the tagged capture frame is 102 bytes.",
+    "source": {
+      "title": "RFC 792 · Wire format",
+      "url": "https://www.rfc-editor.org/rfc/rfc792.html",
+      "organization": "RFC Editor",
+      "accessed": "2026-12-26",
+      "authority": "Defines the relevant interoperable wire fields."
+    },
+    "capture": {
+      "id": "inter-vlan-routing",
+      "frame": 3,
+      "offset": 38
+    },
+    "fields": [
+      {
+        "name": "Type",
+        "bits": 8,
+        "meaning": "8 is Echo Request. 0 is Echo Reply.",
+        "wireshark": "icmp.type"
+      },
+      {
+        "name": "Code",
+        "bits": 8,
+        "meaning": "Zero for an Echo Request.",
+        "wireshark": "icmp.code"
+      },
+      {
+        "name": "Checksum",
+        "bits": 16,
+        "meaning": "Covers the complete ICMP message, including its echo payload.",
+        "wireshark": "icmp.checksum"
+      },
+      {
+        "name": "Identifier",
+        "bits": 16,
+        "meaning": "This lab probe writes 0x0d66; the reply echoes that value.",
+        "wireshark": "icmp.ident"
+      },
+      {
+        "name": "Sequence number",
+        "bits": 16,
+        "meaning": "This is the first sequence of this ping invocation. Use it with the identifier to match a request and reply.",
+        "wireshark": "icmp.seq"
+      }
+    ]
+  },
+  {
+    "id": "icmp-pmtu",
+    "title": "ICMP Fragmentation Needed prefix",
+    "hex": "03 04 73 19 00 00 04 b0",
+    "context": "The first eight bytes of the error in frame 73. The router reports a 1,200-byte next-hop MTU and then quotes part of the original Packet Too Big for this hop. The quotation starts at the next byte.",
+    "source": {
+      "title": "RFC 1191 · Wire format",
+      "url": "https://www.rfc-editor.org/rfc/rfc1191.html#section-4",
+      "organization": "RFC Editor",
+      "accessed": "2026-12-26",
+      "authority": "Defines the relevant interoperable wire fields."
+    },
+    "capture": {
+      "id": "inter-vlan-routing",
+      "frame": 73,
+      "offset": 38
+    },
+    "fields": [
+      {
+        "name": "Type",
+        "bits": 8,
+        "meaning": "3 is Destination Unreachable. The code specifies the cause.",
+        "wireshark": "icmp.type"
+      },
+      {
+        "name": "Code",
+        "bits": 8,
+        "meaning": "4 reports a packet needing fragmentation with Don’t Fragment set.",
+        "wireshark": "icmp.code"
+      },
+      {
+        "name": "Checksum",
+        "bits": 16,
+        "meaning": "Covers the complete ICMP error, including the quote.",
+        "wireshark": "icmp.checksum"
+      },
+      {
+        "name": "Unused",
+        "bits": 16,
+        "meaning": "The remaining upper 16 bits are zero in this format.",
+        "wireshark": "icmp.unused"
+      },
+      {
+        "name": "Next-hop MTU",
+        "bits": 16,
+        "meaning": "0x04b0 is 1,200 bytes including the IPv4 header. The value excludes Ethernet headers.",
+        "wireshark": "icmp.mtu"
+      }
+    ],
+    "protocol": "icmp"
+  },
+  {
+    "id": "dns",
+    "title": "DNS query header",
+    "hex": "68 43 01 20 00 01 00 00 00 00 00 00",
+    "context": "This 12-byte DNS header begins at byte offset 42 of frame 22. The question section occupies another 18 bytes. Compare the same transaction identifier in the response.",
+    "source": {
+      "title": "RFC 1035 · Wire format",
+      "url": "https://www.rfc-editor.org/rfc/rfc1035.html#section-4.1.1",
+      "organization": "RFC Editor",
+      "accessed": "2026-12-26",
+      "authority": "Defines the relevant interoperable wire fields."
+    },
+    "capture": {
+      "id": "packet-foundations",
+      "frame": 22,
+      "offset": 42
+    },
+    "fields": [
+      {
+        "name": "Transaction ID",
+        "bits": 16,
+        "meaning": "0x6843 pairs this query with its response in the observed flow.",
+        "wireshark": "dns.id"
+      },
+      {
+        "name": "QR",
+        "bits": 1,
+        "meaning": "0 for a query; 1 for a response.",
+        "wireshark": "dns.flags.response"
+      },
+      {
+        "name": "Opcode",
+        "bits": 4,
+        "meaning": "0 requests a standard query.",
+        "wireshark": "dns.flags.opcode"
+      },
+      {
+        "name": "AA",
+        "bits": 1,
+        "meaning": "Reply-side authoritative answer flag; clear in this query.",
+        "wireshark": "dns.flags.authoritative"
+      },
+      {
+        "name": "TC",
+        "bits": 1,
+        "meaning": "Truncation indicator; clear here.",
+        "wireshark": "dns.flags.truncated"
+      },
+      {
+        "name": "RD",
+        "bits": 1,
+        "meaning": "The client requests recursion.",
+        "wireshark": "dns.flags.recdesired"
+      },
+      {
+        "name": "RA",
+        "bits": 1,
+        "meaning": "The response can signal whether the server offers recursion. Clear here.",
+        "wireshark": "dns.flags.recavail"
+      },
+      {
+        "name": "Reserved",
+        "bits": 1,
+        "meaning": "Still reserved and zero in this frame.",
+        "wireshark": "dns.flags.z"
+      },
+      {
+        "name": "AD",
+        "bits": 1,
+        "meaning": "Set in this query. The modern AD semantics come from DNSSEC specifications, including RFC 6840 §5.7. This query bit does not establish that an answer was authenticated.",
+        "wireshark": "dns.flags.authenticated"
+      },
+      {
+        "name": "CD",
+        "bits": 1,
+        "meaning": "Checking Disabled is clear. RFC 4035 assigns this flag.",
+        "wireshark": "dns.flags.checkdisable"
+      },
+      {
+        "name": "Response code",
+        "bits": 4,
+        "meaning": "Zero in this query; response codes explain result conditions.",
+        "wireshark": "dns.flags.rcode"
+      },
+      {
+        "name": "QDCOUNT",
+        "bits": 16,
+        "meaning": "One question follows the fixed header.",
+        "wireshark": "dns.count.queries"
+      },
+      {
+        "name": "ANCOUNT",
+        "bits": 16,
+        "meaning": "No answer records in this query.",
+        "wireshark": "dns.count.answers"
+      },
+      {
+        "name": "NSCOUNT",
+        "bits": 16,
+        "meaning": "No authority records in this query.",
+        "wireshark": "dns.count.auth_rr"
+      },
+      {
+        "name": "ARCOUNT",
+        "bits": 16,
+        "meaning": "No additional records in this query.",
+        "wireshark": "dns.count.add_rr"
+      }
+    ]
+  },
+  {
+    "id": "ospfv2",
+    "title": "OSPFv2 common header in a Hello",
+    "hex": "02 01 00 30 c6 33 64 01 00 00 00 00 a7 33 00 00 00 00 00 00 00 00 00 00",
+    "context": "The first 24 OSPF bytes of frame 3 from the pinned FRR lab. Its IPv4 payload is 48 bytes of OSPF. The remaining 24 bytes after this common header describe the Hello and its one active neighbor.",
+    "source": {
+      "title": "RFC 2328 · Wire format",
+      "url": "https://www.rfc-editor.org/rfc/rfc2328.html#appendix-A.3.1",
+      "organization": "RFC Editor",
+      "accessed": "2026-12-26",
+      "authority": "Defines the relevant interoperable wire fields."
+    },
+    "capture": {
+      "id": "ospf-live-link",
+      "frame": 3,
+      "offset": 34
+    },
+    "fields": [
+      {
+        "name": "Version",
+        "bits": 8,
+        "meaning": "2 identifies OSPFv2. OSPFv3 uses a different common header.",
+        "wireshark": "ospf.version"
+      },
+      {
+        "name": "Packet type",
+        "bits": 8,
+        "meaning": "1 is Hello. Type 5 in frames 1 and 2 is Link State Acknowledgment.",
+        "wireshark": "ospf.msg"
+      },
+      {
+        "name": "Packet length",
+        "bits": 16,
+        "meaning": "0x0030 is 48 bytes of OSPF, including the 24-byte header.",
+        "wireshark": "ospf.packet_length"
+      },
+      {
+        "name": "Router ID",
+        "bits": 32,
+        "meaning": "198.51.100.1 identifies the originating OSPF router. The IPv4 source of this link packet is 192.0.2.1.",
+        "wireshark": "ospf.srcrouter"
+      },
+      {
+        "name": "Area ID",
+        "bits": 32,
+        "meaning": "0.0.0.0 is the backbone area.",
+        "wireshark": "ospf.area_id"
+      },
+      {
+        "name": "Checksum",
+        "bits": 16,
+        "meaning": "Integrity field for this OSPF packet with the authentication data bytes excluded from the version 2 calculation for this mode.",
+        "wireshark": "ospf.checksum"
+      },
+      {
+        "name": "Authentication type",
+        "bits": 16,
+        "meaning": "0 selects null authentication in the lab.",
+        "wireshark": "ospf.auth.type"
+      },
+      {
+        "name": "Authentication data",
+        "bits": 64,
+        "meaning": "All zeroes here. The requested layout shows only the null-authentication case.",
+        "wireshark": "ospf.auth.none"
+      }
+    ]
   }
 ]

@@ -1,0 +1,672 @@
+[
+  {
+    "id": "javascript-developer-catalog-search",
+    "trackId": "javascript-developer",
+    "level": "advanced",
+    "title": "Ship a bounded catalog search",
+    "summary": "Implement a deterministic search over streamed input with a strict contract.",
+    "setup": "Use Node 24 or newer and save catalog-search.mjs. Read the contract and fixture before changing it.",
+    "filename": "catalog-search.mjs",
+    "code": "import assert from 'node:assert/strict';\nimport { Readable } from 'node:stream';\n\nconst catalog = [\n  ['network', 'Trace a VLAN'],\n  ['network', 'Read a DNS exchange'],\n  ['coding', 'Measure queue latency'],\n];\nasync function search(chunks) {\n  let length = 0;\n  const parts = [];\n  for await (const value of chunks) {\n    const chunk = Buffer.from(value);\n    length += chunk.length;\n    if (length > 256) throw new Error('query exceeds 256 bytes');\n    parts.push(chunk);\n  }\n  const payload = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(parts));\n  let input;\n  try { input = JSON.parse(payload); } catch { throw new Error('query must be JSON'); }\n  if (typeof input?.query !== 'string' || typeof input?.kind !== 'string') {\n    throw new Error('query and kind must be strings');\n  }\n  const text = input.query.trim().toLowerCase();\n  if (text.length < 2 || text.length > 40 || !['coding', 'network'].includes(input.kind)) {\n    throw new Error('use a 2 to 40 character query and a supported kind');\n  }\n  return catalog.filter(([kind,title]) => kind === input.kind && title.toLowerCase().includes(text))\n    .map(([,title]) => title).sort();\n}\nasync function selfTest() {\n  assert.deepEqual(await search(Readable.from(['{\"query\":\" ', 'dns \",\"kind\":\"network\"}'])), ['Read a DNS exchange']);\n  assert.deepEqual(await search(Readable.from(['{\"query\":\"absent\",\"kind\":\"coding\"}'])), []);\n  await assert.rejects(search(Readable.from(['{'])), /must be JSON/);\n  await assert.rejects(search(Readable.from(['x'.repeat(257)])), /exceeds/);\n  console.log('four checks passed');\n}\n\nif (process.argv[2] === '--self-test') {\n  await selfTest();\n} else {\n  try { console.log(JSON.stringify({ items: await search(process.stdin) })); }\n  catch (error) { console.error(error.message); process.exitCode = 2; }\n}\n",
+    "run": "printf '%s' '{\"query\":\"dns\",\"kind\":\"network\"}' | node catalog-search.mjs\nnode catalog-search.mjs --self-test",
+    "expected": "{\"items\":[\"Read a DNS exchange\"]}",
+    "steps": [
+      {
+        "title": "Bound bytes",
+        "text": "Count before decoding so arbitrary chunking cannot bypass the limit."
+      },
+      {
+        "title": "Normalize inputs",
+        "text": "After JSON parsing check exact property types and allowed kinds."
+      },
+      {
+        "title": "Separate the adapter",
+        "text": "The core selects titles and the adapter emits JSON or a diagnostic."
+      },
+      {
+        "title": "Prove edge cases",
+        "text": "Run split chunks, invalid JSON, a byte limit and no matches."
+      }
+    ],
+    "checks": [
+      "Search dns in network for one result.",
+      "Query missing in network and verify empty JSON with status 0.",
+      "Send an invalid kind or more than 256 bytes and check status 2 and empty stdout."
+    ],
+    "extensions": [
+      "Build a local HTTP adapter and accessible UI.",
+      "Compare scanning and indexing on a repeated workload."
+    ],
+    "references": [
+      {
+        "title": "Node.js HTTP request and response objects",
+        "url": "https://nodejs.org/api/http.html",
+        "organization": "Node.js",
+        "accessed": "2026-12-26",
+        "authority": "Maintainer documentation for IncomingMessage, ServerResponse and header timing."
+      },
+      {
+        "title": "Node.js stream pipeline and backpressure",
+        "url": "https://nodejs.org/api/stream.html",
+        "organization": "Node.js",
+        "accessed": "2026-12-26",
+        "authority": "Maintainer definitions of readable and writable flow, pipeline and stream errors."
+      },
+      {
+        "title": "Node.js test runner and mocking",
+        "url": "https://nodejs.org/api/test.html",
+        "organization": "Node.js",
+        "accessed": "2026-12-26",
+        "authority": "Maintainer documentation for local test fixtures and runtime test behavior."
+      },
+      {
+        "title": "WAI accessible forms",
+        "url": "https://www.w3.org/WAI/tutorials/forms/",
+        "organization": "W3C",
+        "accessed": "2026-12-26",
+        "authority": "WAI guidance for labels, validation feedback and usable forms."
+      }
+    ],
+    "verification": {
+      "runtime": "javascript",
+      "cases": [
+        {
+          "name": "matching record",
+          "stdout": "{\"items\":[\"Read a DNS exchange\"]}",
+          "stderr": "",
+          "status": 0,
+          "stdin": "{\"query\":\"dns\",\"kind\":\"network\"}"
+        },
+        {
+          "name": "empty result",
+          "stdout": "{\"items\":[]}",
+          "stderr": "",
+          "status": 0,
+          "stdin": "{\"query\":\"missing\",\"kind\":\"network\"}"
+        },
+        {
+          "name": "invalid syntax",
+          "stdout": "",
+          "stderr": "query must be JSON",
+          "status": 2,
+          "stdin": "{"
+        },
+        {
+          "name": "invalid kind",
+          "stdout": "",
+          "stderr": "use a 2 to 40 character query and a supported kind",
+          "status": 2,
+          "stdin": "{\"query\":\"dns\",\"kind\":\"other\"}"
+        },
+        {
+          "name": "byte limit",
+          "stdout": "",
+          "stderr": "query exceeds 256 bytes",
+          "status": 2,
+          "stdin": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        {
+          "name": "built-in checks",
+          "stdout": "four checks passed",
+          "stderr": "",
+          "status": 0,
+          "args": [
+            "--self-test"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "typescript-developer-event-boundary",
+    "trackId": "typescript-developer",
+    "level": "advanced",
+    "title": "Deliver a typed event decoder",
+    "summary": "Verify event payloads and prove exhaustive rendering with a tested CLI.",
+    "setup": "Use Node 24 and TypeScript 5.9. Save typed-events.ts and run strict checking before executing it.",
+    "filename": "typed-events.ts",
+    "code": "type Event = { kind:'link'; node:string; up:boolean } |\n  { kind:'latency'; node:string; milliseconds:number };\ntype Result<T> = { ok:true; value:T } | { ok:false; error:string };\nconst bad = (error: string): Result<never> => ({ ok:false, error });\nfunction decode(input: unknown): Result<Event> {\n  if (typeof input !== 'object' || input === null || !('node' in input) ||\n      typeof input.node !== 'string' || !/^[a-z][a-z0-9-]{0,19}$/.test(input.node)) {\n    return bad('invalid node');\n  }\n  if ('kind' in input && input.kind === 'link' && 'up' in input && typeof input.up === 'boolean') {\n    return { ok:true, value:{kind:'link',node:input.node,up:input.up} };\n  }\n  if ('kind' in input && input.kind === 'latency' && 'milliseconds' in input &&\n      typeof input.milliseconds === 'number' && Number.isFinite(input.milliseconds) &&\n      input.milliseconds >= 0 && input.milliseconds <= 60000) {\n    return { ok:true, value:{kind:'latency',node:input.node,milliseconds:input.milliseconds} };\n  }\n  return bad('invalid event');\n}\nfunction render(event: Event): string {\n  switch (event.kind) {\n    case 'link': return event.node + ' ' + (event.up ? 'up' : 'down');\n    case 'latency': return event.node + ' ' + event.milliseconds + ' ms';\n    default: { const unreachable: never = event; throw new Error(String(unreachable)); }\n  }\n}\nfunction inspect(input: unknown): string {\n  const checked = decode(input);\n  return checked.ok ? render(checked.value) : 'error: ' + checked.error;\n}\n\ndeclare const process: { argv:string[]; exitCode?:number };\nlet payload: unknown;\ntry { payload = JSON.parse(process.argv[2] ?? 'null'); }\ncatch { console.error('input must be JSON'); process.exitCode = 2; }\nif (process.exitCode !== 2) {\n  const checked = decode(payload);\n  if (checked.ok) console.log(render(checked.value));\n  else { console.error(checked.error); process.exitCode = 2; }\n}\n",
+    "run": "tsc --strict --noEmit --target ES2022 typed-events.ts\nnode typed-events.ts '{\"kind\":\"link\",\"node\":\"edge-1\",\"up\":false}'",
+    "expected": "edge-1 down",
+    "steps": [
+      {
+        "title": "Define two domain variants",
+        "text": "Link states require booleans, and latency accepts only finite nonnegative values in a documented range."
+      },
+      {
+        "title": "Parse values as unknown",
+        "text": "Guard before accessing properties and return a stable error shape."
+      },
+      {
+        "title": "Keep the adapter small",
+        "text": "The CLI owns parsing, output channels and status."
+      },
+      {
+        "title": "Verify exhaustiveness",
+        "text": "Add a variant and observe the compile-time check before implementing rendering."
+      }
+    ],
+    "checks": [
+      "Run an up event and a latency of 18.",
+      "Use a nonnumeric latency and verify status 2 and no stdout.",
+      "Test malformed JSON independently from a correctly formed unknown event."
+    ],
+    "extensions": [
+      "Add distinct errors for missing and unsupported variants.",
+      "Generate declarations and test a strict consumer."
+    ],
+    "references": [
+      {
+        "title": "TypeScript narrowing and discriminated unions",
+        "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+        "organization": "Microsoft TypeScript",
+        "accessed": "2026-12-26",
+        "authority": "Official type guard, discriminant and never examples."
+      },
+      {
+        "title": "TypeScript module reference",
+        "url": "https://www.typescriptlang.org/docs/handbook/modules/reference.html",
+        "organization": "Microsoft TypeScript",
+        "accessed": "2026-12-26",
+        "authority": "Official rules for resolution, declaration files, import types and interop."
+      },
+      {
+        "title": "Node 24 TypeScript type stripping",
+        "url": "https://nodejs.org/docs/latest-v24.x/api/typescript.html",
+        "organization": "Node.js",
+        "accessed": "2026-12-26",
+        "authority": "Maintainer documentation for erasable syntax and the distinct runtime and type-checking responsibilities."
+      }
+    ],
+    "verification": {
+      "runtime": "typescript",
+      "cases": [
+        {
+          "name": "accepted link",
+          "stdout": "edge-1 down",
+          "stderr": "",
+          "status": 0,
+          "args": [
+            "{\"kind\":\"link\",\"node\":\"edge-1\",\"up\":false}"
+          ]
+        },
+        {
+          "name": "accepted latency",
+          "stdout": "edge-1 18 ms",
+          "stderr": "",
+          "status": 0,
+          "args": [
+            "{\"kind\":\"latency\",\"node\":\"edge-1\",\"milliseconds\":18}"
+          ]
+        },
+        {
+          "name": "invalid latency",
+          "stdout": "",
+          "stderr": "invalid event",
+          "status": 2,
+          "args": [
+            "{\"kind\":\"latency\",\"node\":\"edge-1\",\"milliseconds\":\"18\"}"
+          ]
+        },
+        {
+          "name": "unsupported kind",
+          "stdout": "",
+          "stderr": "invalid event",
+          "status": 2,
+          "args": [
+            "{\"kind\":\"other\",\"node\":\"edge-1\"}"
+          ]
+        },
+        {
+          "name": "malformed JSON",
+          "stdout": "",
+          "stderr": "input must be JSON",
+          "status": 2,
+          "args": [
+            "{"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "html-developer-service-handoff",
+    "trackId": "html-developer",
+    "level": "advanced",
+    "title": "Build a service handoff page",
+    "summary": "Review an acceptance checklist and preview a handoff note in accessible offline HTML.",
+    "setup": "Save handoff.html and open it locally. The prototype uses only the downloaded file.",
+    "filename": "handoff.html",
+    "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Service handoff</title>\n<style>\nbody { margin: 1rem auto; padding: 0 1rem; max-width: 38rem; font: 1rem/1.6 system-ui; }\n:focus-visible { outline: 3px solid #1453a6; outline-offset: 3px; }\ntable { border-collapse: collapse; }\nth, td { padding: .25rem .5rem; border: 1px solid #596576; }\ninput { box-sizing: border-box; max-width: 100%; }\nsvg { max-width: 100%; height: auto; }\n</style>\n</head>\n<body>\n<a href=\"#main\">Skip to handoff</a>\n<nav aria-label=\"Handoff sections\"><a href=\"#systems\">System checks</a> · <a href=\"#note\">Handoff note</a></nav>\n<main id=\"main\" tabindex=\"-1\">\n<h1>Service handoff</h1>\n<section aria-labelledby=\"systems\">\n<h2 id=\"systems\">System checks</h2>\n<svg viewBox=\"0 0 230 48\" width=\"230\" height=\"48\" role=\"img\" aria-labelledby=\"diagram\">\n<title id=\"diagram\">Client connected to service</title>\n<path d=\"M50 24h130\" stroke=\"#1453a6\" stroke-width=\"5\"></path>\n<circle cx=\"40\" cy=\"24\" r=\"12\" fill=\"#1453a6\"></circle>\n<circle cx=\"190\" cy=\"24\" r=\"12\" fill=\"#24613e\"></circle>\n</svg>\n<table>\n<caption>Acceptance checks</caption>\n<thead><tr><th scope=\"col\">System</th><th scope=\"col\">Status</th></tr></thead>\n<tbody><tr><th scope=\"row\">DNS</th><td>Ready</td></tr><tr><th scope=\"row\">Web</th><td>Monitor</td></tr></tbody>\n</table>\n</section>\n<section aria-labelledby=\"note\">\n<h2 id=\"note\">Handoff note</h2>\n<form id=\"draft\" action=\"#note\" novalidate>\n<label for=\"summary\">Summary</label>\n<input id=\"summary\" aria-describedby=\"summary-tip\">\n<p id=\"summary-tip\">Use at least five characters. This offline form makes a preview only.</p>\n<button id=\"preview\" type=\"submit\">Preview note</button>\n</form>\n<p id=\"response\" role=\"status\"></p>\n<noscript><p>You can copy your note manually with JavaScript disabled.</p></noscript>\n</section>\n</main>\n<script>\nconst form = document.querySelector('#draft');\nconst field = document.querySelector('#summary');\nconst response = document.querySelector('#response');\nform.addEventListener('submit', event => {\n  event.preventDefault();\n  const value = field.value.trim();\n  if (value.length < 5) {\n    field.setAttribute('aria-invalid','true');\n    field.focus();\n    response.textContent = 'Enter at least five characters.';\n    return;\n  }\n  field.removeAttribute('aria-invalid');\n  response.textContent = 'Draft: ' + value;\n});\n</script>\n</body>\n</html>\n",
+    "run": "Open handoff.html. Tab through navigation, preview a blank note, then preview Confirm DNS.",
+    "expected": "Draft: Confirm DNS",
+    "steps": [
+      {
+        "title": "Write semantic destinations",
+        "text": "Use a skip link and named section navigation."
+      },
+      {
+        "title": "Give acceptance data structure",
+        "text": "Use caption, row headers and column headers and keep status descriptive."
+      },
+      {
+        "title": "Handle error and recovery",
+        "text": "Show an inline invalid message, help users reach the field, then show the valid draft text."
+      },
+      {
+        "title": "Audit the actual content",
+        "text": "Inspect the title, tables, graphic alternatives and focus using browser tools."
+      }
+    ],
+    "checks": [
+      "Check two table body rows.",
+      "A blank note shows Enter at least five characters.",
+      "Enter Confirm DNS and ensure the draft is announced and invalid state cleared."
+    ],
+    "extensions": [
+      "Link a second troubleshooting page and test Back.",
+      "Review the chosen screen reader and behavior without JavaScript."
+    ],
+    "references": [
+      {
+        "title": "HTML global attributes and DOM",
+        "url": "https://html.spec.whatwg.org/multipage/dom.html",
+        "organization": "WHATWG",
+        "accessed": "2026-12-26",
+        "authority": "Normative semantics for language, direction and custom data attributes."
+      },
+      {
+        "title": "WAI accessible forms",
+        "url": "https://www.w3.org/WAI/tutorials/forms/",
+        "organization": "W3C",
+        "accessed": "2026-12-26",
+        "authority": "Guidance for labels, validation and notifications."
+      },
+      {
+        "title": "Nu Html Checker",
+        "url": "https://validator.github.io/validator/",
+        "organization": "Nu Html Checker",
+        "accessed": "2026-12-26",
+        "authority": "Maintainer documentation for the local checker and conformance workflow."
+      },
+      {
+        "title": "Web Content Accessibility Guidelines 2.2",
+        "url": "https://www.w3.org/TR/WCAG22/",
+        "organization": "W3C",
+        "accessed": "2026-12-26",
+        "authority": "Recommendation for keyboard access, focus, alternatives and resizing."
+      }
+    ],
+    "verification": {
+      "runtime": "browser",
+      "viewport": {
+        "width": 375,
+        "height": 790
+      },
+      "checks": [
+        {
+          "name": "main heading",
+          "selector": "main h1",
+          "text": "Service handoff"
+        },
+        {
+          "name": "two system rows",
+          "selector": "table tbody tr",
+          "count": 2
+        },
+        {
+          "name": "invalid note feedback",
+          "selector": "#response",
+          "text": "Enter at least five characters.",
+          "action": {
+            "kind": "click",
+            "selector": "#preview"
+          }
+        },
+        {
+          "name": "enter corrected note",
+          "selector": "#summary[aria-invalid]",
+          "count": 1,
+          "action": {
+            "kind": "fill",
+            "selector": "#summary",
+            "value": "Confirm DNS"
+          }
+        },
+        {
+          "name": "valid draft feedback",
+          "selector": "#response",
+          "text": "Draft: Confirm DNS",
+          "action": {
+            "kind": "click",
+            "selector": "#preview"
+          }
+        },
+        {
+          "name": "invalid marker cleared",
+          "selector": "#summary[aria-invalid]",
+          "count": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "css-developer-shift-review",
+    "trackId": "css-developer",
+    "level": "advanced",
+    "title": "Create a responsive shift review board",
+    "summary": "Develop a one- and two-column layout, explicit themes, native disclosure and resilient long copy.",
+    "setup": "Save shift-review.html and open it. The downloaded project uses no dependencies.",
+    "filename": "shift-review.html",
+    "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Shift review</title>\n<style>\n:root { font-family: system-ui, sans-serif; line-height: 1.55; }\nbody { margin:0; color:#14253b; background:#f0f4f9; }\nbody.night { color:#eef4ff; background:#172439; }\nmain { margin-inline:auto; max-width:66rem; padding:1rem; }\nbutton { font:inherit; padding:.45rem .75rem; color:inherit; background:transparent; border:1px solid currentColor; }\n:focus-visible { outline:3px solid currentColor; outline-offset:3px; }\n.cards { display:grid; gap:1rem; grid-template-columns:minmax(0,1fr); }\n@media (min-width:44rem) { .cards { grid-template-columns:repeat(2,minmax(0,1fr)); } }\n.card { min-width:0; border:1px solid currentColor; border-radius:.4rem; padding:1rem; overflow-wrap:anywhere; }\n.card h2 { font-size:1.25rem; margin-block:0 .5rem; }\ncode { white-space:normal; overflow-wrap:anywhere; }\n[aria-pressed=\"true\"] { border-width:2px; }\n@media (prefers-reduced-motion:reduce) { * { animation:none; transition:none; } }\n@media (forced-colors:active) { .card, button { border-color:CanvasText; } }\n</style>\n</head>\n<body>\n<main>\n<h1>Shift review</h1>\n<button id=\"theme\" type=\"button\" aria-pressed=\"false\">Dark theme</button>\n<p id=\"theme-status\" role=\"status\">Light theme active</p>\n<div class=\"cards\">\n <section class=\"card\"><h2>Route summary</h2><p id=\"endpoint\"><code>gateway-west-provisioning-0123456789012345678901234567890123456789</code></p></section>\n <section class=\"card\"><h2>Change notes</h2><details id=\"notes\"><summary>Review note</summary><p>Keep the previous path available during recovery.</p></details></section>\n</div>\n</main>\n<script>\nconst button = document.querySelector('#theme');\nconst status = document.querySelector('#theme-status');\nbutton.addEventListener('click', () => {\n const active = document.body.classList.toggle('night');\n button.setAttribute('aria-pressed', String(active));\n status.textContent = active ? 'Dark theme active' : 'Light theme active';\n});\n</script>\n</body>\n</html>\n",
+    "run": "Open shift-review.html, toggle Dark theme, then open Review note with a keyboard. Resize across 44rem.",
+    "expected": "Dark theme active",
+    "steps": [
+      {
+        "title": "Select responsive tracks",
+        "text": "Build one column by default and enhance at a readable wide breakpoint."
+      },
+      {
+        "title": "Keep content resilient",
+        "text": "Wrap unbroken identifiers and do not fix the card height."
+      },
+      {
+        "title": "Expose the active theme",
+        "text": "Use a toggle button and a status message."
+      },
+      {
+        "title": "Validate both routes through the interface",
+        "text": "Navigate by keyboard and verify the native disclosure in both themes."
+      }
+    ],
+    "checks": [
+      "Verify grid at 375 CSS pixels.",
+      "After a theme toggle, status identifies light or dark and focus is still visible.",
+      "Open and close the disclosure and verify the long identifier remains readable."
+    ],
+    "extensions": [
+      "Add a repeatable test of 44rem width and zoom.",
+      "Add a print surface while preserving headings and status text."
+    ],
+    "references": [
+      {
+        "title": "CSS Grid Level 2",
+        "url": "https://www.w3.org/TR/css-grid-2/",
+        "organization": "W3C",
+        "accessed": "2026-12-26",
+        "authority": "CSS Working Group behavior for grid sizing, placement and track constraints."
+      },
+      {
+        "title": "WCAG 2.2 accessibility criteria",
+        "url": "https://www.w3.org/TR/WCAG22/",
+        "organization": "W3C",
+        "accessed": "2026-12-26",
+        "authority": "Recommendation covering reflow, text contrast, focus and nontext contrast."
+      },
+      {
+        "title": "Chrome DevTools rendering diagnostics",
+        "url": "https://developer.chrome.com/docs/devtools/rendering/performance",
+        "organization": "Chrome for Developers",
+        "accessed": "2026-12-26",
+        "authority": "Maintainer instructions for observing rendering performance."
+      }
+    ],
+    "verification": {
+      "runtime": "browser",
+      "viewport": {
+        "width": 375,
+        "height": 790
+      },
+      "checks": [
+        {
+          "name": "cards grid",
+          "selector": ".cards",
+          "style": {
+            "display": "grid"
+          }
+        },
+        {
+          "name": "long token wraps",
+          "selector": "#endpoint code",
+          "style": {
+            "overflow-wrap": "anywhere"
+          }
+        },
+        {
+          "name": "dark theme status",
+          "selector": "#theme-status",
+          "text": "Dark theme active",
+          "action": {
+            "kind": "click",
+            "selector": "#theme"
+          }
+        },
+        {
+          "name": "active toggle semantic state",
+          "selector": "#theme[aria-pressed=\"true\"]",
+          "count": 1
+        },
+        {
+          "name": "keyboard opens disclosure",
+          "selector": "#notes[open] p",
+          "text": "Keep the previous path available during recovery.",
+          "action": {
+            "kind": "press",
+            "selector": "#notes summary",
+            "value": "Enter"
+          }
+        },
+        {
+          "name": "light theme restored",
+          "selector": "#theme-status",
+          "text": "Light theme active",
+          "action": {
+            "kind": "click",
+            "selector": "#theme"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "sql-developer-site-latency-board",
+    "trackId": "sql-developer",
+    "level": "advanced",
+    "title": "Build a replay-safe site latency board",
+    "summary": "Produce ordered site statistics and verify rejects in a disposable database transaction.",
+    "setup": "Use PostgreSQL 16 and psql with an isolated test database. Save site_latency.sql. All fixture relations are temporary.",
+    "filename": "site_latency.sql",
+    "code": "BEGIN;\nCREATE TEMP TABLE report_site (id int PRIMARY KEY, name text UNIQUE NOT NULL);\nCREATE TEMP TABLE report_reading (\n  event_id int PRIMARY KEY, site_id int NOT NULL REFERENCES report_site,\n  latency int NOT NULL CHECK (latency >= 0)\n);\nINSERT INTO report_site VALUES (1,'west'),(2,'east');\nINSERT INTO report_reading VALUES (101,1,19),(102,1,22),(103,2,21);\nINSERT INTO report_reading VALUES (101,1,19) ON CONFLICT(event_id) DO NOTHING;\nCREATE INDEX ON report_reading(site_id);\nWITH totals AS (\n  SELECT site_id, count(*) AS samples, max(latency) AS peak FROM report_reading GROUP BY site_id\n), ranked AS (\n  SELECT totals.*, dense_rank() OVER (ORDER BY peak DESC) AS priority FROM totals\n)\nSELECT name,samples,peak,priority FROM ranked JOIN report_site ON id = site_id ORDER BY priority,name;\n\n\\if :{?recovery}\n\nDO $$\nBEGIN\n  BEGIN\n    INSERT INTO report_reading VALUES (104,2,-1);\n    RAISE EXCEPTION 'invalid latency was accepted';\n  EXCEPTION WHEN check_violation THEN\n    NULL;\n  END;\n  BEGIN\n    INSERT INTO report_reading VALUES (105,9,200);\n    RAISE EXCEPTION 'unknown site was accepted';\n  EXCEPTION WHEN foreign_key_violation THEN\n    NULL;\n  END;\nEND\n$$;\nSELECT count(*) FROM report_reading;\n\n\\endif\nROLLBACK;\n",
+    "run": "psql -X -qAt -v ON_ERROR_STOP=1 -f site_latency.sql\npsql -X -qAt -v ON_ERROR_STOP=1 -v recovery=on -f site_latency.sql",
+    "expected": "west|2|22|1\neast|1|21|2",
+    "steps": [
+      {
+        "title": "Model stable identities",
+        "text": "A reading points to a valid site, and an event ID supplies a reliable conflict key."
+      },
+      {
+        "title": "Report one row per site",
+        "text": "Aggregate and then dense-rank peaks with a final ordered projection."
+      },
+      {
+        "title": "Prove malformed rows fail",
+        "text": "Recovery mode exercises negative latency and an orphan site and confirms only the original rows survive."
+      },
+      {
+        "title": "Inspect query shape on realistic data",
+        "text": "Use the index for a fair before/after selective comparison and record when a sequential scan is appropriate."
+      }
+    ],
+    "checks": [
+      "Three distinct events produce two ranked rows.",
+      "Replayed event 101 does not change the count.",
+      "Recovery mode asserts both constraint failures and prints 3 surviving rows."
+    ],
+    "extensions": [
+      "Detect an event replay with a conflicting payload.",
+      "Add time-bounded grouped reports and compare the plans."
+    ],
+    "references": [
+      {
+        "title": "PostgreSQL 16 table constraints",
+        "url": "https://www.postgresql.org/docs/16/ddl-constraints.html",
+        "organization": "PostgreSQL Global Development Group",
+        "accessed": "2026-12-26",
+        "authority": "Authoritative primary, foreign, unique, check and nullability rules."
+      },
+      {
+        "title": "PostgreSQL 16 INSERT and ON CONFLICT",
+        "url": "https://www.postgresql.org/docs/16/sql-insert.html",
+        "organization": "PostgreSQL Global Development Group",
+        "accessed": "2026-12-26",
+        "authority": "Normative upsert, conflict target and returning semantics."
+      },
+      {
+        "title": "PostgreSQL 16 SAVEPOINT",
+        "url": "https://www.postgresql.org/docs/16/sql-savepoint.html",
+        "organization": "PostgreSQL Global Development Group",
+        "accessed": "2026-12-26",
+        "authority": "Transaction behavior for recovery within an active transaction."
+      }
+    ],
+    "verification": {
+      "runtime": "postgres",
+      "cases": [
+        {
+          "name": "default ordered report",
+          "stdout": "west|2|22|1\neast|1|21|2",
+          "stderr": "",
+          "status": 0
+        },
+        {
+          "name": "rejected writes and preserved report",
+          "stdout": "west|2|22|1\neast|1|21|2\n3",
+          "stderr": "",
+          "status": 0,
+          "args": [
+            "-v",
+            "recovery=on"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "bash-scripting-handoff-reconciler",
+    "trackId": "bash-scripting",
+    "level": "advanced",
+    "title": "Plan and reconcile handoff records",
+    "summary": "Validate all incoming rows before publishing a private, repeatable handoff file.",
+    "setup": "Use Bash 3.2 or newer and a private working directory. Save reconcile.sh and invoke it with bash.",
+    "filename": "reconcile.sh",
+    "code": "#!/usr/bin/env bash\nset -u\numask 077\nfail() { printf '%s\\n' \"$1\" >&2; return 2; }\nmode=${1-}\ntarget=${2-}\ncase \"$mode\" in\n  --dry-run|--apply) ;;\n  *) fail 'usage: reconcile.sh --dry-run|--apply [output]'; exit 2 ;;\nesac\nif [[ $mode == --apply && -z $target ]]; then\n  fail 'apply requires a destination'\n  exit 2\nfi\ndeclare -a records\nrecords=()\nline_number=0\nwhile IFS= read -r line || [[ -n $line ]]; do\n  line_number=$((line_number + 1))\n  case \"$line\" in ''|\\#*) continue ;; esac\n  if [[ $line != *'|'* ]]; then fail \"invalid record at line $line_number\"; exit 2; fi\n  item=${line%%|*}\n  state=${line#*|}\n  if [[ ! $item =~ ^[a-z][a-z0-9-]{0,19}$ || ( $state != ready && $state != blocked ) ]]; then\n    fail \"invalid record at line $line_number\"\n    exit 2\n  fi\n  records[${#records[@]}]=$item'|'$state\ndone\nif [[ ${#records[@]} -eq 0 ]]; then fail 'no records'; exit 2; fi\nplan() { printf '%s\\n' \"${records[@]}\"; }\nif [[ $mode == --dry-run ]]; then\n  plan\n  exit\nfi\nparent=$(dirname -- \"$target\") || exit 1\nif [[ ! -d $parent || -d $target || -L $target ]]; then\n  fail 'destination must be a regular file in an existing directory'\n  exit 2\nfi\nstage=$(mktemp \"$parent/.handoff.XXXXXXXX\") || exit 1\ntrap 'rm -f -- \"$stage\"' EXIT\nplan > \"$stage\" || exit 1\nif [[ -f $target ]] && cmp -s -- \"$stage\" \"$target\"; then\n  printf 'unchanged\\n'\nelif mv -f -- \"$stage\" \"$target\"; then\n  printf 'updated\\n'\nelse\n  exit 1\nfi\n",
+    "run": "printf '%s\\n' 'edge|ready' 'dns|blocked' | bash reconcile.sh --dry-run\nprintf '%s\\n' 'edge|ready' 'dns|blocked' | bash reconcile.sh --apply ./handoff.txt",
+    "expected": "edge|ready\ndns|blocked",
+    "steps": [
+      {
+        "title": "Declare the format",
+        "text": "Item names use a small allowlist and statuses are ready or blocked."
+      },
+      {
+        "title": "Preserve line boundaries",
+        "text": "Read without treating backslashes as escapes, and handle the final line even without a newline."
+      },
+      {
+        "title": "Validate before the write",
+        "text": "Dry-run and apply share the complete validation pass."
+      },
+      {
+        "title": "Publish and compare",
+        "text": "Use same-directory staging, a cleanup trap and a byte comparison for unchanged state."
+      }
+    ],
+    "checks": [
+      "Dry run prints both rows without creating a file.",
+      "Malformed second input produces status 2 and no output.",
+      "Apply in a disposable directory. Repeating it reports unchanged."
+    ],
+    "extensions": [
+      "Create a duplicate policy and more explicit tests for recovery.",
+      "Document scheduling, locking and long-input limits."
+    ],
+    "references": [
+      {
+        "title": "GNU Bash reference, shell expansions and variables",
+        "url": "https://www.gnu.org/software/bash/manual/bash.pdf#page=31",
+        "organization": "GNU Project",
+        "accessed": "2026-12-26",
+        "authority": "Maintainer rules for parameter expansion, splitting and quote removal."
+      },
+      {
+        "title": "Cronie crontab manual",
+        "url": "https://man7.org/linux/man-pages/man5/crontab.5.html",
+        "organization": "Cronie project",
+        "accessed": "2026-12-26",
+        "authority": "Implementation manual for schedule, environment, options and cron conventions."
+      },
+      {
+        "title": "ShellCheck static analysis",
+        "url": "https://www.shellcheck.net/",
+        "organization": "ShellCheck project",
+        "accessed": "2026-12-26",
+        "authority": "Tool documentation for shell validation and portability diagnostics."
+      }
+    ],
+    "verification": {
+      "runtime": "bash",
+      "cases": [
+        {
+          "name": "dry-run records",
+          "stdout": "edge|ready\ndns|blocked",
+          "stderr": "",
+          "status": 0,
+          "args": [
+            "--dry-run"
+          ],
+          "stdin": "edge|ready\ndns|blocked"
+        },
+        {
+          "name": "invalid late input",
+          "stdout": "",
+          "stderr": "invalid record at line 2",
+          "status": 2,
+          "args": [
+            "--dry-run"
+          ],
+          "stdin": "edge|ready\ndns|unknown\n"
+        },
+        {
+          "name": "empty plan",
+          "stdout": "",
+          "stderr": "no records",
+          "status": 2,
+          "args": [
+            "--dry-run"
+          ],
+          "stdin": "# nothing\n"
+        },
+        {
+          "name": "missing destination",
+          "stdout": "",
+          "stderr": "apply requires a destination",
+          "status": 2,
+          "args": [
+            "--apply"
+          ],
+          "stdin": "edge|ready\n"
+        },
+        {
+          "name": "publishes valid records",
+          "stdout": "updated",
+          "stderr": "",
+          "status": 0,
+          "args": [
+            "--apply",
+            "handoff.txt"
+          ],
+          "stdin": "edge|ready\n"
+        }
+      ]
+    }
+  }
+]

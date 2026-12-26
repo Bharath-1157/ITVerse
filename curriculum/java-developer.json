@@ -1086,6 +1086,192 @@
           "explanation": "Finally executes even when response verification or request processing throws."
         }
       ]
+    },
+    {
+      "id": "java-versioned-inventory-capstone",
+      "title": "Build a versioned Java inventory store",
+      "summary": "Model immutable snapshots, implement an optimistic update and connect request preconditions to repeatable tests.",
+      "skill": "Java",
+      "level": "advanced",
+      "minutes": 55,
+      "revision": 1,
+      "prerequisites": [
+        "java-classes-invariants",
+        "java-loopback-http-service",
+        "java-executors-futures"
+      ],
+      "objectives": [
+        "Prevent mutation from escaping through a record containing collections.",
+        "Use an atomic compare-and-set to detect stale or racing updates.",
+        "Map domain outcomes to HTTP semantics and design a reproducible profiling experiment."
+      ],
+      "flow": {
+        "title": "Work through the example",
+        "steps": [
+          {
+            "label": "Snapshot",
+            "detail": "Capture a version and immutable collection together."
+          },
+          {
+            "label": "Prepare",
+            "detail": "Validate the new value and build the replacement before committing."
+          },
+          {
+            "label": "Compare",
+            "detail": "Commit only if the reference still identifies the expected state."
+          },
+          {
+            "label": "Translate",
+            "detail": "Map success, validation and stale conditions at the API boundary."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Final fields do not make a nested object immutable",
+          "text": "A record binds the reference in a final field, but the referenced List could still be mutable. Make a defensive copy at construction using List.copyOf. It rejects null elements and produces an unmodifiable list. The element type String is itself immutable, so this example has no mutable nested values. If a future revision contains mutable records or arrays, copy them or change the representation before publishing snapshots.",
+          "code": "import java.util.ArrayList;\nimport java.util.List;\n\npublic final class SnapshotIsolation {\n    record Snapshot(List<String> entries) {\n        Snapshot {\n            entries = List.copyOf(entries);\n        }\n    }\n\n    public static void main(String[] args) {\n        List<String> input = new ArrayList<>(List.of(\"link\"));\n        Snapshot snapshot = new Snapshot(input);\n        input.add(\"dns\");\n        System.out.println(\"snapshot=\" + snapshot.entries() + \" source=\" + input);\n    }\n}",
+          "example": {
+            "runtime": "java",
+            "filename": "SnapshotIsolation.java",
+            "expected": "snapshot=[link] source=[link, dns]"
+          }
+        },
+        {
+          "title": "Build the domain contract before the controller",
+          "text": "A client asks for a snapshot and proposes a new item using the version it read. The store validates a nonblank item, checks the expected version and makes a new revision. Revision objects never change after publication, and the reader obtains version and items together from the same atomic reference. Math.addExact fails if the counter overflows, preventing version reuse by integer wrap. A persistent production store would carry the version comparison into one conditional database operation rather than pretending this process-local object persists across replicas."
+        },
+        {
+          "title": "Perform the compare at the commit point",
+          "text": "Two writers can read the same revision and pass the initial version check. compareAndSet takes the original object and atomically replaces it only if the current object still has that identity. Exactly one such request can win for the same state. The loser returns a stale result and does not silently replay a client's conditional write against the new revision. Copying the list before publishing eliminates an inconsistent view for concurrent readers. The process still uses O(n) work and memory for each append, a sensible tradeoff for small fixtures and a measurable concern with much longer inventories.",
+          "code": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.concurrent.atomic.AtomicReference;\n\npublic final class VersionedInventory {\n    record Revision(long version, List<String> items) {\n        Revision {\n            items = List.copyOf(items);\n        }\n    }\n\n    record Update(boolean applied, Revision state) {}\n\n    private final AtomicReference<Revision> current =\n        new AtomicReference<>(new Revision(1, List.of(\"cable\")));\n\n    Revision snapshot() {\n        return current.get();\n    }\n\n    Update append(long expectedVersion, String item) {\n        if (item.isBlank()) {\n            throw new IllegalArgumentException(\"item is blank\");\n        }\n        Revision before = current.get();\n        if (before.version() != expectedVersion) {\n            return new Update(false, before);\n        }\n        List<String> pending = new ArrayList<>(before.items());\n        pending.add(item);\n        Revision next = new Revision(Math.addExact(before.version(), 1), pending);\n        if (current.compareAndSet(before, next)) {\n            return new Update(true, next);\n        }\n        return new Update(false, current.get());\n    }\n\n    public static void main(String[] args) {\n        VersionedInventory inventory = new VersionedInventory();\n        Revision first = inventory.snapshot();\n        Update accepted = inventory.append(first.version(), \"router\");\n        if (!accepted.applied() || !first.items().equals(List.of(\"cable\"))) {\n            throw new IllegalStateException(\"snapshot changed\");\n        }\n        boolean invalid = args.length > 0 && \"--invalid\".equals(args[0]);\n        Update second = inventory.append(invalid ? first.version() : accepted.state().version(), \"switch\");\n        if (!second.applied()) {\n            System.err.printf(\"stale version; current=%d%n\", second.state().version());\n            System.exit(1);\n        }\n        System.out.printf(\"version=%d items=%s%n\", second.state().version(), second.state().items());\n    }\n}",
+          "example": {
+            "runtime": "java",
+            "filename": "VersionedInventory.java",
+            "expected": "version=3 items=[cable, router, switch]"
+          }
+        },
+        {
+          "title": "Publish clear HTTP outcomes",
+          "text": "For an HTTP adapter, GET /inventory returns the representation and a strong ETag derived from its revision, provided that revision identifies the exact representation variant. Require If-Match with that ETag when adding an item. A request using the stale revision can receive 412 Precondition Failed. Use explicit validation separately, for example 400 Bad Request when an expected request field is structurally malformed. Document the status dictionary, body, and response ETag. Reusing the same ETag across differently encoded or negotiated representations needs careful validator design."
+        },
+        {
+          "title": "Validate a race with a barrier and measure allocation",
+          "text": "Use two threads or executor tasks and a start barrier. Both use the same original version, and the assertion requires one success, one failure and exactly one appended item. A normal fixture is also important: the second fresh revision should commit. Profile a workload that appends to a representative size for enough time to collect useful signals. Record Java version, input size, warmup, time and Flight Recorder settings. Compare allocation and CPU before and after batching or changing the data model. A JFR signal, an algorithm discussion and a concurrent correctness test answer different questions."
+        }
+      ],
+      "exercise": "Compile VersionedInventory.java and SnapshotIsolation.java separately with javac --release 17 -Xlint:all -Werror. Run normal and --invalid inventory fixtures. Add the two-writer barrier test, run it for many repetitions, then wrap reads and conditional writes in a local HTTP exercise, returning the revision and expected 412 on stale writes. Record one JFR observation and a tradeoff against a conditional SQL update across multiple instances.",
+      "references": [
+        {
+          "title": "Java SE 17 — Record classes",
+          "url": "https://docs.oracle.com/en/java/javase/17/language/records.html",
+          "organization": "Oracle / Java SE",
+          "authority": "Versioned Java language guide to data carriers, accessors and compact constructors.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Java SE 17 AtomicReference — compareAndSet",
+          "url": "https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/atomic/AtomicReference.html#compareAndSet(V,V)",
+          "organization": "Oracle / Java SE",
+          "authority": "Java 17 API contract for atomic reference comparison and publication.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "JDK 17 troubleshooting guide — Flight Recorder",
+          "url": "https://docs.oracle.com/en/java/javase/17/troubleshoot/troubleshoot-performance-issues-using-jfr.html",
+          "organization": "Oracle / Java SE",
+          "authority": "Official profiling workflow and explanation of allocation, CPU and lock signals.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "RFC 9110 §13.1.1 — If-Match",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.1",
+          "organization": "IETF / RFC Editor",
+          "authority": "HTTP semantics for positive preconditions and the 412 response on mismatch.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication. Includes a reproducible example and practice cases.",
+      "questions": [
+        {
+          "id": "java-versioned-inventory-capstone-q1",
+          "difficulty": "beginner",
+          "prompt": "What makes a Revision items list independent from a caller's mutable input?",
+          "options": [
+            "A private field alone, even without capturing a copy.",
+            "A public synchronized class name.",
+            "A defensive immutable List.copyOf during construction.",
+            "Assuming the caller never creates an array list."
+          ],
+          "answer": 2,
+          "explanation": "The copy protects the representation boundary while String element values are immutable."
+        },
+        {
+          "id": "java-versioned-inventory-capstone-q2",
+          "difficulty": "beginner",
+          "prompt": "Which part is the version comparison's atomic commit?",
+          "options": [
+            "The test that checks an item has text.",
+            "current.compareAndSet(before, next)",
+            "Creating the temporary ArrayList.",
+            "Printing the report on stdout."
+          ],
+          "answer": 1,
+          "explanation": "The CAS succeeds only when the original reference is still current."
+        },
+        {
+          "id": "java-versioned-inventory-capstone-q3",
+          "difficulty": "advanced",
+          "prompt": "Why can two writers both pass the early version check?",
+          "options": [
+            "They may read the same reference before either publishes a change.",
+            "The Java compiler merges all updates into one thread automatically.",
+            "Every comparison increments the version.",
+            "The early check reads a previous unrelated key."
+          ],
+          "answer": 0,
+          "explanation": "A separate read and condition cannot make the later publication atomic."
+        },
+        {
+          "id": "java-versioned-inventory-capstone-q4",
+          "difficulty": "advanced",
+          "prompt": "Which response fits a stale If-Match in the described API?",
+          "options": [
+            "200 OK with the item appended anyway",
+            "301 Moved Permanently",
+            "100 Continue as the final response",
+            "412 Precondition Failed"
+          ],
+          "answer": 3,
+          "explanation": "A stale strong validator makes the write precondition false."
+        },
+        {
+          "id": "java-versioned-inventory-capstone-q5",
+          "difficulty": "interview",
+          "prompt": "What should a two-writer test assert beyond exit statuses?",
+          "options": [
+            "Both requests succeed but the list remains unchanged.",
+            "The thread scheduler picked the same first request on every run.",
+            "Exactly one append survives and the final revision advances by one.",
+            "Only the sorted names printed by each thread."
+          ],
+          "answer": 2,
+          "explanation": "Concurrency correctness is about the committed state, not the order or console output of the threads."
+        },
+        {
+          "id": "java-versioned-inventory-capstone-q6",
+          "difficulty": "interview",
+          "prompt": "What profiling result would justify investigating a replacement for repeated list copying?",
+          "options": [
+            "One slower cold run of an unrelated program.",
+            "An allocation profile showing copying consumes substantial resources on a reproducible, representative run.",
+            "A failure result caused by a deliberately stale version.",
+            "A count of how many fields the record declaration contains."
+          ],
+          "answer": 1,
+          "explanation": "Measure hot allocations and latency under a credible workload before changing the model."
+        }
+      ]
     }
   ]
 }

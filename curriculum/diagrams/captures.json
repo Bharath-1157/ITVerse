@@ -10,13 +10,125 @@
     "environment": "Linux 7.0.0-1024-azure, iproute2 6.19.0, tcpdump 4.99.6, TShark 4.6.4, dnsmasq 2.92, Python 3.14.4. Captured on the client Ethernet interface. No FCS is present in the stored frames.",
     "runUrl": "https://github.com/Bharath-1157/ITVerse/actions/runs/51976747679",
     "lesson": "network-capture-failure-triage",
-    "protocols": ["ethernet", "arp", "ipv4", "ipv6", "icmp", "ndp", "tcp", "udp", "dns", "http"],
+    "protocols": [
+      "ethernet",
+      "arp",
+      "ipv4",
+      "ipv6",
+      "icmp",
+      "ndp",
+      "tcp",
+      "udp",
+      "dns",
+      "http"
+    ],
     "cases": [
-      {"frames": "1–4", "title": "ARP and IPv4 echo", "filter": "arp || icmp", "observation": "Frames 1 and 2 are ARP request and reply, both 42 bytes captured. Frame 3 carries 84 bytes of IPv4 in a 98-byte captured Ethernet frame."},
-      {"frames": "5–8", "title": "IPv6 neighbor discovery and echo", "filter": "icmpv6", "observation": "Look for a Neighbor Solicitation and Advertisement before echo. Frame 7 has IPv6 Payload Length 64 and frame length 118 because the 40-byte IPv6 header and 14-byte Ethernet header are counted separately."},
-      {"frames": "9–21", "title": "TCP setup, HTTP and graceful closure", "filter": "tcp.stream == 0", "observation": "SYN, SYN+ACK and ACK start the flow. The SYN has a 40-byte TCP header because options are present. Inspect HTTP request and 200 response, then follow FIN and ACK."},
-      {"frames": "22–23", "title": "DNS over UDP", "filter": "dns && dns.qry.name == \"itverse.test\"", "observation": "Query and answer share the DNS transaction ID. The UDP Length values are 38 bytes on the query and 54 bytes on the answer, including UDP headers."},
-      {"frames": "24–27", "title": "Refusal with healthy IP reachability", "filter": "frame.number >= 24 && (tcp || icmp)", "observation": "The local HTTP listener was stopped. Frame 25 returns RST+ACK with a 20-byte TCP header. Frame 27 still returns IPv4 echo, ruling out loss of basic reachability in this controlled scenario."}
+      {
+        "frames": "1–4",
+        "title": "ARP and IPv4 echo",
+        "filter": "arp || icmp",
+        "observation": "Frames 1 and 2 are ARP request and reply, both 42 bytes captured. Frame 3 carries 84 bytes of IPv4 in a 98-byte captured Ethernet frame."
+      },
+      {
+        "frames": "5–8",
+        "title": "IPv6 neighbor discovery and echo",
+        "filter": "icmpv6",
+        "observation": "Look for a Neighbor Solicitation and Advertisement before echo. Frame 7 has IPv6 Payload Length 64 and frame length 118 because the 40-byte IPv6 header and 14-byte Ethernet header are counted separately."
+      },
+      {
+        "frames": "9–21",
+        "title": "TCP setup, HTTP and graceful closure",
+        "filter": "tcp.stream == 0",
+        "observation": "SYN, SYN+ACK and ACK start the flow. The SYN has a 40-byte TCP header because options are present. Inspect HTTP request and 200 response, then follow FIN and ACK."
+      },
+      {
+        "frames": "22–23",
+        "title": "DNS over UDP",
+        "filter": "dns && dns.qry.name == \"itverse.test\"",
+        "observation": "Query and answer share the DNS transaction ID. The UDP Length values are 38 bytes on the query and 54 bytes on the answer, including UDP headers."
+      },
+      {
+        "frames": "24–27",
+        "title": "Refusal with healthy IP reachability",
+        "filter": "frame.number >= 24 && (tcp || icmp)",
+        "observation": "The local HTTP listener was stopped. Frame 25 returns RST+ACK with a 20-byte TCP header. Frame 27 still returns IPv4 echo, ruling out loss of basic reachability in this controlled scenario."
+      }
+    ]
+  },
+  {
+    "id": "inter-vlan-routing",
+    "title": "Follow a tagged packet across VLANs 10 and 20",
+    "kind": "Captured from real lab traffic",
+    "file": "inter-vlan-routing/inter-vlan.pcap",
+    "frames": 77,
+    "sha256": "0c900e7eef6156ecfe5986f1d92dc3fbf6652d9d3476e8097a0a4baaec317f52",
+    "summary": "One trunk connects a Linux router to a VLAN-aware bridge. A private test changes route preference, VLAN membership, and the router egress MTU. Compare link-local ARP, traffic before and after forwarding, and explicit ICMP feedback.",
+    "environment": "Linux 7.0.0-1020-azure, iproute2 6.1.0, tcpdump 4.99.4, TShark 4.2.2. Trunk capture from an isolated Linux bridge. FCS is absent. Some automatic IPv6 housekeeping frames also appear.",
+    "runUrl": "https://github.com/Bharath-1157/ITVerse/actions/runs/51983443292",
+    "lesson": "network-vlan-routing-fib",
+    "protocols": [
+      "ethernet",
+      "dot1q",
+      "arp",
+      "ipv4",
+      "icmp"
+    ],
+    "cases": [
+      {
+        "frames": "1–8",
+        "title": "ARP stays in its VLAN, routed IPv4 crosses the trunk",
+        "filter": "frame.number <= 8 && (arp || icmp)",
+        "observation": "Frames 1 and 2 are a VLAN 10 ARP request and reply. The IPv4 Echo Request enters in frame 3 with VLAN 10 and TTL 64. It leaves in frame 6 with VLAN 20 and TTL 63. Compare Ethernet and IPv4 destination addresses. Each tagged Echo frame is 102 captured bytes, including the 18-byte tagged link header and the 84-byte IPv4 packet."
+      },
+      {
+        "frames": "9–13, 50–53",
+        "title": "A static route forwards the loopback and a longer prefix drops it",
+        "filter": "icmp && ip.addr == 203.0.113.77 && (frame.number < 14 || (frame.number >= 50 && frame.number <= 53))",
+        "observation": "Frames 9 and 10 show one request before and after routing; frames 11 and 12 are its reply. Frame 13 enters during the /32 blackhole and has no matching forwarded copy. Frames 50–53 show recovered service. Use the CI log to confirm route selection."
+      },
+      {
+        "frames": "72–77",
+        "title": "DF and Path MTU Discovery across the router",
+        "filter": "frame.number >= 72 && icmp",
+        "observation": "Frame 72 has an IPv4 length of 1,228 bytes and DF set. Frame 73 quotes that packet and reports ICMP Type 3 Code 4 with a next-hop MTU of 1,200. Frame 74 reduces the ICMP data to 1,172 bytes. The complete IPv4 packet is now 1,200 bytes and is routed in frame 75."
+      }
+    ]
+  },
+  {
+    "id": "tcp-retransmission",
+    "title": "Find the retransmitted bytes and recovery ACK",
+    "kind": "Captured from real lab traffic",
+    "file": "tcp-retransmission/tcp-retransmission.pcap",
+    "frames": 12,
+    "sha256": "4be7ca4c795394b8bfc4d6b88356d152e47e53217467975eddd7197b2cdf46bf",
+    "summary": "An established TCP connection crosses a private router. Its server-facing queue temporarily drops every packet. After the queue is restored, TCP retries the same 21-byte segment and the server answers.",
+    "environment": "Linux 7.0.0-1020-azure, iproute2 and tc 6.1.0, tcpdump 4.99.4 and TShark 4.2.2. The capture is on the client Ethernet link. Relative sequence numbers come from Wireshark.",
+    "runUrl": "https://github.com/Bharath-1157/ITVerse/actions/runs/51983841137",
+    "lesson": "network-tcp-flow-loss",
+    "protocols": [
+      "ethernet",
+      "ipv4",
+      "tcp"
+    ],
+    "cases": [
+      {
+        "frames": "1–3",
+        "title": "Handshake and maximum segment size",
+        "filter": "frame.number <= 3 && tcp",
+        "observation": "The two SYNs advertise MSS 1,460, calculated from a 1,500-byte IPv4 path assumption minus the base 20-byte IPv4 and 20-byte TCP headers. Their actual TCP headers are 40 bytes because of options. Neither SYN carries application data."
+      },
+      {
+        "frames": "4–6",
+        "title": "Transmission and repeated sequence range",
+        "filter": "tcp.dstport == 8080 && tcp.len == 21",
+        "observation": "The first send is frame 4. Frames 5 and 6 repeat the same 21 bytes from relative sequence 1 and are marked as retransmissions by Wireshark. The lab transcript shows two drops on the server-facing queue."
+      },
+      {
+        "frames": "7–12",
+        "title": "ACK progression, response, and normal shutdown",
+        "filter": "frame.number >= 7 && tcp",
+        "observation": "Frame 7 acknowledges sequence 22 after receiving bytes 1 through 21. Frame 8 contains the three-byte application response. Compare acknowledgments through the FIN and shutdown frames."
+      }
     ]
   },
   {
@@ -30,11 +142,30 @@
     "environment": "Linux 7.0.0-1018-aws, Containerlab 0.83.0, FRRouting 10.7.1, TShark 4.2.2. The original PCAPNG preserves the Ethernet interface name. The virtual link generated all four frames.",
     "runUrl": "https://github.com/Bharath-1157/ITVerse/actions/runs/51977753613",
     "lesson": "network-ospf",
-    "protocols": ["ethernet", "ipv4", "ospfv2"],
+    "protocols": [
+      "ethernet",
+      "ipv4",
+      "ospfv2"
+    ],
     "cases": [
-      {"frames": "1–2", "title": "Type 5 packets acknowledge Router-LSAs", "filter": "ospf.msg == 5", "observation": "Each 78-byte captured frame has a 64-byte IPv4 packet, including a 20-byte IP header and a 44-byte OSPF packet. The OSPF packet has a 24-byte common header and a 20-byte Router-LSA header. The advertised LSA length is 60 bytes because it describes the original LSA."},
-      {"frames": "3–4", "title": "Both routers advertise a neighbor in area 0", "filter": "ospf.msg == 1", "observation": "Match the IPv4 source 192.0.2.1 or .2 to Router ID 198.51.100.1 or .2. Both Hellos have a 10-second Hello interval and a 40-second Dead interval, and each lists the other router's ID. The 82-byte captured frame contains a 68-byte IPv4 packet and a 48-byte OSPF packet."},
-      {"frames": "1–4", "title": "Find the multicast link exchange", "filter": "ip.proto == 89 && ip.dst == 224.0.0.5 && ip.ttl == 1", "observation": "All four packets use IP protocol 89 and the AllSPFRouters destination. The destination Ethernet address is 01:00:5e:00:00:05. Compare these frames with the CI routing tables to verify adjacency and route recovery."}
+      {
+        "frames": "1–2",
+        "title": "Type 5 packets acknowledge Router-LSAs",
+        "filter": "ospf.msg == 5",
+        "observation": "Each 78-byte captured frame has a 64-byte IPv4 packet, including a 20-byte IP header and a 44-byte OSPF packet. The OSPF packet has a 24-byte common header and a 20-byte Router-LSA header. The advertised LSA length is 60 bytes because it describes the original LSA."
+      },
+      {
+        "frames": "3–4",
+        "title": "Both routers advertise a neighbor in area 0",
+        "filter": "ospf.msg == 1",
+        "observation": "Match the IPv4 source 192.0.2.1 or .2 to Router ID 198.51.100.1 or .2. Both Hellos have a 10-second Hello interval and a 40-second Dead interval, and each lists the other router's ID. The 82-byte captured frame contains a 68-byte IPv4 packet and a 48-byte OSPF packet."
+      },
+      {
+        "frames": "1–4",
+        "title": "Find the multicast link exchange",
+        "filter": "ip.proto == 89 && ip.dst == 224.0.0.5 && ip.ttl == 1",
+        "observation": "All four packets use IP protocol 89 and the AllSPFRouters destination. The destination Ethernet address is 01:00:5e:00:00:05. Compare these frames with the CI routing tables to verify adjacency and route recovery."
+      }
     ]
   },
   {
@@ -46,9 +177,16 @@
     "sha256": "3c9bd3499af2f18ad3592faef400690d1cb482d2f1b15fc0bbc0c19b9ee1dd74",
     "summary": "Constructed packet bytes for inspecting OSPF Hello fields. This fixture does not prove that the Containerlab adjacency formed.",
     "environment": "Original synthetic Ethernet/IPv4 packets, decoded with tcpdump. Real Containerlab execution is a separate lab gate.",
-    "protocols": ["ospfv2"],
+    "protocols": [
+      "ospfv2"
+    ],
     "cases": [
-      {"frames": "1–2", "title": "Area and timer agreement", "filter": "ospf", "observation": "Inspect the area ID, Router ID, Hello interval and Router Dead interval. Both example routers use area 0 and matching intervals."}
+      {
+        "frames": "1–2",
+        "title": "Area and timer agreement",
+        "filter": "ospf",
+        "observation": "Inspect the area ID, Router ID, Hello interval and Router Dead interval. Both example routers use area 0 and matching intervals."
+      }
     ]
   }
 ]

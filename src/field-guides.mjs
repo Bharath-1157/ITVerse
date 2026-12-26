@@ -6,6 +6,8 @@ const protocolDirectory = new URL('protocols/', curriculumDirectory);
 const projectDirectory = new URL('projects/', curriculumDirectory);
 const standardsDirectory = new URL('standards/', curriculumDirectory);
 const stages = ['Foundation', 'Intermediate', 'Advanced'];
+export const projectLevels = Object.freeze(['beginner', 'intermediate', 'advanced', 'interview']);
+const projectRuntimes = new Set(['bash', 'browser', 'c', 'cpp', 'go', 'java', 'javascript', 'postgres', 'python', 'rust', 'typescript']);
 const protocolById = new Map();
 const projectById = new Map();
 
@@ -63,6 +65,56 @@ function records(directory) {
       .map((item, index) => [item, name + '[' + index + ']']));
 }
 
+function validateBrowserProject(project, verification, path) {
+  if (!project.filename.endsWith('.html')) fail(path, 'browser projects require a standalone HTML file');
+  if (verification.viewport !== undefined) {
+    record(verification.viewport, path);
+    if (['width', 'height'].some(key => !Number.isInteger(verification.viewport[key]) ||
+      verification.viewport[key] < 200 || verification.viewport[key] > 2400)) fail(path, 'invalid browser viewport');
+  }
+  for (const check of list(verification.checks, 2, path + '.checks')) {
+    textFields(check, ['name', 'selector'], path);
+    if (check.text === undefined && check.count === undefined && check.style === undefined) fail(path, 'missing browser assertion');
+    if (check.count !== undefined && (!Number.isSafeInteger(check.count) || check.count < 0)) fail(path, 'invalid element count');
+    if (check.text !== undefined && typeof check.text !== 'string') fail(path, 'invalid expected element text');
+    if (check.style !== undefined) {
+      record(check.style, path);
+      const values = Object.values(check.style);
+      if (!values.length || values.some(value => typeof value !== 'string')) fail(path, 'invalid computed style assertions');
+    }
+    if (check.action !== undefined) {
+      textFields(check.action, ['kind', 'selector'], path);
+      if (!['click', 'fill', 'press'].includes(check.action.kind) ||
+        (check.action.kind !== 'click' && typeof check.action.value !== 'string')) fail(path, 'invalid browser action');
+    }
+  }
+}
+
+function validateProjectVerification(project, path) {
+  const verification = project.verification;
+  if (verification === undefined) return;
+  record(verification, path);
+  const { runtime, standard } = verification;
+  if (!projectRuntimes.has(runtime)) fail(path, 'unsupported project runtime');
+  const standards = { c: ['c17'], cpp: ['c++17', 'c++20', 'c++23'], rust: ['2021', '2024'] };
+  if (standard !== undefined && !standards[runtime]?.includes(standard)) fail(path, 'unsupported language standard');
+  if (runtime === 'browser') return validateBrowserProject(project, verification, path);
+
+  const cases = list(verification.cases, 2, path + '.cases');
+  for (const fixture of cases) {
+    textFields(fixture, ['name'], path);
+    if (!Number.isSafeInteger(fixture.status) || fixture.status < 0 || fixture.status > 255 ||
+      typeof fixture.stdout !== 'string' || typeof fixture.stderr !== 'string') fail(path, 'invalid CLI result expectations');
+    if (fixture.stdin !== undefined && typeof fixture.stdin !== 'string') fail(path, 'CLI stdin must be text');
+    if (fixture.args !== undefined && (!Array.isArray(fixture.args) || fixture.args.some(arg => typeof arg !== 'string'))) {
+      fail(path, 'CLI args must be strings');
+    }
+  }
+  if (cases[0].status !== 0 || cases[0].stdout.trim() !== project.expected.trim()) {
+    fail(path, 'the first CLI result must match the successful project walkthrough');
+  }
+}
+
 for (const [guide, path] of records(protocolDirectory)) {
   textFields(guide, ['id', 'title', 'layer', 'stage', 'summary'], path);
   uniqueId(guide.id, protocolById, path);
@@ -93,11 +145,13 @@ for (const [project, path] of records(projectDirectory)) {
   textFields(project, ['id', 'trackId', 'title', 'summary', 'setup', 'filename', 'code', 'run', 'expected'], path);
   uniqueId(project.id, projectById, path);
   if (!getTrack(project.trackId) || getTrack(project.trackId).icon === 'network') fail(path, 'a programming path is required');
+  if (!projectLevels.includes(project.level)) fail(path, 'invalid project level');
   if (!/^[a-zA-Z0-9_-]+\.[a-zA-Z0-9]+$/.test(project.filename)) fail(path, 'invalid download filename');
   for (const step of list(project.steps, 3, path + '.steps')) textFields(step, ['title', 'text'], path);
   textList(project.checks, 3, path + '.checks');
   textList(project.extensions, 2, path + '.extensions');
   sources(project.references, path + '.references');
+  validateProjectVerification(project, path + '.verification');
   projectById.set(project.id, freeze(project));
 }
 

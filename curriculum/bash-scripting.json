@@ -666,6 +666,536 @@
           "explanation": "Atomic visibility governs what readers observe during publication. Durability after a crash depends on data and metadata persistence behavior."
         }
       ]
+    },
+    {
+      "id": "bash-scope-and-expansion",
+      "title": "Control Bash scope, quoting and argument arrays",
+      "summary": "Predict expansion, keep argument boundaries intact, and deliberately expose variables to child programs.",
+      "minutes": 45,
+      "skill": "Shell operations and cleanup",
+      "revision": 1,
+      "level": "intermediate",
+      "prerequisites": [
+        "bash-arguments-and-quoting",
+        "bash-read-input-and-status"
+      ],
+      "objectives": [
+        "Distinguish an unset value, an empty value and an exported value.",
+        "Pass argument arrays without joining or resplitting values.",
+        "Return useful statuses and separate stdout data from diagnostics."
+      ],
+      "body": [
+        {
+          "title": "Trace what the shell expands into words",
+          "text": "An assignment creates a shell variable. Export makes its value available to child programs unless overwritten by an explicit environment. Quoted parameter expansion keeps scalar content together. Unquoted expansion can split words and expand matching filenames; a string that looks like a safe command is not a stable argument list. Write one argument as one value and preserve boundaries with quotes."
+        },
+        {
+          "title": "Distinguish an empty string from an unset parameter",
+          "text": "The no-colon default handles an unset variable, while the colon default handles unset and null. Explicit export affects the child. The quoted array at-sign form inserts each element as one word. A local binding belongs to the function call; Bash’s dynamic scope can make it visible to functions called inside, so choose distinct names.",
+          "code": "#!/usr/bin/env bash\nunset LANE\nprintf 'unset=%s\\n' \"${LANE-default}\"\nLANE=\nprintf 'empty=%s|with-colon=%s\\n' \"${LANE-default}\" \"${LANE:-default}\"\nLANE=green\nbash -c 'printf \"before export=%s\\n\" \"${LANE-missing}\"'\nexport LANE\nbash -c 'printf \"after export=%s\\n\" \"$LANE\"'\nlist=('gateway west' '' '*')\nlabel_value() {\n  local label=$1\n  shift\n  printf '%s:%s\\n' \"$label\" \"$#\"\n  printf '[%s]\\n' \"$@\"\n}\nlabel_value ports \"${list[@]}\"",
+          "example": {
+            "runtime": "bash",
+            "filename": "scope_fixture.sh",
+            "expected": "unset=default\nempty=|with-colon=default\nbefore export=missing\nafter export=green\nports:3\n[gateway west]\n[]\n[*]"
+          }
+        },
+        {
+          "title": "Pick the array representation that matches the operation",
+          "text": "Indexed arrays are appropriate for argv fragments in Bash 3.2 and newer. Associative arrays require Bash 4 or newer and are suitable for lookups using a text key. Never expect iteration to preserve insertion order in an associative array; sort for deterministic reports. Quote expansions including an element access or a full array expansion."
+        },
+        {
+          "title": "Treat status and output as distinct channels",
+          "text": "A function returns a small exit status rather than a text value. Use stdout for structured data and stderr for diagnostic prose. Command substitution captures stdout, removes trailing newlines and runs in a subshell environment in ordinary use. Test a command substitution with an explicit condition if its status matters. Avoid assigning with local in the same shell command if you need to inspect the substitution’s exit status accurately."
+        },
+        {
+          "title": "Keep configuration input as data",
+          "text": "Sourcing a file executes shell commands in the current shell. Only source a trusted script when you need its functions or settings. For external key-value data, parse expected keys and validate values instead of sourcing or evaluating it. Use Bourne-compatible syntax when targeting sh or declare Bash and its minimum supported version."
+        }
+      ],
+      "flow": {
+        "title": "Follow the implementation",
+        "steps": [
+          {
+            "label": "Trace what the shell expands into words",
+            "detail": "An assignment creates a shell variable."
+          },
+          {
+            "label": "Distinguish an empty string from an unset parameter",
+            "detail": "The no-colon default handles an unset variable, while the colon default handles unset and null."
+          },
+          {
+            "label": "Pick the array representation that matches the operation",
+            "detail": "Indexed arrays are appropriate for argv fragments in Bash 3.2 and newer."
+          },
+          {
+            "label": "Treat status and output as distinct channels",
+            "detail": "A function returns a small exit status rather than a text value."
+          },
+          {
+            "label": "Keep configuration input as data",
+            "detail": "Sourcing a file executes shell commands in the current shell."
+          }
+        ]
+      },
+      "exercise": "Write a function taking a tag and an argv array containing spaces, an empty element and a literal wildcard. Pass all elements to a helper and prove its argument count and printed values. Add unset/empty environment cases, and one intentional stderr plus nonzero return. Demonstrate what happens if your caller uses a command substitution.",
+      "references": [
+        {
+          "title": "GNU Bash reference, shell expansions and variables",
+          "url": "https://www.gnu.org/software/bash/manual/bash.pdf#page=31",
+          "organization": "GNU Project",
+          "accessed": "2026-12-26",
+          "authority": "Maintainer rules for parameter expansion, splitting and quote removal."
+        },
+        {
+          "title": "GNU Bash reference, functions and arrays",
+          "url": "https://www.gnu.org/software/bash/manual/bash.pdf#page=106",
+          "organization": "GNU Project",
+          "accessed": "2026-12-26",
+          "authority": "Maintainer definitions of functions and indexed/associative Bash arrays."
+        },
+        {
+          "title": "GNU Bash reference, shell execution environment",
+          "url": "https://www.gnu.org/software/bash/manual/bash.pdf#page=55",
+          "organization": "GNU Project",
+          "accessed": "2026-12-26",
+          "authority": "Maintainer scope and execution environment documentation."
+        }
+      ],
+      "questions": [
+        {
+          "id": "bash-scope-and-expansion-q1",
+          "prompt": "What makes a shell variable visible to child programs?",
+          "options": [
+            "export",
+            "local alone",
+            "A pipeline symbol",
+            "A matching file name"
+          ],
+          "answer": 0,
+          "difficulty": "beginner",
+          "explanation": "Export adds a variable value to child environments."
+        },
+        {
+          "id": "bash-scope-and-expansion-q2",
+          "prompt": "What is the result of the colon default when the variable is set to an empty string?",
+          "options": [
+            "It prints the variable name",
+            "The default is used",
+            "The value is always unset afterward",
+            "The shell exits in every case"
+          ],
+          "answer": 1,
+          "difficulty": "beginner",
+          "explanation": "The colon variant checks for null as well as unset."
+        },
+        {
+          "id": "bash-scope-and-expansion-q3",
+          "prompt": "Which array form preserves each argument with spaces?",
+          "options": [
+            "Passing the first element only",
+            "Building one eval string",
+            "The quoted at-sign expansion",
+            "Unquoted joined expansion"
+          ],
+          "answer": 2,
+          "difficulty": "advanced",
+          "explanation": "The quoted at-sign array expansion preserves one argument per element."
+        },
+        {
+          "id": "bash-scope-and-expansion-q4",
+          "prompt": "Why declare local result separately before assigning a command substitution?",
+          "options": [
+            "It avoids creating a stdout stream",
+            "It auto-exports all values",
+            "It sets the current directory",
+            "The separate assignment lets you capture the substitution exit status"
+          ],
+          "answer": 3,
+          "difficulty": "advanced",
+          "explanation": "The local declaration can otherwise obscure the substitution exit status."
+        },
+        {
+          "id": "bash-scope-and-expansion-q5",
+          "prompt": "What does command substitution do to trailing newline characters?",
+          "options": [
+            "Removes them from captured stdout",
+            "Adds one for each variable",
+            "Redirects them to stderr",
+            "Declares them global"
+          ],
+          "answer": 0,
+          "difficulty": "interview",
+          "explanation": "The captured result is not a byte-for-byte copy when it ends with newlines."
+        },
+        {
+          "id": "bash-scope-and-expansion-q6",
+          "prompt": "Why avoid source for a supplied configuration file?",
+          "options": [
+            "Source only reads JSON",
+            "It executes the file as shell code",
+            "Source never changes variables",
+            "It automatically rejects unset names"
+          ],
+          "answer": 1,
+          "difficulty": "interview",
+          "explanation": "An external settings file should be parsed as data inside a defined contract."
+        }
+      ],
+      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+    },
+    {
+      "id": "bash-bounded-automation",
+      "title": "Write idempotent and observable Bash automation",
+      "summary": "Practice stable exit statuses, dry-run behavior, bounded retries and scheduled execution.",
+      "minutes": 55,
+      "skill": "Shell operations and cleanup",
+      "revision": 1,
+      "level": "advanced",
+      "prerequisites": [
+        "bash-scope-and-expansion",
+        "bash-traps-atomic-output"
+      ],
+      "objectives": [
+        "Distinguish dry run from writing state.",
+        "Retry only defined transient failures within a budget.",
+        "Design schedule input, output and permissions explicitly."
+      ],
+      "body": [
+        {
+          "title": "Define what a successful rerun means",
+          "text": "An idempotent job may report that the desired state is already present rather than duplicating it. Construct candidate state, compare it to current state and publish intentionally. A dry run uses the same validation and planning path but omits persistent writes. A dry run that blindly claims everything will succeed leaves operators without the evidence they need."
+        },
+        {
+          "title": "Retry a fixture only for a defined temporary status",
+          "text": "The fixture returns 75 once and then succeeds. Calling the command inside if captures its result deliberately. Use a bounded timeout and capped backoff between real attempts. Do not retry validation errors. For writes, establish idempotency before retrying after unknown outcomes.",
+          "code": "#!/usr/bin/env bash\nattempt=0\nprobe() {\n  attempt=$((attempt + 1))\n  if [[ $attempt -lt 2 ]]; then return 75; fi\n}\nretry() {\n  local limit=$1 status counter\n  shift\n  for ((counter=1;counter<=limit;counter++)); do\n    if \"$@\"; then\n      printf 'success on %s\\n' \"$counter\"\n      return 0\n    else\n      status=$?\n    fi\n    if [[ $status -ne 75 || $counter -eq $limit ]]; then return \"$status\"; fi\n    printf 'retry after attempt %s\\n' \"$counter\"\n  done\n  return 2\n}\nretry 3 probe",
+          "example": {
+            "runtime": "bash",
+            "filename": "retry_policy.sh",
+            "expected": "retry after attempt 1\nsuccess on 2"
+          }
+        },
+        {
+          "title": "Publish state deliberately",
+          "text": "Set a private umask before staging data. Write a candidate to a unique temporary file in the destination directory, validate it, and rename within the same filesystem. A rename avoids a partially written final file; synchronizing file and directory storage is a separate durability concern. Use a lock or another concurrency contract when two jobs could race even though each rename is atomic."
+        },
+        {
+          "title": "Make scheduled work reproducible",
+          "text": "A scheduler can run with a different directory, environment and shell. Use a known interpreter, absolute or controlled paths, explicit configuration and a limited service identity. Verify one manual run under a restricted environment and document working directory and stream destinations. If adding cron, confirm the specific implementation’s handling of time zone, daylight-saving changes and percent signs."
+        },
+        {
+          "title": "Record useful status without exposing sensitive data",
+          "text": "Use stable categories for invalid inputs, temporary dependency failures and final results. Put human diagnostics on stderr, closed records on stdout, and avoid logging secret-bearing arguments. Include timestamp or job ID when useful to correlate separate runs. Capture repeated desired state, retry exhaustion, permanent error and failed publication as individual cases."
+        }
+      ],
+      "flow": {
+        "title": "Follow the implementation",
+        "steps": [
+          {
+            "label": "Define what a successful rerun means",
+            "detail": "An idempotent job may report that the desired state is already present rather than duplicating it."
+          },
+          {
+            "label": "Retry a fixture only for a defined temporary status",
+            "detail": "The fixture returns 75 once and then succeeds."
+          },
+          {
+            "label": "Publish state deliberately",
+            "detail": "Set a private umask before staging data."
+          },
+          {
+            "label": "Make scheduled work reproducible",
+            "detail": "A scheduler can run with a different directory, environment and shell."
+          },
+          {
+            "label": "Record useful status without exposing sensitive data",
+            "detail": "Use stable categories for invalid inputs, temporary dependency failures and final results."
+          }
+        ]
+      },
+      "exercise": "Write a file reconciliation job or use the portfolio project. Validate a proposed change with dry-run first. Run twice, prove the second run leaves the desired content untouched, and exercise one temporary and one permanent failure. Run under a minimal PATH and record the working-directory and log contract for a cron deployment.",
+      "references": [
+        {
+          "title": "GNU Bash reference, functions and arrays",
+          "url": "https://www.gnu.org/software/bash/manual/bash.pdf#page=106",
+          "organization": "GNU Project",
+          "accessed": "2026-12-26",
+          "authority": "Maintainer definitions of functions and indexed/associative Bash arrays."
+        },
+        {
+          "title": "GNU Bash reference, shell execution environment",
+          "url": "https://www.gnu.org/software/bash/manual/bash.pdf#page=55",
+          "organization": "GNU Project",
+          "accessed": "2026-12-26",
+          "authority": "Maintainer scope and execution environment documentation."
+        },
+        {
+          "title": "Cronie crontab manual",
+          "url": "https://man7.org/linux/man-pages/man5/crontab.5.html",
+          "organization": "Cronie project",
+          "accessed": "2026-12-26",
+          "authority": "Implementation manual for schedule, environment, options and cron conventions."
+        }
+      ],
+      "questions": [
+        {
+          "id": "bash-bounded-automation-q1",
+          "prompt": "What should a dry run still do?",
+          "options": [
+            "Run only after the final write",
+            "Validate inputs and describe the intended change",
+            "Perform the final write silently",
+            "Skip all parsing"
+          ],
+          "answer": 1,
+          "difficulty": "beginner",
+          "explanation": "Planning is meaningful when it follows the same input and validation path."
+        },
+        {
+          "id": "bash-bounded-automation-q2",
+          "prompt": "What is the desired result of idempotent reapplication?",
+          "options": [
+            "Continuous retrial",
+            "Unbounded scratch files",
+            "Stable intended state without duplicates",
+            "A duplicate side effect each time"
+          ],
+          "answer": 2,
+          "difficulty": "beginner",
+          "explanation": "Reapplication should converge rather than multiply effects."
+        },
+        {
+          "id": "bash-bounded-automation-q3",
+          "prompt": "What does the retry fixture retry?",
+          "options": [
+            "Missing variables by default",
+            "Every nonzero status forever",
+            "Successful attempts again",
+            "The defined temporary status 75"
+          ],
+          "answer": 3,
+          "difficulty": "advanced",
+          "explanation": "Use an explicit retry eligibility policy rather than handling every failure identically."
+        },
+        {
+          "id": "bash-bounded-automation-q4",
+          "prompt": "Why stage and rename within one filesystem?",
+          "options": [
+            "The final path appears as a complete replacement",
+            "It makes two concurrent planners serial",
+            "It eliminates the need to validate",
+            "It retries the write automatically"
+          ],
+          "answer": 0,
+          "difficulty": "advanced",
+          "explanation": "Same-filesystem rename can publish complete bytes without a partial destination file."
+        },
+        {
+          "id": "bash-bounded-automation-q5",
+          "prompt": "What can explain a job working interactively but failing in cron?",
+          "options": [
+            "File extensions become uppercase",
+            "Different PATH, working directory or shell startup",
+            "Cron always chooses the wrong time zone",
+            "Bash variables always persist between jobs"
+          ],
+          "answer": 1,
+          "difficulty": "interview",
+          "explanation": "A scheduler normally does not inherit the full interactive context."
+        },
+        {
+          "id": "bash-bounded-automation-q6",
+          "prompt": "Does atomic rename serialize two writers?",
+          "options": [
+            "Yes, even across filesystems",
+            "Only if stdout is empty",
+            "No, choose a locking or ownership protocol",
+            "Yes, it prevents planning races"
+          ],
+          "answer": 2,
+          "difficulty": "interview",
+          "explanation": "Rename protects visibility of the single replacement, not coordination of multiple decisions."
+        }
+      ],
+      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+    },
+    {
+      "id": "bash-reconcile-handoffs",
+      "title": "Build a validated operational handoff reconciler",
+      "summary": "Parse named records, plan without side effects, publish ordinary files atomically and verify edge cases.",
+      "minutes": 55,
+      "skill": "Shell operations and cleanup",
+      "revision": 1,
+      "level": "advanced",
+      "prerequisites": [
+        "bash-bounded-automation",
+        "bash-pipeline-stage-status"
+      ],
+      "objectives": [
+        "Follow shell expansion, tests and error channels through a complete tool.",
+        "Enforce all-or-nothing validation before generating a report.",
+        "Verify dry-run output, idempotent changes and cleanup behavior."
+      ],
+      "body": [
+        {
+          "title": "Define the file and command interface",
+          "text": "Each record has a restricted item name, one pipe delimiter and an allowed status. Comments and blank lines are ignored. Input comes from standard input, while status 2 distinguishes invalid input from execution failure. Dry run emits a proposed file without editing a destination. Apply runs in a private directory controlled by the operator."
+        },
+        {
+          "title": "Work through the complete reconciler",
+          "text": "Save this script as reconcile.sh. Cases that fail input checks must exit before the script creates a candidate. The final line is processed even without a terminating newline. Quoted array handling preserves elements. In apply mode run two times against a private directory to compare updated and unchanged.",
+          "code": "#!/usr/bin/env bash\nset -u\numask 077\nfail() { printf '%s\\n' \"$1\" >&2; return 2; }\nmode=${1-}\ntarget=${2-}\ncase \"$mode\" in\n  --dry-run|--apply) ;;\n  *) fail 'usage: reconcile.sh --dry-run|--apply [output]'; exit 2 ;;\nesac\nif [[ $mode == --apply && -z $target ]]; then\n  fail 'apply requires a destination'\n  exit 2\nfi\ndeclare -a records\nrecords=()\nline_number=0\nwhile IFS= read -r line || [[ -n $line ]]; do\n  line_number=$((line_number + 1))\n  case \"$line\" in ''|\\#*) continue ;; esac\n  if [[ $line != *'|'* ]]; then fail \"invalid record at line $line_number\"; exit 2; fi\n  item=${line%%|*}\n  state=${line#*|}\n  if [[ ! $item =~ ^[a-z][a-z0-9-]{0,19}$ || ( $state != ready && $state != blocked ) ]]; then\n    fail \"invalid record at line $line_number\"\n    exit 2\n  fi\n  records[${#records[@]}]=$item'|'$state\ndone\nif [[ ${#records[@]} -eq 0 ]]; then fail 'no records'; exit 2; fi\nplan() { printf '%s\\n' \"${records[@]}\"; }\nif [[ $mode == --dry-run ]]; then\n  plan\n  exit\nfi\nparent=$(dirname -- \"$target\") || exit 1\nif [[ ! -d $parent || -d $target || -L $target ]]; then\n  fail 'destination must be a regular file in an existing directory'\n  exit 2\nfi\nstage=$(mktemp \"$parent/.handoff.XXXXXXXX\") || exit 1\ntrap 'rm -f -- \"$stage\"' EXIT\nplan > \"$stage\" || exit 1\nif [[ -f $target ]] && cmp -s -- \"$stage\" \"$target\"; then\n  printf 'unchanged\\n'\nelif mv -f -- \"$stage\" \"$target\"; then\n  printf 'updated\\n'\nelse\n  exit 1\nfi"
+        },
+        {
+          "title": "Separate validation from output and storage",
+          "text": "An atomic final rename does not help if invalid records are accepted during parsing. Validate the entire bounded fixture first, then generate planned bytes and stage them on the same filesystem. The trap removes a remaining stage file on shell exit. This implementation holds validated records in memory; define a size cap or use a validated staging pipeline for large input."
+        },
+        {
+          "title": "Name collisions and protect resources",
+          "text": "This project assumes a private destination directory under one owner. Coordinate writers with a lock or service-level lease before sharing it. Plan whether duplicate items are accepted or rejected; the current format preserves input sequence and duplicate records. An explicit stable order and duplicate policy become part of the output contract."
+        },
+        {
+          "title": "Describe the boundary in an interview",
+          "text": "Discuss why a piped while loop may run in a subshell, why the code reads directly from stdin, and why command substitution can remove newlines. Explain the status returned for unexpected input and for failed writes. If the tool gains complex CSV, concurrent workers or richer transactions, move the validated data processing to a language with an appropriate library."
+        }
+      ],
+      "flow": {
+        "title": "Follow the implementation",
+        "steps": [
+          {
+            "label": "Define the file and command interface",
+            "detail": "Each record has a restricted item name, one pipe delimiter and an allowed status."
+          },
+          {
+            "label": "Work through the complete reconciler",
+            "detail": "Save this script as reconcile.sh."
+          },
+          {
+            "label": "Separate validation from output and storage",
+            "detail": "An atomic final rename does not help if invalid records are accepted during parsing."
+          },
+          {
+            "label": "Name collisions and protect resources",
+            "detail": "This project assumes a private destination directory under one owner."
+          },
+          {
+            "label": "Describe the boundary in an interview",
+            "detail": "Discuss why a piped while loop may run in a subshell, why the code reads directly from stdin, and why command substitution can remove newlines."
+          }
+        ]
+      },
+      "exercise": "Run each project fixture, then apply twice in a newly created private directory. Verify expected stdout, exit status, resulting file, no candidate leftovers after success and no update after input failure. Test a file whose destination path contains spaces and document how you would serialize two jobs.",
+      "references": [
+        {
+          "title": "GNU Bash reference, shell expansions and variables",
+          "url": "https://www.gnu.org/software/bash/manual/bash.pdf#page=31",
+          "organization": "GNU Project",
+          "accessed": "2026-12-26",
+          "authority": "Maintainer rules for parameter expansion, splitting and quote removal."
+        },
+        {
+          "title": "GNU Bash reference, functions and arrays",
+          "url": "https://www.gnu.org/software/bash/manual/bash.pdf#page=106",
+          "organization": "GNU Project",
+          "accessed": "2026-12-26",
+          "authority": "Maintainer definitions of functions and indexed/associative Bash arrays."
+        },
+        {
+          "title": "Cronie crontab manual",
+          "url": "https://man7.org/linux/man-pages/man5/crontab.5.html",
+          "organization": "Cronie project",
+          "accessed": "2026-12-26",
+          "authority": "Implementation manual for schedule, environment, options and cron conventions."
+        },
+        {
+          "title": "ShellCheck static analysis",
+          "url": "https://www.shellcheck.net/",
+          "organization": "ShellCheck project",
+          "accessed": "2026-12-26",
+          "authority": "Tool documentation for shell validation and portability diagnostics."
+        }
+      ],
+      "questions": [
+        {
+          "id": "bash-reconcile-handoffs-q1",
+          "prompt": "What input handling preserves backslashes in a line?",
+          "options": [
+            "Only using a filename extension",
+            "IFS= read -r",
+            "Unquoted echo",
+            "An implicit eval"
+          ],
+          "answer": 1,
+          "difficulty": "beginner",
+          "explanation": "Using read -r prevents read from interpreting backslash escapes."
+        },
+        {
+          "id": "bash-reconcile-handoffs-q2",
+          "prompt": "What does dry-run write to the destination?",
+          "options": [
+            "A permission override",
+            "Duplicate rows",
+            "Nothing",
+            "A replacement file"
+          ],
+          "answer": 2,
+          "difficulty": "beginner",
+          "explanation": "Dry-run prints the prospective file."
+        },
+        {
+          "id": "bash-reconcile-handoffs-q3",
+          "prompt": "Why does validation complete before creating a candidate?",
+          "options": [
+            "Bash stores all files in arrays automatically",
+            "Parsing permissions are independent of input",
+            "It makes stdout invisible",
+            "A later malformed record must not publish partial input"
+          ],
+          "answer": 3,
+          "difficulty": "advanced",
+          "explanation": "Do all validation before enacting the planned state change."
+        },
+        {
+          "id": "bash-reconcile-handoffs-q4",
+          "prompt": "Why stage inside the destination directory?",
+          "options": [
+            "It places staging and target on the same filesystem",
+            "It changes the process owner",
+            "It always prevents a second process from running",
+            "It avoids adding a trap"
+          ],
+          "answer": 0,
+          "difficulty": "advanced",
+          "explanation": "The final rename can then be a same-filesystem publication operation."
+        },
+        {
+          "id": "bash-reconcile-handoffs-q5",
+          "prompt": "What can make a piped while loop lose state outside the loop?",
+          "options": [
+            "A trap converts all variables to arguments",
+            "The loop can run in a subshell",
+            "printf disables arrays",
+            "A pipe always copies shell state back"
+          ],
+          "answer": 1,
+          "difficulty": "interview",
+          "explanation": "Changes in a child shell may not propagate to the caller."
+        },
+        {
+          "id": "bash-reconcile-handoffs-q6",
+          "prompt": "Why consider a different language for full CSV and many concurrent writers?",
+          "options": [
+            "CSV requires a special processor architecture",
+            "Every script must become a database",
+            "Libraries and stronger process/transaction tools fit that complexity",
+            "Bash is unable to read text"
+          ],
+          "answer": 2,
+          "difficulty": "interview",
+          "explanation": "Tool choice should match structured parsing and coordination needs."
+        }
+      ],
+      "revisionNotes": "Initial edition with original examples, practice, and scored review."
     }
   ]
 }

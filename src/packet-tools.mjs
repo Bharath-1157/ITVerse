@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { captureLibrary } from './capture-library.mjs';
 
 const file = new URL('../curriculum/diagrams/packet-layouts.json', import.meta.url);
 const layoutsById = new Map();
@@ -22,6 +23,13 @@ for (const layout of data) {
     return Object.freeze({ ...field, start, binary: binary.slice(start, offset) });
   });
   if (offset !== binary.length) throw new Error('Packet length does not match the field widths in ' + layout.id);
+  if (layout.capture) {
+    const captured = captureLibrary.find(entry => entry.id === layout.capture.id);
+    if (!captured || !Number.isInteger(layout.capture.frame) || layout.capture.frame < 1 ||
+      layout.capture.frame > captured.frames || !Number.isInteger(layout.capture.offset) || layout.capture.offset < 0) {
+      throw new Error('Invalid capture reference in packet layout ' + layout.id);
+    }
+  }
   layoutsById.set(layout.id, Object.freeze({ ...layout, bytes: Object.freeze(bytes), fields: Object.freeze(fields) }));
 }
 

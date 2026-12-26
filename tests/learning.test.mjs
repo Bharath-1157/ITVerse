@@ -83,6 +83,7 @@ test('learner can study, save progress, take a quiz and manage their account', a
   assert.match((await learner.get('/captures')).body, /Refusal with healthy IP reachability/);
   assert.match((await learner.get('/tools/osi')).body, /Follow one request through the OSI layers/);
   assert.match((await learner.get('/tools/packet/ipv4')).body, /ip\.hdr_len/);
+  assert.match((await learner.get('/tools/packet/icmp-pmtu')).body, /Inspect frame 73/);
   assert.equal((await learner.get('/tools/packet/missing')).status, 404);
   assert.match((await learner.get('/mentor')).body, /no inference model connected/);
   assert.equal((await learner.get('/learn')).status, 200);
@@ -92,7 +93,7 @@ test('learner can study, save progress, take a quiz and manage their account', a
   assert.doesNotMatch(layerTwo.body, /C Programming/);
   const cCourse = await learner.get('/tracks/c-developer');
   assert.match(cCourse.body, /Published lessons/);
-  assert.match((await learner.get('/tracks/cpp-developer')).body, /Planned/);
+  assert.match((await learner.get('/tracks/cpp-developer')).body, /module-class-design/);
   assert.match(cCourse.body, /\/lessons\/c-project-study-log/);
   assert.match((await learner.get('/lessons/network-switch-forwarding')).body, /data-switch-lab/);
   assert.equal((await learner.get('/switch-lab.js')).status, 200);
@@ -109,6 +110,14 @@ test('learner can study, save progress, take a quiz and manage their account', a
   assert.match(rfc.body, /rfc-editor.org\/info\/rfc9293\//);
   assert.match(rfc.body, /href="\/protocols\/tcp"/);
   assert.match((await learner.get('/practice')).body, /\/practice\/rust-developer/);
+  const beginnerCProjects = await learner.get('/practice?track=c-developer&level=beginner');
+  assert.match(beginnerCProjects.body, /\/practice\/c-developer/);
+  assert.doesNotMatch(beginnerCProjects.body, /href="\/practice\/rust-developer/);
+  assert.match((await learner.get('/tracks/c-developer')).body, /\/practice\?track=c-developer/);
+  const commandSearch = await learner.get('/configurations?q=show+ip+ospf+neighbor');
+  assert.equal(commandSearch.status, 200);
+  assert.match(commandSearch.body, /show ip ospf neighbor/);
+  assert.match(commandSearch.body, /\/protocols\/ospfv2#configuration/);
   const project = await learner.get('/practice/c-developer/download');
   assert.equal(project.headers.get('content-disposition'), 'attachment; filename="measure.c"');
   assert.match(project.body, /parse_measurement/);
@@ -245,6 +254,8 @@ test('each published lesson has traceable references and a quiz at every level',
   assert.ok(tracks.length >= 2);
   for (const track of tracks) {
     const syllabus = getSyllabus(track.id);
+    assert.ok(syllabus.modules.every(module => module.lessonIds.length > 0),
+      track.title + ' must publish a lesson in every syllabus module');
     assert.deepEqual(syllabus.modules.flatMap(module => module.lessonIds).sort(), track.lessons.map(lesson => lesson.id).sort());
     for (const lesson of track.lessons) {
       assert.equal(getLesson(lesson.id), lesson);

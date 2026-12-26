@@ -27,12 +27,18 @@ jobs:
       - run: npm run validate:content
       - run: npm test
       - run: npm install --global typescript@5.9.3
+      - name: Install Chromium for project verification
+        run: |
+          npm install --no-save --package-lock=false playwright@1.66.1
+          npx playwright install --with-deps chromium
       - run: |
           if ! command -v sqlite3 >/dev/null || ! command -v bridge >/dev/null || ! command -v ping >/dev/null || ! command -v psql >/dev/null; then
             sudo apt-get update -qq
             sudo apt-get install -y sqlite3 iproute2 iputils-ping postgresql-client
           fi
       - run: npm run check:projects -- --require-all
+        env:
+          ITVERSE_TEST_POSTGRES_URL: postgresql://itverse:itverse-ci-only@127.0.0.1:5432/itverse_ci
       - run: npm run check:lessons -- --require-all
         env:
           ITVERSE_TEST_POSTGRES_URL: postgresql://itverse:itverse-ci-only@127.0.0.1:5432/itverse_ci
@@ -50,6 +56,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/itverse-captures"
           sudo bash networking-labs/packet-foundations/lab.sh "$RUNNER_TEMP/itverse-captures/foundations.pcap" | tee "$RUNNER_TEMP/itverse-captures/validation.txt"
+      - name: Compare packet decoders with their original captures
+        run: python3 scripts/check-wire-captures.py
       - name: Upload verified capture and lab evidence
         uses: actions/upload-artifact@v4
         with:

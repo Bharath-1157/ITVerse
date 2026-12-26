@@ -1,0 +1,469 @@
+[
+  {
+    "id": "c-developer-checked-buffer",
+    "trackId": "c-developer",
+    "title": "Build a checked measurement buffer",
+    "summary": "Grow a heap buffer without losing data when a request is rejected.",
+    "level": "intermediate",
+    "setup": "Use a C17 compiler. The built-in valid and invalid fixtures run without external files.",
+    "filename": "sample_buffer.c",
+    "code": "#include <stdbool.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\nstatic bool resize(int **owner, size_t *capacity, size_t count)\n{\n    if (count == 0 || count > SIZE_MAX / sizeof **owner) {\n        return false;\n    }\n    int *replacement = realloc(*owner, count * sizeof **owner);\n    if (replacement == NULL) {\n        return false;\n    }\n    *owner = replacement;\n    *capacity = count;\n    return true;\n}\n\nint main(int argc, char **argv)\n{\n    int *samples = NULL;\n    size_t capacity = 0;\n    if (!resize(&samples, &capacity, 2)) {\n        fputs(\"initial allocation failed\\n\", stderr);\n        return 1;\n    }\n    samples[0] = 7;\n    samples[1] = 12;\n    bool bad_input = argc > 1 && strcmp(argv[1], \"--invalid\") == 0;\n    size_t next = bad_input ? SIZE_MAX : 4;\n    bool changed = resize(&samples, &capacity, next);\n    if (!changed) {\n        bool retained = capacity == 2 && samples[0] == 7 && samples[1] == 12;\n        free(samples);\n        fputs(retained ? \"resize rejected; prior state retained\\n\"\n                       : \"resize failed and lost prior state\\n\", stderr);\n        return retained ? 1 : 2;\n    }\n    samples[2] = 9;\n    samples[3] = 4;\n    int total = 0;\n    for (size_t i = 0; i < capacity; ++i) {\n        total += samples[i];\n    }\n    printf(\"capacity=%zu total=%d\\n\", capacity, total);\n    free(samples);\n    return 0;\n}\n",
+    "run": "cc -std=c17 -Wall -Wextra -Wconversion -Werror -pedantic sample_buffer.c -o sample_buffer\n./sample_buffer\n./sample_buffer --invalid",
+    "expected": "capacity=4 total=32",
+    "steps": [
+      {
+        "title": "Track capacity in elements",
+        "text": "Define whether each size is bytes or elements. Only the allocator call changes units."
+      },
+      {
+        "title": "Establish an initial owner",
+        "text": "Grow from NULL to two elements and write 7 and 12 before testing any later growth."
+      },
+      {
+        "title": "Publish a replacement",
+        "text": "Check count and allocation before changing the caller variables. Release the live allocation in both final paths."
+      },
+      {
+        "title": "Prove the preserved state",
+        "text": "Ask the invalid run to inspect size and prior elements before freeing its still-owned block."
+      }
+    ],
+    "checks": [
+      "Normal run prints capacity=4 total=32.",
+      "Invalid run exits 1 with empty stdout.",
+      "Run the fixtures with AddressSanitizer when available and check memory diagnostics."
+    ],
+    "extensions": [
+      "Add a boolean allocator seam for deterministic failure injection after success.",
+      "Store length separately from capacity and support push and reserve without reading uninitialized storage."
+    ],
+    "references": [
+      {
+        "title": "WG14 N1570 §§6.2.4, 6.5.6 and 7.22.3 — Storage duration, pointer arithmetic and allocation",
+        "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf",
+        "organization": "ISO C working group WG14",
+        "authority": "Language committee draft for pointer lifetime and the allocation family. The code uses the C17-compatible behavior for nonzero allocations.",
+        "accessed": "2026-12-26"
+      },
+      {
+        "title": "Clang documentation — AddressSanitizer",
+        "url": "https://clang.llvm.org/docs/AddressSanitizer.html",
+        "organization": "LLVM Project",
+        "authority": "Maintainer reference for enabling AddressSanitizer and interpreting reports.",
+        "accessed": "2026-12-26"
+      }
+    ],
+    "verification": {
+      "runtime": "c",
+      "cases": [
+        {
+          "name": "standard fixture",
+          "status": 0,
+          "stdout": "capacity=4 total=32",
+          "stderr": ""
+        },
+        {
+          "name": "invalid fixture",
+          "args": [
+            "--invalid"
+          ],
+          "status": 1,
+          "stdout": "",
+          "stderr": "resize rejected; prior state retained"
+        }
+      ],
+      "standard": "c17"
+    }
+  },
+  {
+    "id": "cpp-developer-inventory-audit",
+    "trackId": "cpp-developer",
+    "title": "Build an inventory audit from streamed records",
+    "summary": "Validate rows, aggregate safely, and publish an ordered inventory report with precise failure messages.",
+    "level": "advanced",
+    "setup": "Use C++17 and a terminal. Built-in fixtures make checks repeatable without disk input.",
+    "filename": "inventory_audit.cpp",
+    "code": "#include <charconv>\n#include <iostream>\n#include <limits>\n#include <map>\n#include <sstream>\n#include <stdexcept>\n#include <string>\n#include <string_view>\n\nstatic unsigned parse_quantity(std::string_view text)\n{\n    if (text.empty()) {\n        throw std::invalid_argument{\"invalid quantity\"};\n    }\n    unsigned result{};\n    const auto parsed = std::from_chars(text.data(), text.data() + text.size(), result);\n    if (parsed.ec != std::errc{} || parsed.ptr != text.data() + text.size() || result == 0) {\n        throw std::invalid_argument{\"invalid quantity\"};\n    }\n    return result;\n}\n\nstatic std::map<std::string, unsigned> total_inventory(std::istream& source)\n{\n    std::map<std::string, unsigned> totals;\n    std::string line;\n    std::size_t row{};\n    while (std::getline(source, line)) {\n        ++row;\n        try {\n            const auto split = line.find(',');\n            if (split == std::string::npos || split == 0) {\n                throw std::invalid_argument{\"expected item,quantity\"};\n            }\n            const std::string_view text{line};\n            const unsigned quantity = parse_quantity(text.substr(split + 1));\n            auto& total = totals[line.substr(0, split)];\n            if (quantity > std::numeric_limits<unsigned>::max() - total) {\n                throw std::invalid_argument{\"total overflow\"};\n            }\n            total += quantity;\n        } catch (const std::invalid_argument& error) {\n            throw std::runtime_error{\"row \" + std::to_string(row) + \": \" + error.what()};\n        }\n    }\n    if (source.bad() || !source.eof()) {\n        throw std::runtime_error{\"input read failed\"};\n    }\n    return totals;\n}\n\nint main(int argc, char **argv)\n{\n    const bool bad = argc > 1 && std::string_view{argv[1]} == \"--invalid\";\n    std::istringstream rows{bad ? \"modem,2\\nlink,5oops\\n\" : \"modem,2\\nlink,5\\nmodem,3\\n\"};\n    try {\n        for (const auto& [item, total] : total_inventory(rows)) {\n            std::cout << item << '=' << total << '\\n';\n        }\n        return 0;\n    } catch (const std::runtime_error& error) {\n        std::cerr << error.what() << '\\n';\n        return 1;\n    }\n}\n",
+    "run": "c++ -std=c++17 -Wall -Wextra -Wconversion -Werror -pedantic inventory_audit.cpp -o inventory_audit\n./inventory_audit\n./inventory_audit --invalid",
+    "expected": "link=5\nmodem=5",
+    "steps": [
+      {
+        "title": "Define the input dialect",
+        "text": "Use a single delimiter and positive integers. Explain how quoted fields would change the parser."
+      },
+      {
+        "title": "Own keys in the map",
+        "text": "Use temporary field views while parsing and materialize names that must outlive their source line."
+      },
+      {
+        "title": "Delay output",
+        "text": "Return the complete map to the caller. Map errors into exit code and a single stderr line."
+      },
+      {
+        "title": "Compare alternatives",
+        "text": "Measure the cost of building the report with a hash map and sorting names afterward."
+      }
+    ],
+    "checks": [
+      "Normal fixture yields link=5 then modem=5.",
+      "Malformed second row exits 1 with empty stdout.",
+      "Add a missing delimiter and a checked-addition overflow case."
+    ],
+    "extensions": [
+      "Implement a bounded line and distinct-key limit.",
+      "Add separate human text and machine JSON reporters while keeping the same parser."
+    ],
+    "references": [
+      {
+        "title": "C++ working draft [charconv.from.chars] — Numeric input conversion",
+        "url": "https://eel.is/c++draft/charconv.from.chars",
+        "organization": "ISO C++ working group WG21 draft",
+        "authority": "Working draft defines the conversion result, pointer and error outputs used by the C++17 integer overload.",
+        "accessed": "2026-12-26"
+      }
+    ],
+    "verification": {
+      "runtime": "cpp",
+      "cases": [
+        {
+          "name": "standard fixture",
+          "status": 0,
+          "stdout": "link=5\nmodem=5",
+          "stderr": ""
+        },
+        {
+          "name": "invalid fixture",
+          "args": [
+            "--invalid"
+          ],
+          "status": 1,
+          "stdout": "",
+          "stderr": "row 2: invalid quantity"
+        }
+      ],
+      "standard": "c++17"
+    }
+  },
+  {
+    "id": "go-developer-bounded-summary",
+    "trackId": "go-developer",
+    "title": "Implement a bounded HTTP summary handler",
+    "summary": "Enforce body and value limits and exercise success and HTTP 413 without opening a socket.",
+    "level": "advanced",
+    "setup": "Use Go 1.20 or later. Build the executable before the failure test so the Go launcher does not add its own stderr line.",
+    "filename": "bounded_service.go",
+    "code": "package main\n\nimport (\n    \"encoding/json\"\n    \"errors\"\n    \"fmt\"\n    \"io\"\n    \"net/http\"\n    \"net/http/httptest\"\n    \"os\"\n    \"strings\"\n)\n\ntype batch struct {\n    Latencies []int `json:\"latencies_ms\"`\n}\n\nconst maxBody = 128\n\nfunc rejectInput(w http.ResponseWriter, err error) {\n    var limit *http.MaxBytesError\n    if errors.As(err, &limit) {\n        http.Error(w, \"too large\", http.StatusRequestEntityTooLarge)\n        return\n    }\n    http.Error(w, \"invalid batch\", http.StatusBadRequest)\n}\n\nfunc summarize(w http.ResponseWriter, r *http.Request) {\n    if r.Method != http.MethodPost {\n        w.Header().Set(\"Allow\", \"POST\")\n        http.Error(w, \"method not allowed\", http.StatusMethodNotAllowed)\n        return\n    }\n    body := http.MaxBytesReader(w, r.Body, maxBody)\n    defer body.Close()\n    var document batch\n    parser := json.NewDecoder(body)\n    parser.DisallowUnknownFields()\n    if err := parser.Decode(&document); err != nil {\n        rejectInput(w, err)\n        return\n    }\n    if err := parser.Decode(new(any)); !errors.Is(err, io.EOF) {\n        rejectInput(w, err)\n        return\n    }\n    if len(document.Latencies) == 0 || len(document.Latencies) > 10 {\n        rejectInput(w, nil)\n        return\n    }\n    total := 0\n    for _, ms := range document.Latencies {\n        if ms < 0 || ms > 1000 {\n            rejectInput(w, nil)\n            return\n        }\n        total += ms\n    }\n\n    w.Header().Set(\"Content-Type\", \"application/json\")\n    fmt.Fprintf(w, \"{\\\"count\\\":%d,\\\"sum_ms\\\":%d}\\n\", len(document.Latencies), total)\n}\n\nfunc main() {\n    input := `{\"latencies_ms\":[12,5,8]}`\n    if len(os.Args) > 1 && os.Args[1] == \"--invalid\" {\n        input = strings.Repeat(\" \", maxBody) + input\n    }\n    recorder := httptest.NewRecorder()\n    summarize(recorder, httptest.NewRequest(http.MethodPost, \"/summary\", strings.NewReader(input)))\n    if recorder.Code != http.StatusOK {\n        fmt.Fprintf(os.Stderr, \"status=%d %s\", recorder.Code, recorder.Body.String())\n        os.Exit(1)\n    }\n    fmt.Printf(\"status=%d %s\", recorder.Code, recorder.Body.String())\n}\n",
+    "run": "go build -o bounded_service bounded_service.go\n./bounded_service\n./bounded_service --invalid",
+    "expected": "status=200 {\"count\":3,\"sum_ms\":25}",
+    "steps": [
+      {
+        "title": "Write the contract",
+        "text": "Describe the method, body cap, domain rules, success fields and HTTP responses."
+      },
+      {
+        "title": "Protect the input read",
+        "text": "Use MaxBytesReader and classify errors after both decoder calls."
+      },
+      {
+        "title": "Check the domain and commit result",
+        "text": "Validate count and range before writing the successful response."
+      },
+      {
+        "title": "Execute portable fixtures",
+        "text": "Read statuses and bodies through httptest without starting a network listener."
+      }
+    ],
+    "checks": [
+      "Normal fixture yields status 200 with count 3 and sum 25.",
+      "Oversized fixture exits 1 and prints status 413 to stderr.",
+      "Add tests for malformed input, an extra JSON object and a wrong method."
+    ],
+    "extensions": [
+      "Wire it to a localhost server with timeouts and observable graceful shutdown.",
+      "Add per-request cancellation to an injected data dependency and verify stopped work."
+    ],
+    "references": [
+      {
+        "title": "Go standard library — HTTP and MaxBytesReader",
+        "url": "https://pkg.go.dev/net/http#MaxBytesReader",
+        "organization": "Go Project",
+        "authority": "Official request-body and limit semantics.",
+        "accessed": "2026-12-26"
+      },
+      {
+        "title": "Go standard library — httptest",
+        "url": "https://pkg.go.dev/net/http/httptest",
+        "organization": "Go Project",
+        "authority": "Official in-process HTTP fixture and recorder contracts.",
+        "accessed": "2026-12-26"
+      },
+      {
+        "title": "Go standard library — encoding/json Decoder",
+        "url": "https://pkg.go.dev/encoding/json",
+        "organization": "Go Project",
+        "authority": "Official stream-decoder API and JSON mapping rules.",
+        "accessed": "2026-12-26"
+      }
+    ],
+    "verification": {
+      "runtime": "go",
+      "cases": [
+        {
+          "name": "standard fixture",
+          "status": 0,
+          "stdout": "status=200 {\"count\":3,\"sum_ms\":25}",
+          "stderr": ""
+        },
+        {
+          "name": "invalid fixture",
+          "args": [
+            "--invalid"
+          ],
+          "status": 1,
+          "stdout": "",
+          "stderr": "status=413 too large"
+        }
+      ]
+    }
+  },
+  {
+    "id": "python-developer-reading-importer",
+    "trackId": "python-developer",
+    "title": "Implement a typed, transactional CSV importer",
+    "summary": "Validate a telemetry batch, insert it into SQLite, and prove rollback when the second row conflicts.",
+    "level": "advanced",
+    "setup": "Use Python 3.11 or later with the standard sqlite3 module. Both fixtures operate on an isolated memory database.",
+    "filename": "reading_import.py",
+    "code": "import csv\nfrom contextlib import closing\nfrom dataclasses import dataclass\nfrom io import StringIO\nimport sqlite3\nimport sys\nfrom typing import Iterator, TextIO\n\n\n@dataclass(frozen=True)\nclass Reading:\n    event_id: str\n    millivolts: int\n\n\ndef records(source: TextIO) -> Iterator[Reading]:\n    rows = csv.DictReader(source)\n    if rows.fieldnames != [\"id\", \"millivolts\"]:\n        raise ValueError(\"expected id,millivolts header\")\n    for line, row in enumerate(rows, 2):\n        event_id = row.get(\"id\")\n        raw = row.get(\"millivolts\")\n        if None in row or not event_id or not event_id.strip() or raw is None:\n            raise ValueError(f\"invalid row {line}\")\n        if not raw.isascii() or not raw.isdecimal() or len(raw) > 4:\n            raise ValueError(f\"invalid millivolts at row {line}\")\n        millivolts = int(raw)\n        if not 100 <= millivolts <= 5000:\n            raise ValueError(f\"millivolts out of range at row {line}\")\n        yield Reading(event_id, millivolts)\n\n\ndef load(connection: sqlite3.Connection, source: TextIO) -> None:\n    connection.execute(\"BEGIN\")\n    try:\n        connection.executemany(\n            \"INSERT INTO reading (id, millivolts) VALUES (?, ?)\",\n            ((reading.event_id, reading.millivolts) for reading in records(source)),\n        )\n        connection.execute(\"COMMIT\")\n    except Exception:\n        connection.execute(\"ROLLBACK\")\n        raise\n\n\ndef main() -> int:\n    bad = \"--invalid\" in sys.argv[1:]\n    data = \"id,millivolts\\na-17,1500\\n\"\n    data += \"a-17,1700\\n\" if bad else \"b-11,1700\\n\"\n    with closing(sqlite3.connect(\":memory:\", isolation_level=None)) as connection:\n        connection.execute(\"CREATE TABLE reading (id TEXT NOT NULL PRIMARY KEY, \"\n                           \"millivolts INTEGER NOT NULL CHECK (millivolts BETWEEN 100 AND 5000))\")\n        try:\n            load(connection, StringIO(data))\n        except (ValueError, sqlite3.IntegrityError):\n            remaining = connection.execute(\"SELECT COUNT(*) FROM reading\").fetchone()[0]\n            print(f\"batch rejected; stored={remaining}\", file=sys.stderr)\n            return 1\n        count, total = connection.execute(\n            \"SELECT COUNT(*), COALESCE(SUM(millivolts), 0) FROM reading\"\n        ).fetchone()\n        print(f\"loaded={count} total_mv={total}\")\n        return 0\n\n\nif __name__ == \"__main__\":\n    raise SystemExit(main())\n",
+    "run": "python3 -B reading_import.py\npython3 -B reading_import.py --invalid",
+    "expected": "loaded=2 total_mv=3200",
+    "steps": [
+      {
+        "title": "Implement the reader contract",
+        "text": "Separate fields, lexical validation and conversion. Expose a typed generator usable from tests."
+      },
+      {
+        "title": "Build the table",
+        "text": "Give the identifier a unique non-null key and validate the numeric range at the database layer."
+      },
+      {
+        "title": "Set the transaction boundary",
+        "text": "Keep lazy validation within the transaction and roll back before returning a failure."
+      },
+      {
+        "title": "Compare diagnostic contracts",
+        "text": "Check count, stderr, exit status and that prior committed data remains valid."
+      }
+    ],
+    "checks": [
+      "Normal output reports two rows and 3200 millivolts total.",
+      "The duplicate fixture yields exit 1, empty stdout and stored=0.",
+      "Add a valid prefixed record to an invalid-voltage batch and confirm both rows are absent."
+    ],
+    "extensions": [
+      "Make input a file with a bounded row size.",
+      "Design deterministic replay policy and test the same batch twice."
+    ],
+    "references": [
+      {
+        "title": "Python 3.11 sqlite3 — Database transactions and parameter binding",
+        "url": "https://docs.python.org/3.11/library/sqlite3.html",
+        "organization": "Python Software Foundation",
+        "authority": "Maintainer reference on connection lifecycle and parameter substitution. Lesson uses explicit transactions.",
+        "accessed": "2026-12-26"
+      },
+      {
+        "title": "Python 3.11 language reference — The import system",
+        "url": "https://docs.python.org/3.11/reference/import.html",
+        "organization": "Python Software Foundation",
+        "authority": "Interpreter documentation for importer, package hierarchy and relative imports.",
+        "accessed": "2026-12-26"
+      }
+    ],
+    "verification": {
+      "runtime": "python",
+      "cases": [
+        {
+          "name": "standard fixture",
+          "status": 0,
+          "stdout": "loaded=2 total_mv=3200",
+          "stderr": ""
+        },
+        {
+          "name": "invalid fixture",
+          "args": [
+            "--invalid"
+          ],
+          "status": 1,
+          "stdout": "",
+          "stderr": "batch rejected; stored=0"
+        }
+      ]
+    }
+  },
+  {
+    "id": "java-developer-versioned-inventory",
+    "trackId": "java-developer",
+    "title": "Implement an optimistic inventory store",
+    "summary": "Write immutable snapshots and publish a conditional update that rejects a stale version.",
+    "level": "advanced",
+    "setup": "Use JDK 17 or later with javac and java. No external service is needed for the project fixture.",
+    "filename": "VersionedInventory.java",
+    "code": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.concurrent.atomic.AtomicReference;\n\npublic final class VersionedInventory {\n    record Revision(long version, List<String> items) {\n        Revision {\n            items = List.copyOf(items);\n        }\n    }\n\n    record Update(boolean applied, Revision state) {}\n\n    private final AtomicReference<Revision> current =\n        new AtomicReference<>(new Revision(1, List.of(\"cable\")));\n\n    Revision snapshot() {\n        return current.get();\n    }\n\n    Update append(long expectedVersion, String item) {\n        if (item.isBlank()) {\n            throw new IllegalArgumentException(\"item is blank\");\n        }\n        Revision before = current.get();\n        if (before.version() != expectedVersion) {\n            return new Update(false, before);\n        }\n        List<String> pending = new ArrayList<>(before.items());\n        pending.add(item);\n        Revision next = new Revision(Math.addExact(before.version(), 1), pending);\n        if (current.compareAndSet(before, next)) {\n            return new Update(true, next);\n        }\n        return new Update(false, current.get());\n    }\n\n    public static void main(String[] args) {\n        VersionedInventory inventory = new VersionedInventory();\n        Revision first = inventory.snapshot();\n        Update accepted = inventory.append(first.version(), \"router\");\n        if (!accepted.applied() || !first.items().equals(List.of(\"cable\"))) {\n            throw new IllegalStateException(\"snapshot changed\");\n        }\n        boolean invalid = args.length > 0 && \"--invalid\".equals(args[0]);\n        Update second = inventory.append(invalid ? first.version() : accepted.state().version(), \"switch\");\n        if (!second.applied()) {\n            System.err.printf(\"stale version; current=%d%n\", second.state().version());\n            System.exit(1);\n        }\n        System.out.printf(\"version=%d items=%s%n\", second.state().version(), second.state().items());\n    }\n}\n",
+    "run": "javac --release 17 -Xlint:all -Werror VersionedInventory.java\njava VersionedInventory\njava VersionedInventory --invalid",
+    "expected": "version=3 items=[cable, router, switch]",
+    "steps": [
+      {
+        "title": "Freeze each snapshot",
+        "text": "Hold the version and an unmodifiable copy of the ordered list together."
+      },
+      {
+        "title": "Separate check from atomic publish",
+        "text": "Check the request version, prepare a fresh state, then use compareAndSet with the exact original reference."
+      },
+      {
+        "title": "Define the failure response",
+        "text": "Reject stale requests and preserve the winning snapshot. The CLI sets exit 1 and writes a purposeful stderr diagnostic."
+      },
+      {
+        "title": "Prove race behavior",
+        "text": "Drive two writes from the same snapshot with a barrier and inspect the resulting single append."
+      }
+    ],
+    "checks": [
+      "Normal fixture ends at version 3 with three items.",
+      "--invalid returns exit 1 with current=2 and no report.",
+      "Ensure a recorded snapshot's item list is unchanged after a later append."
+    ],
+    "extensions": [
+      "Add a localhost adapter with strong ETag and If-Match preconditions.",
+      "Replace process-local storage with a conditional SQL update and prove behavior across two connections."
+    ],
+    "references": [
+      {
+        "title": "Java SE 17 — Record classes",
+        "url": "https://docs.oracle.com/en/java/javase/17/language/records.html",
+        "organization": "Oracle / Java SE",
+        "authority": "Versioned Java language guide to data carriers, accessors and compact constructors.",
+        "accessed": "2026-12-26"
+      },
+      {
+        "title": "Java SE 17 AtomicReference — compareAndSet",
+        "url": "https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/atomic/AtomicReference.html#compareAndSet(V,V)",
+        "organization": "Oracle / Java SE",
+        "authority": "Java 17 API contract for atomic reference comparison and publication.",
+        "accessed": "2026-12-26"
+      },
+      {
+        "title": "RFC 9110 §13.1.1 — If-Match",
+        "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.1",
+        "organization": "IETF / RFC Editor",
+        "authority": "HTTP semantics for positive preconditions and the 412 response on mismatch.",
+        "accessed": "2026-12-26"
+      }
+    ],
+    "verification": {
+      "runtime": "java",
+      "cases": [
+        {
+          "name": "standard fixture",
+          "status": 0,
+          "stdout": "version=3 items=[cable, router, switch]",
+          "stderr": ""
+        },
+        {
+          "name": "invalid fixture",
+          "args": [
+            "--invalid"
+          ],
+          "status": 1,
+          "stdout": "",
+          "stderr": "stale version; current=2"
+        }
+      ]
+    }
+  },
+  {
+    "id": "rust-developer-bounded-link-report",
+    "trackId": "rust-developer",
+    "title": "Implement a bounded link-state importer",
+    "summary": "Read and validate status records into an enum, preserve useful errors, and publish output only after a clean stream.",
+    "level": "advanced",
+    "setup": "Use a stable Rust compiler with edition 2021 support. The CLI fixture and all three tests use isolated in-memory inputs.",
+    "filename": "link_summary.rs",
+    "code": "use std::error::Error;\nuse std::fmt;\nuse std::io::{self, BufRead, Cursor, Read};\nuse std::process::ExitCode;\n\nconst MAX_ROW: usize = 48; // Includes a newline when present.\n\n#[derive(Debug)]\nenum ImportError {\n    Io(io::Error),\n    Invalid { line: usize, reason: &'static str },\n}\n\nimpl fmt::Display for ImportError {\n    fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {\n        match self {\n            Self::Io(error) => write!(output, \"input: {error}\"),\n            Self::Invalid { line, reason } => write!(output, \"row {line}: {reason}\"),\n        }\n    }\n}\n\nimpl Error for ImportError {\n    fn source(&self) -> Option<&(dyn Error + 'static)> {\n        match self {\n            Self::Io(cause) => Some(cause),\n            Self::Invalid { .. } => None,\n        }\n    }\n}\n\nenum LinkState {\n    Up,\n    Down,\n}\n\n#[derive(Debug, Default, PartialEq, Eq)]\nstruct Counts {\n    up: u64,\n    down: u64,\n}\n\nfn summarize<R: BufRead>(mut input: R) -> Result<Counts, ImportError> {\n    let mut raw = Vec::with_capacity(MAX_ROW + 1);\n    let mut counts = Counts::default();\n    let mut line = 0;\n    loop {\n        raw.clear();\n        let bytes = (&mut input)\n            .take((MAX_ROW + 1) as u64)\n            .read_until(b'\\n', &mut raw)\n            .map_err(ImportError::Io)?;\n        if bytes == 0 {\n            return Ok(counts);\n        }\n        line += 1;\n        let invalid = |reason| ImportError::Invalid { line, reason };\n        if bytes > MAX_ROW {\n            return Err(invalid(\"record too long\"));\n        }\n        let text = std::str::from_utf8(&raw).map_err(|_| invalid(\"invalid UTF-8\"))?;\n        let record = text.strip_suffix('\\n').unwrap_or(text);\n        let record = record.strip_suffix('\\r').unwrap_or(record);\n        let (node, state) = record.split_once(',').ok_or_else(|| invalid(\"expected node,state\"))?;\n        if node.is_empty() || !node.bytes().all(|ch| ch.is_ascii_alphanumeric() || ch == b'-') {\n            return Err(invalid(\"invalid node\"));\n        }\n        let state = match state {\n            \"up\" => LinkState::Up,\n            \"down\" => LinkState::Down,\n            _ => return Err(invalid(\"unknown state\")),\n        };\n        let counter = match state {\n            LinkState::Up => &mut counts.up,\n            LinkState::Down => &mut counts.down,\n        };\n        *counter = counter.checked_add(1).ok_or_else(|| invalid(\"count overflow\"))?;\n    }\n}\n\nfn main() -> ExitCode {\n    let bad = std::env::args_os().any(|argument| argument == \"--invalid\");\n    let input = if bad { \"leaf-a,up\\nleaf-b,testing\\n\" } else { \"leaf-a,up\\nleaf-b,down\\nleaf-c,up\\n\" };\n    match summarize(Cursor::new(input)) {\n        Ok(report) => {\n            println!(\"up={} down={}\", report.up, report.down);\n            ExitCode::SUCCESS\n        }\n        Err(error) => {\n            eprintln!(\"{error}\");\n            ExitCode::FAILURE\n        }\n    }\n}\n\n#[cfg(test)]\nmod tests {\n    use super::{summarize, Counts, Cursor, MAX_ROW};\n\n    #[test]\n    fn accepts_last_record_without_newline() {\n        let report = summarize(Cursor::new(\"leaf,down\\r\\nspine,up\")).unwrap();\n        assert_eq!(report, Counts { up: 1, down: 1 });\n    }\n\n    #[test]\n    fn reports_oversized_line_after_valid_input() {\n        let input = format!(\"leaf,up\\n{}\", \"x\".repeat(MAX_ROW + 1));\n        assert_eq!(summarize(Cursor::new(input)).unwrap_err().to_string(), \"row 2: record too long\");\n    }\n\n    #[test]\n    fn rejects_invalid_utf8() {\n        let input = [b'a', b',', 0xff];\n        assert_eq!(summarize(Cursor::new(input)).unwrap_err().to_string(), \"row 1: invalid UTF-8\");\n    }\n}\n",
+    "run": "rustc --edition=2021 -D warnings link_summary.rs -o link_summary\n./link_summary\n./link_summary --invalid\nrustc --edition=2021 --test link_summary.rs -o link_checks\n./link_checks",
+    "expected": "up=2 down=1",
+    "steps": [
+      {
+        "title": "Specify framing",
+        "text": "Treat a row limit and UTF-8 validation as separate conditions."
+      },
+      {
+        "title": "Parse transient fields",
+        "text": "Borrow the current record but represent recognized state as an enum before clearing the buffer."
+      },
+      {
+        "title": "Separate outcomes",
+        "text": "Return typed errors to main and keep partial results internal."
+      },
+      {
+        "title": "Test meaningful boundaries",
+        "text": "Use CRLF, a last line with no newline, invalid UTF-8 and an oversized record after a valid prefix."
+      }
+    ],
+    "checks": [
+      "Normal totals are up=2 and down=1.",
+      "Unknown state in row 2 exits 1 with the exact diagnostic and no success output.",
+      "The harness checks long malformed records and both framing and UTF-8 rules."
+    ],
+    "extensions": [
+      "Adapt the command to a BufReader around a local file and compare behavior to Cursor.",
+      "Add owned rollups by node with a documented upper bound on unique keys."
+    ],
+    "references": [
+      {
+        "title": "Rust standard library — BufRead",
+        "url": "https://doc.rust-lang.org/std/io/trait.BufRead.html",
+        "organization": "Rust Project",
+        "authority": "Buffered reads, delimiter handling and error semantics.",
+        "accessed": "2026-12-26"
+      },
+      {
+        "title": "Rust standard library — Read::take and EOF",
+        "url": "https://doc.rust-lang.org/std/io/trait.Read.html#method.take",
+        "organization": "Rust Project",
+        "authority": "Adapter and stream read contract.",
+        "accessed": "2026-12-26"
+      },
+      {
+        "title": "Rust standard library — TryFrom",
+        "url": "https://doc.rust-lang.org/std/convert/trait.TryFrom.html",
+        "organization": "Rust Project",
+        "authority": "Official fallible-conversion trait contract.",
+        "accessed": "2026-12-26"
+      }
+    ],
+    "verification": {
+      "runtime": "rust",
+      "cases": [
+        {
+          "name": "standard fixture",
+          "status": 0,
+          "stdout": "up=2 down=1",
+          "stderr": ""
+        },
+        {
+          "name": "invalid fixture",
+          "args": [
+            "--invalid"
+          ],
+          "status": 1,
+          "stdout": "",
+          "stderr": "row 2: unknown state"
+        }
+      ],
+      "standard": "2021"
+    }
+  }
+]

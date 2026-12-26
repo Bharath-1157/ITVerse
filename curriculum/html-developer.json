@@ -552,6 +552,704 @@
           "explanation": "The text equivalent keeps the relationship accessible even while improving the visual presentation."
         }
       ]
+    },
+    {
+      "id": "html-progressive-assets",
+      "title": "Connect scripts and styles with progressive enhancement",
+      "summary": "Use explicit script loading, a safe template boundary and useful metadata without blocking core content.",
+      "minutes": 45,
+      "skill": "HTML diagrams and structured media",
+      "revision": 1,
+      "level": "intermediate",
+      "prerequisites": [
+        "html-document-structure",
+        "html-form-feedback"
+      ],
+      "objectives": [
+        "Compare classic, deferred, async and module execution.",
+        "Use data attributes, HTML templates and slots intentionally.",
+        "Distinguish page metadata from enhanced behavior."
+      ],
+      "body": [
+        {
+          "title": "Build the base experience before attaching scripts",
+          "text": "Place actual article, form, or link markup in the delivered document. Load a stylesheet for presentation. Give the page a meaningful title and viewport information when it is responsive. The main content should stay useful when JavaScript fails, so an event handler can refine a working browser path without becoming a prerequisite for reading."
+        },
+        {
+          "title": "Clone an inert template and set text safely",
+          "text": "The template separates an unrendered document fragment from the original list. The button exposes a data-check value, and the script creates an independent clone on each click. Use textContent on the cloned list item since the supplied value is plain text.",
+          "code": "<ul id=\"checks\"><li>Review the switch uplink</li></ul>\n<template id=\"entry\"><li></li></template>\n<button id=\"add\" type=\"button\" data-check=\"Confirm access port\">Add check</button>\n<script type=\"module\">\nconst button = document.querySelector('#add');\nbutton.addEventListener('click', () => {\n  const item = document.querySelector('#entry').content.cloneNode(true);\n  item.querySelector('li').textContent = button.dataset.check;\n  document.querySelector('#checks').append(item);\n});\n</script>"
+        },
+        {
+          "title": "Predict execution instead of guessing asset timing",
+          "text": "An ordinary classic script can block parsing while fetched and executed. An external defer script runs after parsing in document order with other deferred classic scripts. An async script runs when ready, so use it only when order is unimportant. Modules defer by default and can use imports to express dependencies. Convert an inline prototype to a separate module when publishing it to isolate asset caching and make security policy easier to inspect."
+        },
+        {
+          "title": "Keep a component boundary predictable",
+          "text": "A template stays inert until its content is used. A slot in a shadow tree declares where consumer-provided light DOM appears, with fallback content if none is assigned. Document any required slot names and keep essential text readable before component startup. Build nodes with document APIs and inspect whether a failed enhancement leaves useful content behind."
+        },
+        {
+          "title": "Check delivered metadata and network behavior",
+          "text": "A canonical URL identifies the preferred version of duplicate content. Icons and preview metadata serve consumers that support them. Check asset request paths and types and reload without browser cache at least once. If a module is blocked by loading rules, inspect its URL, content type and origin rather than adding a delay."
+        }
+      ],
+      "flow": {
+        "title": "Follow the implementation",
+        "steps": [
+          {
+            "label": "Build the base experience before attaching scripts",
+            "detail": "Place actual article, form, or link markup in the delivered document."
+          },
+          {
+            "label": "Clone an inert template and set text safely",
+            "detail": "The template separates an unrendered document fragment from the original list."
+          },
+          {
+            "label": "Predict execution instead of guessing asset timing",
+            "detail": "An ordinary classic script can block parsing while fetched and executed."
+          },
+          {
+            "label": "Keep a component boundary predictable",
+            "detail": "A template stays inert until its content is used."
+          },
+          {
+            "label": "Check delivered metadata and network behavior",
+            "detail": "A canonical URL identifies the preferred version of duplicate content."
+          }
+        ]
+      },
+      "exercise": "Serve a base page, stylesheet and module from localhost. Demonstrate navigation and the initial list with scripts disabled, then append a list item after enabling scripts. Put literal angle brackets in the data attribute and verify the added node has text rather than an extra element.",
+      "references": [
+        {
+          "title": "HTML script and template elements",
+          "url": "https://html.spec.whatwg.org/multipage/scripting.html",
+          "organization": "WHATWG",
+          "accessed": "2026-12-26",
+          "authority": "Normative execution and template rules."
+        },
+        {
+          "title": "HTML global attributes and DOM",
+          "url": "https://html.spec.whatwg.org/multipage/dom.html",
+          "organization": "WHATWG",
+          "accessed": "2026-12-26",
+          "authority": "Normative semantics for language, direction and custom data attributes."
+        }
+      ],
+      "questions": [
+        {
+          "id": "html-progressive-assets-q1",
+          "prompt": "What remains useful without JavaScript?",
+          "options": [
+            "Only the browser console",
+            "Core content and navigation",
+            "Only inert template children",
+            "An intentionally empty body"
+          ],
+          "answer": 1,
+          "difficulty": "beginner",
+          "explanation": "Progressive enhancement starts from a functional document."
+        },
+        {
+          "id": "html-progressive-assets-q2",
+          "prompt": "When does an external deferred classic script normally execute?",
+          "options": [
+            "Whenever async finishes",
+            "Only after the user clicks",
+            "After parsing",
+            "Before the parser reaches the head"
+          ],
+          "answer": 2,
+          "difficulty": "beginner",
+          "explanation": "Deferred external scripts run after parsing and preserve relative document order."
+        },
+        {
+          "id": "html-progressive-assets-q3",
+          "prompt": "Which API inserts plain text without parsing markup?",
+          "options": [
+            "innerHTML",
+            "outerHTML",
+            "document.write",
+            "textContent"
+          ],
+          "answer": 3,
+          "difficulty": "advanced",
+          "explanation": "textContent treats the value as text."
+        },
+        {
+          "id": "html-progressive-assets-q4",
+          "prompt": "Where does a named slot get assigned nodes?",
+          "options": [
+            "Matching light-DOM children",
+            "A stylesheet namespace",
+            "Server header text",
+            "A route cache"
+          ],
+          "answer": 0,
+          "difficulty": "advanced",
+          "explanation": "The slot composes matching slottable children into a shadow tree."
+        },
+        {
+          "id": "html-progressive-assets-q5",
+          "prompt": "Two modules must initialize in a fixed dependency order. What makes that explicit?",
+          "options": [
+            "Match their filename lengths",
+            "Import the earlier dependency",
+            "Mark both async",
+            "Load both with arbitrary timers"
+          ],
+          "answer": 1,
+          "difficulty": "interview",
+          "explanation": "The module graph defines evaluation relationships."
+        },
+        {
+          "id": "html-progressive-assets-q6",
+          "prompt": "How do you verify a progressive fallback?",
+          "options": [
+            "Count templates",
+            "Search CSS comments",
+            "Disable scripts and try actual navigation and content",
+            "Read minified source only"
+          ],
+          "answer": 2,
+          "difficulty": "interview",
+          "explanation": "The fallback must remain usable when the enhancement is unavailable."
+        }
+      ],
+      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+    },
+    {
+      "id": "html-language-bidi-navigation",
+      "title": "Build accessible navigation and mixed-language text",
+      "summary": "Use document and local language, isolate unknown direction and verify accessible names and keyboard order.",
+      "minutes": 45,
+      "skill": "HTML diagrams and structured media",
+      "revision": 1,
+      "level": "intermediate",
+      "prerequisites": [
+        "html-document-structure",
+        "html-tables-disclosure"
+      ],
+      "objectives": [
+        "Create landmarks, heading hierarchy and bypass navigation.",
+        "Use lang, dir, bdi and time precisely.",
+        "Verify names and reading order with actual tools."
+      ],
+      "body": [
+        {
+          "title": "Start with a document outline people can navigate",
+          "text": "Use a main region for primary content and name distinct navigation regions where useful. Mirror the intended hierarchy with headings. A skip link bypasses repeated links and should target a main destination that can receive focus. Style focus based on interaction and preserve a sensible DOM order."
+        },
+        {
+          "title": "Declare the language and isolate a display name",
+          "text": "The root language applies to descendants unless overridden. The quote has its own language and direction. Bdi isolates an untrusted inline display name from adjacent punctuation. The visible time remains readable and datetime provides an exact value.",
+          "code": "<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<title>Maintenance notice</title>\n<body>\n<a href=\"#main\">Skip to notice</a>\n<nav aria-label=\"Site\"><a href=\"/help\">Help</a></nav>\n<main id=\"main\" tabindex=\"-1\">\n <h1>Maintenance notice</h1>\n <p>From <bdi>ليلى</bdi>: <q lang=\"ar\" dir=\"rtl\">تم التحديث</q></p>\n <p>Next check: <time datetime=\"2030-02-04T08:30:00Z\">4 February, 08:30 UTC</time></p>\n</main>\n</body>\n</html>"
+        },
+        {
+          "title": "Name controls with semantic markup",
+          "text": "A form label and descriptive link text establish how users find controls and predict actions. Informative images need text equivalents that communicate the function in context. A decorative repeat can use an empty alt. An invisible name should not contradict the visible label because users of voice interaction look for the displayed wording."
+        },
+        {
+          "title": "Communicate text language, direction and data separately",
+          "text": "Use lang for changes in language and dir for expected writing direction. Bdi handles inline values whose direction you do not know in advance. Test Latin and Arabic names before punctuation and compare natural reading direction. Time and data can attach a machine-readable value independently of what human readers see."
+        },
+        {
+          "title": "Verify the behavioral result",
+          "text": "Try keyboard-only traversal, then check the accessibility tree for landmark names, order and labels. Use a screen reader with appropriate language voices to check pronunciation and skip link arrival. Automated markup checks do not verify whether the particular wording and navigation choices are meaningful."
+        }
+      ],
+      "flow": {
+        "title": "Follow the implementation",
+        "steps": [
+          {
+            "label": "Start with a document outline people can navigate",
+            "detail": "Use a main region for primary content and name distinct navigation regions where useful."
+          },
+          {
+            "label": "Declare the language and isolate a display name",
+            "detail": "The root language applies to descendants unless overridden."
+          },
+          {
+            "label": "Name controls with semantic markup",
+            "detail": "A form label and descriptive link text establish how users find controls and predict actions."
+          },
+          {
+            "label": "Communicate text language, direction and data separately",
+            "detail": "Use lang for changes in language and dir for expected writing direction."
+          },
+          {
+            "label": "Verify the behavioral result",
+            "detail": "Try keyboard-only traversal, then check the accessibility tree for landmark names, order and labels."
+          }
+        ]
+      },
+      "exercise": "Create an incident summary with a skip link, translated quote, unknown-direction display name and accurate UTC timestamp. Record Tab order and landmark names. Compare screen-reader pronunciation with and without the local language attribute using a platform with the appropriate voices.",
+      "references": [
+        {
+          "title": "HTML global attributes and DOM",
+          "url": "https://html.spec.whatwg.org/multipage/dom.html",
+          "organization": "WHATWG",
+          "accessed": "2026-12-26",
+          "authority": "Normative semantics for language, direction and custom data attributes."
+        },
+        {
+          "title": "HTML text-level semantics",
+          "url": "https://html.spec.whatwg.org/multipage/text-level-semantics.html",
+          "organization": "WHATWG",
+          "accessed": "2026-12-26",
+          "authority": "Normative time, data and bidi-isolation semantics."
+        },
+        {
+          "title": "WCAG language of parts",
+          "url": "https://www.w3.org/WAI/WCAG22/Understanding/language-of-parts.html",
+          "organization": "W3C",
+          "accessed": "2026-12-26",
+          "authority": "Explanation of user-visible language changes and exceptions."
+        },
+        {
+          "title": "Web Content Accessibility Guidelines 2.2",
+          "url": "https://www.w3.org/TR/WCAG22/",
+          "organization": "W3C",
+          "accessed": "2026-12-26",
+          "authority": "Recommendation for keyboard access, focus, alternatives and resizing."
+        }
+      ],
+      "questions": [
+        {
+          "id": "html-language-bidi-navigation-q1",
+          "prompt": "Where is primary document language declared?",
+          "options": [
+            "On the last paragraph",
+            "On meta viewport",
+            "In a CSS variable",
+            "On html"
+          ],
+          "answer": 3,
+          "difficulty": "beginner",
+          "explanation": "The root attribute defines inherited language."
+        },
+        {
+          "id": "html-language-bidi-navigation-q2",
+          "prompt": "Which element isolates an unknown-direction inline name?",
+          "options": [
+            "bdi",
+            "br",
+            "strong",
+            "nav"
+          ],
+          "answer": 0,
+          "difficulty": "beginner",
+          "explanation": "Bidi isolation limits interactions with nearby directional text."
+        },
+        {
+          "id": "html-language-bidi-navigation-q3",
+          "prompt": "What does datetime provide?",
+          "options": [
+            "A color preference",
+            "A machine-readable value for a displayed time",
+            "A language override",
+            "A shortcut key"
+          ],
+          "answer": 1,
+          "difficulty": "advanced",
+          "explanation": "The attribute supplies normalized information independently of the visible text."
+        },
+        {
+          "id": "html-language-bidi-navigation-q4",
+          "prompt": "Why keep visible and accessible labels consistent?",
+          "options": [
+            "It makes an HTTP request safe",
+            "It avoids every text wrap",
+            "It supports discovery, voice interaction and assistive reading",
+            "It hides the control on focus"
+          ],
+          "answer": 2,
+          "difficulty": "advanced",
+          "explanation": "The displayed and exposed names should help users find the same control."
+        },
+        {
+          "id": "html-language-bidi-navigation-q5",
+          "prompt": "Focus order differs sharply from visual layout. What should you review?",
+          "options": [
+            "Font hinting",
+            "Only image dimensions",
+            "Only page title",
+            "DOM order and visual repositioning"
+          ],
+          "answer": 3,
+          "difficulty": "interview",
+          "explanation": "Styling can reorder the visual presentation without matching focus order."
+        },
+        {
+          "id": "html-language-bidi-navigation-q6",
+          "prompt": "What does a screen reader test that a markup checker cannot?",
+          "options": [
+            "Useful navigation and actual language pronunciation",
+            "The server status",
+            "The file extension",
+            "Relative CSS paths"
+          ],
+          "answer": 0,
+          "difficulty": "interview",
+          "explanation": "Assistive output must be examined through actual interaction."
+        }
+      ],
+      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+    },
+    {
+      "id": "html-validate-rendered-documents",
+      "title": "Validate source, rendered DOM and browser behavior",
+      "summary": "Trace parser repairs, relative navigation, layout stability and keyboard fallbacks with a reproducible checklist.",
+      "minutes": 45,
+      "skill": "HTML diagrams and structured media",
+      "revision": 1,
+      "level": "intermediate",
+      "prerequisites": [
+        "html-progressive-assets",
+        "html-language-bidi-navigation"
+      ],
+      "objectives": [
+        "Distinguish conformance from DOM repair.",
+        "Resolve relative URLs against actual navigation paths.",
+        "Record reflow and compatibility evidence without dismissing fallbacks."
+      ],
+      "body": [
+        {
+          "title": "Inspect source, constructed DOM and rendering separately",
+          "text": "The server returns bytes. The browser parses them, recovers when needed and lets scripts change the tree. The accessibility tree is yet another view. Run a current Nu checker on the delivered local source, then inspect the actual DOM when behavior differs. An apparently visible section can still violate source nesting rules or participate in an unexpected tree."
+        },
+        {
+          "title": "Compare a misnested paragraph with a valid fragment",
+          "text": "Use the first three source lines only as an isolated throwaway diagnostic. HTML parsing closes a paragraph when it encounters a section, and the explicit closer can yield an additional empty paragraph. In the repaired version the paragraph and section are intentional siblings.",
+          "code": "<!-- Diagnostic-only fragment -->\n<p>Before<section>Details</section></p>\n<!-- Valid replacement -->\n<p>Before</p>\n<section aria-labelledby=\"details\"><h2 id=\"details\">Details</h2></section>"
+        },
+        {
+          "title": "Verify both direct entry and relative navigation",
+          "text": "A relative URL resolves differently from /guide/topic/ and /guide/topic. Watch the actual target in the browser and the resulting status. A base element affects URLs including fragment destinations, so use it only deliberately. Browser Back and a direct request exercise different paths when client routing exists."
+        },
+        {
+          "title": "Reserve media space and measure visible stability",
+          "text": "Known width and height enable the browser to reserve the aspect ratio before decoding. Responsive images reduce downloaded bytes if the source selection is useful. Compare cold and warm loads at the same width to separate asset delay from layout behavior. Look for long unbroken strings, zoom effects and viewport-wide overflow."
+        },
+        {
+          "title": "Record actual compatibility instead of guesses",
+          "text": "Use at least two browser engines when available, test keyboard-only and touch, and repeat at a narrow viewport. Try blocked scripts or optional assets. Write down browser version, CSS viewport, relevant setting and observed behavior. Static validation, DOM inspection and independent browser interaction reveal different defects."
+        }
+      ],
+      "flow": {
+        "title": "Follow the implementation",
+        "steps": [
+          {
+            "label": "Inspect source, constructed DOM and rendering separately",
+            "detail": "The server returns bytes."
+          },
+          {
+            "label": "Compare a misnested paragraph with a valid fragment",
+            "detail": "Use the first three source lines only as an isolated throwaway diagnostic."
+          },
+          {
+            "label": "Verify both direct entry and relative navigation",
+            "detail": "A relative URL resolves differently from /guide/topic/ and /guide/topic."
+          },
+          {
+            "label": "Reserve media space and measure visible stability",
+            "detail": "Known width and height enable the browser to reserve the aspect ratio before decoding."
+          },
+          {
+            "label": "Record actual compatibility instead of guesses",
+            "detail": "Use at least two browser engines when available, test keyboard-only and touch, and repeat at a narrow viewport."
+          }
+        ]
+      },
+      "exercise": "Build linked pages inside a nested folder. In a scratch copy misnest one paragraph and remove media dimensions. Compare checker and browser output, then repair it. Verify links, Back, direct entry and keyboard operation at a normal and a 320 CSS-pixel viewport.",
+      "references": [
+        {
+          "title": "HTML global attributes and DOM",
+          "url": "https://html.spec.whatwg.org/multipage/dom.html",
+          "organization": "WHATWG",
+          "accessed": "2026-12-26",
+          "authority": "Normative semantics for language, direction and custom data attributes."
+        },
+        {
+          "title": "Nu Html Checker",
+          "url": "https://validator.github.io/validator/",
+          "organization": "Nu Html Checker",
+          "accessed": "2026-12-26",
+          "authority": "Maintainer documentation for the local checker and conformance workflow."
+        },
+        {
+          "title": "WCAG reflow",
+          "url": "https://www.w3.org/WAI/WCAG22/Understanding/reflow.html",
+          "organization": "W3C",
+          "accessed": "2026-12-26",
+          "authority": "Explanation of reflow constraints and appropriate exceptions."
+        },
+        {
+          "title": "Web Content Accessibility Guidelines 2.2",
+          "url": "https://www.w3.org/TR/WCAG22/",
+          "organization": "W3C",
+          "accessed": "2026-12-26",
+          "authority": "Recommendation for keyboard access, focus, alternatives and resizing."
+        }
+      ],
+      "questions": [
+        {
+          "id": "html-validate-rendered-documents-q1",
+          "prompt": "Where do parser repairs appear?",
+          "options": [
+            "The browser DOM",
+            "The package lockfile",
+            "Only server logs",
+            "A stylesheet source map"
+          ],
+          "answer": 0,
+          "difficulty": "beginner",
+          "explanation": "The DOM is what the parser actually constructed."
+        },
+        {
+          "id": "html-validate-rendered-documents-q2",
+          "prompt": "Which named tool detects source conformance errors?",
+          "options": [
+            "A password manager",
+            "Nu Html Checker",
+            "A color picker",
+            "A network recorder alone"
+          ],
+          "answer": 1,
+          "difficulty": "beginner",
+          "explanation": "Nu checks markup against conformance rules."
+        },
+        {
+          "id": "html-validate-rendered-documents-q3",
+          "prompt": "Absent a base element, what resolves a relative link?",
+          "options": [
+            "The user account email",
+            "A styles folder name",
+            "The document URL",
+            "The newest open browser tab"
+          ],
+          "answer": 2,
+          "difficulty": "advanced",
+          "explanation": "Relative URLs use the document base."
+        },
+        {
+          "id": "html-validate-rendered-documents-q4",
+          "prompt": "How do image dimensions help loading layout?",
+          "options": [
+            "They guarantee no loading",
+            "They prevent all repaint",
+            "They force the first image to full width",
+            "They reserve an aspect-ratio box"
+          ],
+          "answer": 3,
+          "difficulty": "advanced",
+          "explanation": "Reserving the box reduces movement when source data arrives."
+        },
+        {
+          "id": "html-validate-rendered-documents-q5",
+          "prompt": "Internal navigation works but directly opening the nested page fails. What should you inspect?",
+          "options": [
+            "The server route and actual asset URL",
+            "Only the focus ring",
+            "Only a stylesheet color",
+            "Only role attributes"
+          ],
+          "answer": 0,
+          "difficulty": "interview",
+          "explanation": "A direct request uses the server and resolution behavior, unlike some client navigations."
+        },
+        {
+          "id": "html-validate-rendered-documents-q6",
+          "prompt": "Does validation guarantee usable 320px reflow?",
+          "options": [
+            "Only if documents are cached",
+            "No, test the rendering and interaction",
+            "Yes, validation executes all viewport variants",
+            "Yes, if there is a viewport tag"
+          ],
+          "answer": 1,
+          "difficulty": "interview",
+          "explanation": "Conformance cannot substitute for visual and behavioral evidence."
+        }
+      ],
+      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+    },
+    {
+      "id": "html-handoff-document",
+      "title": "Publish and verify an accessible service handoff",
+      "summary": "Integrate semantic sections, navigation, responsive media, a table and useful form feedback.",
+      "minutes": 55,
+      "skill": "HTML diagrams and structured media",
+      "revision": 1,
+      "level": "advanced",
+      "prerequisites": [
+        "html-validate-rendered-documents",
+        "html-form-feedback"
+      ],
+      "objectives": [
+        "Use appropriate navigation, landmarks and table relationships.",
+        "Provide media alternatives and keyboard-friendly errors.",
+        "Record verification evidence for a handoff page."
+      ],
+      "body": [
+        {
+          "title": "Design around the information people need to hand off",
+          "text": "Represent status in words and use a native table for row and column relationships. An informative diagram has a textual name and intrinsic dimensions. The heading announces the task and a skip link bypasses repeated navigation. Important information remains available without a script."
+        },
+        {
+          "title": "Exercise the complete offline handoff",
+          "text": "Save this document as handoff.html. Navigate entirely by keyboard and open the System checks fragment. Attempt to preview a blank note, then enter a valid one. The original document serves the system state; the local script only builds a draft. This allows independent verification of the base and enhanced paths.",
+          "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Service handoff</title>\n<style>\nbody { margin: 1rem auto; padding: 0 1rem; max-width: 38rem; font: 1rem/1.6 system-ui; }\n:focus-visible { outline: 3px solid #1453a6; outline-offset: 3px; }\ntable { border-collapse: collapse; }\nth, td { padding: .25rem .5rem; border: 1px solid #596576; }\ninput { box-sizing: border-box; max-width: 100%; }\nsvg { max-width: 100%; height: auto; }\n</style>\n</head>\n<body>\n<a href=\"#main\">Skip to handoff</a>\n<nav aria-label=\"Handoff sections\"><a href=\"#systems\">System checks</a> · <a href=\"#note\">Handoff note</a></nav>\n<main id=\"main\" tabindex=\"-1\">\n<h1>Service handoff</h1>\n<section aria-labelledby=\"systems\">\n<h2 id=\"systems\">System checks</h2>\n<svg viewBox=\"0 0 230 48\" width=\"230\" height=\"48\" role=\"img\" aria-labelledby=\"diagram\">\n<title id=\"diagram\">Client connected to service</title>\n<path d=\"M50 24h130\" stroke=\"#1453a6\" stroke-width=\"5\"></path>\n<circle cx=\"40\" cy=\"24\" r=\"12\" fill=\"#1453a6\"></circle>\n<circle cx=\"190\" cy=\"24\" r=\"12\" fill=\"#24613e\"></circle>\n</svg>\n<table>\n<caption>Acceptance checks</caption>\n<thead><tr><th scope=\"col\">System</th><th scope=\"col\">Status</th></tr></thead>\n<tbody><tr><th scope=\"row\">DNS</th><td>Ready</td></tr><tr><th scope=\"row\">Web</th><td>Monitor</td></tr></tbody>\n</table>\n</section>\n<section aria-labelledby=\"note\">\n<h2 id=\"note\">Handoff note</h2>\n<form id=\"draft\" action=\"#note\" novalidate>\n<label for=\"summary\">Summary</label>\n<input id=\"summary\" aria-describedby=\"summary-tip\">\n<p id=\"summary-tip\">Use at least five characters. This offline form makes a preview only.</p>\n<button id=\"preview\" type=\"submit\">Preview note</button>\n</form>\n<p id=\"response\" role=\"status\"></p>\n<noscript><p>You can copy your note manually with JavaScript disabled.</p></noscript>\n</section>\n</main>\n<script>\nconst form = document.querySelector('#draft');\nconst field = document.querySelector('#summary');\nconst response = document.querySelector('#response');\nform.addEventListener('submit', event => {\n  event.preventDefault();\n  const value = field.value.trim();\n  if (value.length < 5) {\n    field.setAttribute('aria-invalid','true');\n    field.focus();\n    response.textContent = 'Enter at least five characters.';\n    return;\n  }\n  field.removeAttribute('aria-invalid');\n  response.textContent = 'Draft: ' + value;\n});\n</script>\n</body>\n</html>"
+        },
+        {
+          "title": "Make error and success match the action",
+          "text": "On failure set aria-invalid, focus the named field, and supply an actionable message. On success remove the invalid state and show plain-text draft contents. Avoid embedding an untrusted value into generated HTML or labeling a volatile preview as durable storage. A real submitted note needs an actual server contract and response handling."
+        },
+        {
+          "title": "Expand through real links",
+          "text": "Add a troubleshooting document with coherent shared landmarks and a separate title and heading. Use an ordinary link and test opening the second page directly, following it from the first page and moving Back. Offer users a way to view status if scripts fail."
+        },
+        {
+          "title": "Prepare an evidence packet for release review",
+          "text": "Validate the saved bytes, inspect the actual table and figure names, and check keyboard and screen-reader reading order. At a narrow viewport and zoom, confirm controls stay in view and all state feedback remains perceivable. Document a normal and invalid case, full environment and constraints of the offline prototype."
+        }
+      ],
+      "flow": {
+        "title": "Follow the implementation",
+        "steps": [
+          {
+            "label": "Design around the information people need to hand off",
+            "detail": "Represent status in words and use a native table for row and column relationships."
+          },
+          {
+            "label": "Exercise the complete offline handoff",
+            "detail": "Save this document as handoff.html."
+          },
+          {
+            "label": "Make error and success match the action",
+            "detail": "On failure set aria-invalid, focus the named field, and supply an actionable message."
+          },
+          {
+            "label": "Expand through real links",
+            "detail": "Add a troubleshooting document with coherent shared landmarks and a separate title and heading."
+          },
+          {
+            "label": "Prepare an evidence packet for release review",
+            "detail": "Validate the saved bytes, inspect the actual table and figure names, and check keyboard and screen-reader reading order."
+          }
+        ]
+      },
+      "exercise": "Build a linked second document. Record results for blank, accepted and literal markup-looking note values. Repeat with scripts disabled, confirm no note was persisted, and document table headers, figure label, focus sequence and browser width.",
+      "references": [
+        {
+          "title": "HTML global attributes and DOM",
+          "url": "https://html.spec.whatwg.org/multipage/dom.html",
+          "organization": "WHATWG",
+          "accessed": "2026-12-26",
+          "authority": "Normative semantics for language, direction and custom data attributes."
+        },
+        {
+          "title": "WAI accessible forms",
+          "url": "https://www.w3.org/WAI/tutorials/forms/",
+          "organization": "W3C",
+          "accessed": "2026-12-26",
+          "authority": "Guidance for labels, validation and notifications."
+        },
+        {
+          "title": "Nu Html Checker",
+          "url": "https://validator.github.io/validator/",
+          "organization": "Nu Html Checker",
+          "accessed": "2026-12-26",
+          "authority": "Maintainer documentation for the local checker and conformance workflow."
+        },
+        {
+          "title": "Web Content Accessibility Guidelines 2.2",
+          "url": "https://www.w3.org/TR/WCAG22/",
+          "organization": "W3C",
+          "accessed": "2026-12-26",
+          "authority": "Recommendation for keyboard access, focus, alternatives and resizing."
+        }
+      ],
+      "questions": [
+        {
+          "id": "html-handoff-document-q1",
+          "prompt": "Why use a native table here?",
+          "options": [
+            "It makes every cell clickable",
+            "It hides state from keyboard users",
+            "It prevents layout from adapting",
+            "It associates data with row and column headers"
+          ],
+          "answer": 3,
+          "difficulty": "beginner",
+          "explanation": "A table gives the status matrix a semantic structure."
+        },
+        {
+          "id": "html-handoff-document-q2",
+          "prompt": "What should preview confirmation say?",
+          "options": [
+            "It is a local draft",
+            "It was saved remotely",
+            "A server restarted",
+            "The DNS status changed"
+          ],
+          "answer": 0,
+          "difficulty": "beginner",
+          "explanation": "Feedback should describe the operation that actually happened."
+        },
+        {
+          "id": "html-handoff-document-q3",
+          "prompt": "What should a blank preview do?",
+          "options": [
+            "Store the empty note",
+            "Report the error and focus the related field",
+            "Clear every field",
+            "Navigate away"
+          ],
+          "answer": 1,
+          "difficulty": "advanced",
+          "explanation": "This helps the user recover with context."
+        },
+        {
+          "id": "html-handoff-document-q4",
+          "prompt": "Why give the diagram a textual name?",
+          "options": [
+            "It changes status labels automatically",
+            "It eliminates all focus checks",
+            "Its relationship must be available without sight",
+            "It guarantees responsive layout"
+          ],
+          "answer": 2,
+          "difficulty": "advanced",
+          "explanation": "An informative image needs an equivalent to its visual purpose."
+        },
+        {
+          "id": "html-handoff-document-q5",
+          "prompt": "What supports a defensible keyboard and assistive result?",
+          "options": [
+            "One screenshot only",
+            "Counting the number of CSS declarations",
+            "Measuring download size only",
+            "Markup checks plus actual interaction observations"
+          ],
+          "answer": 3,
+          "difficulty": "interview",
+          "explanation": "The behavior must be exercised, not assumed from valid syntax."
+        },
+        {
+          "id": "html-handoff-document-q6",
+          "prompt": "What is needed to move from preview to real submission?",
+          "options": [
+            "Validated persistence and verified request outcomes",
+            "Only a renamed button",
+            "Only more client CSS",
+            "Only browser cookies"
+          ],
+          "answer": 0,
+          "difficulty": "interview",
+          "explanation": "Durable changes require a server execution contract."
+        }
+      ],
+      "revisionNotes": "Initial edition with original examples, practice, and scored review."
     }
   ]
 }

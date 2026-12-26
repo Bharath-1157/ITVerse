@@ -683,6 +683,724 @@
           "explanation": "Correct results and catalog metadata are stable evidence. Planner choices and timing depend on versions, data distribution, caches, configuration and workload."
         }
       ]
+    },
+    {
+      "id": "sql-relational-invariants",
+      "title": "Model keys, relationships and generated values",
+      "summary": "Turn a service inventory into durable relational constraints and prove that invalid records fail.",
+      "minutes": 45,
+      "skill": "PostgreSQL query performance",
+      "revision": 1,
+      "level": "intermediate",
+      "prerequisites": [
+        "sql-select-filter",
+        "sql-joins-grouping"
+      ],
+      "objectives": [
+        "Model one-to-many and many-to-many cardinality.",
+        "Apply primary, foreign, unique, null and check constraints.",
+        "Choose defaults, identity and generated fields deliberately."
+      ],
+      "body": [
+        {
+          "title": "Write the business dependencies before writing DDL",
+          "text": "A site code names one site. A port label may repeat across sites. A device can have many tags and a tag can describe many devices, so model the relationship in a join table with a composite primary key. Store site facts once and join them into reports. Repeating a site name in each port row creates an update anomaly when names change."
+        },
+        {
+          "title": "Use one global identity and one per-site compound key",
+          "text": "Run on PostgreSQL 16 with psql -X -qAt -v ON_ERROR_STOP=1 -f relational_keys.sql. The database generates site IDs while enforcing business code uniqueness. Composite uniqueness allows p1 once per site. A bigint calculation avoids overflow at ordinary network speeds. Rolling back leaves no fixture objects.",
+          "code": "BEGIN;\nCREATE TEMP TABLE site (site_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, code text UNIQUE NOT NULL);\nCREATE TEMP TABLE link (\n  site_id bigint NOT NULL REFERENCES site,\n  port text NOT NULL,\n  speed_mbps int NOT NULL CHECK (speed_mbps > 0),\n  speed_bps bigint GENERATED ALWAYS AS (speed_mbps::bigint * 1000000) STORED,\n  enabled boolean NOT NULL DEFAULT true,\n  PRIMARY KEY (site_id, port)\n);\nINSERT INTO site(code) VALUES ('west'), ('east');\nINSERT INTO link(site_id,port,speed_mbps) SELECT site_id,'p1',100 FROM site;\nSELECT code, port, speed_bps, enabled FROM site JOIN link USING (site_id) ORDER BY code;\nROLLBACK;",
+          "example": {
+            "runtime": "postgres",
+            "filename": "relational_keys.sql",
+            "expected": "east|p1|100000000|t\nwest|p1|100000000|t"
+          }
+        },
+        {
+          "title": "Choose the rule for every missing value",
+          "text": "CHECK uses SQL truth values and succeeds on TRUE or UNKNOWN, so add NOT NULL when a null must fail. A normal UNIQUE constraint can allow more than one NULL in PostgreSQL. Decide whether two absent values count as duplicates; PostgreSQL supports UNIQUE NULLS NOT DISTINCT when that is required. A default fills omitted values. It does not repair explicit NULL, and it is different from a generated value derived from the row."
+        },
+        {
+          "title": "Design referencing behavior and query paths separately",
+          "text": "Foreign keys protect related records. Choose restricted deletion or cascading using ownership semantics, and test the actual effect. PostgreSQL does not automatically index the referencing column set solely because it is a foreign key. Assess deletes, joins and selectivity and add an index deliberately. An index alone can help reads, while a declared constraint expresses integrity."
+        },
+        {
+          "title": "Denormalize only with a consistency story",
+          "text": "Keep canonical facts in their owning table. For a repeated expensive report, consider a view or a materialized view with documented refresh timing. If you deliberately store derived fields, define whether they come from a generated column, trigger or separate publication process. Benchmark the tradeoff and test inconsistency handling before accepting duplicates."
+        }
+      ],
+      "flow": {
+        "title": "Follow the implementation",
+        "steps": [
+          {
+            "label": "Write the business dependencies before writing DDL",
+            "detail": "A site code names one site."
+          },
+          {
+            "label": "Use one global identity and one per-site compound key",
+            "detail": "Run on PostgreSQL 16 with psql -X -qAt -v ON_ERROR_STOP=1 -f relational_keys.sql."
+          },
+          {
+            "label": "Choose the rule for every missing value",
+            "detail": "CHECK uses SQL truth values and succeeds on TRUE or UNKNOWN, so add NOT NULL when a null must fail."
+          },
+          {
+            "label": "Design referencing behavior and query paths separately",
+            "detail": "Foreign keys protect related records."
+          },
+          {
+            "label": "Denormalize only with a consistency story",
+            "detail": "Keep canonical facts in their owning table."
+          }
+        ]
+      },
+      "exercise": "Add a tags table and a link_tags join table. Demonstrate that a duplicate relationship, null tag and unknown link fail, and that p1 can still be tagged in both sites. Use transactional scratch objects, record SQLSTATEs, compare deletion actions and justify the referencing index using an actual join plan.",
+      "references": [
+        {
+          "title": "PostgreSQL 16 table constraints",
+          "url": "https://www.postgresql.org/docs/16/ddl-constraints.html",
+          "organization": "PostgreSQL Global Development Group",
+          "accessed": "2026-12-26",
+          "authority": "Authoritative primary, foreign, unique, check and nullability rules."
+        },
+        {
+          "title": "PostgreSQL 16 CREATE TABLE",
+          "url": "https://www.postgresql.org/docs/16/sql-createtable.html",
+          "organization": "PostgreSQL Global Development Group",
+          "accessed": "2026-12-26",
+          "authority": "Normative temporary tables, identity, defaults and generated columns."
+        }
+      ],
+      "questions": [
+        {
+          "id": "sql-relational-invariants-q1",
+          "prompt": "Which key allows p1 in multiple sites but once per site?",
+          "options": [
+            "PRIMARY KEY (port)",
+            "UNIQUE (enabled)",
+            "CHECK (speed_mbps > 0)",
+            "PRIMARY KEY (site_id, port)"
+          ],
+          "answer": 3,
+          "difficulty": "beginner",
+          "explanation": "Only the combination must be unique."
+        },
+        {
+          "id": "sql-relational-invariants-q2",
+          "prompt": "What does a foreign key defend?",
+          "options": [
+            "Referential integrity",
+            "Preferred sort order",
+            "The trigger execution schedule",
+            "The client connection option"
+          ],
+          "answer": 0,
+          "difficulty": "beginner",
+          "explanation": "A referencing key must obey the relationship to its target."
+        },
+        {
+          "id": "sql-relational-invariants-q3",
+          "prompt": "Can CHECK (speed_mbps > 0) alone reject NULL?",
+          "options": [
+            "Only with a primary key on an unrelated field",
+            "No, add NOT NULL to require a value",
+            "Yes, comparisons with NULL always error",
+            "Only with a default"
+          ],
+          "answer": 1,
+          "difficulty": "advanced",
+          "explanation": "CHECK accepts UNKNOWN, which is the result of comparing with NULL."
+        },
+        {
+          "id": "sql-relational-invariants-q4",
+          "prompt": "What is the difference between a default and a generated column?",
+          "options": [
+            "A generated column must come from client input",
+            "Defaults enforce normalized dependencies",
+            "A default applies when omitted; a generated expression derives the value",
+            "They both ignore all existing data"
+          ],
+          "answer": 2,
+          "difficulty": "advanced",
+          "explanation": "Defaults supply independent values, while a generated expression computes a defined relationship."
+        },
+        {
+          "id": "sql-relational-invariants-q5",
+          "prompt": "How should you remove parent records with dependent links?",
+          "options": [
+            "Always cascade every relationship",
+            "Drop the constraint permanently",
+            "Delete parent rows without checking",
+            "Choose and test the deletion policy based on ownership"
+          ],
+          "answer": 3,
+          "difficulty": "interview",
+          "explanation": "Deletion rules encode lifecycle intent and should be proven with fixture data."
+        },
+        {
+          "id": "sql-relational-invariants-q6",
+          "prompt": "Where should a site name usually be stored?",
+          "options": [
+            "In the site row, fetched in reports through the relationship",
+            "In every matching port row",
+            "In two differently keyed assignment tables",
+            "In each device index name"
+          ],
+          "answer": 0,
+          "difficulty": "interview",
+          "explanation": "The site table owns this fact and normalizing it avoids update inconsistencies."
+        }
+      ],
+      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+    },
+    {
+      "id": "sql-additive-data-migrations",
+      "title": "Make SQL writes and schema migrations recoverable",
+      "summary": "Ship an additive change with a backfill, conflict handling, checked constraints and rollback evidence.",
+      "minutes": 55,
+      "skill": "PostgreSQL query performance",
+      "revision": 1,
+      "level": "advanced",
+      "prerequisites": [
+        "sql-relational-invariants",
+        "sql-transactions-invariants"
+      ],
+      "objectives": [
+        "Use upsert and RETURNING with an explicit write contract.",
+        "Sequence additive migrations and controlled backfills.",
+        "Recover from invalid data without losing unrelated writes."
+      ],
+      "body": [
+        {
+          "title": "Start from old and new consumers",
+          "text": "Map readers and writers of the existing table. Add a new nullable column first if old application versions must continue writing. Update new code to support transitional records, backfill old rows in bounded sets, validate the invariant and only then enforce the final assertion. Plan mixed-version rollout and removal separately. Rehearse the named ALTER TABLE lock behavior away from peak traffic."
+        },
+        {
+          "title": "Expand, backfill, validate and commit a deliberate change",
+          "text": "This scratch transaction models the planned operations without leaving data behind. The predicate skips rows already backfilled. NOT VALID skips verification of existing rows for the new check when added while new writes must satisfy it. VALIDATE CONSTRAINT then checks historical data. RETURNING reports the final committed candidate row from the statement.",
+          "code": "BEGIN;\nCREATE TEMP TABLE alert(name text PRIMARY KEY, hits integer NOT NULL);\nINSERT INTO alert VALUES ('dns',1), ('web',2);\nALTER TABLE alert ADD COLUMN review text;\nUPDATE alert SET review = 'pending' WHERE review IS NULL;\nALTER TABLE alert ADD CONSTRAINT review_valid CHECK (review IN ('pending','done')) NOT VALID;\nALTER TABLE alert VALIDATE CONSTRAINT review_valid;\nALTER TABLE alert ALTER COLUMN review SET NOT NULL;\nINSERT INTO alert(name,hits,review) VALUES ('dns',2,'done')\nON CONFLICT(name) DO UPDATE SET hits = alert.hits + EXCLUDED.hits, review = EXCLUDED.review\nRETURNING name, hits, review;\nSELECT name, hits, review FROM alert ORDER BY name;\nROLLBACK;",
+          "example": {
+            "runtime": "postgres",
+            "filename": "expand_backfill.sql",
+            "expected": "dns|3|done\ndns|3|done\nweb|2|pending"
+          }
+        },
+        {
+          "title": "Use the correct write result",
+          "text": "INSERT ... ON CONFLICT needs a suitable conflict target for update. EXCLUDED represents the incoming row and named target table columns represent the existing row. A retry that adds hits can add twice, so deduplicate event IDs when at-least-once delivery is possible. Write UPDATE and DELETE predicates before executing, inspect expected affected rows and use RETURNING to prove the intended targets."
+        },
+        {
+          "title": "Separate bulk load from trust decisions",
+          "text": "COPY can load large fixtures efficiently. Validate ambiguous input fields before conversion, consider loading into a staging table with text columns, then convert and merge inside a transaction. Handle delimiters, escapes and null representations deliberately. Server-side COPY paths belong to the database host, while psql client handling uses client paths. Keep sensitive source rows out of diagnostics."
+        },
+        {
+          "title": "Rehearse rollback and restoration independently",
+          "text": "A transaction rollback helps with an incomplete migration. A recorded down migration cannot resurrect deleted data after a destructive change. For production, prove backup and restore against an isolated target plus an application fixture. Use a savepoint to isolate a recoverable statement failure and roll back to it before continuing a transaction after an error. Record row counts and failed-run timing evidence."
+        }
+      ],
+      "flow": {
+        "title": "Follow the implementation",
+        "steps": [
+          {
+            "label": "Start from old and new consumers",
+            "detail": "Map readers and writers of the existing table."
+          },
+          {
+            "label": "Expand, backfill, validate and commit a deliberate change",
+            "detail": "This scratch transaction models the planned operations without leaving data behind."
+          },
+          {
+            "label": "Use the correct write result",
+            "detail": "INSERT ."
+          },
+          {
+            "label": "Separate bulk load from trust decisions",
+            "detail": "COPY can load large fixtures efficiently."
+          },
+          {
+            "label": "Rehearse rollback and restoration independently",
+            "detail": "A transaction rollback helps with an incomplete migration."
+          }
+        ]
+      },
+      "exercise": "Reproduce this fixture. Add an unexpected review value in a scratch migration before the check, observe VALIDATE CONSTRAINT reject it and use a savepoint for recovery. Propose a batched backfill and compare old-reader and new-reader results. Demonstrate that retrying an event using a unique event ID does not repeat its increment.",
+      "references": [
+        {
+          "title": "PostgreSQL 16 ALTER TABLE",
+          "url": "https://www.postgresql.org/docs/16/sql-altertable.html",
+          "organization": "PostgreSQL Global Development Group",
+          "accessed": "2026-12-26",
+          "authority": "Version-specific commands and validation/locking semantics."
+        },
+        {
+          "title": "PostgreSQL 16 INSERT and ON CONFLICT",
+          "url": "https://www.postgresql.org/docs/16/sql-insert.html",
+          "organization": "PostgreSQL Global Development Group",
+          "accessed": "2026-12-26",
+          "authority": "Normative upsert, conflict target and returning semantics."
+        },
+        {
+          "title": "PostgreSQL 16 COPY",
+          "url": "https://www.postgresql.org/docs/16/sql-copy.html",
+          "organization": "PostgreSQL Global Development Group",
+          "accessed": "2026-12-26",
+          "authority": "Version-specific file, delimiter, type conversion and import semantics."
+        },
+        {
+          "title": "PostgreSQL 16 SAVEPOINT",
+          "url": "https://www.postgresql.org/docs/16/sql-savepoint.html",
+          "organization": "PostgreSQL Global Development Group",
+          "accessed": "2026-12-26",
+          "authority": "Transaction behavior for recovery within an active transaction."
+        }
+      ],
+      "questions": [
+        {
+          "id": "sql-additive-data-migrations-q1",
+          "prompt": "What should usually come first in a mixed-version additive rollout?",
+          "options": [
+            "A compatible schema expansion",
+            "Dropping columns used by the old app",
+            "Forcing all writes to load fixture data",
+            "Disabling backups"
+          ],
+          "answer": 0,
+          "difficulty": "beginner",
+          "explanation": "A compatible schema gives both versions a transition window."
+        },
+        {
+          "id": "sql-additive-data-migrations-q2",
+          "prompt": "What does EXCLUDED refer to during an upsert?",
+          "options": [
+            "A previous migration record",
+            "The proposed incoming row",
+            "The committed target row only",
+            "The next transaction"
+          ],
+          "answer": 1,
+          "difficulty": "beginner",
+          "explanation": "EXCLUDED exposes data that the attempted INSERT proposed."
+        },
+        {
+          "id": "sql-additive-data-migrations-q3",
+          "prompt": "What remains checked after adding a CHECK constraint NOT VALID?",
+          "options": [
+            "Only indexes are checked",
+            "All historical rows are already certified",
+            "New or changed rows must satisfy the check",
+            "Nothing is checked until shutdown"
+          ],
+          "answer": 2,
+          "difficulty": "advanced",
+          "explanation": "NOT VALID skips the initial existing-record scan, not enforcement for new versions."
+        },
+        {
+          "id": "sql-additive-data-migrations-q4",
+          "prompt": "Why might an additive hits upsert be unsafe to replay?",
+          "options": [
+            "RETURNING removes all rows",
+            "Upsert never commits",
+            "A generic type changes the ID",
+            "A duplicate event can increment twice"
+          ],
+          "answer": 3,
+          "difficulty": "advanced",
+          "explanation": "The delta is not idempotent unless distinct events are enforced or another protocol prevents replay."
+        },
+        {
+          "id": "sql-additive-data-migrations-q5",
+          "prompt": "Can a clean transaction retry undo a previously committed destructive migration?",
+          "options": [
+            "No, prove restoration from recoverable data",
+            "Yes, a new SAVEPOINT reconstructs all past versions",
+            "Only by reloading another language",
+            "Only if SELECT has ORDER BY"
+          ],
+          "answer": 0,
+          "difficulty": "interview",
+          "explanation": "Rollback applies to changes in the current transaction."
+        },
+        {
+          "id": "sql-additive-data-migrations-q6",
+          "prompt": "What evidence should a bulk migration rehearsal include?",
+          "options": [
+            "Only that a third-party package installed",
+            "Timing, row counts, validation and a verified isolated restore",
+            "Only a screenshot of the command",
+            "Only a list of table names"
+          ],
+          "answer": 1,
+          "difficulty": "interview",
+          "explanation": "Run results should make correctness and recovery measurable."
+        }
+      ],
+      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+    },
+    {
+      "id": "sql-reporting-objects",
+      "title": "Design views, materialized views and trigger contracts",
+      "summary": "Choose how reporting data is evaluated and how writes produce separately testable side effects.",
+      "minutes": 55,
+      "skill": "PostgreSQL query performance",
+      "revision": 1,
+      "level": "advanced",
+      "prerequisites": [
+        "sql-additive-data-migrations",
+        "sql-cte-window-metrics"
+      ],
+      "objectives": [
+        "Distinguish live views, persisted snapshots and refresh decisions.",
+        "Test a trigger’s timing, row values and rollback behavior.",
+        "Keep reporting and write-side business logic explicit."
+      ],
+      "body": [
+        {
+          "title": "Choose the timing requirement first",
+          "text": "An ordinary view represents a saved query and reflects changes visible to the querying transaction. A materialized view stores results and needs an explicit refresh before it observes source updates. Use ordinary views for live contracts, and materialized snapshots for costly queries when consumers can accept a clear lag. An aggregated view is not automatically updatable like some simple views."
+        },
+        {
+          "title": "Observe the view and audit row inside a transaction",
+          "text": "An AFTER trigger observes the stored change, and the WHEN clause excludes no-op assignments. The live view reflects the source row visible to this transaction. Rolling back to the savepoint reverts the update and its side effect. The function belongs to pg_temp and all objects are fixture-local.",
+          "code": "BEGIN;\nCREATE TEMP TABLE status_item(id integer PRIMARY KEY, current_state text);\nCREATE TEMP TABLE state_audit(old_state text, new_state text);\nINSERT INTO status_item VALUES (1,'pending');\nCREATE TEMP VIEW live_status AS SELECT current_state FROM status_item;\nCREATE FUNCTION pg_temp.record_change() RETURNS trigger LANGUAGE plpgsql AS $$\nBEGIN\n  INSERT INTO state_audit VALUES (OLD.current_state, NEW.current_state);\n  RETURN NEW;\nEND\n$$;\nCREATE TRIGGER status_audit AFTER UPDATE ON status_item\nFOR EACH ROW WHEN (OLD.current_state IS DISTINCT FROM NEW.current_state)\nEXECUTE FUNCTION pg_temp.record_change();\nSAVEPOINT sample;\nUPDATE status_item SET current_state = 'done' WHERE id = 1;\nSELECT current_state FROM live_status;\nSELECT old_state, new_state FROM state_audit;\nROLLBACK TO sample;\nSELECT current_state FROM live_status;\nSELECT count(*) FROM state_audit;\nROLLBACK;",
+          "example": {
+            "runtime": "postgres",
+            "filename": "views_and_audit.sql",
+            "expected": "done\npending|done\npending\n0"
+          }
+        },
+        {
+          "title": "Separate a stored routine from an automatic trigger",
+          "text": "A function can make reusable computation explicit at a call site. A trigger executes when selected table operations happen, including bulk work. Write the trigger contract around timing, row versus statement behavior, OLD and NEW availability and role privileges. A before-row trigger can modify NEW or skip work; an after trigger observes results and its returned value is ignored. Never assume every operation has both row images."
+        },
+        {
+          "title": "Watch freshness and write amplification",
+          "text": "For materialized reporting, expose a refreshed-at marker and decide how stale data is allowed to be. Refresh can have concurrency and indexing prerequisites. For write-side auditing, estimate extra writes and avoid recursive changes unless deliberately modeled. Keep external effects away from simple transaction triggers because external APIs do not automatically roll back."
+        },
+        {
+          "title": "Test objects through their actual callers",
+          "text": "Write a query that exercises the report shape through the intended schema privileges. Test update, no-op and rollback scenarios on audit behavior. SQLite can model part of the exercise with different trigger syntax and lacks PostgreSQL materialized-view objects; do not treat a passing SQLite fixture as proving PostgreSQL semantics."
+        }
+      ],
+      "flow": {
+        "title": "Follow the implementation",
+        "steps": [
+          {
+            "label": "Choose the timing requirement first",
+            "detail": "An ordinary view represents a saved query and reflects changes visible to the querying transaction."
+          },
+          {
+            "label": "Observe the view and audit row inside a transaction",
+            "detail": "An AFTER trigger observes the stored change, and the WHEN clause excludes no-op assignments."
+          },
+          {
+            "label": "Separate a stored routine from an automatic trigger",
+            "detail": "A function can make reusable computation explicit at a call site."
+          },
+          {
+            "label": "Watch freshness and write amplification",
+            "detail": "For materialized reporting, expose a refreshed-at marker and decide how stale data is allowed to be."
+          },
+          {
+            "label": "Test objects through their actual callers",
+            "detail": "Write a query that exercises the report shape through the intended schema privileges."
+          }
+        ]
+      },
+      "exercise": "Add a no-op update to the fixture and assert no audit row. In a disposable schema compare a live count and a materialized count before and after refresh. Document allowed staleness, access role and one case where a write should be handled explicitly instead of by a trigger.",
+      "references": [
+        {
+          "title": "PostgreSQL 16 CREATE VIEW",
+          "url": "https://www.postgresql.org/docs/16/sql-createview.html",
+          "organization": "PostgreSQL Global Development Group",
+          "accessed": "2026-12-26",
+          "authority": "Normative view and updatable-view contracts."
+        },
+        {
+          "title": "PostgreSQL 16 materialized views",
+          "url": "https://www.postgresql.org/docs/16/rules-materializedviews.html",
+          "organization": "PostgreSQL Global Development Group",
+          "accessed": "2026-12-26",
+          "authority": "Official definitions and examples of persisted view snapshots."
+        },
+        {
+          "title": "PostgreSQL 16 trigger functions",
+          "url": "https://www.postgresql.org/docs/16/plpgsql-trigger.html",
+          "organization": "PostgreSQL Global Development Group",
+          "accessed": "2026-12-26",
+          "authority": "Rules for trigger timing, OLD, NEW and return values."
+        },
+        {
+          "title": "PostgreSQL 16 SAVEPOINT",
+          "url": "https://www.postgresql.org/docs/16/sql-savepoint.html",
+          "organization": "PostgreSQL Global Development Group",
+          "accessed": "2026-12-26",
+          "authority": "Transaction behavior for recovery within an active transaction."
+        }
+      ],
+      "questions": [
+        {
+          "id": "sql-reporting-objects-q1",
+          "prompt": "Which kind of view stores result rows until refresh?",
+          "options": [
+            "An ordinary view",
+            "An identity column",
+            "A foreign key",
+            "A materialized view"
+          ],
+          "answer": 3,
+          "difficulty": "beginner",
+          "explanation": "The materialized object persists query output."
+        },
+        {
+          "id": "sql-reporting-objects-q2",
+          "prompt": "What does an ordinary view expose?",
+          "options": [
+            "A named query of currently visible data",
+            "An automatic nightly snapshot",
+            "A new physical table on every select",
+            "A durable external side effect"
+          ],
+          "answer": 0,
+          "difficulty": "beginner",
+          "explanation": "The named query is evaluated when accessed."
+        },
+        {
+          "id": "sql-reporting-objects-q3",
+          "prompt": "What happens to the audit row when rolling back the triggering update?",
+          "options": [
+            "It becomes a warning",
+            "The audit insert rolls back too",
+            "It is always retained outside the transaction",
+            "It moves to a materialized view"
+          ],
+          "answer": 1,
+          "difficulty": "advanced",
+          "explanation": "Both writes are part of the same database transaction."
+        },
+        {
+          "id": "sql-reporting-objects-q4",
+          "prompt": "Why use IS DISTINCT FROM in the trigger condition?",
+          "options": [
+            "It disables locks",
+            "It identifies the table owner",
+            "It compares changes with deterministic NULL handling",
+            "It automatically performs a refresh"
+          ],
+          "answer": 2,
+          "difficulty": "advanced",
+          "explanation": "The comparison handles NULL equality explicitly."
+        },
+        {
+          "id": "sql-reporting-objects-q5",
+          "prompt": "Which issue matters before moving slow reporting to a stored snapshot?",
+          "options": [
+            "Only the view name",
+            "Only the client’s indentation",
+            "Only the import API function name",
+            "How stale results can be and when refresh completes"
+          ],
+          "answer": 3,
+          "difficulty": "interview",
+          "explanation": "Persisted results trade freshness for the cost and behavior of refresh."
+        },
+        {
+          "id": "sql-reporting-objects-q6",
+          "prompt": "Why avoid external HTTP actions inside a database audit trigger?",
+          "options": [
+            "An external side effect does not automatically follow database rollback",
+            "HTTP responses are always synchronous",
+            "No audit rows can be inserted with triggers",
+            "A trigger always has identical OLD and NEW"
+          ],
+          "answer": 0,
+          "difficulty": "interview",
+          "explanation": "Transactional guarantees do not extend automatically to a separate service."
+        }
+      ],
+      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+    },
+    {
+      "id": "sql-latency-report-review",
+      "title": "Build and defend a PostgreSQL reporting pipeline",
+      "summary": "Connect schema constraints, idempotent writes, ranked reporting and a failure fixture into a portfolio check.",
+      "minutes": 55,
+      "skill": "PostgreSQL query performance",
+      "revision": 1,
+      "level": "advanced",
+      "prerequisites": [
+        "sql-reporting-objects",
+        "sql-index-explain"
+      ],
+      "objectives": [
+        "Build valid source data and a time-bounded scratch transaction.",
+        "Use aggregation and ranking for a stable report.",
+        "Verify rejected writes and interpret an index plan responsibly."
+      ],
+      "body": [
+        {
+          "title": "Define facts, derived values and event identity",
+          "text": "A site entry owns its stable identity. A reading references one site and each event_id represents one accepted reading. A repeated event uses DO NOTHING so it cannot count twice. This fixture assumes identical retry payloads; production policy must decide how a conflicting payload at the same ID is detected and reported."
+        },
+        {
+          "title": "Run the report and prove constraint rejects",
+          "text": "Aggregate before ranking so the window operates on one row per site. Dense rank gives equal peaks the same priority and avoids gaps. Order the final report explicitly for exact reproducibility. The DO blocks accept only check and foreign-key violations from their corresponding negative inserts; unrelated failures abort.",
+          "code": "BEGIN;\nCREATE TEMP TABLE report_site (id int PRIMARY KEY, name text UNIQUE NOT NULL);\nCREATE TEMP TABLE report_reading (\n  event_id int PRIMARY KEY, site_id int NOT NULL REFERENCES report_site,\n  latency int NOT NULL CHECK (latency >= 0)\n);\nINSERT INTO report_site VALUES (1,'west'),(2,'east');\nINSERT INTO report_reading VALUES (101,1,19),(102,1,22),(103,2,21);\nINSERT INTO report_reading VALUES (101,1,19) ON CONFLICT(event_id) DO NOTHING;\nCREATE INDEX ON report_reading(site_id);\nWITH totals AS (\n  SELECT site_id, count(*) AS samples, max(latency) AS peak FROM report_reading GROUP BY site_id\n), ranked AS (\n  SELECT totals.*, dense_rank() OVER (ORDER BY peak DESC) AS priority FROM totals\n)\nSELECT name,samples,peak,priority FROM ranked JOIN report_site ON id = site_id ORDER BY priority,name;\n\nDO $$\nBEGIN\n  BEGIN\n    INSERT INTO report_reading VALUES (104,2,-1);\n    RAISE EXCEPTION 'invalid latency was accepted';\n  EXCEPTION WHEN check_violation THEN\n    NULL;\n  END;\n  BEGIN\n    INSERT INTO report_reading VALUES (105,9,200);\n    RAISE EXCEPTION 'unknown site was accepted';\n  EXCEPTION WHEN foreign_key_violation THEN\n    NULL;\n  END;\nEND\n$$;\nSELECT count(*) FROM report_reading;\n\nROLLBACK;",
+          "example": {
+            "runtime": "postgres",
+            "filename": "rank_site_latency.sql",
+            "expected": "west|2|22|1\neast|1|21|2\n3"
+          }
+        },
+        {
+          "title": "Explain what the index can and cannot do",
+          "text": "A site_id index can support selective point queries, joins and parent verification patterns. A whole-table aggregate may correctly use a sequential scan. Use representative data and collect plans before and after adding the index. Compare loops, actual rows and buffers when possible; a tiny fixture usually cannot establish a production performance claim."
+        },
+        {
+          "title": "Manage the reporting contract through a migration",
+          "text": "If adding an observation time, expand first, backfill from a known source, validate coverage, and deploy the new time-range reader. Document how missing time is handled before enforcement. Stage a restore test and account for unknown historical values instead of inventing timestamps."
+        },
+        {
+          "title": "Prepare a portfolio demo grounded in edge cases",
+          "text": "Show a duplicate event, invalid latency, unknown site and tied maxima. Add a site without readings and explain the difference between an inner join and a left join with a missing count. Document snapshot consistency, UTC time semantics and indexing rationale. Make the test harness fail when invalid data unexpectedly passes."
+        }
+      ],
+      "flow": {
+        "title": "Follow the implementation",
+        "steps": [
+          {
+            "label": "Define facts, derived values and event identity",
+            "detail": "A site entry owns its stable identity."
+          },
+          {
+            "label": "Run the report and prove constraint rejects",
+            "detail": "Aggregate before ranking so the window operates on one row per site."
+          },
+          {
+            "label": "Explain what the index can and cannot do",
+            "detail": "A site_id index can support selective point queries, joins and parent verification patterns."
+          },
+          {
+            "label": "Manage the reporting contract through a migration",
+            "detail": "If adding an observation time, expand first, backfill from a known source, validate coverage, and deploy the new time-range reader."
+          },
+          {
+            "label": "Prepare a portfolio demo grounded in edge cases",
+            "detail": "Show a duplicate event, invalid latency, unknown site and tied maxima."
+          }
+        ]
+      },
+      "exercise": "Run the project for baseline and recovery. Add another reading that produces a tie and verify rank 1 appears twice. Add a site without observations and provide a left-joined variant showing it explicitly. Generate 10000 fixture rows and compare selective and whole-table EXPLAIN plans with an index and without one.",
+      "references": [
+        {
+          "title": "PostgreSQL 16 table constraints",
+          "url": "https://www.postgresql.org/docs/16/ddl-constraints.html",
+          "organization": "PostgreSQL Global Development Group",
+          "accessed": "2026-12-26",
+          "authority": "Authoritative primary, foreign, unique, check and nullability rules."
+        },
+        {
+          "title": "PostgreSQL 16 INSERT and ON CONFLICT",
+          "url": "https://www.postgresql.org/docs/16/sql-insert.html",
+          "organization": "PostgreSQL Global Development Group",
+          "accessed": "2026-12-26",
+          "authority": "Normative upsert, conflict target and returning semantics."
+        },
+        {
+          "title": "PostgreSQL 16 SAVEPOINT",
+          "url": "https://www.postgresql.org/docs/16/sql-savepoint.html",
+          "organization": "PostgreSQL Global Development Group",
+          "accessed": "2026-12-26",
+          "authority": "Transaction behavior for recovery within an active transaction."
+        },
+        {
+          "title": "PostgreSQL 16 using EXPLAIN",
+          "url": "https://www.postgresql.org/docs/16/using-explain.html",
+          "organization": "PostgreSQL Global Development Group",
+          "accessed": "2026-12-26",
+          "authority": "Maintainer explanation of plans, costs, scan choices and measured execution."
+        }
+      ],
+      "questions": [
+        {
+          "id": "sql-latency-report-review-q1",
+          "prompt": "Why make event_id unique?",
+          "options": [
+            "To sort every report automatically",
+            "To avoid using foreign keys",
+            "To assign the report rank",
+            "To model a reading identity and control duplicate replays"
+          ],
+          "answer": 3,
+          "difficulty": "beginner",
+          "explanation": "Deduplication needs a stable identity at the data boundary."
+        },
+        {
+          "id": "sql-latency-report-review-q2",
+          "prompt": "What does dense rank do for two same-peak sites?",
+          "options": [
+            "Assign the same rank without leaving a gap afterward",
+            "Reject the second row",
+            "Always assign distinct row numbers",
+            "Delete later rows"
+          ],
+          "answer": 0,
+          "difficulty": "beginner",
+          "explanation": "Dense rank groups order peers and counts distinct ranks."
+        },
+        {
+          "id": "sql-latency-report-review-q3",
+          "prompt": "Why write an explicit outer ORDER BY?",
+          "options": [
+            "It creates the transaction",
+            "Window ordering alone does not guarantee result order",
+            "ORDER BY enforces foreign keys",
+            "It makes indexes mandatory"
+          ],
+          "answer": 1,
+          "difficulty": "advanced",
+          "explanation": "The final ordering is a separate query result contract."
+        },
+        {
+          "id": "sql-latency-report-review-q4",
+          "prompt": "Which evidence supports rejection of an invalid latency?",
+          "options": [
+            "Absence of a style warning",
+            "An unordered printout",
+            "A correctly scoped check_violation fixture",
+            "A normal report only"
+          ],
+          "answer": 2,
+          "difficulty": "advanced",
+          "explanation": "The negative fixture asserts the responsible constraint and preserves other failures."
+        },
+        {
+          "id": "sql-latency-report-review-q5",
+          "prompt": "Why might the planner scan the entire table with the index available?",
+          "options": [
+            "PostgreSQL never uses indexes on integers",
+            "The index must be unique",
+            "Temporary data has no indexes",
+            "An aggregate needs many rows and scan cost can be lower"
+          ],
+          "answer": 3,
+          "difficulty": "interview",
+          "explanation": "Indexes are an option, not a requirement; an appropriate scan can be cheaper."
+        },
+        {
+          "id": "sql-latency-report-review-q6",
+          "prompt": "How do you show a site with no readings?",
+          "options": [
+            "Left join site to the computed results and choose missing-value semantics",
+            "Inner join only",
+            "Delete the site before reporting",
+            "Use a route tag as a reading"
+          ],
+          "answer": 0,
+          "difficulty": "interview",
+          "explanation": "The left join keeps unobserved sites and leaves result defaults explicit."
+        }
+      ],
+      "revisionNotes": "Initial edition with original examples, practice, and scored review."
     }
   ]
 }

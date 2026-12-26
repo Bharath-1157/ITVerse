@@ -3,7 +3,8 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { getProject } from '../src/field-guides.mjs';
+import { getProject, projects } from '../src/field-guides.mjs';
+import { executeFixture, fixtureRuntimeAvailable, prepareFixture } from './fixture-runtime.mjs';
 
 const requireAll = process.argv.includes('--require-all');
 const directory = mkdtempSync(join(tmpdir(), 'itverse-projects-'));
@@ -28,6 +29,60 @@ function success(command, input) {
   const result = launch(command, input);
   assert.equal(result.status, 0, command[0] + ' failed: ' + (result.stderr || result.error));
   return result.stdout.trim().replaceAll('\r\n', '\n');
+}
+
+function normalize(output) {
+  return output.replaceAll('\r\n', '\n').trimEnd();
+}
+
+async function checkBrowserProjects(browserProjects) {
+  if (!browserProjects.length) return;
+  let browser;
+  try {
+    const { chromium } = await import('playwright');
+    browser = await chromium.launch();
+  } catch (error) {
+    if (requireAll) throw error;
+    console.log('SKIP ' + browserProjects.length + ' browser projects (Playwright or Chromium unavailable)');
+    return;
+  }
+  try {
+    for (const project of browserProjects) {
+      const context = await browser.newContext({ viewport: project.verification.viewport, serviceWorkers: 'block' });
+      try {
+        // Project files are standalone and may not load remote assets.
+        await context.route('**/*', route => route.abort());
+        const page = await context.newPage();
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        page.setDefaultTimeout(5_000);
+        await page.setContent(project.code);
+        for (const check of project.verification.checks) {
+          const label = project.id + ' / ' + check.name;
+          const action = check.action;
+          if (action?.kind === 'click') await page.locator(action.selector).click();
+          if (action?.kind === 'fill') await page.locator(action.selector).fill(action.value);
+          if (action?.kind === 'press') await page.locator(action.selector).press(action.value);
+          const element = page.locator(check.selector);
+          if (check.count !== undefined) assert.equal(await element.count(), check.count, label);
+          if (check.text !== undefined) assert.equal((await element.innerText()).trim(), check.text, label);
+          if (check.style) {
+            const actual = await element.evaluate((node, properties) => {
+              const computed = getComputedStyle(node);
+              return Object.fromEntries(properties.map(name => [name, computed.getPropertyValue(name)]));
+            }, Object.keys(check.style));
+            assert.deepEqual(actual, check.style, label);
+          }
+        }
+        assert.deepEqual(errors, [], project.id + ' unhandled browser errors');
+        console.log('PASS ' + project.id + ' (Chromium)');
+      } finally {
+        await context.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
 }
 
 try {
@@ -68,6 +123,28 @@ try {
   } else {
     console.log('SKIP TypeScript static checking (tsc unavailable)');
   }
+
+  for (const project of projects.filter(item => item.verification && item.verification.runtime !== 'browser')) {
+    const { runtime, cases } = project.verification;
+    if (!fixtureRuntimeAvailable(runtime)) {
+      assert.ok(!requireAll, 'Missing runtime for ' + project.id);
+      console.log('SKIP ' + project.id + ' (' + runtime + ' unavailable)');
+      continue;
+    }
+    const fixtureDirectory = mkdtempSync(join(directory, 'project-'));
+    writeFileSync(join(fixtureDirectory, project.filename), project.code);
+    const program = prepareFixture({ ...project.verification, filename: project.filename }, fixtureDirectory);
+    for (const fixture of cases) {
+      const label = project.id + ' / ' + fixture.name;
+      const result = executeFixture([...program, ...(fixture.args ?? [])], fixtureDirectory, fixture.stdin);
+      assert.equal(result.status, fixture.status, label + ' exit status: ' + result.stderr);
+      assert.equal(normalize(result.stdout), normalize(fixture.stdout), label + ' stdout');
+      assert.equal(normalize(result.stderr), normalize(fixture.stderr), label + ' stderr');
+    }
+    console.log('PASS ' + project.id + ' (' + cases.length + ' fixtures)');
+  }
+
+  await checkBrowserProjects(projects.filter(project => project.verification?.runtime === 'browser'));
 } finally {
   rmSync(directory, { recursive: true, force: true });
 }

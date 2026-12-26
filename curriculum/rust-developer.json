@@ -992,6 +992,702 @@
           "explanation": "A result ID expresses the desired order; the queue alone does not reconstruct the input order across workers."
         }
       ]
+    },
+    {
+      "id": "rust-cargo-types-control-flow",
+      "title": "Build a first Rust program with Cargo",
+      "summary": "Use crate layout, bindings, expressions, loops and checked conversions in a small measurement program.",
+      "skill": "Rust",
+      "level": "beginner",
+      "minutes": 40,
+      "revision": 1,
+      "prerequisites": [],
+      "objectives": [
+        "Create a Cargo package and distinguish its executable crate from Cargo metadata.",
+        "Use immutable bindings, mutable bindings and pattern destructuring.",
+        "Translate numeric input to a typed result and handle errors with match."
+      ],
+      "flow": {
+        "title": "Work through the example",
+        "steps": [
+          {
+            "label": "Build",
+            "detail": "Create a Cargo package on a known edition."
+          },
+          {
+            "label": "Read",
+            "detail": "Follow bindings, tuple patterns and typed conversion."
+          },
+          {
+            "label": "Practice",
+            "detail": "Run the same fixture with successful and rejected inputs."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Start from an empty working directory",
+          "text": "Install the stable Rust toolchain. Check rustc --version and cargo --version. Run cargo new --edition 2021 --vcs none lane_reader and change into that directory. Cargo.toml is the package manifest. src/main.rs is the root of a binary crate. A package may also contain a library crate rooted at src/lib.rs. cargo check performs analysis without producing the complete final executable, cargo build compiles the executable, and cargo run builds when needed before launching it."
+        },
+        {
+          "title": "Read bindings, tuple patterns and inference",
+          "text": "let introduces a binding. Bindings are immutable unless declared mut. The second reported_mv creates a new binding with the same name and a different type. It does not change the type of the original variable. parse returns a Result, and its target type is inferred from the u16 annotation. match chooses an expression or returns early on failure. A tuple groups fixed heterogeneous fields; reading's pattern destructures its text label and integer quantity. An array holds a fixed number of values of one element type.",
+          "code": "fn main() {\n    let reported_mv = \"1500\";\n    let reported_mv: u16 = match reported_mv.parse() {\n        Ok(value) => value,\n        Err(_) => {\n            eprintln!(\"not a measurement\");\n            return;\n        }\n    };\n    let reading = (\"rack-a\", reported_mv);\n    let (label, volts) = reading;\n    let mut count = 0;\n    count += 1;\n    println!(\"{label} {volts}mV count={count}\");\n}",
+          "example": {
+            "runtime": "rust",
+            "filename": "bindings.rs",
+            "expected": "rack-a 1500mV count=1",
+            "standard": "2021"
+          }
+        },
+        {
+          "title": "Trace expressions and control flow",
+          "text": "The last expression of a block can produce its value. In lane, the final match expression returns Result, so the code does not put a semicolon after the match. A semicolon discards expression value in this position and can lead to mismatched types. The for loop visits borrowed array elements as indexed pairs after copied turns each &i32 into an i32. Use a separate match to turn a domain result into output. This keeps the function testable without sending output during conversion.",
+          "code": "fn lane(raw: i32) -> Result<u8, &'static str> {\n    let converted = u8::try_from(raw).map_err(|_| \"outside u8\")?;\n    match converted {\n        1..=4 => Ok(converted),\n        _ => Err(\"outside assigned lanes\"),\n    }\n}\n\nfn main() {\n    let measurements = [0, 2, 4, 260];\n    for (index, value) in measurements.iter().copied().enumerate() {\n        let label = match lane(value) {\n            Ok(accepted) => format!(\"lane {accepted}\"),\n            Err(reason) => String::from(reason),\n        };\n        println!(\"{} {}\", index + 1, label);\n    }\n}",
+          "example": {
+            "runtime": "rust",
+            "filename": "lane_reader.rs",
+            "expected": "1 outside assigned lanes\n2 lane 2\n3 lane 4\n4 outside u8",
+            "standard": "2021"
+          }
+        },
+        {
+          "title": "Pick numeric semantics intentionally",
+          "text": "The input includes 260, outside the range of an unsigned 8-bit integer. u8::try_from returns a failure. Narrowing numeric as conversions can discard bits, so treating as as validation would fabricate a value for some invalid inputs. The allowed range 1 through 4 is a separate domain rule. Distinguishing representation failure from domain failure gives feedback on which contract was violated."
+        },
+        {
+          "title": "Diagnose the first compiler error and test boundaries",
+          "text": "Save the main example as src/main.rs and run cargo check, then cargo run --quiet. Remove the Err arm temporarily to see a non-exhaustive-match error. Restore it and add negative input, the lower and upper valid values, and the representable but unsupported value 5. cargo test exercises named functions without rerunning the interactive command. Record the edition in the manifest and pin toolchain if reproducible builds are required."
+        }
+      ],
+      "exercise": "Build a clean 2021-edition Cargo project, add lane, and add unit tests for -1, 0, 1, 4, 5, 255 and 256. Change the accepted set to lanes 2 and 5, use an alternative match pattern, and retain separate diagnostics for invalid conversion and unsupported lanes. Explain the difference between a binding's mutability and shadowing.",
+      "references": [
+        {
+          "title": "The Cargo Book — Creating a package",
+          "url": "https://doc.rust-lang.org/cargo/guide/creating-a-new-project.html",
+          "organization": "Rust Project",
+          "authority": "Primary authoring workflow, manifest expectations, and crate creation.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Rust Reference — Match expressions",
+          "url": "https://doc.rust-lang.org/reference/expressions/match-expr.html",
+          "organization": "Rust Project",
+          "authority": "Specifies pattern matching and the chosen-arm expression result.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Rust standard library — TryFrom",
+          "url": "https://doc.rust-lang.org/std/convert/trait.TryFrom.html",
+          "organization": "Rust Project",
+          "authority": "Official fallible-conversion trait contract.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication. Includes a reproducible example and practice cases.",
+      "questions": [
+        {
+          "id": "rust-cargo-types-control-flow-q1",
+          "difficulty": "beginner",
+          "prompt": "Where does the default binary crate start in this Cargo project?",
+          "options": [
+            "Cargo.lock",
+            "target/debug",
+            "src/main.rs",
+            "The home directory shell profile"
+          ],
+          "answer": 2,
+          "explanation": "The manifest names the package, while src/main.rs contains the default binary target's root."
+        },
+        {
+          "id": "rust-cargo-types-control-flow-q2",
+          "difficulty": "beginner",
+          "prompt": "What allows the count variable to be reassigned in the first snippet?",
+          "options": [
+            "Giving it a tuple field name.",
+            "Declaring it with let mut.",
+            "Making the Cargo edition 2021 alone.",
+            "Writing it on the command line."
+          ],
+          "answer": 1,
+          "explanation": "Rust bindings are immutable by default and mut declares reassignment."
+        },
+        {
+          "id": "rust-cargo-types-control-flow-q3",
+          "difficulty": "advanced",
+          "prompt": "Why convert 260 using u8::try_from rather than as?",
+          "options": [
+            "try_from reports out-of-range input instead of narrowing it.",
+            "as always produces a compiler error for variable input.",
+            "try_from first rounds to the nearest lane.",
+            "as moves the value and deletes the input file."
+          ],
+          "answer": 0,
+          "explanation": "Fallible conversion preserves a chance to examine the invalid value."
+        },
+        {
+          "id": "rust-cargo-types-control-flow-q4",
+          "difficulty": "advanced",
+          "prompt": "What role does the final match in lane play?",
+          "options": [
+            "It silently replaces the current Cargo package.",
+            "It declares an alias without producing a result.",
+            "It changes the type of raw in the caller.",
+            "It is the function's return expression."
+          ],
+          "answer": 3,
+          "explanation": "A tail expression evaluates to the returned value's type."
+        },
+        {
+          "id": "rust-cargo-types-control-flow-q5",
+          "difficulty": "interview",
+          "prompt": "How would you isolate tests from printing?",
+          "options": [
+            "Inspect stdout inside every conversion path.",
+            "Remove error cases so output never varies.",
+            "Test lane's Result directly, then test command output separately.",
+            "Test rustc --version instead of the function."
+          ],
+          "answer": 2,
+          "explanation": "The domain function has a deterministic return contract independent of presentation."
+        },
+        {
+          "id": "rust-cargo-types-control-flow-q6",
+          "difficulty": "interview",
+          "prompt": "What does shadowing let the first sample do?",
+          "options": [
+            "Mutate any reference without permissions.",
+            "Find a new binding named reported_mv with a different type.",
+            "Remove the earlier binding during compilation of other crates.",
+            "Make a variable global."
+          ],
+          "answer": 1,
+          "explanation": "A repeated let can introduce a distinct binding even when the name repeats."
+        }
+      ]
+    },
+    {
+      "id": "rust-binary-layout-and-ffi",
+      "title": "Read binary records and define a Rust ABI boundary",
+      "summary": "Decode explicit byte order, distinguish layout from wire representation and practice a small C-compatible interface.",
+      "skill": "Rust",
+      "level": "advanced",
+      "minutes": 48,
+      "revision": 1,
+      "prerequisites": [
+        "rust-cargo-types-control-flow",
+        "rust-typed-error-boundaries"
+      ],
+      "objectives": [
+        "Decode an exact four-byte record without casting raw bytes to an in-memory struct.",
+        "Explain what repr(C) and extern C each control.",
+        "State ownership and validation invariants for a future pointer-bearing boundary."
+      ],
+      "flow": {
+        "title": "Work through the example",
+        "steps": [
+          {
+            "label": "Decode",
+            "detail": "Yield a host-language value from explicit byte slices and byte order."
+          },
+          {
+            "label": "Document",
+            "detail": "Specify field widths, alignment and the target toolchain."
+          },
+          {
+            "label": "Test",
+            "detail": "Exercise truncation and load the scalar ABI from a C caller."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Name the wire format before writing Rust types",
+          "text": "The exercise's record is four bytes. The first unsigned 16-bit value is a channel and the second is a millivolt measurement. Both use big-endian byte order. read_exact repeatedly reads until the buffer fills or the stream reports an error. A short file produces UnexpectedEof. from_be_bytes has explicit width and order, so the parser works on either little- or big-endian host CPUs. Reusing the function for a series of records requires an end-of-stream policy that distinguishes a clean boundary from a partial record.",
+          "code": "use std::io::{self, Cursor, Read};\n\n#[repr(C)]\n#[derive(Debug, PartialEq, Eq)]\npub struct Reading {\n    pub channel: u16,\n    pub millivolts: u16,\n}\n\nfn read_record(mut reader: impl Read) -> io::Result<Reading> {\n    let mut bytes = [0; 4];\n    reader.read_exact(&mut bytes)?;\n    Ok(Reading {\n        channel: u16::from_be_bytes([bytes[0], bytes[1]]),\n        millivolts: u16::from_be_bytes([bytes[2], bytes[3]]),\n    })\n}\n\n// Scalar arguments and a repr(C) result do not borrow external memory.\n#[no_mangle]\npub extern \"C\" fn itverse_reading_make(channel: u16, millivolts: u16) -> Reading {\n    Reading { channel, millivolts }\n}\n\nfn main() -> io::Result<()> {\n    let sample = read_record(Cursor::new([0, 7, 5, 220]))?;\n    assert_eq!(sample, itverse_reading_make(7, 1500));\n    println!(\"channel={} mv={}\", sample.channel, sample.millivolts);\n    let failure = read_record(Cursor::new([0, 7, 5])).unwrap_err();\n    println!(\"truncated={}\", failure.kind() == io::ErrorKind::UnexpectedEof);\n    Ok(())\n}",
+          "example": {
+            "runtime": "rust",
+            "filename": "reading_abi.rs",
+            "expected": "channel=7 mv=1500\ntruncated=true",
+            "standard": "2021"
+          }
+        },
+        {
+          "title": "Keep layout and serialization distinct",
+          "text": "repr(C) gives the Rust type C-style layout for the target. It does not declare network byte order, erase padding from arbitrary structs, or validate discriminants. extern \"C\" instead chooses an ABI for an exported function, including how arguments and return values move across the boundary. The exercise exports a constructor using fixed-width scalar inputs and a repr(C) result. Passing only these values avoids borrowed buffers entirely in the worked example."
+        },
+        {
+          "title": "Link a C consumer on a selected platform",
+          "text": "Save the C code as reading_client.c. On Linux, use rustc --edition=2021 --crate-type cdylib reading_abi.rs -o libreading.so, then cc reading_client.c -L. -lreading -Wl,-rpath,'$ORIGIN' -o reading_client. Run from the same build directory and expect 7 1500 from C. The Rust source contains a main for solo testing; a library build may warn that this function is unused. On other platforms configure the appropriate dynamic library extension and loader settings. Rust 2024 marks no_mangle as an unsafe attribute; this fixture intentionally targets Rust 2021.",
+          "code": "#include <stdint.h>\n#include <stdio.h>\n\ntypedef struct {\n    uint16_t channel;\n    uint16_t millivolts;\n} Reading;\n\nextern Reading itverse_reading_make(uint16_t channel, uint16_t millivolts);\n\nint main(void)\n{\n    Reading reading = itverse_reading_make(UINT16_C(7), UINT16_C(1500));\n    printf(\"%u %u\\n\", (unsigned)reading.channel, (unsigned)reading.millivolts);\n    return 0;\n}"
+        },
+        {
+          "title": "Review a future pointer boundary narrowly",
+          "text": "A pointer-and-length API would need a documented reachable allocation large enough for the declared count, a defined null and zero-length policy, alignment where the referenced type requires it, and a lifetime that extends through the call. An unsafe block is where a caller or wrapper proves those facts, not where the compiler checks them. Keep state owned by the language that allocated it unless the boundary defines exactly how to give ownership away and release it. Prevent unwinding across an ABI that does not support it and map expected failures to explicit C-facing outcomes."
+        },
+        {
+          "title": "Treat performance and platform claims as separate tests",
+          "text": "Build and exercise both consumers with matched architecture and compiler target. Record a separately verified result for each supported target, rather than assuming matching layout on all machines. The parser handles a four-byte stack buffer with no heap allocation. For high-volume parsing, profile in release mode with buffers large enough to reflect real I/O, and record whether time is in syscall, allocation, byte conversion or the consumer rather than optimizing tiny arithmetic by guesswork."
+        }
+      ],
+      "exercise": "Build and run reading_abi.rs. Add a case with the bytes [1, 0, 0, 1], and state why parsed values are 256 and 1. Test empty and three-byte inputs and distinguish them in a multi-record reader. Compile the C consumer on Linux or adapt dynamic library commands for the selected platform, record compiler versions, and explain why exposing a Rust Vec directly would violate the desired boundary.",
+      "references": [
+        {
+          "title": "Rust Reference — Type layout",
+          "url": "https://doc.rust-lang.org/reference/type-layout.html",
+          "organization": "Rust Project",
+          "authority": "Authoritative alignment, layout and repr(C) rules.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Rustonomicon — Foreign Function Interface",
+          "url": "https://doc.rust-lang.org/nomicon/ffi.html",
+          "organization": "Rust Project",
+          "authority": "Maintainer guide to the ABI and memory boundaries.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "The rustc book — Platform support",
+          "url": "https://doc.rust-lang.org/rustc/platform-support.html",
+          "organization": "Rust Project",
+          "authority": "Official target identifiers, support and portability considerations.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Rust standard library — Read::take and EOF",
+          "url": "https://doc.rust-lang.org/std/io/trait.Read.html#method.take",
+          "organization": "Rust Project",
+          "authority": "Adapter and stream read contract.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication. Includes a reproducible example and practice cases.",
+      "questions": [
+        {
+          "id": "rust-binary-layout-and-ffi-q1",
+          "difficulty": "beginner",
+          "prompt": "Which conversion decodes this record's big-endian channel?",
+          "options": [
+            "Changing only the Rust type to repr(C).",
+            "Declaring the C header with uint16_t alone.",
+            "u16::from_be_bytes",
+            "Reading the host's native bytes without inspecting order."
+          ],
+          "answer": 2,
+          "explanation": "Wire order is an explicit parser operation."
+        },
+        {
+          "id": "rust-binary-layout-and-ffi-q2",
+          "difficulty": "beginner",
+          "prompt": "What error should read_record report for the three-byte fixture?",
+          "options": [
+            "A successfully zero-padded reading",
+            "UnexpectedEof",
+            "A compiler ABI error at program startup",
+            "A system-wide socket reset"
+          ],
+          "answer": 1,
+          "explanation": "read_exact cannot satisfy a four-byte buffer if the input ends after three."
+        },
+        {
+          "id": "rust-binary-layout-and-ffi-q3",
+          "difficulty": "advanced",
+          "prompt": "What does extern C control?",
+          "options": [
+            "The calling convention and function ABI boundary.",
+            "The JSON names of Rust struct fields.",
+            "The byte order of all typed integers.",
+            "Whether every collection is heap allocated."
+          ],
+          "answer": 0,
+          "explanation": "ABI choices define interactions between caller and callee on a target."
+        },
+        {
+          "id": "rust-binary-layout-and-ffi-q4",
+          "difficulty": "advanced",
+          "prompt": "Which boundary operation would need additional ownership proof?",
+          "options": [
+            "Passing one well-typed u16 value by copy.",
+            "Comparing a parsed struct to an expected fixture.",
+            "Formatting an already-owned measure for stdout.",
+            "Turning an external pointer and length into a slice for Rust access."
+          ],
+          "answer": 3,
+          "explanation": "Pointer validity, referenced size, lifetime and applicable alignment need review before memory is accessed."
+        },
+        {
+          "id": "rust-binary-layout-and-ffi-q5",
+          "difficulty": "interview",
+          "prompt": "Why keep the wire read separate from repr(C)?",
+          "options": [
+            "repr(C) converts all integers to big-endian automatically.",
+            "The parser always runs only on one host type.",
+            "The C memory layout can include native byte order and padding, while the wire has explicit bytes.",
+            "C can only represent ASCII text."
+          ],
+          "answer": 2,
+          "explanation": "A portable serializer cannot depend on a target's in-memory structure layout."
+        },
+        {
+          "id": "rust-binary-layout-and-ffi-q6",
+          "difficulty": "interview",
+          "prompt": "What evidence supports a cross-platform ABI claim?",
+          "options": [
+            "Compare only Rust filenames across machines.",
+            "Build and run a compatible C client on each claimed target and preserve toolchain and observations.",
+            "Look at the same output from the Rust-only fixture.",
+            "Use an unrelated networking benchmark."
+          ],
+          "answer": 1,
+          "explanation": "A working local Rust caller does not exercise native linker and foreign ABI behavior on other targets."
+        }
+      ]
+    },
+    {
+      "id": "rust-checked-declarative-macros",
+      "title": "Design Rust macros with explicit expansion rules",
+      "summary": "Implement repetition and caller expression semantics, then document supported, rejected and procedural-macro uses.",
+      "skill": "Rust",
+      "level": "advanced",
+      "minutes": 46,
+      "revision": 1,
+      "prerequisites": [
+        "rust-cargo-types-control-flow",
+        "rust-test-boundaries"
+      ],
+      "objectives": [
+        "Use macro_rules fragments to distinguish expressions from tokens.",
+        "Guarantee one evaluation for each input while avoiding caller binding collisions.",
+        "Test valid expansion, runtime validation and compile-time rejection independently."
+      ],
+      "flow": {
+        "title": "Work through the example",
+        "steps": [
+          {
+            "label": "Match",
+            "detail": "Read fragment specifiers and repetition."
+          },
+          {
+            "label": "Expand",
+            "detail": "Trace where expressions and identifiers enter the generated code."
+          },
+          {
+            "label": "Verify",
+            "detail": "Test every supported form, including compile-fail documentation."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Start with a function whenever a function expresses the task",
+          "text": "A regular function is easier to navigate and type-check as one unit. A declarative macro is useful here because the input count is part of the resulting array type while calls are written as a list of expressions. Its matcher accepts one or more expr fragments separated by commas and an optional trailing comma. Empty invocations match no arm. The resulting array elements must share a type and the closure selects i32 for this macro's domain. Positivity is still a runtime condition for arbitrary input expressions.",
+          "code": "macro_rules! checked_values {\n    ($($candidate:expr),+ $(,)?) => {{\n        let values = [$($candidate),+];\n        if values.iter().copied().all(|value: i32| value > 0) {\n            Ok(values)\n        } else {\n            Err(\"each value must be positive\")\n        }\n    }};\n}\n\nfn main() {\n    let values = \"outer\";\n    let mut loads = 0;\n    let accepted = checked_values!({\n        loads += 1;\n        11\n    }, 4,).expect(\"positive fixture\");\n    println!(\"{values} {accepted:?} loads={loads}\");\n    let rejected = checked_values!(0, 7).unwrap_err();\n    println!(\"{rejected}\");\n}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn permits_a_trailing_separator() {\n        assert_eq!(checked_values!(1, 2,), Ok([1, 2]));\n    }\n\n    #[test]\n    fn rejects_a_nonpositive_candidate() {\n        assert!(checked_values!(2, -1).is_err());\n    }\n}",
+          "example": {
+            "runtime": "rust",
+            "filename": "checked_values.rs",
+            "expected": "outer [11, 4] loads=1\neach value must be positive",
+            "standard": "2021",
+            "testCount": 2
+          }
+        },
+        {
+          "title": "Do not duplicate caller expressions",
+          "text": "The repetition inside the array expression expands each argument once. Validation reads the evaluated array. Repeating the original caller expression in an if condition and again in the success result can make a side effect happen twice. The sample increment records actual evaluation count. The generated let values belongs to the syntax context of the macro definition, while the caller has its own values variable. Local binding hygiene lets both names coexist. Macros may still need deliberate path qualification, including $crate when calling helpers from an exported macro."
+        },
+        {
+          "title": "Describe where more powerful generation fits",
+          "text": "A procedural macro transforms token streams in a proc-macro crate. A derive macro adds items based on a type, an attribute macro can transform the annotated item, and a function-like macro works at an invocation. These tools are useful for code generation that needs structured Rust syntax and richer diagnostics. For a public API first decide whether less generated code and clearer diagnostics from an ordinary function, trait or derive already meet the requirement. A macro that obscures error ownership makes debugging harder."
+        },
+        {
+          "title": "Test runtime behavior and rejected syntax separately",
+          "text": "A zero candidate has valid macro syntax and produces Err at runtime. No candidates should fail to compile because the + repetition demands an expression. A unit test with assert verifies runtime behavior, while a rustdoc compile_fail block verifies the pattern is rejected. Pair it with a passing documented use and independently verify the error is for the intended reason, since any compile error can satisfy compile_fail.",
+          "code": "// In src/lib.rs of an isolated crate named sample_macros:\n//\n/// Returns a positive array for one or more i32 expressions.\n///\n/// ```\n/// assert_eq!(sample_macros::checked_values!(2, 3), Ok([2, 3]));\n/// ```\n///\n/// ```compile_fail\n/// sample_macros::checked_values!();\n/// ```\n#[macro_export]\nmacro_rules! checked_values {\n    ($($candidate:expr),+ $(,)?) => {{\n        let data = [$($candidate),+];\n        if data.iter().copied().all(|value: i32| value > 0) {\n            Ok(data)\n        } else {\n            Err(\"each value must be positive\")\n        }\n    }};\n}"
+        },
+        {
+          "title": "Prepare public expansion documentation",
+          "text": "Document the accepted expression count, trailing separator, element type, evaluation order and validation behavior. Add tests for nested calls, trailing commas and deliberately invalid arguments. For a dependent crate, test the exported macro from the dependent crate in addition to local unit tests because macro paths and visibility can differ at a call site. Treat exact diagnostic strings as compiler-version-specific unless you intentionally pin and validate them."
+        }
+      ],
+      "exercise": "Run the fixture and compile the file with rustc --edition=2021 --test checked_values.rs -o checked_tests, then run its two tests. Add an evaluation count from two input blocks. Create a library crate named sample_macros with the documentation example and run cargo test --doc. Temporarily change + to * and fix the result type deliberately in a negative doctest to show that a rejection should reflect the intended grammar rather than a separate inference failure.",
+      "references": [
+        {
+          "title": "Rust Reference — Macros by example",
+          "url": "https://doc.rust-lang.org/reference/macros-by-example.html",
+          "organization": "Rust Project",
+          "authority": "Specifies declarative matcher fragments, repetition and mixed-site hygiene.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Rust Reference — Procedural macros",
+          "url": "https://doc.rust-lang.org/reference/procedural-macros.html",
+          "organization": "Rust Project",
+          "authority": "Specifies derive, attribute and function-like procedural macros.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "The rustdoc book — Documentation tests",
+          "url": "https://doc.rust-lang.org/rustdoc/write-documentation/documentation-tests.html",
+          "organization": "Rust Project",
+          "authority": "Defines runnable documentation and compile-fail checks.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication. Includes a reproducible example and practice cases.",
+      "questions": [
+        {
+          "id": "rust-checked-declarative-macros-q1",
+          "difficulty": "beginner",
+          "prompt": "What does the + repetition require?",
+          "options": [
+            "A single identifier with no expressions allowed.",
+            "Exactly two candidate values.",
+            "At least one comma-delimited expression.",
+            "A positive runtime result from all operands."
+          ],
+          "answer": 2,
+          "explanation": "The matcher establishes syntax but does not evaluate runtime input values."
+        },
+        {
+          "id": "rust-checked-declarative-macros-q2",
+          "difficulty": "beginner",
+          "prompt": "When does checked_values!(0, 7) reject input?",
+          "options": [
+            "At macro matching, before compiling types.",
+            "At runtime with Err because the numeric rule fails.",
+            "Only when reading a file from the operating system.",
+            "Only when building Cargo in release mode."
+          ],
+          "answer": 1,
+          "explanation": "Zero matches expr but fails the positive-domain check."
+        },
+        {
+          "id": "rust-checked-declarative-macros-q3",
+          "difficulty": "advanced",
+          "prompt": "How does the expansion ensure exactly one evaluation of each caller expression?",
+          "options": [
+            "It builds an array once and checks stored values.",
+            "It repeats the original expressions in the condition and again in the result.",
+            "The macro runtime automatically deduplicates side effects.",
+            "The caller variables cannot be assigned."
+          ],
+          "answer": 0,
+          "explanation": "The syntax expansion explicitly evaluates each expression once."
+        },
+        {
+          "id": "rust-checked-declarative-macros-q4",
+          "difficulty": "advanced",
+          "prompt": "Why pair a compile_fail doctest with a compile-success doctest?",
+          "options": [
+            "Compile_fail proves no panic can occur at runtime.",
+            "The compiler removes unmatched calls automatically.",
+            "Only successful output can be included in documentation.",
+            "It helps establish that failure comes from the rejected call rather than a broken import or unrelated setup."
+          ],
+          "answer": 3,
+          "explanation": "Compile_fail only checks that the code does not compile, so provide an independent healthy reference path."
+        },
+        {
+          "id": "rust-checked-declarative-macros-q5",
+          "difficulty": "interview",
+          "prompt": "Which kind of procedural macro adds generated items from a type's declaration?",
+          "options": [
+            "A Cargo target triple.",
+            "A linker attribute for C only.",
+            "A custom derive.",
+            "An instance of Read::take."
+          ],
+          "answer": 2,
+          "explanation": "Derives receive type-related input tokens and can produce additional items."
+        },
+        {
+          "id": "rust-checked-declarative-macros-q6",
+          "difficulty": "interview",
+          "prompt": "What public issue should a macro used from another crate test?",
+          "options": [
+            "Whether unrelated binary files are executable.",
+            "Helper path resolution and item visibility at the expansion site.",
+            "Whether all macro tags are on the same source line.",
+            "How many printed bytes the compiler uses per error."
+          ],
+          "answer": 1,
+          "explanation": "External callers can expose scoping and hygiene assumptions hidden by in-crate tests."
+        }
+      ]
+    },
+    {
+      "id": "rust-bounded-state-import",
+      "title": "Build a bounded Rust state report",
+      "summary": "Stream bounded records, model valid states explicitly and preserve typed errors until the CLI boundary.",
+      "skill": "Rust",
+      "level": "advanced",
+      "minutes": 52,
+      "revision": 1,
+      "prerequisites": [
+        "rust-typed-error-boundaries",
+        "rust-test-boundaries",
+        "rust-binary-layout-and-ffi"
+      ],
+      "objectives": [
+        "Read lines without granting an unbounded record allocation.",
+        "Borrow incoming data only until the input buffer is reused.",
+        "Test error propagation, record framing and nonzero exit without publishing partial results."
+      ],
+      "flow": {
+        "title": "Work through the example",
+        "steps": [
+          {
+            "label": "Bound",
+            "detail": "Read one record with room to detect an oversized line."
+          },
+          {
+            "label": "Decode",
+            "detail": "Validate UTF-8 and convert allowed text to an enum."
+          },
+          {
+            "label": "Accumulate",
+            "detail": "Maintain counters with checked arithmetic."
+          },
+          {
+            "label": "Publish",
+            "detail": "Return success only at whole-stream completion."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Write an input contract small enough to prove",
+          "text": "Each record is ASCII node name and up or down, separated by a comma. Lines are at most 48 bytes including any delimiter. Accept the final record without newline, and accept CRLF. The importer has one owner for a Vec of bytes and retains no borrowed field across a buffer clear. This makes the matching data valid for the current record. Model accepted states with an enum so event-processing code does not handle arbitrary strings."
+        },
+        {
+          "title": "Detect the extra byte instead of silently truncating",
+          "text": "BufRead::read_until can extend a buffer until a delimiter appears. Use a temporary Take adapter with capacity MAX_ROW + 1 for the current record. Reading one additional byte is enough to distinguish a valid 48-byte row from a longer one. Returning on the first overlong record avoids accidentally treating the suffix of that record as a new row. Zero bytes from this per-record reader means there is no data left in the original reader. The application can still need separate time and total-input limits around slow or unlimited streams.",
+          "code": "use std::error::Error;\nuse std::fmt;\nuse std::io::{self, BufRead, Cursor, Read};\nuse std::process::ExitCode;\n\nconst MAX_ROW: usize = 48; // Includes a newline when present.\n\n#[derive(Debug)]\nenum ImportError {\n    Io(io::Error),\n    Invalid { line: usize, reason: &'static str },\n}\n\nimpl fmt::Display for ImportError {\n    fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {\n        match self {\n            Self::Io(error) => write!(output, \"input: {error}\"),\n            Self::Invalid { line, reason } => write!(output, \"row {line}: {reason}\"),\n        }\n    }\n}\n\nimpl Error for ImportError {\n    fn source(&self) -> Option<&(dyn Error + 'static)> {\n        match self {\n            Self::Io(cause) => Some(cause),\n            Self::Invalid { .. } => None,\n        }\n    }\n}\n\nenum LinkState {\n    Up,\n    Down,\n}\n\n#[derive(Debug, Default, PartialEq, Eq)]\nstruct Counts {\n    up: u64,\n    down: u64,\n}\n\nfn summarize<R: BufRead>(mut input: R) -> Result<Counts, ImportError> {\n    let mut raw = Vec::with_capacity(MAX_ROW + 1);\n    let mut counts = Counts::default();\n    let mut line = 0;\n    loop {\n        raw.clear();\n        let bytes = (&mut input)\n            .take((MAX_ROW + 1) as u64)\n            .read_until(b'\\n', &mut raw)\n            .map_err(ImportError::Io)?;\n        if bytes == 0 {\n            return Ok(counts);\n        }\n        line += 1;\n        let invalid = |reason| ImportError::Invalid { line, reason };\n        if bytes > MAX_ROW {\n            return Err(invalid(\"record too long\"));\n        }\n        let text = std::str::from_utf8(&raw).map_err(|_| invalid(\"invalid UTF-8\"))?;\n        let record = text.strip_suffix('\\n').unwrap_or(text);\n        let record = record.strip_suffix('\\r').unwrap_or(record);\n        let (node, state) = record.split_once(',').ok_or_else(|| invalid(\"expected node,state\"))?;\n        if node.is_empty() || !node.bytes().all(|ch| ch.is_ascii_alphanumeric() || ch == b'-') {\n            return Err(invalid(\"invalid node\"));\n        }\n        let state = match state {\n            \"up\" => LinkState::Up,\n            \"down\" => LinkState::Down,\n            _ => return Err(invalid(\"unknown state\")),\n        };\n        let counter = match state {\n            LinkState::Up => &mut counts.up,\n            LinkState::Down => &mut counts.down,\n        };\n        *counter = counter.checked_add(1).ok_or_else(|| invalid(\"count overflow\"))?;\n    }\n}\n\nfn main() -> ExitCode {\n    let bad = std::env::args_os().any(|argument| argument == \"--invalid\");\n    let input = if bad { \"leaf-a,up\\nleaf-b,testing\\n\" } else { \"leaf-a,up\\nleaf-b,down\\nleaf-c,up\\n\" };\n    match summarize(Cursor::new(input)) {\n        Ok(report) => {\n            println!(\"up={} down={}\", report.up, report.down);\n            ExitCode::SUCCESS\n        }\n        Err(error) => {\n            eprintln!(\"{error}\");\n            ExitCode::FAILURE\n        }\n    }\n}\n\n#[cfg(test)]\nmod tests {\n    use super::{summarize, Counts, Cursor, MAX_ROW};\n\n    #[test]\n    fn accepts_last_record_without_newline() {\n        let report = summarize(Cursor::new(\"leaf,down\\r\\nspine,up\")).unwrap();\n        assert_eq!(report, Counts { up: 1, down: 1 });\n    }\n\n    #[test]\n    fn reports_oversized_line_after_valid_input() {\n        let input = format!(\"leaf,up\\n{}\", \"x\".repeat(MAX_ROW + 1));\n        assert_eq!(summarize(Cursor::new(input)).unwrap_err().to_string(), \"row 2: record too long\");\n    }\n\n    #[test]\n    fn rejects_invalid_utf8() {\n        let input = [b'a', b',', 0xff];\n        assert_eq!(summarize(Cursor::new(input)).unwrap_err().to_string(), \"row 1: invalid UTF-8\");\n    }\n}",
+          "example": {
+            "runtime": "rust",
+            "filename": "link_summary.rs",
+            "expected": "up=2 down=1",
+            "standard": "2021",
+            "testCount": 3
+          }
+        },
+        {
+          "title": "Split decoding and business state",
+          "text": "Decode byte slices as UTF-8 and attach the line number to format errors. strip_suffix removes just the expected trailing delimiter, rather than silently normalizing arbitrary whitespace. Split once at the field separator and reject unknown enum variants. The struct stores only totals. If expanding to persistent alerts keyed by node, allocate an owned String for keys that outlive raw, and enforce a distinct-key limit."
+        },
+        {
+          "title": "Carry an error value to its presentation boundary",
+          "text": "ImportError distinguishes malformed input from OS I/O failure and exposes the source error for I/O. A core function returns Result and never calls process exit or writes workflow output. main translates success to stdout or an error to stderr and ExitCode::FAILURE. This means downstream scripts never see a valid-looking count for a failed input. checked_add makes the numeric contract explicit across optimization profiles instead of relying on the build's overflow behavior."
+        },
+        {
+          "title": "Show the portfolio evidence",
+          "text": "Run the test harness, which checks compatibility framing, input bounds after a valid prefix, and invalid UTF-8. Provide a CLI-level fixture that checks exact stdout and stderr as well as status. For performance, compare a single reused buffer with a more allocation-heavy solution on the same released build, workload and input framing. Include throughput and allocation cost. Consider a generic BufRead parameter versus a trait object for a dynamically selected source and describe how your choice affects compile-time coupling and call dispatch."
+        }
+      ],
+      "exercise": "Save link_summary.rs and build with rustc --edition=2021 -D warnings link_summary.rs -o link_summary. Run it normally and with --invalid, then compile and run with --test for the three built-in tests. Add records whose measured byte lengths are exactly 48 and 49 across LF and no-final-newline cases. Add a file-reader command while preserving the in-memory fixture, then record a reproducible timing against a lines()-based implementation.",
+      "references": [
+        {
+          "title": "Rust standard library — Read::take and EOF",
+          "url": "https://doc.rust-lang.org/std/io/trait.Read.html#method.take",
+          "organization": "Rust Project",
+          "authority": "Adapter and stream read contract.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Rust standard library — BufRead",
+          "url": "https://doc.rust-lang.org/std/io/trait.BufRead.html",
+          "organization": "Rust Project",
+          "authority": "Buffered reads, delimiter handling and error semantics.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Rust standard library — TryFrom",
+          "url": "https://doc.rust-lang.org/std/convert/trait.TryFrom.html",
+          "organization": "Rust Project",
+          "authority": "Official fallible-conversion trait contract.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication. Includes a reproducible example and practice cases.",
+      "questions": [
+        {
+          "id": "rust-bounded-state-import-q1",
+          "difficulty": "beginner",
+          "prompt": "Why create a fresh reader adapter with a limit of MAX_ROW+1?",
+          "options": [
+            "It silently truncates every longer record to a legal row.",
+            "One extra byte sets native endianness.",
+            "It detects an overlong record while bounding the per-record read.",
+            "It validates UTF-8 by reading one byte at a time."
+          ],
+          "answer": 2,
+          "explanation": "Observing an extra byte establishes that the record exceeds the bound."
+        },
+        {
+          "id": "rust-bounded-state-import-q2",
+          "difficulty": "beginner",
+          "prompt": "Which type encodes the two legal state values?",
+          "options": [
+            "The Vec length by itself.",
+            "The LinkState enum.",
+            "The process exit code.",
+            "The Cursor reader position."
+          ],
+          "answer": 1,
+          "explanation": "An enum gives the business logic explicit known variants."
+        },
+        {
+          "id": "rust-bounded-state-import-q3",
+          "difficulty": "advanced",
+          "prompt": "What must any saved node ID do before raw is cleared?",
+          "options": [
+            "Obtain ownership or finish all borrowing while raw is still live.",
+            "Keep a borrowed reference indefinitely regardless of how raw changes.",
+            "Append a zero to guarantee static lifetime.",
+            "Declare the old buffer read-only using a log message."
+          ],
+          "answer": 0,
+          "explanation": "A slice into the current buffer cannot outlive the bytes it refers to."
+        },
+        {
+          "id": "rust-bounded-state-import-q4",
+          "difficulty": "advanced",
+          "prompt": "What ensures malformed input after one valid record produces no partial summary?",
+          "options": [
+            "The buffer must remain empty after each successful line.",
+            "Every accepted record prints immediately.",
+            "The data is sorted in reverse order.",
+            "The algorithm returns an error, and main writes a success report only on Ok."
+          ],
+          "answer": 3,
+          "explanation": "The publication boundary waits for whole-stream acceptance."
+        },
+        {
+          "id": "rust-bounded-state-import-q5",
+          "difficulty": "interview",
+          "prompt": "A bug appears only when a line is exactly the limit without a newline. What fixture pair is most useful?",
+          "options": [
+            "Test only an empty stream and a 500-byte row.",
+            "Use arbitrary binary data and ignore status.",
+            "Compare exact limit and limit+1 with and without the newline and assert complete outcomes.",
+            "Benchmark string formatting independent of framing."
+          ],
+          "answer": 2,
+          "explanation": "Adjacent boundary tests reveal how delimiter bytes and EOF interact with the size check."
+        },
+        {
+          "id": "rust-bounded-state-import-q6",
+          "difficulty": "interview",
+          "prompt": "Which report is needed before claiming a new parser improved throughput?",
+          "options": [
+            "A single debug build measurement against release mode.",
+            "Repeatable optimized-build timing on identical framing and records, plus correctness tests.",
+            "A list of changed variable names.",
+            "An estimated allocation count based on comments only."
+          ],
+          "answer": 1,
+          "explanation": "A controlled comparison and equivalent behavior support a defensible performance claim."
+        }
+      ]
     }
   ]
 }

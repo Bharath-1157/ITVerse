@@ -1096,6 +1096,338 @@
           "explanation": "A focused regression case records the exact failure and protects the promised contract."
         }
       ]
+    },
+    {
+      "id": "cpp-invariants-polymorphism",
+      "title": "Choose values, interfaces, and polymorphism",
+      "summary": "Model an invariant in a value class, then compare dynamic dispatch to a callable template.",
+      "skill": "C++",
+      "level": "intermediate",
+      "minutes": 45,
+      "revision": 1,
+      "prerequisites": [
+        "cpp-move-ownership",
+        "cpp-generic-projections"
+      ],
+      "objectives": [
+        "Protect an invariant through construction and a small public interface.",
+        "Identify slicing and delete through a base safely.",
+        "Choose a callable template or virtual interface from a selection requirement."
+      ],
+      "flow": {
+        "title": "Work through the example",
+        "steps": [
+          {
+            "label": "Model",
+            "detail": "Separate facts about a value from policy that changes behavior."
+          },
+          {
+            "label": "Choose",
+            "detail": "Decide when each concrete policy is selected."
+          },
+          {
+            "label": "Verify",
+            "detail": "Check boundary values, rejection and cleanup through the public interface."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Begin with a rule that always holds",
+          "text": "An invariant is a condition public operations preserve across the life of an object. Ratio permits a nonnegative numerator no larger than its positive denominator. The exercise additionally caps the denominator at one million. Its members are private and it provides no setters that would temporarily make a pair invalid. A throwing constructor prevents clients from receiving an invalid object. A separate parsing API can translate the exception to an input diagnostic at the program boundary."
+        },
+        {
+          "title": "Give overloaded operators their ordinary meaning",
+          "text": "Ratio compares mathematical values. It compares cross-products instead of performing integer division, which would turn distinct fractions below one into zero. Casting before multiplication does the arithmetic in long long. The explicit one-million input limit keeps these products within its guaranteed minimum range. A wider public input contract would need a proven bound or a different comparison. Resist overloading operators to perform unrelated side effects. If the type is later used as a hash key, equal values must produce matching hashes.",
+          "code": "#include <iostream>\n#include <memory>\n#include <stdexcept>\n#include <vector>\n\nclass Ratio {\npublic:\n    Ratio(int numerator, int denominator)\n        : numerator_{numerator}, denominator_{denominator}\n    {\n        if (denominator_ <= 0 || numerator_ < 0 || numerator_ > denominator_ ||\n            denominator_ > 1000000) {\n            throw std::invalid_argument{\"invalid ratio\"};\n        }\n    }\n\n    friend bool operator==(const Ratio& first, const Ratio& second) noexcept\n    {\n        return static_cast<long long>(first.numerator_) * second.denominator_ ==\n               static_cast<long long>(second.numerator_) * first.denominator_;\n    }\n\nprivate:\n    int numerator_;\n    int denominator_;\n};\n\nstruct Filter {\n    virtual ~Filter() = default;\n    virtual bool accepts(int value) const = 0;\n};\n\nclass Minimum final : public Filter {\npublic:\n    explicit Minimum(int value) : threshold_{value} {}\n    bool accepts(int value) const override { return value >= threshold_; }\n\nprivate:\n    int threshold_;\n};\n\nint main()\n{\n    std::cout << std::boolalpha << (Ratio{1, 2} == Ratio{2, 4}) << '\\n';\n    auto filter = std::make_unique<Minimum>(3);\n    for (int value : std::vector<int>{2, 3, 5}) {\n        std::cout << value << ' ' << filter->accepts(value) << '\\n';\n    }\n}",
+          "example": {
+            "runtime": "cpp",
+            "filename": "ratio_filter.cpp",
+            "expected": "true\n2 false\n3 true\n5 true"
+          }
+        },
+        {
+          "title": "Use composition before making a derived type",
+          "text": "A rule that stores a threshold uses composition. It becomes a Filter subclass only to act as a substitutable rule with the same accepts contract. A Filter reference or pointer preserves the concrete choice. In a non-abstract hierarchy, copying a derived object into a plain base value discards the derived state and dispatch behavior. In this example Filter is abstract so the compiler rejects creating such a base value. A virtual destructor allows an owning unique_ptr<Filter> to destroy a concrete object through the interface."
+        },
+        {
+          "title": "Let a template accept a small callable",
+          "text": "The second program remembers a threshold in a lambda and passes it to kept. The template uses only a callable operation, and the compiler instantiates it for the concrete callable type. This is a strong fit when a caller selects the types during compilation. A runtime configuration that loads one policy implementation out of several can use a virtual interface stored in unique_ptr. Avoid ranking designs solely by a predicted call overhead. Changing public ABI, compile-time coupling, and the number of policy shapes often determines which seam is easier to maintain.",
+          "code": "#include <iostream>\n#include <vector>\n\ntemplate<class Rule>\nstd::size_t kept(const std::vector<int>& values, const Rule& rule)\n{\n    std::size_t count{};\n    for (int value : values) {\n        if (rule(value)) {\n            ++count;\n        }\n    }\n    return count;\n}\n\nint main()\n{\n    const auto floor = [lower = 3](int item) { return item >= lower; };\n    std::cout << kept({1, 3, 6}, floor) << '\\n';\n    std::cout << kept({1, 3, 6}, [](int item) { return item % 2 == 0; }) << '\\n';\n}",
+          "example": {
+            "runtime": "cpp",
+            "filename": "callable_filter.cpp",
+            "expected": "2\n1"
+          }
+        },
+        {
+          "title": "Exercise behavior at the seam",
+          "text": "Test equality with 1/2 and 2/4 and reject 2/1. Deleting through a base pointer exercises both ownership and dynamic dispatch; a test double can accumulate calls or set a destruction marker. For the template test, pass one callable that rejects every item and one that accepts all. Let tests observe behavior, not the private field names of the concrete strategy."
+        }
+      ],
+      "exercise": "Compile both programs using C++17 and strict warnings. Implement Maximum as a Filter with an inclusive bound. Verify that Maximum(3) accepts 2 and 3 and rejects 4. Then implement the same policy as a captured lambda for kept. Include a unit test of a ratio with a zero denominator, and explain which policy implementation you would use for a command-line flag selecting a runtime rule.",
+      "references": [
+        {
+          "title": "C++ working draft [class.virtual] — Virtual functions",
+          "url": "https://eel.is/c++draft/class.virtual",
+          "organization": "ISO C++ working group WG21 draft",
+          "authority": "Draft wording on virtual dispatch, overrides and final overriders.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "C++ working draft [expr.delete] — Delete",
+          "url": "https://eel.is/c++draft/expr.delete",
+          "organization": "ISO C++ working group WG21 draft",
+          "authority": "Language rules for destruction through a base pointer and mismatched static and dynamic types.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication. Includes a reproducible example and practice cases.",
+      "questions": [
+        {
+          "id": "cpp-invariants-polymorphism-q1",
+          "difficulty": "beginner",
+          "prompt": "What should happen if the Ratio constructor receives a denominator of zero?",
+          "options": [
+            "It should store zero and repair it in equality.",
+            "It should create public members for the caller to repair.",
+            "It should reject construction so no usable invalid object is returned.",
+            "It should use integer division to infer the denominator."
+          ],
+          "answer": 2,
+          "explanation": "Only a successfully constructed Ratio needs to satisfy the invariant."
+        },
+        {
+          "id": "cpp-invariants-polymorphism-q2",
+          "difficulty": "beginner",
+          "prompt": "Which argument passes a callable to kept without a base class?",
+          "options": [
+            "A reference to an unrelated int.",
+            "A lambda whose operator can accept an int.",
+            "A raw vector that contains two ints.",
+            "A class name without an instance."
+          ],
+          "answer": 1,
+          "explanation": "Templates can use operations provided by the concrete type, including a lambda's call operator."
+        },
+        {
+          "id": "cpp-invariants-polymorphism-q3",
+          "difficulty": "advanced",
+          "prompt": "Why should Filter have a virtual destructor?",
+          "options": [
+            "A concrete object can be owned and destroyed through unique_ptr<Filter>.",
+            "accepts cannot otherwise be overloaded by parameter count.",
+            "It causes Ratio comparison to compile.",
+            "Every constructor is otherwise implicitly virtual."
+          ],
+          "answer": 0,
+          "explanation": "Deletion through a polymorphic base pointer must use a compatible destruction design."
+        },
+        {
+          "id": "cpp-invariants-polymorphism-q4",
+          "difficulty": "advanced",
+          "prompt": "What happens when a derived object is copied into a concrete Base object?",
+          "options": [
+            "It changes the destination object's static type.",
+            "The compiler automatically allocates an owning pointer.",
+            "The new object has runtime access to both layouts.",
+            "Derived-specific state is sliced away."
+          ],
+          "answer": 3,
+          "explanation": "The destination contains a Base subobject as an independent complete object."
+        },
+        {
+          "id": "cpp-invariants-polymorphism-q5",
+          "difficulty": "interview",
+          "prompt": "What best fits a command-line switch selecting rules that share ownership through one pointer type?",
+          "options": [
+            "A compile-time flag whose value depends on the eventual command-line data.",
+            "A public void pointer plus unchecked downcasts everywhere.",
+            "A virtual interface owned by unique_ptr, with one concrete type per rule.",
+            "An integer conversion in the constructor."
+          ],
+          "answer": 2,
+          "explanation": "The concrete type can be selected at runtime while access and cleanup follow one interface."
+        },
+        {
+          "id": "cpp-invariants-polymorphism-q6",
+          "difficulty": "interview",
+          "prompt": "How can Ratio equality be checked independently of implementation?",
+          "options": [
+            "Assert its C++ field names in the test.",
+            "Verify 1/2 equals 2/4 and that a nearby unequal fraction stays unequal.",
+            "Assume all positive fractions are equal.",
+            "Inspect the size of vector rather than ratio behavior."
+          ],
+          "answer": 1,
+          "explanation": "Equivalent and unequal domain values expose precision-losing arithmetic or representation-based equality."
+        }
+      ]
+    },
+    {
+      "id": "cpp-streaming-inventory-capstone",
+      "title": "Build a streaming inventory audit",
+      "summary": "Produce a deterministic report only after validating every row. Explain range-based parsing, iterator lifetimes and tradeoffs.",
+      "skill": "C++",
+      "level": "advanced",
+      "minutes": 52,
+      "revision": 1,
+      "prerequisites": [
+        "cpp-invariants-polymorphism",
+        "cpp-boundary-tests"
+      ],
+      "objectives": [
+        "Separate stream ingestion, validation and report output.",
+        "Reject numeric suffixes and overflow while preserving useful line diagnostics.",
+        "Explain ownership of strings and the cost of the chosen container."
+      ],
+      "flow": {
+        "title": "Work through the example",
+        "steps": [
+          {
+            "label": "Read",
+            "detail": "Use a stream fixture and count lines, including malformed input."
+          },
+          {
+            "label": "Validate",
+            "detail": "Accept only a positive number that consumes the entire field."
+          },
+          {
+            "label": "Aggregate",
+            "detail": "Update a checked map and publish only after the reader succeeds."
+          },
+          {
+            "label": "Defend",
+            "detail": "Show a failure fixture and describe the tradeoffs of an alternative."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Specify the input, output, and commit point",
+          "text": "The input is a teaching format with one item,quantity pair per line. It contains no quoted delimiters, escaped characters or header. Quantity must be a positive decimal integer. The output lists totals in lexical item order. A row number and a diagnostic go to stderr on the first faulty record. The report goes to stdout after parse and aggregation succeed. If a later row fails, an automation customer receives no valid-looking partial summary."
+        },
+        {
+          "title": "Use a stream and validate the whole field",
+          "text": "std::getline operates on an injected istream so a test can use istringstream without a file. The same algorithm can receive ifstream after the caller validates that it opened. from_chars takes a half-open character interval and reports both an error code and where conversion stopped. A prefix like 5oops has valid initial digits, so checking only ec would accept it. Use the returned pointer to demand full consumption. Check overflow before adding two unsigned totals, because wrap could convert a large total into a plausible small value.",
+          "code": "#include <charconv>\n#include <iostream>\n#include <limits>\n#include <map>\n#include <sstream>\n#include <stdexcept>\n#include <string>\n#include <string_view>\n\nstatic unsigned parse_quantity(std::string_view text)\n{\n    if (text.empty()) {\n        throw std::invalid_argument{\"invalid quantity\"};\n    }\n    unsigned result{};\n    const auto parsed = std::from_chars(text.data(), text.data() + text.size(), result);\n    if (parsed.ec != std::errc{} || parsed.ptr != text.data() + text.size() || result == 0) {\n        throw std::invalid_argument{\"invalid quantity\"};\n    }\n    return result;\n}\n\nstatic std::map<std::string, unsigned> total_inventory(std::istream& source)\n{\n    std::map<std::string, unsigned> totals;\n    std::string line;\n    std::size_t row{};\n    while (std::getline(source, line)) {\n        ++row;\n        try {\n            const auto split = line.find(',');\n            if (split == std::string::npos || split == 0) {\n                throw std::invalid_argument{\"expected item,quantity\"};\n            }\n            const std::string_view text{line};\n            const unsigned quantity = parse_quantity(text.substr(split + 1));\n            auto& total = totals[line.substr(0, split)];\n            if (quantity > std::numeric_limits<unsigned>::max() - total) {\n                throw std::invalid_argument{\"total overflow\"};\n            }\n            total += quantity;\n        } catch (const std::invalid_argument& error) {\n            throw std::runtime_error{\"row \" + std::to_string(row) + \": \" + error.what()};\n        }\n    }\n    if (source.bad() || !source.eof()) {\n        throw std::runtime_error{\"input read failed\"};\n    }\n    return totals;\n}\n\nint main(int argc, char **argv)\n{\n    const bool bad = argc > 1 && std::string_view{argv[1]} == \"--invalid\";\n    std::istringstream rows{bad ? \"modem,2\\nlink,5oops\\n\" : \"modem,2\\nlink,5\\nmodem,3\\n\"};\n    try {\n        for (const auto& [item, total] : total_inventory(rows)) {\n            std::cout << item << '=' << total << '\\n';\n        }\n        return 0;\n    } catch (const std::runtime_error& error) {\n        std::cerr << error.what() << '\\n';\n        return 1;\n    }\n}",
+          "example": {
+            "runtime": "cpp",
+            "filename": "inventory_audit.cpp",
+            "expected": "link=5\nmodem=5"
+          }
+        },
+        {
+          "title": "Write down each lifetime",
+          "text": "string_view refers to bytes owned by line. The program consumes the view during the current iteration. Retaining one as a key across calls to getline would let following reads overwrite its bytes, and reallocation could invalidate its address. The map stores owning strings instead. The range-for binds references to the returned map elements for output. Holding an iterator after erasing its element would be invalid, even though insertion in std::map does not invalidate other iterators."
+        },
+        {
+          "title": "Differentiate completion from read failure",
+          "text": "getline returns false at clean EOF, but it also stops when stream state cannot support further reads. The example treats bad or a failure without EOF as an error. The final line may have no newline; if extraction produces characters, the loop still processes it. In a service exposed to large inputs, a separate maximum line and distinct-item count bound should precede allocation, or the memory cost of a single hostile-sized line or unlimited item names may dominate. Use a bounded reader for that extension."
+        },
+        {
+          "title": "Describe the tradeoff as an interview answer",
+          "text": "A map gives an ordered report without a separate sort and costs roughly O(log k) per update for k distinct items. A hash map often gives expected constant-cost updates, but the final order requires a sort and its collision behavior and iterator invalidation rules differ. Keeping a function parameter for the input stream is a stable test seam. To support new formatting backends, compare a callable template chosen by clients to a runtime polymorphic formatter chosen by configuration. Verify changes with the same sorted reference report before comparing timing."
+        }
+      ],
+      "exercise": "Build inventory_audit.cpp and run the normal and --invalid fixtures. Add cases for a missing separator, a final line with no newline, and a total exceeding the build's std::numeric_limits<unsigned>::max(). Extract a pure test that compares the returned map to an expected map. Then implement the hash-map alternative plus ordered emission, benchmark several input sizes with the same keys and include the final sort in both timing boundaries.",
+      "references": [
+        {
+          "title": "C++ working draft [charconv.from.chars] — Numeric input conversion",
+          "url": "https://eel.is/c++draft/charconv.from.chars",
+          "organization": "ISO C++ working group WG21 draft",
+          "authority": "Working draft defines the conversion result, pointer and error outputs used by the C++17 integer overload.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "C++ working draft [class.virtual] — Virtual functions",
+          "url": "https://eel.is/c++draft/class.virtual",
+          "organization": "ISO C++ working group WG21 draft",
+          "authority": "Draft wording on virtual dispatch, overrides and final overriders.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication. Includes a reproducible example and practice cases.",
+      "questions": [
+        {
+          "id": "cpp-streaming-inventory-capstone-q1",
+          "difficulty": "beginner",
+          "prompt": "When should the program publish stdout?",
+          "options": [
+            "Whenever a first numeric field parses.",
+            "As soon as the stream object exists.",
+            "After full input validation and aggregation succeed.",
+            "Before attempting any overflow check."
+          ],
+          "answer": 2,
+          "explanation": "Writing the result after total_inventory returns avoids a partial report on a later error."
+        },
+        {
+          "id": "cpp-streaming-inventory-capstone-q2",
+          "difficulty": "beginner",
+          "prompt": "Where does the program get a record when running a deterministic fixture?",
+          "options": [
+            "The map automatically reads a disk filename.",
+            "An istringstream provides the same istream interface as a file stream.",
+            "from_chars supplies input records.",
+            "std::cerr creates a new input stream."
+          ],
+          "answer": 1,
+          "explanation": "The stream seam allows reproducible tests without changing parser logic."
+        },
+        {
+          "id": "cpp-streaming-inventory-capstone-q3",
+          "difficulty": "advanced",
+          "prompt": "Why must parse_quantity check the returned pointer even when ec is empty?",
+          "options": [
+            "A numeric prefix can parse successfully while leaving invalid trailing characters.",
+            "The returned pointer controls std::map ordering.",
+            "Ec is only populated for file errors.",
+            "The pointer identifies the previous line's memory."
+          ],
+          "answer": 0,
+          "explanation": "A successful prefix conversion is weaker than a valid complete field."
+        },
+        {
+          "id": "cpp-streaming-inventory-capstone-q4",
+          "difficulty": "advanced",
+          "prompt": "What makes retaining a string_view key past the current read unsafe?",
+          "options": [
+            "A string_view eagerly copies all future records.",
+            "A view owns more memory than std::string.",
+            "Map keys may hold only a single byte.",
+            "It borrows the line buffer that getline can overwrite or reallocate."
+          ],
+          "answer": 3,
+          "explanation": "Ownership of the key's bytes must extend across the rows where it is needed."
+        },
+        {
+          "id": "cpp-streaming-inventory-capstone-q5",
+          "difficulty": "interview",
+          "prompt": "Which expected performance costs should an ordered map versus hash map comparison include?",
+          "options": [
+            "Only the first insertion for each container.",
+            "Number of source file lines even if none are read.",
+            "Aggregation cost plus any final sort needed to produce the same deterministic order.",
+            "Only how long cout remains open."
+          ],
+          "answer": 2,
+          "explanation": "Compare solutions at the same observable output and realistic input distribution."
+        },
+        {
+          "id": "cpp-streaming-inventory-capstone-q6",
+          "difficulty": "interview",
+          "prompt": "How do you prove the no-partial-report requirement?",
+          "options": [
+            "Supply only a valid fixture and inspect stderr.",
+            "Supply a valid prefix followed by an invalid row and assert exit failure, a row diagnostic and empty stdout.",
+            "Remove the previous row so the invalid row appears first.",
+            "Check merely whether the command completed."
+          ],
+          "answer": 1,
+          "explanation": "An invalid record after valid work exercises the exact partial-output risk."
+        }
+      ]
     }
   ]
 }

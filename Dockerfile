@@ -7,6 +7,8 @@ COPY database/ database/
 COPY networking-labs/ospf-basics/hello-sample.pcap networking-labs/ospf-basics/
 COPY networking-labs/ospf-basics/ospf-link.pcapng networking-labs/ospf-basics/
 COPY networking-labs/packet-foundations/foundations.pcap networking-labs/packet-foundations/
+COPY networking-labs/inter-vlan-routing/inter-vlan.pcap networking-labs/inter-vlan-routing/
+COPY networking-labs/tcp-retransmission/tcp-retransmission.pcap networking-labs/tcp-retransmission/
 COPY scripts/backup-sqlite.mjs scripts/
 RUN install -d -m 0700 -o node -g node /app/data
 ENV ITVERSE_HOST=0.0.0.0 PORT=3000

@@ -552,6 +552,533 @@
           "explanation": "Focus must remain visible independently of motion preferences."
         }
       ]
+    },
+    {
+      "id": "css-readable-type-surfaces",
+      "title": "Design readable typography and surface treatments",
+      "summary": "Build fallback-aware font stacks, resilient line lengths and contrast that survives real backgrounds.",
+      "minutes": 45,
+      "skill": "CSS interaction design and performance",
+      "revision": 1,
+      "level": "intermediate",
+      "prerequisites": [
+        "css-cascade-box",
+        "css-responsive-focus"
+      ],
+      "objectives": [
+        "Choose font stacks, spacing and wrapping for varied content.",
+        "Explain fallback metrics and font loading effects.",
+        "Measure contrast and edge readability in realistic surfaces."
+      ],
+      "body": [
+        {
+          "title": "Establish readability constraints before fine styling",
+          "text": "Start with a font stack ending in a useful generic family and a readable relative body size. Use a unitless line-height so children can scale naturally. Limit reading measure with a max-inline-size rather than clipping. The ch unit approximates a zero advance in the current font, so line capacity changes with language and character choices. Review long words and CJK content as ordinary use cases."
+        },
+        {
+          "title": "Preserve long values and visible focus",
+          "text": "The example caps article width but allows shrinking. Ordinary prose wraps normally, with overflow-wrap anywhere as a fallback for a long route identifier. The focus outline sits outside the control and does not alter box measurement. Test pointer, keyboard and user text scaling.",
+          "code": "<style>\narticle { max-inline-size: 62ch; margin-inline: auto; font: 1rem/1.6 system-ui, sans-serif; color: #182637; background: #f5f8fc; padding: 1rem; }\narticle p { overflow-wrap: anywhere; }\narticle a { color: #0b447e; text-underline-offset: .2em; }\narticle a:focus-visible { outline: 3px solid #0b447e; outline-offset: 3px; }\n</style>\n<article><h1>Router inventory</h1><p>Record edge-west-3-012345678901234567890123456789.</p>\n<p><a href=\"#next\">Next check</a></p><h2 id=\"next\">Interface status</h2></article>"
+        },
+        {
+          "title": "Choose and measure loading policy",
+          "text": "A font face can experience a period of fallback rendering while a resource loads. A swap may change widths and line breaks. A system stack avoids a remote font request and can be a reasonable default. Variable font axes can combine styles in one resource where supported, but unused axes or characters still influence asset weight. Measure fallback metrics, layout shifts and delivered size instead of assuming variable always means smaller."
+        },
+        {
+          "title": "Consider backgrounds and shapes over their entire area",
+          "text": "Foreground contrast depends on the actual surface beneath rendered text. A gradient or image might supply dark and light regions in one box, so use a solid control surface or verify the weakest area. Rounded corners, borders and shadow are visual aids. Keep a discernible boundary when shadows disappear in forced colors. Avoid giving status solely by hue."
+        },
+        {
+          "title": "Measure text and failure cases",
+          "text": "Check normal text against the WCAG contrast threshold relevant to its size, and verify focus indication and significant shapes separately. Use browser zoom and user default fonts. Watch for fixed heights that hide text after substitution. Treat single-line ellipsis as a constrained preview and offer a route to the complete value."
+        }
+      ],
+      "flow": {
+        "title": "Follow the implementation",
+        "steps": [
+          {
+            "label": "Establish readability constraints before fine styling",
+            "detail": "Start with a font stack ending in a useful generic family and a readable relative body size."
+          },
+          {
+            "label": "Preserve long values and visible focus",
+            "detail": "The example caps article width but allows shrinking."
+          },
+          {
+            "label": "Choose and measure loading policy",
+            "detail": "A font face can experience a period of fallback rendering while a resource loads."
+          },
+          {
+            "label": "Consider backgrounds and shapes over their entire area",
+            "detail": "Foreground contrast depends on the actual surface beneath rendered text."
+          },
+          {
+            "label": "Measure text and failure cases",
+            "detail": "Check normal text against the WCAG contrast threshold relevant to its size, and verify focus indication and significant shapes separately."
+          }
+        ]
+      },
+      "exercise": "Build a long label fixture using system and remote font alternatives (or simulate fallback locally). Measure line count and compare a narrow viewport before and after loading. Check link contrast, keyboard focus, forced colors and a route name with no spaces. Document what still renders if the font fetch fails.",
+      "references": [
+        {
+          "title": "CSS Fonts Level 4",
+          "url": "https://www.w3.org/TR/css-fonts-4/",
+          "organization": "W3C",
+          "accessed": "2026-12-26",
+          "authority": "CSS Working Group definitions of font families, variation and rendering controls."
+        },
+        {
+          "title": "CSS Text Level 3",
+          "url": "https://www.w3.org/TR/css-text-3/",
+          "organization": "W3C",
+          "accessed": "2026-12-26",
+          "authority": "CSS Working Group definitions of line-breaking and wrapping."
+        },
+        {
+          "title": "WCAG 2.2 accessibility criteria",
+          "url": "https://www.w3.org/TR/WCAG22/",
+          "organization": "W3C",
+          "accessed": "2026-12-26",
+          "authority": "Recommendation covering reflow, text contrast, focus and nontext contrast."
+        }
+      ],
+      "questions": [
+        {
+          "id": "css-readable-type-surfaces-q1",
+          "prompt": "What does a unitless line-height scale with?",
+          "options": [
+            "The page route length",
+            "Only the root viewport",
+            "The element font size",
+            "The image pixel dimensions"
+          ],
+          "answer": 2,
+          "difficulty": "beginner",
+          "explanation": "Unitless line height is a factor applied to the element font size."
+        },
+        {
+          "id": "css-readable-type-surfaces-q2",
+          "prompt": "Why allow overflow wrapping of a long identifier?",
+          "options": [
+            "It always needs truncation",
+            "It automatically becomes a hyperlink",
+            "It cannot be displayed at zoom",
+            "It may contain no ordinary break opportunities"
+          ],
+          "answer": 3,
+          "difficulty": "beginner",
+          "explanation": "Overflow wrapping can keep an unbroken token within its allocated width."
+        },
+        {
+          "id": "css-readable-type-surfaces-q3",
+          "prompt": "How can a font swap move text?",
+          "options": [
+            "Fallback metrics and loaded metrics differ",
+            "Fonts set browser route paths",
+            "Only font color changes",
+            "All text widths are fixed at parse time"
+          ],
+          "answer": 0,
+          "difficulty": "advanced",
+          "explanation": "Different advances create different line breaks and box dimensions."
+        },
+        {
+          "id": "css-readable-type-surfaces-q4",
+          "prompt": "Where should contrast be checked on a gradient?",
+          "options": [
+            "Only after disabling text",
+            "At the weakest background area under text",
+            "Only the first color stop",
+            "Only the darkest point in another box"
+          ],
+          "answer": 1,
+          "difficulty": "advanced",
+          "explanation": "The relevant contrast is at the actual foreground and background combination."
+        },
+        {
+          "id": "css-readable-type-surfaces-q5",
+          "prompt": "What helps when shadows disappear in a high-contrast mode?",
+          "options": [
+            "A fixed line height of 12px",
+            "An image with no alternative",
+            "A visible boundary and focus treatment",
+            "A more blurred shadow"
+          ],
+          "answer": 2,
+          "difficulty": "interview",
+          "explanation": "Structural contrast and outlines provide independent affordances."
+        },
+        {
+          "id": "css-readable-type-surfaces-q6",
+          "prompt": "What is a safer design for a truncated required identifier?",
+          "options": [
+            "Truncate differently each frame",
+            "Remove it from keyboard focus",
+            "Make the string color transparent",
+            "Offer the complete value and avoid hiding required information"
+          ],
+          "answer": 3,
+          "difficulty": "interview",
+          "explanation": "A preview may be constrained, but necessary content must remain accessible."
+        }
+      ],
+      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+    },
+    {
+      "id": "css-debug-layout-evidence",
+      "title": "Debug responsive layout with computed evidence",
+      "summary": "Use computed values, feature queries and layout tools to diagnose overflow and accessibility regressions.",
+      "minutes": 45,
+      "skill": "CSS interaction design and performance",
+      "revision": 1,
+      "level": "intermediate",
+      "prerequisites": [
+        "css-layered-responsive-cards",
+        "css-readable-type-surfaces"
+      ],
+      "objectives": [
+        "Distinguish declared, cascaded, computed and measured values.",
+        "Find intrinsic-size and overflow errors with layout tools.",
+        "Test fallbacks, accessibility preferences and costly rendering."
+      ],
+      "body": [
+        {
+          "title": "Find the specific box crossing a boundary",
+          "text": "Pick the failing viewport and exact data string. Inspect computed and matched styles, confirm the grid or flex parent, and compare scrollWidth and clientWidth where relevant. Crossed-out declarations show cascade decisions, while a computed size may still differ from an expected authored relative value. Watch for nested scroll containers or hidden overflow masking the true cause."
+        },
+        {
+          "title": "Debug one grid whose child has a long token",
+          "text": "Start with the single-column base, enhance with grid, then toggle minmax(0,1fr) to ordinary 1fr and disable overflow-wrap. Inspect tracks and child measurements while the long token is present, then restore the constraints. Test the base without the feature query rule so older browsers remain readable.",
+          "code": "<style>\n.tiles > * + * { margin-block-start: .5rem; }\n.tiles > * { overflow-wrap: anywhere; }\n@supports (display: grid) {\n .tiles { display: grid; grid-template-columns: minmax(0,1fr) 7rem; gap: .5rem; }\n .tiles > * + * { margin-block-start: 0; }\n}\n</style>\n<div class=\"tiles\"><p>edge-0123456789012345678901234567890123456789</p><p>Investigating</p></div>"
+        },
+        {
+          "title": "Do not confuse parsed support with correct behavior",
+          "text": "A feature query asks whether syntax and property/value combination are recognized. It does not test performance or all edge cases in layout. Preserve a basic reading path before enhancing. Grid and flex items can keep an intrinsic minimum; identify which item and track actually needs a cap. Keep the independent fallback simple enough to inspect."
+        },
+        {
+          "title": "Test across user preferences and input modes",
+          "text": "Switch to tab navigation, check focus under forced colors, turn on reduced motion and enlarge normal browser zoom. Test narrow widths with translated words and user-selectable colors. A visual screenshot cannot confirm source order, contrast preferences or interaction. Keep repeatable fixtures for these combinations."
+        },
+        {
+          "title": "Follow layout, paint and compositing symptoms",
+          "text": "If frames stutter, measure a recording. Geometry writes followed by layout reads may trigger repeated synchronous layout. Paint flashing helps show regions redrawn, while layer composition has memory and scaling costs. Transform or opacity can allow composited changes but verify the actual trace. Correct layout and interaction first, then quantify the optimization."
+        }
+      ],
+      "flow": {
+        "title": "Follow the implementation",
+        "steps": [
+          {
+            "label": "Find the specific box crossing a boundary",
+            "detail": "Pick the failing viewport and exact data string."
+          },
+          {
+            "label": "Debug one grid whose child has a long token",
+            "detail": "Start with the single-column base, enhance with grid, then toggle minmax(0,1fr) to ordinary 1fr and disable overflow-wrap."
+          },
+          {
+            "label": "Do not confuse parsed support with correct behavior",
+            "detail": "A feature query asks whether syntax and property/value combination are recognized."
+          },
+          {
+            "label": "Test across user preferences and input modes",
+            "detail": "Switch to tab navigation, check focus under forced colors, turn on reduced motion and enlarge normal browser zoom."
+          },
+          {
+            "label": "Follow layout, paint and compositing symptoms",
+            "detail": "If frames stutter, measure a recording."
+          }
+        ]
+      },
+      "exercise": "Create a responsive grid with one long unbroken string, two short labels and a focusable control. Record original and repaired track sizes at 320 and 768 CSS pixels. Test keyboard focus and forced colors, disable the feature enhancement, and capture one before/after performance trace for a genuine redraw issue.",
+      "references": [
+        {
+          "title": "CSS Conditional Rules Level 3",
+          "url": "https://www.w3.org/TR/css-conditional-3/",
+          "organization": "W3C",
+          "accessed": "2026-12-26",
+          "authority": "CSS Working Group definition of declaration feature queries."
+        },
+        {
+          "title": "CSS Grid Level 2",
+          "url": "https://www.w3.org/TR/css-grid-2/",
+          "organization": "W3C",
+          "accessed": "2026-12-26",
+          "authority": "CSS Working Group behavior for grid sizing, placement and track constraints."
+        },
+        {
+          "title": "WCAG 2.2 accessibility criteria",
+          "url": "https://www.w3.org/TR/WCAG22/",
+          "organization": "W3C",
+          "accessed": "2026-12-26",
+          "authority": "Recommendation covering reflow, text contrast, focus and nontext contrast."
+        },
+        {
+          "title": "Chrome DevTools rendering diagnostics",
+          "url": "https://developer.chrome.com/docs/devtools/rendering/performance",
+          "organization": "Chrome for Developers",
+          "accessed": "2026-12-26",
+          "authority": "Maintainer instructions for observing rendering performance."
+        }
+      ],
+      "questions": [
+        {
+          "id": "css-debug-layout-evidence-q1",
+          "prompt": "What helps inspect overridden rules?",
+          "options": [
+            "Only the favicon",
+            "Only a network waterfall",
+            "Only the server log",
+            "Matched styles and cascade inspector"
+          ],
+          "answer": 3,
+          "difficulty": "beginner",
+          "explanation": "Matched rules reveal selectors, precedence and overrides."
+        },
+        {
+          "id": "css-debug-layout-evidence-q2",
+          "prompt": "What preserves a readable component when grid cannot be used?",
+          "options": [
+            "A meaningful normal-flow base",
+            "Assuming all grid syntax works",
+            "Hiding all content",
+            "Depending on a framework error"
+          ],
+          "answer": 0,
+          "difficulty": "beginner",
+          "explanation": "A simple base flow supports the task before enhancements."
+        },
+        {
+          "id": "css-debug-layout-evidence-q3",
+          "prompt": "What can make a nominal equal grid track overflow?",
+          "options": [
+            "Only an HTTP redirect",
+            "An automatic minimum derived from long content",
+            "Always the margin on body",
+            "Only the color scheme"
+          ],
+          "answer": 1,
+          "difficulty": "advanced",
+          "explanation": "Intrinsic contributions can keep a track larger than expected."
+        },
+        {
+          "id": "css-debug-layout-evidence-q4",
+          "prompt": "What does @supports test?",
+          "options": [
+            "Whether a matching selector has content",
+            "Whether the user has keyboard access",
+            "Whether the declaration is recognized",
+            "Screenshot equality"
+          ],
+          "answer": 2,
+          "difficulty": "advanced",
+          "explanation": "A declaration query does not run a behavioral test."
+        },
+        {
+          "id": "css-debug-layout-evidence-q5",
+          "prompt": "Why measure before choosing transform for performance?",
+          "options": [
+            "Transforms cannot change visual placement",
+            "All layout work runs on the server",
+            "CSS query results prove frame time",
+            "The slow path might be unrelated to compositing"
+          ],
+          "answer": 3,
+          "difficulty": "interview",
+          "explanation": "A trace identifies the work that actually misses the budget."
+        },
+        {
+          "id": "css-debug-layout-evidence-q6",
+          "prompt": "What would catch focus disappearing when a shadow is overridden?",
+          "options": [
+            "A keyboard test in forced colors",
+            "A lockfile inspection",
+            "A screenshot of normal pointer hover",
+            "A style sheet token count"
+          ],
+          "answer": 0,
+          "difficulty": "interview",
+          "explanation": "Actual focus rendering under settings exposes contrast-dependent failures."
+        }
+      ],
+      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+    },
+    {
+      "id": "css-shift-review-interface",
+      "title": "Build a responsive operations review interface",
+      "summary": "Create a semantic card layout with resilient sizing, focus, theme choices and an evidence-backed release review.",
+      "minutes": 55,
+      "skill": "CSS interaction design and performance",
+      "revision": 1,
+      "level": "advanced",
+      "prerequisites": [
+        "css-debug-layout-evidence",
+        "css-reduced-motion-states"
+      ],
+      "objectives": [
+        "Explain tokens, grid constraints and DOM order.",
+        "Verify themes, motion preferences and long content at narrow widths.",
+        "Record compatibility, render stability and keyboard results."
+      ],
+      "body": [
+        {
+          "title": "Define the hierarchy before making cards",
+          "text": "Put operational tasks in meaningful DOM order. Use typographic scale to express headings and separation. Consistent spacing, border and text choices should cover both themes. Prefer fewer layers until you can describe which content needs an overlay. The example keeps all panels in normal flow to avoid hiding important data behind stacked boxes."
+        },
+        {
+          "title": "Run a standalone design fixture",
+          "text": "Save the HTML, then resize it across the breakpoint. The grid has one flexible track at phone width and two at a wider width. Minimum track and child sizes prevent a long unbroken operational identifier from imposing a horizontal viewport. The theme toggle exposes its state and the native details element works with keyboard or pointer.",
+          "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Shift review</title>\n<style>\n:root { font-family: system-ui, sans-serif; line-height: 1.55; }\nbody { margin:0; color:#14253b; background:#f0f4f9; }\nbody.night { color:#eef4ff; background:#172439; }\nmain { margin-inline:auto; max-width:66rem; padding:1rem; }\nbutton { font:inherit; padding:.45rem .75rem; color:inherit; background:transparent; border:1px solid currentColor; }\n:focus-visible { outline:3px solid currentColor; outline-offset:3px; }\n.cards { display:grid; gap:1rem; grid-template-columns:minmax(0,1fr); }\n@media (min-width:44rem) { .cards { grid-template-columns:repeat(2,minmax(0,1fr)); } }\n.card { min-width:0; border:1px solid currentColor; border-radius:.4rem; padding:1rem; overflow-wrap:anywhere; }\n.card h2 { font-size:1.25rem; margin-block:0 .5rem; }\ncode { white-space:normal; overflow-wrap:anywhere; }\n[aria-pressed=\"true\"] { border-width:2px; }\n@media (prefers-reduced-motion:reduce) { * { animation:none; transition:none; } }\n@media (forced-colors:active) { .card, button { border-color:CanvasText; } }\n</style>\n</head>\n<body>\n<main>\n<h1>Shift review</h1>\n<button id=\"theme\" type=\"button\" aria-pressed=\"false\">Dark theme</button>\n<p id=\"theme-status\" role=\"status\">Light theme active</p>\n<div class=\"cards\">\n <section class=\"card\"><h2>Route summary</h2><p id=\"endpoint\"><code>gateway-west-provisioning-0123456789012345678901234567890123456789</code></p></section>\n <section class=\"card\"><h2>Change notes</h2><details id=\"notes\"><summary>Review note</summary><p>Keep the previous path available during recovery.</p></details></section>\n</div>\n</main>\n<script>\nconst button = document.querySelector('#theme');\nconst status = document.querySelector('#theme-status');\nbutton.addEventListener('click', () => {\n const active = document.body.classList.toggle('night');\n button.setAttribute('aria-pressed', String(active));\n status.textContent = active ? 'Dark theme active' : 'Light theme active';\n});\n</script>\n</body>\n</html>"
+        },
+        {
+          "title": "Defend the behavior of each mode",
+          "text": "Try light, dark and forced colors. Test keyboard visibility on buttons and summaries. Negative margins and transforms can create clipping or stacking contexts, so keep borders and focus visible around real content. Respect motion preferences when adding transitions and use text as well as colors to expose selected mode."
+        },
+        {
+          "title": "Observe stability and accessibility",
+          "text": "Use zoom and scripted viewport checks across the breakpoint. Include a 60-character token, translated label and enlarged text. Capture width measurements, focus order and issue evidence before altering styles. A screenshot alone cannot establish theme status semantics or keyboard interaction, so test with actual click and Tab."
+        },
+        {
+          "title": "Explain and verify the release tradeoffs",
+          "text": "Compare a stacked and a dense layout at the same size. Explain why content order remains stable and how the grid prevents a token from sizing the viewport. Gather representative measurements from the actual release. Treat any untested browsing mode as an outstanding check, not demonstrated support."
+        }
+      ],
+      "flow": {
+        "title": "Follow the implementation",
+        "steps": [
+          {
+            "label": "Define the hierarchy before making cards",
+            "detail": "Put operational tasks in meaningful DOM order."
+          },
+          {
+            "label": "Run a standalone design fixture",
+            "detail": "Save the HTML, then resize it across the breakpoint."
+          },
+          {
+            "label": "Defend the behavior of each mode",
+            "detail": "Try light, dark and forced colors."
+          },
+          {
+            "label": "Observe stability and accessibility",
+            "detail": "Use zoom and scripted viewport checks across the breakpoint."
+          },
+          {
+            "label": "Explain and verify the release tradeoffs",
+            "detail": "Compare a stacked and a dense layout at the same size."
+          }
+        ]
+      },
+      "exercise": "Run the project checks, add a third card and a wide-viewport assertion for two grid tracks. Record narrow and wide passes, both theme states, reduced-motion and forced-colors inspection. Describe results with the tested browser version and one layout tradeoff.",
+      "references": [
+        {
+          "title": "CSS Grid Level 2",
+          "url": "https://www.w3.org/TR/css-grid-2/",
+          "organization": "W3C",
+          "accessed": "2026-12-26",
+          "authority": "CSS Working Group behavior for grid sizing, placement and track constraints."
+        },
+        {
+          "title": "CSS Conditional Rules Level 3",
+          "url": "https://www.w3.org/TR/css-conditional-3/",
+          "organization": "W3C",
+          "accessed": "2026-12-26",
+          "authority": "CSS Working Group definition of declaration feature queries."
+        },
+        {
+          "title": "WCAG 2.2 accessibility criteria",
+          "url": "https://www.w3.org/TR/WCAG22/",
+          "organization": "W3C",
+          "accessed": "2026-12-26",
+          "authority": "Recommendation covering reflow, text contrast, focus and nontext contrast."
+        },
+        {
+          "title": "Chrome DevTools rendering diagnostics",
+          "url": "https://developer.chrome.com/docs/devtools/rendering/performance",
+          "organization": "Chrome for Developers",
+          "accessed": "2026-12-26",
+          "authority": "Maintainer instructions for observing rendering performance."
+        }
+      ],
+      "questions": [
+        {
+          "id": "css-shift-review-interface-q1",
+          "prompt": "What does the narrow page intend to use?",
+          "options": [
+            "A fixed-width table",
+            "No readable layout",
+            "One grid track",
+            "Three forced columns"
+          ],
+          "answer": 2,
+          "difficulty": "beginner",
+          "explanation": "A one-column base preserves reading and interaction in limited space."
+        },
+        {
+          "id": "css-shift-review-interface-q2",
+          "prompt": "What exposes the theme toggle state?",
+          "options": [
+            "A shadow alone",
+            "A hidden generated border",
+            "An arbitrary route path",
+            "aria-pressed and visible status"
+          ],
+          "answer": 3,
+          "difficulty": "beginner",
+          "explanation": "The toggle state and status remain perceivable without relying on color."
+        },
+        {
+          "id": "css-shift-review-interface-q3",
+          "prompt": "Why use minmax(0,1fr) and wrap long content?",
+          "options": [
+            "To allow the track and item to shrink around a long token",
+            "To prevent every word from wrapping",
+            "To upload a font automatically",
+            "To remove grid gaps"
+          ],
+          "answer": 0,
+          "difficulty": "advanced",
+          "explanation": "The two constraints address track sizing and text line breaking."
+        },
+        {
+          "id": "css-shift-review-interface-q4",
+          "prompt": "How should CSS layout relate to logical reading order?",
+          "options": [
+            "Change only links into text nodes",
+            "Maintain meaningful DOM order across widths",
+            "Reverse expected keyboard order with every breakpoint",
+            "Hide all headings on phones"
+          ],
+          "answer": 1,
+          "difficulty": "advanced",
+          "explanation": "Visual and interaction order should support the same workflow."
+        },
+        {
+          "id": "css-shift-review-interface-q5",
+          "prompt": "What evidence verifies theme preference handling?",
+          "options": [
+            "An API stack trace",
+            "The length of the SVG data",
+            "Keyboard and color-mode tests plus computed styling",
+            "The presence of a media query string only"
+          ],
+          "answer": 2,
+          "difficulty": "interview",
+          "explanation": "Behavior in each relevant setting matters more than declaration presence."
+        },
+        {
+          "id": "css-shift-review-interface-q6",
+          "prompt": "A layout is stable at 1440px but a gateway label causes sideways scrolling on a phone. What is the next check?",
+          "options": [
+            "Increase heading weight",
+            "Hide body content",
+            "Remove the label permanently",
+            "Compare grid minimum and wrapping at the failing viewport"
+          ],
+          "answer": 3,
+          "difficulty": "interview",
+          "explanation": "The narrow viewport with the offending token reproduces intrinsic overflow."
+        }
+      ],
+      "revisionNotes": "Initial edition with original examples, practice, and scored review."
     }
   ]
 }

@@ -1458,6 +1458,352 @@
           "explanation": "A bounded queue makes producers wait when the worker pool cannot keep up."
         }
       ]
+    },
+    {
+      "id": "python-package-build-release",
+      "title": "Turn a Python package into an installable command",
+      "summary": "Trace imports, package a small command with pyproject.toml, and test an installed wheel in a clean environment.",
+      "skill": "Python",
+      "level": "intermediate",
+      "minutes": 55,
+      "revision": 1,
+      "prerequisites": [
+        "python-functions",
+        "python-files-errors"
+      ],
+      "objectives": [
+        "Explain import package names, distribution names and the module launch context.",
+        "Use a disposable virtual environment and identify what it isolates.",
+        "Build a source distribution and a wheel and verify the installed entry point from outside the repository."
+      ],
+      "flow": {
+        "title": "Work through the example",
+        "steps": [
+          {
+            "label": "Layout",
+            "detail": "Put source under src/ and keep execution separate from import."
+          },
+          {
+            "label": "Declare",
+            "detail": "Write build requirements, project metadata and the command entry point."
+          },
+          {
+            "label": "Build",
+            "detail": "Build wheel and source artifacts in a development environment."
+          },
+          {
+            "label": "Install",
+            "detail": "Install the wheel in a fresh environment and test away from the source tree."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Importing and starting a program are different operations",
+          "text": "A module has a qualified name and a package context. In the fixture, sample_report is an importable package and its core module exposes total. An absolute import could say from sample_report.core import total. The leading dot in from .core import total refers to the current package, which exists when Python starts sample_report via -m. Launching the __main__.py path directly bypasses this package context and can fail on the relative import. The executable fixture creates a complete temporary package and runs the interpreter from its parent.",
+          "code": "from pathlib import Path\nfrom subprocess import run\nimport sys\nfrom tempfile import TemporaryDirectory\n\nwith TemporaryDirectory() as temporary:\n    root = Path(temporary)\n    package = root / \"sample_report\"\n    package.mkdir()\n    (package / \"__init__.py\").write_text(\"\", encoding=\"utf-8\")\n    (package / \"core.py\").write_text(\n        \"def total(values):\\n    return sum(values)\\n\", encoding=\"utf-8\"\n    )\n    (package / \"__main__.py\").write_text(\n        \"from .core import total\\nprint(f'total={total([4, 7])}')\\n\",\n        encoding=\"utf-8\",\n    )\n    result = run(\n        [sys.executable, \"-E\", \"-m\", \"sample_report\"],\n        cwd=root, check=True, capture_output=True, text=True,\n    )\n    print(result.stdout.rstrip())",
+          "example": {
+            "runtime": "python",
+            "filename": "module_launch.py",
+            "expected": "total=11"
+          }
+        },
+        {
+          "title": "Give one source tree clear jobs",
+          "text": "Create src/sample_report/__init__.py, src/sample_report/cli.py and src/sample_report/core.py, plus pyproject.toml at the project root. Put reusable functions in core and define main() in cli to call them. For an equivalent python -m sample_report entry, add __main__.py with from .cli import main followed by raise SystemExit(main()). Keep the import of cli free of writes or reads. Test by calling main deliberately, rather than treating import as an implicit start command. The distribution name itverse-sample-report can include a hyphen, while the import name sample_report uses an underscore."
+        },
+        {
+          "title": "Choose an interpreter and record a build contract",
+          "text": "Start with python3 -m venv .venv on Unix or py -m venv .venv on Windows, and use that environment's Python to exercise pip. A virtual environment isolates installed packages by default but does not record which versions you installed. Keep release metadata, supported Python, direct application dependencies, and a resolved development or deployment environment in their appropriate files. The build dependency requirement chooses a backend, while [project.dependencies], when present, declares installed runtime dependencies.",
+          "code": "[build-system]\nrequires = [\"setuptools>=68\"]\nbuild-backend = \"setuptools.build_meta\"\n\n[project]\nname = \"itverse-sample-report\"\nversion = \"0.1.0\"\ndescription = \"Summarize a built-in measurement fixture\"\nrequires-python = \">=3.11\"\n\n[project.scripts]\nsample-report = \"sample_report.cli:main\"\n\n[tool.setuptools.packages.find]\nwhere = [\"src\"]"
+        },
+        {
+          "title": "Build both artifacts and prove installation",
+          "text": "For the exercise, implement main() as a synchronous function that prints total=11 and returns 0. Use .venv/bin/python -m pip install build, then .venv/bin/python -m build. A source distribution carries source and metadata from which a backend can build. A wheel is the built installation artifact and may be platform- or ABI-specific when it includes compiled components. Create a clean venv and install only the produced wheel through its own python -m pip. From another directory, invoke the environment's bin/sample-report, or Scripts/sample-report.exe on Windows. The command wrapper imports the function named by the entry point."
+        },
+        {
+          "title": "Investigate failures with evidence",
+          "text": "If python -m sample_report succeeds only in your project directory, inspect sys.executable and sample_report.__file__ to detect a source checkout masking missing installed files. When installation cannot resolve an import, inspect which wheel was selected and whether it actually contains the package and metadata. Reproducible application builds need an explicit resolution strategy for dependencies, plus interpreter and platform details. Pinning just the package version says nothing about the exact backend version selected during an isolated build or the transitive versions in a deployment."
+        }
+      ],
+      "exercise": "Create the source layout shown above and build version 0.1.0. Install the wheel into a clean environment and record the normal command output and import path from outside the project. Change scripts to sample_report.cli:missing, rebuild and prove that the broken wrapper fails. Restore the correct entry point. Compare which files differ between the wheel and source archive and explain why the build dependency belongs in build-system.",
+      "references": [
+        {
+          "title": "PyPA guide — Packaging Python projects",
+          "url": "https://packaging.python.org/en/latest/tutorials/packaging-projects/",
+          "organization": "Python Packaging Authority",
+          "authority": "Maintained end-to-end tutorial for source layout, builds and artifacts.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "PyPA specification — pyproject.toml and scripts",
+          "url": "https://packaging.python.org/en/latest/specifications/pyproject-toml/",
+          "organization": "Python Packaging Authority",
+          "authority": "Interoperable build backend, metadata, Python-version and entry-point fields.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Python 3.11 language reference — The import system",
+          "url": "https://docs.python.org/3.11/reference/import.html",
+          "organization": "Python Software Foundation",
+          "authority": "Interpreter documentation for importer, package hierarchy and relative imports.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Python 3.11 standard library — venv",
+          "url": "https://docs.python.org/3.11/library/venv.html",
+          "organization": "Python Software Foundation",
+          "authority": "Documents interpreter isolation and virtual-environment layout.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication. Includes a reproducible example and practice cases.",
+      "questions": [
+        {
+          "id": "python-package-build-release-q1",
+          "difficulty": "beginner",
+          "prompt": "Which name is imported in Python source for this project?",
+          "options": [
+            "itverse-sample-report",
+            "setuptools.build_meta",
+            "sample_report",
+            "sample-report.exe"
+          ],
+          "answer": 2,
+          "explanation": "The import package name belongs to the Python namespace. The distribution and shell command names serve other tools."
+        },
+        {
+          "id": "python-package-build-release-q2",
+          "difficulty": "beginner",
+          "prompt": "What identifies the interpreter running pip in a particular environment?",
+          "options": [
+            "Use any pip on PATH and trust only the current directory.",
+            "Invoke that environment's python -m pip.",
+            "Inspect pyproject.toml for the installation path.",
+            "Run the built .whl as a Python interpreter."
+          ],
+          "answer": 1,
+          "explanation": "Executing pip as a module binds it to the selected Python executable."
+        },
+        {
+          "id": "python-package-build-release-q3",
+          "difficulty": "advanced",
+          "prompt": "Why does running the __main__.py file directly risk a relative-import error?",
+          "options": [
+            "Direct file execution may lack the package context that -m supplies.",
+            "The file extension disallows all imports.",
+            "A package must run only on Windows.",
+            "Wheel installation forbids relative imports."
+          ],
+          "answer": 0,
+          "explanation": "Relative import resolution depends on the package context, not the surrounding folders alone."
+        },
+        {
+          "id": "python-package-build-release-q4",
+          "difficulty": "advanced",
+          "prompt": "Who reads [build-system].requires?",
+          "options": [
+            "The default console script parses it after the user launches the command.",
+            "SQLite reads it as the database schema.",
+            "A wheel consumer treats it as a list of optional log handlers.",
+            "The build frontend uses it to prepare the declared backend environment."
+          ],
+          "answer": 3,
+          "explanation": "Build and runtime requirements belong to different installation boundaries."
+        },
+        {
+          "id": "python-package-build-release-q5",
+          "difficulty": "interview",
+          "prompt": "The project tests pass but the installed package cannot be imported. What test detects source masking?",
+          "options": [
+            "Run the original tests twice without changing directories.",
+            "Rearrange CLI output without rebuilding the wheel.",
+            "Install the wheel in a clean environment and run the import from outside the repository.",
+            "Use only the development interpreter's source path."
+          ],
+          "answer": 2,
+          "explanation": "A fresh environment and neutral directory force import resolution to use the installed package contents."
+        },
+        {
+          "id": "python-package-build-release-q6",
+          "difficulty": "interview",
+          "prompt": "What release artifact is already built for installation?",
+          "options": [
+            "The virtual environment folder.",
+            "The wheel, subject to its interpreter and platform compatibility tags.",
+            "The project TOML file alone.",
+            "A checkout with no metadata or backend."
+          ],
+          "answer": 1,
+          "explanation": "A wheel is installed by tooling, while a source distribution is input to a build."
+        }
+      ]
+    },
+    {
+      "id": "python-atomic-reading-import",
+      "title": "Build an atomic reading import",
+      "summary": "Stream typed CSV records into SQLite while guaranteeing that a failed batch leaves no partial rows.",
+      "skill": "Python",
+      "level": "advanced",
+      "minutes": 56,
+      "revision": 1,
+      "prerequisites": [
+        "python-package-build-release",
+        "python-testing",
+        "python-context-managers"
+      ],
+      "objectives": [
+        "Design validation and database invariants as separate boundaries.",
+        "Use parameter binding, explicit commit and rollback.",
+        "Test a valid prefix followed by an invalid record and reason about profiling."
+      ],
+      "flow": {
+        "title": "Work through the example",
+        "steps": [
+          {
+            "label": "Decode",
+            "detail": "Check header and lexical field shape."
+          },
+          {
+            "label": "Type",
+            "detail": "Produce typed validated records in a generator."
+          },
+          {
+            "label": "Persist",
+            "detail": "Materialize database rows inside a transaction."
+          },
+          {
+            "label": "Test",
+            "detail": "Inspect committed counts after success and failure."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Define all three boundaries",
+          "text": "CSV is a serialization format, Reading is the domain value, and SQL rows are storage. The input has two fields, an event identifier and voltage in millivolts. A frozen data class presents typed fields but the annotations by themselves neither convert nor validate values. The parser receives a text stream, verifies headers and row shape, bounds numeric length and range, then constructs a domain value. SQLite independently checks voltage range and identifier uniqueness. A file adapter should open UTF-8 text with newline='' for csv and choose a file-size or record-size limit suitable for its deployment."
+        },
+        {
+          "title": "Keep the stream lazy and the transaction real",
+          "text": "records yields one reading at a time. executemany consumes the generated parameter pairs inside the explicit transaction. Because the connection is in SQLite autocommit mode outside that transaction, explicit BEGIN marks the point after which all rows succeed or all of this batch is rolled back. Keep the transaction open across iteration; committing every row would make a failed second record leave the first one stored. Parameter placeholders let the driver bind data without treating punctuation in identifiers as SQL syntax.",
+          "code": "import csv\nfrom contextlib import closing\nfrom dataclasses import dataclass\nfrom io import StringIO\nimport sqlite3\nimport sys\nfrom typing import Iterator, TextIO\n\n\n@dataclass(frozen=True)\nclass Reading:\n    event_id: str\n    millivolts: int\n\n\ndef records(source: TextIO) -> Iterator[Reading]:\n    rows = csv.DictReader(source)\n    if rows.fieldnames != [\"id\", \"millivolts\"]:\n        raise ValueError(\"expected id,millivolts header\")\n    for line, row in enumerate(rows, 2):\n        event_id = row.get(\"id\")\n        raw = row.get(\"millivolts\")\n        if None in row or not event_id or not event_id.strip() or raw is None:\n            raise ValueError(f\"invalid row {line}\")\n        if not raw.isascii() or not raw.isdecimal() or len(raw) > 4:\n            raise ValueError(f\"invalid millivolts at row {line}\")\n        millivolts = int(raw)\n        if not 100 <= millivolts <= 5000:\n            raise ValueError(f\"millivolts out of range at row {line}\")\n        yield Reading(event_id, millivolts)\n\n\ndef load(connection: sqlite3.Connection, source: TextIO) -> None:\n    connection.execute(\"BEGIN\")\n    try:\n        connection.executemany(\n            \"INSERT INTO reading (id, millivolts) VALUES (?, ?)\",\n            ((reading.event_id, reading.millivolts) for reading in records(source)),\n        )\n        connection.execute(\"COMMIT\")\n    except Exception:\n        connection.execute(\"ROLLBACK\")\n        raise\n\n\ndef main() -> int:\n    bad = \"--invalid\" in sys.argv[1:]\n    data = \"id,millivolts\\na-17,1500\\n\"\n    data += \"a-17,1700\\n\" if bad else \"b-11,1700\\n\"\n    with closing(sqlite3.connect(\":memory:\", isolation_level=None)) as connection:\n        connection.execute(\"CREATE TABLE reading (id TEXT NOT NULL PRIMARY KEY, \"\n                           \"millivolts INTEGER NOT NULL CHECK (millivolts BETWEEN 100 AND 5000))\")\n        try:\n            load(connection, StringIO(data))\n        except (ValueError, sqlite3.IntegrityError):\n            remaining = connection.execute(\"SELECT COUNT(*) FROM reading\").fetchone()[0]\n            print(f\"batch rejected; stored={remaining}\", file=sys.stderr)\n            return 1\n        count, total = connection.execute(\n            \"SELECT COUNT(*), COALESCE(SUM(millivolts), 0) FROM reading\"\n        ).fetchone()\n        print(f\"loaded={count} total_mv={total}\")\n        return 0\n\n\nif __name__ == \"__main__\":\n    raise SystemExit(main())",
+          "example": {
+            "runtime": "python",
+            "filename": "reading_import.py",
+            "expected": "loaded=2 total_mv=3200"
+          }
+        },
+        {
+          "title": "Assign errors at the appropriate layer",
+          "text": "A header mismatch and a malformed number are parsing errors. A repeated primary key is a storage error. The transaction helper rolls back when either interrupts ingestion, and re-raises the original failure. The sample CLI translates input and constraint errors into a short diagnostic and a nonzero exit code. Programmers should preserve unexpected operational errors somewhere observable and avoid claiming a successful import. The separate closing context manager owns the database connection, independently of the begin/commit/rollback lifecycle."
+        },
+        {
+          "title": "Exercise exact behavior with more than one unit",
+          "text": "Unit-test records with a StringIO fixture for bad headers, extra columns, missing columns and range errors. For an integration test, seed a durable record or an in-memory row, invoke the full batch with one valid line and a duplicate, then query both the original row and the missing partial row. A CLI test additionally checks status, stderr and an empty stdout. If operators need idempotent replay, decide whether to reject or ignore an existing identifier. Do not suppress all integrity failures just to allow one duplication policy."
+        },
+        {
+          "title": "Profile the whole import and explain the limit",
+          "text": "Start with a synthetic deterministic workload and fresh databases at multiple row counts. Measure parsing, writing, transaction and reporting boundaries separately with repeated runs, capturing interpreter and SQLite versions. Use cProfile on the same workload to see high-cost functions. For a service extension, use a queue bounded by a defined size and explicitly choose when to admit jobs. A Python generator lowers intermediate Python memory usage, but database journal, input field size and transaction duration need separate operational limits. An async HTTP wrapper does not by itself make sqlite3 execution nonblocking."
+        }
+      ],
+      "exercise": "Run reading_import.py and rerun it with --invalid. Add a unit test for a number of 9999 and a transactional test that verifies a previously committed row survives a failed new batch. Add a file argument with explicit encoding and no change to records(). On fixed synthetic inputs, compare one transaction to one commit per row, state the correctness cost of per-row commits, and record repeated timings and tool versions.",
+      "references": [
+        {
+          "title": "Python 3.11 sqlite3 — Database transactions and parameter binding",
+          "url": "https://docs.python.org/3.11/library/sqlite3.html",
+          "organization": "Python Software Foundation",
+          "authority": "Maintainer reference on connection lifecycle and parameter substitution. Lesson uses explicit transactions.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Python 3.11 language reference — The import system",
+          "url": "https://docs.python.org/3.11/reference/import.html",
+          "organization": "Python Software Foundation",
+          "authority": "Interpreter documentation for importer, package hierarchy and relative imports.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication. Includes a reproducible example and practice cases.",
+      "questions": [
+        {
+          "id": "python-atomic-reading-import-q1",
+          "difficulty": "beginner",
+          "prompt": "What decides whether the voltage is in the allowed range before insertion?",
+          "options": [
+            "The dataclass type annotation automatically rejects out-of-range values.",
+            "StringIO recognizes electrical units.",
+            "The domain parsing logic that checks the integer after lexical validation.",
+            "args chooses a valid float for any input."
+          ],
+          "answer": 2,
+          "explanation": "Annotations describe expected types. The implementation enforces range and representation."
+        },
+        {
+          "id": "python-atomic-reading-import-q2",
+          "difficulty": "beginner",
+          "prompt": "What should stdout contain when a batch is rejected?",
+          "options": [
+            "A partial report of the first committed row.",
+            "It should be empty.",
+            "The input CSV echoed in full.",
+            "A success message with a negative count."
+          ],
+          "answer": 1,
+          "explanation": "The declared CLI contract separates report output from failure diagnostics."
+        },
+        {
+          "id": "python-atomic-reading-import-q3",
+          "difficulty": "advanced",
+          "prompt": "Why keep the transaction open while consuming the generator?",
+          "options": [
+            "An error later in iteration can roll back rows inserted earlier in the batch.",
+            "Generators require SQL transactions to produce their first value.",
+            "It makes CSV headers automatically change.",
+            "It prevents the program from ever encountering an integrity error."
+          ],
+          "answer": 0,
+          "explanation": "Deferred generation performs validation during iteration, so rollback must span iteration and inserts."
+        },
+        {
+          "id": "python-atomic-reading-import-q4",
+          "difficulty": "advanced",
+          "prompt": "Why use placeholders for identifiers?",
+          "options": [
+            "They cause SQLite to treat every identifier as a table name.",
+            "They remove the need for input validation rules.",
+            "They make each inserted record immutable in Python.",
+            "They pass identifiers as data through the database driver."
+          ],
+          "answer": 3,
+          "explanation": "Parameter binding separates data from SQL syntax. It complements domain validation."
+        },
+        {
+          "id": "python-atomic-reading-import-q5",
+          "difficulty": "interview",
+          "prompt": "Which test proves transaction behavior better than rejecting the first row?",
+          "options": [
+            "Remove storage and assert only that CSV parsing ran.",
+            "Record CPU usage without checking stored rows.",
+            "Use a valid row followed by a duplicate, then inspect the database and status.",
+            "Pass an empty fixture and compare headers."
+          ],
+          "answer": 2,
+          "explanation": "The failure must arrive after a potential partial write to exercise rollback."
+        },
+        {
+          "id": "python-atomic-reading-import-q6",
+          "difficulty": "interview",
+          "prompt": "A benchmark shows low Python memory but the database journal grows. What explains this?",
+          "options": [
+            "Generators eliminate storage I/O entirely.",
+            "A generator bounds intermediate Python objects while the transaction journal has independent costs.",
+            "That result proves the database ignored the transaction.",
+            "The CLI exit code determines physical journal size."
+          ],
+          "answer": 1,
+          "explanation": "Measure the application and storage separately because a lazy producer does not cap a transactional database's persistent work."
+        }
+      ]
     }
   ]
 }

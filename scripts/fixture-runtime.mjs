@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+
+const postgres = process.env.ITVERSE_TEST_POSTGRES_URL;
+const probes = {
+  bash: ['bash', '--version'],
+  c: ['cc', '--version'],
+  cpp: ['c++', '--version'],
+  go: ['go', 'version'],
+  java: ['javac', '-version'],
+  javascript: [process.execPath, '--version'],
+  postgres: ['psql', '--version'],
+  python: ['python3', '--version'],
+  rust: ['rustc', '--version'],
+  typescript: ['tsc', '--version'],
+};
+const availability = new Map();
+const strictCFlags = ['-Wall', '-Wextra', '-Wconversion', '-Werror', '-pedantic'];
+
+export function fixtureRuntimeAvailable(runtime) {
+  if (!availability.has(runtime)) {
+    const [command, ...args] = probes[runtime];
+    availability.set(runtime, spawnSync(command, args, { timeout: 10_000 }).status === 0 &&
+      (runtime !== 'postgres' || Boolean(postgres)));
+  }
+  return availability.get(runtime);
+}
+
+export function executeFixture([command, ...args], cwd, input) {
+  const result = spawnSync(command, args, { cwd, encoding: 'utf8', timeout: 90_000, input });
+  if (result.error) throw result.error;
+  return result;
+}
+
+function build(argv, cwd) {
+  const result = executeFixture(argv, cwd);
+  assert.equal(result.status, 0, argv[0] + ' failed: ' + result.stderr);
+  return result.stdout;
+}
+
+// Build using a fixed runtime adapter. The author-facing run instructions are never executed as shell text.
+export function prepareFixture(example, cwd) {
+  const file = example.filename;
+  const name = file.replace(/\.[^.]+$/, '');
+  switch (example.runtime) {
+    case 'c':
+      build(['cc', '-std=' + (example.standard ?? 'c17'), ...strictCFlags, file, '-o', 'example'], cwd);
+      return ['./example'];
+    case 'cpp':
+      build(['c++', '-std=' + (example.standard ?? 'c++17'), ...strictCFlags, '-pthread', file, '-o', 'example'], cwd);
+      return ['./example'];
+    case 'go':
+      build(['go', 'build', '-o', 'example', file], cwd);
+      return ['./example'];
+    case 'java':
+      build(['javac', '--release', '17', '-Xlint:all', '-Werror', file], cwd);
+      return ['java', name];
+    case 'python': return ['python3', '-B', file];
+    case 'bash':
+      build(['bash', '-n', file], cwd);
+      return ['bash', file];
+    case 'javascript': return [process.execPath, file];
+    case 'typescript':
+      build(['tsc', '--strict', '--noEmit', '--target', 'ES2022', file], cwd);
+      return [process.execPath, file];
+    case 'postgres': return ['psql', postgres, '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-f', file];
+    case 'rust': {
+      const compiler = ['rustc', '--edition=' + (example.standard ?? '2021'), '-D', 'warnings', file];
+      build([...compiler, '-o', 'example'], cwd);
+      if (example.testCount) {
+        build([...compiler, '--test', '-o', 'example-tests'], cwd);
+        assert.match(build(['./example-tests'], cwd),
+          new RegExp('test result: ok\\. ' + example.testCount + ' passed; 0 failed'));
+      }
+      return ['./example'];
+    }
+    default: throw new Error('Unsupported fixture language: ' + example.runtime);
+  }
+}

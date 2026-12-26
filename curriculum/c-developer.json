@@ -1472,6 +1472,179 @@
           "explanation": "Unlink removes a name. An open reference can keep the underlying object alive."
         }
       ]
+    },
+    {
+      "id": "c-buffer-owner-resize",
+      "title": "Preserve heap ownership when a buffer grows",
+      "summary": "Implement a double-pointer API that validates allocation sizes, preserves state on failure, and makes borrowed aliases explicit.",
+      "skill": "C",
+      "level": "advanced",
+      "minutes": 43,
+      "revision": 1,
+      "prerequisites": [
+        "c-dynamic-arrays",
+        "c-pointer-lifetimes"
+      ],
+      "objectives": [
+        "Explain which variables own storage and which merely borrow an address.",
+        "Publish a new allocation only after overflow and allocation checks succeed.",
+        "Design a test that distinguishes an allocation rejection from a damaged prior state."
+      ],
+      "flow": {
+        "title": "Work through the example",
+        "steps": [
+          {
+            "label": "Describe",
+            "detail": "Write which values the caller owns before the operation."
+          },
+          {
+            "label": "Acquire",
+            "detail": "Validate byte arithmetic, then acquire into a temporary pointer."
+          },
+          {
+            "label": "Commit",
+            "detail": "Update the pointer and its matching capacity together."
+          },
+          {
+            "label": "Release",
+            "detail": "Free the current allocation once and end all outstanding access."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Make ownership visible in the interface",
+          "text": "An allocation has one owner in this exercise: the caller stores the current address in samples and releases it at the end. A pointer copied to inspect one element is a borrower. Borrowing does not create a second allocation or the right to call free. An int * passed by value lets a function edit the pointed-to integers, but replacing its local pointer does not change the caller's pointer variable. Passing &samples gives resize a pointer to the owner's variable, with type int **. Likewise &capacity lets it publish the new count."
+        },
+        {
+          "title": "Treat resize as a two-state operation",
+          "text": "When count is nonzero, successful realloc may move the allocation and invalidates all preexisting borrowed pointers into the old block, even if the replacement is at the same address. On allocation failure the prior block remains available. Store the result in replacement so a NULL result cannot hide the address needed to release the original block. Treat the pointer and capacity as a pair: update neither on failure, update both on success. Recompute any aliases as indices into the new block after the operation."
+        },
+        {
+          "title": "Check element count before multiplication",
+          "text": "The requested count and sizeof use size_t. Unsigned multiplication is defined modulo the type's range, so testing a wrapped result afterward may let a small allocation appear valid. Require count <= SIZE_MAX / sizeof **owner before multiplying. The exercise rejects zero, giving zero-size policies a separate operation and avoiding edition-dependent realloc(… , 0) behavior. After a grow, only old elements are preserved. In the sample indexes 2 and 3 are written before the loop reads them.",
+          "code": "#include <stdbool.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\nstatic bool resize(int **owner, size_t *capacity, size_t count)\n{\n    if (count == 0 || count > SIZE_MAX / sizeof **owner) {\n        return false;\n    }\n    int *replacement = realloc(*owner, count * sizeof **owner);\n    if (replacement == NULL) {\n        return false;\n    }\n    *owner = replacement;\n    *capacity = count;\n    return true;\n}\n\nint main(int argc, char **argv)\n{\n    int *samples = NULL;\n    size_t capacity = 0;\n    if (!resize(&samples, &capacity, 2)) {\n        fputs(\"initial allocation failed\\n\", stderr);\n        return 1;\n    }\n    samples[0] = 7;\n    samples[1] = 12;\n    bool bad_input = argc > 1 && strcmp(argv[1], \"--invalid\") == 0;\n    size_t next = bad_input ? SIZE_MAX : 4;\n    bool changed = resize(&samples, &capacity, next);\n    if (!changed) {\n        bool retained = capacity == 2 && samples[0] == 7 && samples[1] == 12;\n        free(samples);\n        fputs(retained ? \"resize rejected; prior state retained\\n\"\n                       : \"resize failed and lost prior state\\n\", stderr);\n        return retained ? 1 : 2;\n    }\n    samples[2] = 9;\n    samples[3] = 4;\n    int total = 0;\n    for (size_t i = 0; i < capacity; ++i) {\n        total += samples[i];\n    }\n    printf(\"capacity=%zu total=%d\\n\", capacity, total);\n    free(samples);\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "sample_buffer.c",
+            "expected": "capacity=4 total=32",
+            "standard": "c17"
+          }
+        },
+        {
+          "title": "An owner-clearing operation has a narrow guarantee",
+          "text": "Calling release twice on the same variable is safe here because its first call sets it to NULL and the C allocator accepts free(NULL). A second variable that copied the address would remain dangling. This is why an owner-clearing API is useful as a convention rather than automatic lifetime management. A caller borrowing an allocation for a callback must end that borrow before returning to code that can resize or free it.",
+          "code": "#include <stdio.h>\n#include <stdlib.h>\n\nstatic void release(int **owner)\n{\n    free(*owner);\n    *owner = NULL;\n}\n\nint main(void)\n{\n    int *owned = malloc(sizeof *owned);\n    if (owned == NULL) {\n        return 1;\n    }\n    *owned = 14;\n    printf(\"before release: %d\\n\", *owned);\n    release(&owned);\n    release(&owned);\n    puts(owned == NULL ? \"owner empty\" : \"owner still live\");\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "release_owner.c",
+            "expected": "before release: 14\nowner empty",
+            "standard": "c17"
+          }
+        },
+        {
+          "title": "Test the failure contract and diagnose memory mistakes",
+          "text": "Compile with strict warnings and run the valid and invalid fixtures. The invalid fixture proves the count check preserves the pointer and initialized data. To test actual allocation failure deterministically, inject a function matching realloc which returns NULL for the second nonzero allocation. Acquire the first allocation with the real allocator, then require the same ownership-state assertions. An optional Clang build adds -g -fsanitize=address,undefined -fno-omit-frame-pointer. Inspect the first reported invalid access and its allocation and deallocation sites."
+        }
+      ],
+      "exercise": "Save sample_buffer.c and build with cc -std=c17 -Wall -Wextra -Wconversion -Werror -pedantic sample_buffer.c -o sample_buffer. Require the exact normal output. Run ./sample_buffer --invalid and check exit 1, empty stdout, and the retained-state diagnostic. Then add one injected allocator failure after initial allocation and one successful shrink from four elements to two. Record which element indices remain valid after each operation.",
+      "references": [
+        {
+          "title": "WG14 N1570 §§6.2.4, 6.5.6 and 7.22.3 — Storage duration, pointer arithmetic and allocation",
+          "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf",
+          "organization": "ISO C working group WG14",
+          "authority": "Language committee draft for pointer lifetime and the allocation family. The code uses the C17-compatible behavior for nonzero allocations.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Clang documentation — AddressSanitizer",
+          "url": "https://clang.llvm.org/docs/AddressSanitizer.html",
+          "organization": "LLVM Project",
+          "authority": "Maintainer reference for enabling AddressSanitizer and interpreting reports.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication. Includes a reproducible example and practice cases.",
+      "questions": [
+        {
+          "id": "c-buffer-owner-resize-q1",
+          "difficulty": "beginner",
+          "prompt": "Why does resize accept int **owner?",
+          "options": [
+            "It allocates an array of pointers automatically.",
+            "It copies all ints into another stack frame.",
+            "It can replace the caller's pointer variable.",
+            "It passes the old capacity by value."
+          ],
+          "answer": 2,
+          "explanation": "The extra indirection addresses the caller's pointer variable, so '*owner = replacement' changes it."
+        },
+        {
+          "id": "c-buffer-owner-resize-q2",
+          "difficulty": "beginner",
+          "prompt": "What should the caller do with newly grown slots before reading them?",
+          "options": [
+            "Read them to confirm that they were initialized to zero.",
+            "Assign known values to them.",
+            "Compare them to NULL.",
+            "Shrink the original pointer before reading."
+          ],
+          "answer": 1,
+          "explanation": "realloc preserves the common prefix. Added bytes are uninitialized."
+        },
+        {
+          "id": "c-buffer-owner-resize-q3",
+          "difficulty": "advanced",
+          "prompt": "Why does the size validation divide SIZE_MAX by element size?",
+          "options": [
+            "It proves that count times element size fits in size_t.",
+            "It aligns every allocation to the system page size.",
+            "It detects an old thread holding a pointer.",
+            "It already makes free unnecessary."
+          ],
+          "answer": 0,
+          "explanation": "Comparing before multiplication avoids letting an unsigned wrap disguise an oversized request."
+        },
+        {
+          "id": "c-buffer-owner-resize-q4",
+          "difficulty": "advanced",
+          "prompt": "After successful growth, what happens to int *first saved before the call?",
+          "options": [
+            "It is valid if realloc returned the same numeric address.",
+            "Free first separately to release the old representation.",
+            "Keep it valid by changing the capacity only.",
+            "Retire it and derive a new pointer from the replacement allocation."
+          ],
+          "answer": 3,
+          "explanation": "Success ends the original allocation's lifetime. Deriving new aliases from the returned allocation avoids stale accesses."
+        },
+        {
+          "id": "c-buffer-owner-resize-q5",
+          "difficulty": "interview",
+          "prompt": "How do you exercise the realloc failure branch repeatably?",
+          "options": [
+            "Keep allocating until the production machine runs out of memory.",
+            "Run only a much larger normal fixture.",
+            "Inject a resizing function that returns NULL for a chosen valid count.",
+            "Disable strict warnings and add a print."
+          ],
+          "answer": 2,
+          "explanation": "A deterministic failure injection isolates the rollback contract without depending on system memory behavior."
+        },
+        {
+          "id": "c-buffer-owner-resize-q6",
+          "difficulty": "interview",
+          "prompt": "Which postconditions establish a coherent rollback?",
+          "options": [
+            "The pointer is NULL and the capacity increased.",
+            "The owner still identifies the prior allocation, its capacity is unchanged and its initialized data are intact.",
+            "The capacity is zero even though the old values can be read.",
+            "The error only appears on stdout."
+          ],
+          "answer": 1,
+          "explanation": "Caller state remains usable on failure if both metadata and the owned allocation still describe the same live buffer."
+        }
+      ]
     }
   ]
 }

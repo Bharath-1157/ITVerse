@@ -554,6 +554,703 @@
           "explanation": "Use the appropriate host event-loop model and measure the APIs actually involved."
         }
       ]
+    },
+    {
+      "id": "js-module-contracts",
+      "title": "Build a JavaScript package with an explicit boundary",
+      "summary": "Separate stable exports, lazy work and host-specific APIs in a package that builds and tests predictably.",
+      "minutes": 45,
+      "skill": "JavaScript scheduling and cancellation",
+      "revision": 1,
+      "level": "intermediate",
+      "prerequisites": [
+        "js-values-functions",
+        "js-promises"
+      ],
+      "objectives": [
+        "Trace module instantiation and cached imports.",
+        "Design import and require boundaries with an explicit package type.",
+        "Explain what a lockfile and source map each guarantee."
+      ],
+      "body": [
+        {
+          "title": "Sketch the dependency graph before choosing a file extension",
+          "text": "A static import introduces a dependency before the importing module body runs. Named imports are live read-only views on exported bindings. Objects reached through a binding can still be mutated. Dynamic import returns a promise resolving to a module namespace. Loading on demand defers initialization and can also defer the first useful error. Resolve avoidable cycles by moving common definitions into a dependency-free module."
+        },
+        {
+          "title": "Observe a single instance from two imports",
+          "text": "The data URL is a controlled module literal. Both imports resolve to the same URL, share initialization and observe the increment. For file URLs, varying a query or fragment can identify a different instance. Use ordinary file imports for a real package.",
+          "code": "const url = 'data:text/javascript,export let count=0;export const add=()=>++count';\nconst a = await import(url);\nconst b = await import(url);\nconsole.log(a.count, a.add(), b.count, a === b);",
+          "example": {
+            "runtime": "javascript",
+            "filename": "module-binding.mjs",
+            "expected": "0 1 1 true"
+          }
+        },
+        {
+          "title": "Publish a deliberate entry point",
+          "text": "In Node, .mjs is ESM and .cjs is CommonJS. For ordinary .js declare package.json type so tools agree on its meaning. Provide a file extension on relative ESM file imports in Node. Put public subpaths behind package exports. A CJS default import exposes module.exports; detected named CJS exports lack the guarantees of true ESM bindings. Exercise both entry points if you publish an import and a require condition."
+        },
+        {
+          "title": "Partition the host adapters",
+          "text": "A browser resolves module URLs over HTTP, with a bundler or an import map for bare names when needed. A browser has no node:fs. Put file storage behind a server entry and document access behind a browser entry. Keep validation and timing decisions host-neutral, supplying dependencies as arguments. Bundling changes packaging; it cannot make a host-only API available."
+        },
+        {
+          "title": "Make builds reproducible and failures traceable",
+          "text": "Check in the lockfile, define build and test scripts, and make CI use npm ci. Separate build-time flags from runtime secrets. An environment value included by the bundler becomes visible to users. For a minified failure, check that served bytes and source maps come from the same release. Smoke-test the actual produced artifact because transformed module graphs can behave differently from the development server."
+        }
+      ],
+      "flow": {
+        "title": "Follow the implementation",
+        "steps": [
+          {
+            "label": "Sketch the dependency graph before choosing a file extension",
+            "detail": "A static import introduces a dependency before the importing module body runs."
+          },
+          {
+            "label": "Observe a single instance from two imports",
+            "detail": "The data URL is a controlled module literal."
+          },
+          {
+            "label": "Publish a deliberate entry point",
+            "detail": "In Node, .mjs is ESM and .cjs is CommonJS."
+          },
+          {
+            "label": "Partition the host adapters",
+            "detail": "A browser resolves module URLs over HTTP, with a bundler or an import map for bare names when needed."
+          },
+          {
+            "label": "Make builds reproducible and failures traceable",
+            "detail": "Check in the lockfile, define build and test scripts, and make CI use npm ci."
+          }
+        ]
+      },
+      "exercise": "Build two ordinary ESM files. Share a fixture counter and normalizeName function, and use dynamic import for a reporting adapter only for --report. Demonstrate one successful report, rejected blank input, and no report initialization on the ordinary path. Write a package exports entry and verify npm ci consumes the lockfile.",
+      "references": [
+        {
+          "title": "Node.js package entry points and module format",
+          "url": "https://nodejs.org/api/packages.html",
+          "organization": "Node.js",
+          "accessed": "2026-12-26",
+          "authority": "Maintainer documentation for .mjs/.cjs, package type and exports."
+        },
+        {
+          "title": "npm ci and lockfile requirements",
+          "url": "https://docs.npmjs.com/cli/v11/commands/npm-ci/",
+          "organization": "npm",
+          "accessed": "2026-12-26",
+          "authority": "Official CLI contract for reproducible clean installs."
+        },
+        {
+          "title": "JavaScript module imports",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/import",
+          "organization": "MDN",
+          "accessed": "2026-12-26",
+          "authority": "Reference for static imports, live bindings and host resolution."
+        }
+      ],
+      "questions": [
+        {
+          "id": "js-module-contracts-q1",
+          "prompt": "Which extension declares ESM independent of package type?",
+          "options": [
+            ".json",
+            ".mjs",
+            ".cjs",
+            ".map"
+          ],
+          "answer": 1,
+          "difficulty": "beginner",
+          "explanation": "Node interprets .mjs as an ECMAScript module even without package.json."
+        },
+        {
+          "id": "js-module-contracts-q2",
+          "prompt": "What does dynamic import resolve to?",
+          "options": [
+            "An assigned global variable",
+            "A copy of every export",
+            "A module namespace",
+            "The npm lockfile"
+          ],
+          "answer": 2,
+          "difficulty": "beginner",
+          "explanation": "The import promise resolves to the namespace after loading and evaluating its dependency graph."
+        },
+        {
+          "id": "js-module-contracts-q3",
+          "prompt": "Two imports share an exact URL. What value does the second observe after the exporter increments a let binding?",
+          "options": [
+            "The original count",
+            "A per-import counter",
+            "A mutable local import",
+            "The updated value"
+          ],
+          "answer": 3,
+          "difficulty": "advanced",
+          "explanation": "Live ESM bindings reflect exporter updates on the shared module instance."
+        },
+        {
+          "id": "js-module-contracts-q4",
+          "prompt": "What does an exports map establish?",
+          "options": [
+            "Supported package subpaths",
+            "Automatic runtime type checking",
+            "An HTTPS source map URL",
+            "Native browser support for Node APIs"
+          ],
+          "answer": 0,
+          "difficulty": "advanced",
+          "explanation": "Consumers can rely on supported exports independently of internal layout."
+        },
+        {
+          "id": "js-module-contracts-q5",
+          "prompt": "How can the same logic run in a browser and a Node CLI?",
+          "options": [
+            "Publish global variables to exchange storage",
+            "Use a host-neutral core with separate I/O adapters",
+            "Import node:fs in both modules",
+            "Bundle the filesystem adapter for every client"
+          ],
+          "answer": 1,
+          "difficulty": "interview",
+          "explanation": "Environment adapters provide I/O to shared code without binding the core to one host."
+        },
+        {
+          "id": "js-module-contracts-q6",
+          "prompt": "Which evidence best supports a reproducible production bundle?",
+          "options": [
+            "A source map basename only",
+            "Node cache contents without a lock",
+            "A frozen install plus a smoke test of that artifact",
+            "A working dev server on one laptop"
+          ],
+          "answer": 2,
+          "difficulty": "interview",
+          "explanation": "The lock fixes dependency selection and the artifact behaves as the deployment will."
+        }
+      ],
+      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+    },
+    {
+      "id": "js-stream-service",
+      "title": "Build a bounded Node HTTP handler",
+      "summary": "Validate request boundaries, move bulk data with backpressure, and shut down predictably.",
+      "minutes": 55,
+      "skill": "JavaScript scheduling and cancellation",
+      "revision": 1,
+      "level": "advanced",
+      "prerequisites": [
+        "js-module-contracts",
+        "js-microtask-cancellation"
+      ],
+      "objectives": [
+        "Choose method, route, size and media checks.",
+        "Use a pipeline to propagate backpressure and errors.",
+        "Identify which connections and work must drain at shutdown."
+      ],
+      "body": [
+        {
+          "title": "Make the first checks before parsing a body",
+          "text": "IncomingMessage provides a readable body, and ServerResponse provides headers and writable output. Use a fixed base URL for parsing an origin-form request target and validate route, method and Content-Type. Count actual bytes because chunked requests can omit Content-Length. Respond with 400 for invalid syntax, 413 for an over-limit body, 415 for an unsupported media type, and 405 with Allow for an unsupported method on a known route."
+        },
+        {
+          "title": "Follow a chunk through a slower sink",
+          "text": "The transform counts Buffer bytes and passes them through. The sink completes on a later turn. Await pipeline for completion and propagate its rejection. In a manual writer a false write result asks the producer to wait for drain. A high-water mark is a buffering threshold; an application body cap is a separate limit.",
+          "code": "import { Readable, Transform, Writable } from 'node:stream';\nimport { pipeline } from 'node:stream/promises';\nlet seen = 0;\nlet written = 0;\nconst measure = new Transform({\n  transform(chunk, encoding, done) { seen += chunk.length; done(null, chunk); },\n});\nconst sink = new Writable({\n  write(chunk, encoding, done) { written += chunk.length; setImmediate(done); },\n});\nawait pipeline(Readable.from(['alpha\\n', 'beta\\n']), measure, sink);\nconsole.log('seen=' + seen + ' written=' + written);",
+          "example": {
+            "runtime": "javascript",
+            "filename": "stream-totals.mjs",
+            "expected": "seen=11 written=11"
+          }
+        },
+        {
+          "title": "Validate byte, document and domain boundaries separately",
+          "text": "Once the bytes fit, decode UTF-8, parse the media format, then validate fields. Use fatal UTF-8 decode if replacement characters would hide malformed inputs. Define missing and unexpected fields and length caps. Send bounded user error messages and put useful context in structured logs with a request ID. Do not collect header credentials or entire request bodies in logs."
+        },
+        {
+          "title": "Commit one response and one durable transition",
+          "text": "Set headers before writing the body. A streaming error after commitment may require terminating the stream instead of writing a second status. Commit related data statements in one transaction and release I/O in a finally block. A timed-out POST may already have committed, so reach forward to a verified idempotency protocol instead of silently retrying every operation."
+        },
+        {
+          "title": "Drain work and prove the process can exit",
+          "text": "Mark readiness false on shutdown, stop accepting new connections and allow ordinary in-flight requests to finish inside a bounded grace period. Upgraded sockets, background jobs and other dependencies may need independent cleanup. Observe completion and interruption separately so operators can account for work that exceeded the deadline."
+        }
+      ],
+      "flow": {
+        "title": "Follow the implementation",
+        "steps": [
+          {
+            "label": "Make the first checks before parsing a body",
+            "detail": "IncomingMessage provides a readable body, and ServerResponse provides headers and writable output."
+          },
+          {
+            "label": "Follow a chunk through a slower sink",
+            "detail": "The transform counts Buffer bytes and passes them through."
+          },
+          {
+            "label": "Validate byte, document and domain boundaries separately",
+            "detail": "Once the bytes fit, decode UTF-8, parse the media format, then validate fields."
+          },
+          {
+            "label": "Commit one response and one durable transition",
+            "detail": "Set headers before writing the body."
+          },
+          {
+            "label": "Drain work and prove the process can exit",
+            "detail": "Mark readiness false on shutdown, stop accepting new connections and allow ordinary in-flight requests to finish inside a bounded grace period."
+          }
+        ]
+      },
+      "exercise": "Build POST /totals on 127.0.0.1. Accept JSON with up to 20 nonnegative integers and at most 4096 bytes. Return the count and sum. Exercise a valid request, truncated JSON, a wrong media type and an oversized chunked body. Hold one request in flight while closing the server and verify the shutdown policy.",
+      "references": [
+        {
+          "title": "Node.js HTTP request and response objects",
+          "url": "https://nodejs.org/api/http.html",
+          "organization": "Node.js",
+          "accessed": "2026-12-26",
+          "authority": "Maintainer documentation for IncomingMessage, ServerResponse and header timing."
+        },
+        {
+          "title": "Node.js stream pipeline and backpressure",
+          "url": "https://nodejs.org/api/stream.html",
+          "organization": "Node.js",
+          "accessed": "2026-12-26",
+          "authority": "Maintainer definitions of readable and writable flow, pipeline and stream errors."
+        }
+      ],
+      "questions": [
+        {
+          "id": "js-stream-service-q1",
+          "prompt": "What supplies the readable request body?",
+          "options": [
+            "ServerResponse",
+            "Agent",
+            "URLSearchParams",
+            "IncomingMessage"
+          ],
+          "answer": 3,
+          "difficulty": "beginner",
+          "explanation": "The request is readable; response objects write headers and body bytes."
+        },
+        {
+          "id": "js-stream-service-q2",
+          "prompt": "What status matches an over-limit request body?",
+          "options": [
+            "413",
+            "204",
+            "307",
+            "405"
+          ],
+          "answer": 0,
+          "difficulty": "beginner",
+          "explanation": "413 reports that the request content exceeds the accepted size."
+        },
+        {
+          "id": "js-stream-service-q3",
+          "prompt": "What signal resumes a manual producer after write returns false?",
+          "options": [
+            "another synchronous write",
+            "drain",
+            "data",
+            "lookup"
+          ],
+          "answer": 1,
+          "difficulty": "advanced",
+          "explanation": "Drain signals enough buffering has been cleared."
+        },
+        {
+          "id": "js-stream-service-q4",
+          "prompt": "Why count bytes even when Content-Length can be checked?",
+          "options": [
+            "Only packet headers know body size",
+            "Backpressure rejects large requests automatically",
+            "Chunked framing can omit that header",
+            "Every Content-Length uses UTF-16"
+          ],
+          "answer": 2,
+          "difficulty": "advanced",
+          "explanation": "A body cap applies regardless of how the sender frames the content."
+        },
+        {
+          "id": "js-stream-service-q5",
+          "prompt": "After a client timeout on POST, when should a client transparently retry?",
+          "options": [
+            "When the URL is static",
+            "When there is no client console output",
+            "When the second connection stays open",
+            "When it has a verified idempotency contract"
+          ],
+          "answer": 3,
+          "difficulty": "interview",
+          "explanation": "The first write can commit even when the response is lost."
+        },
+        {
+          "id": "js-stream-service-q6",
+          "prompt": "What should a rolling restart test exercise?",
+          "options": [
+            "Readiness, in-flight completion and bounded cleanup",
+            "Only calling process.exit",
+            "Only comparing two PID values",
+            "Only changing a log format"
+          ],
+          "answer": 0,
+          "difficulty": "interview",
+          "explanation": "A restart needs evidence at both the load-balancer boundary and in-flight work lifecycle."
+        }
+      ],
+      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+    },
+    {
+      "id": "js-test-observable-boundaries",
+      "title": "Test cancellation and time without sleep-based assertions",
+      "summary": "Model injected time and network results, then use browser and performance evidence to investigate regressions.",
+      "minutes": 45,
+      "skill": "JavaScript scheduling and cancellation",
+      "revision": 1,
+      "level": "intermediate",
+      "prerequisites": [
+        "js-stream-service",
+        "js-microtask-cancellation"
+      ],
+      "objectives": [
+        "Design unit and integration fixtures around different boundaries.",
+        "Assert result ownership and cancellation without timing guesses.",
+        "Distinguish event-loop, rendering and memory evidence."
+      ],
+      "body": [
+        {
+          "title": "Assert an observable outcome first",
+          "text": "A useful assertion is that stale data never replaces current results. Counting private helper calls can make a harmless refactor appear broken. Define stable inputs, expected outputs and cleanup. Use unit tests for data state, browser scenarios for focus and rendering, and a smoke test for a real endpoint. Each layer catches a different class of regression."
+        },
+        {
+          "title": "Release two requests in reverse order",
+          "text": "The fixture directly controls completion order with deferred promises. Store ownership before the await. AbortController can save network work, but still check ownership when updating results and resetting loading state.",
+          "code": "import assert from 'node:assert/strict';\nlet version = 0;\nlet shown = null;\nconst complete = new Map();\nconst request = key => new Promise(resolve => complete.set(key, resolve));\nasync function select(key) {\n  const current = ++version;\n  const result = await request(key);\n  if (current === version) shown = result;\n}\nconst first = select('first');\nconst second = select('second');\ncomplete.get('second')('current');\nawait second;\ncomplete.get('first')('stale');\nawait first;\nassert.equal(shown, 'current');\nconsole.log('latest result committed');",
+          "example": {
+            "runtime": "javascript",
+            "filename": "search-fixture.mjs",
+            "expected": "latest result committed"
+          }
+        },
+        {
+          "title": "Convert failures into first-class fixtures",
+          "text": "Inject the clock or request function if they are part of the unit contract. Isolate runner mocks between tests. In a browser, submit through visible controls, inspect returned text, and exercise focus and cancellation together. For built artifacts use source maps matching the current bundle and keep a regression check against that actual bundle."
+        },
+        {
+          "title": "Collect evidence where latency happens",
+          "text": "In a browser Network panel distinguish server wait, data transfer and response handling. Inspect long tasks in the Performance panel. On Node, monitor event-loop delay with a repeated workload, then compare percentile changes. Heap snapshots across repeated mount or navigation cycles help find retained listeners. One large snapshot by itself cannot show growth."
+        },
+        {
+          "title": "Document reproducible budgets",
+          "text": "Name the test workload, hardware class, warm-up and number of observations. Compare checkpoints on matching inputs before changing an algorithm. Keep deterministic response tests separate from flaky machine-level measurements. Correlate state transitions with request IDs so a slow previous response does not get mistaken for an empty new one."
+        }
+      ],
+      "flow": {
+        "title": "Follow the implementation",
+        "steps": [
+          {
+            "label": "Assert an observable outcome first",
+            "detail": "A useful assertion is that stale data never replaces current results."
+          },
+          {
+            "label": "Release two requests in reverse order",
+            "detail": "The fixture directly controls completion order with deferred promises."
+          },
+          {
+            "label": "Convert failures into first-class fixtures",
+            "detail": "Inject the clock or request function if they are part of the unit contract."
+          },
+          {
+            "label": "Collect evidence where latency happens",
+            "detail": "In a browser Network panel distinguish server wait, data transfer and response handling."
+          },
+          {
+            "label": "Document reproducible budgets",
+            "detail": "Name the test workload, hardware class, warm-up and number of observations."
+          }
+        ]
+      },
+      "exercise": "Move the selection fixture into Node’s built-in test runner. Add tests for empty results, obsolete rejection and a result arriving after cancellation. Pass all cases without sleeps. Add one browser integration test checking that a user can submit twice, hear or see the latest status, and keep keyboard focus on the original control.",
+      "references": [
+        {
+          "title": "Node.js test runner and mocking",
+          "url": "https://nodejs.org/api/test.html",
+          "organization": "Node.js",
+          "accessed": "2026-12-26",
+          "authority": "Maintainer documentation for local test fixtures and runtime test behavior."
+        },
+        {
+          "title": "Node.js performance measurement APIs",
+          "url": "https://nodejs.org/api/perf_hooks.html",
+          "organization": "Node.js",
+          "accessed": "2026-12-26",
+          "authority": "Maintainer API for timing and event-loop delay observations."
+        }
+      ],
+      "questions": [
+        {
+          "id": "js-test-observable-boundaries-q1",
+          "prompt": "What can a deferred promise fixture directly control?",
+          "options": [
+            "Actual TCP handshake time",
+            "Screen-reader speech rate",
+            "OS cache capacity",
+            "The order in which requests settle"
+          ],
+          "answer": 3,
+          "difficulty": "beginner",
+          "explanation": "Each pending operation is completed by the test explicitly."
+        },
+        {
+          "id": "js-test-observable-boundaries-q2",
+          "prompt": "Which is a behavior assertion?",
+          "options": [
+            "The latest search stays visible",
+            "The implementation always uses a Map",
+            "The private helper has a specific name",
+            "The implementation has exactly 40 lines"
+          ],
+          "answer": 0,
+          "difficulty": "beginner",
+          "explanation": "Visible state is part of the contract and survives implementation refactors."
+        },
+        {
+          "id": "js-test-observable-boundaries-q3",
+          "prompt": "What should accompany cancelling a previous search?",
+          "options": [
+            "Starting work only when old results arrive",
+            "A current-request ownership check",
+            "An unbounded delay",
+            "A global variable cleared by every completion"
+          ],
+          "answer": 1,
+          "difficulty": "advanced",
+          "explanation": "Cancellation can race with completion, so result ownership must still be verified."
+        },
+        {
+          "id": "js-test-observable-boundaries-q4",
+          "prompt": "What makes a latency result comparable?",
+          "options": [
+            "A single run after reboot",
+            "An undocumented laptop benchmark",
+            "Documented workload, warm-up and repeated measurement",
+            "A different input every time"
+          ],
+          "answer": 2,
+          "difficulty": "advanced",
+          "explanation": "Controlled inputs and repetition help distinguish actual performance change from noise."
+        },
+        {
+          "id": "js-test-observable-boundaries-q5",
+          "prompt": "What can explain delayed clicks when server requests complete quickly?",
+          "options": [
+            "A valid lockfile",
+            "One extra status code",
+            "A Node package name",
+            "A browser main-thread long task"
+          ],
+          "answer": 3,
+          "difficulty": "interview",
+          "explanation": "Main-thread work can delay input handling or rendering after the network finishes."
+        },
+        {
+          "id": "js-test-observable-boundaries-q6",
+          "prompt": "Which evidence supports a suspected listener leak?",
+          "options": [
+            "Heap comparison after repeated mount and unmount",
+            "One screenshot of CPU usage",
+            "A source map URL",
+            "A Node HTTP status code"
+          ],
+          "answer": 0,
+          "difficulty": "interview",
+          "explanation": "Retained listeners and their object graphs can survive repeated routes and appear in heap comparisons."
+        }
+      ],
+      "revisionNotes": "Initial edition with original examples, practice, and scored review."
+    },
+    {
+      "id": "js-search-delivery",
+      "title": "Deliver a tested searchable catalog",
+      "summary": "Build a bounded JSON search boundary and design browser states around it.",
+      "minutes": 55,
+      "skill": "JavaScript scheduling and cancellation",
+      "revision": 1,
+      "level": "advanced",
+      "prerequisites": [
+        "js-stream-service",
+        "js-test-observable-boundaries"
+      ],
+      "objectives": [
+        "Implement a stream-to-model boundary and deterministic search.",
+        "Connect loading, empty, success and error states.",
+        "Describe cache and retry policies for endpoint delivery."
+      ],
+      "body": [
+        {
+          "title": "State the search contract from the UI point of view",
+          "text": "A valid empty search result and an invalid request invite different actions. Trim and lowercase the query, choose a known catalog kind, and produce titles in stable order. In the UI use a labeled field, real submit button, a polite status region and a semantic list. Keep the submitted query attached to the results so they cannot be confused with the contents of an edited field."
+        },
+        {
+          "title": "Test chunking, byte limits and the empty result",
+          "text": "The core accepts async byte chunks. Verify the size before decoding and concatenate first because UTF-8 code points can span chunks. JSON parsing, domain checks and sorting happen after the byte boundary. The downloadable project has an additional command-line adapter that reads stdin and writes one response.",
+          "code": "import assert from 'node:assert/strict';\nimport { Readable } from 'node:stream';\n\nconst catalog = [\n  ['network', 'Trace a VLAN'],\n  ['network', 'Read a DNS exchange'],\n  ['coding', 'Measure queue latency'],\n];\nasync function search(chunks) {\n  let length = 0;\n  const parts = [];\n  for await (const value of chunks) {\n    const chunk = Buffer.from(value);\n    length += chunk.length;\n    if (length > 256) throw new Error('query exceeds 256 bytes');\n    parts.push(chunk);\n  }\n  const payload = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(parts));\n  let input;\n  try { input = JSON.parse(payload); } catch { throw new Error('query must be JSON'); }\n  if (typeof input?.query !== 'string' || typeof input?.kind !== 'string') {\n    throw new Error('query and kind must be strings');\n  }\n  const text = input.query.trim().toLowerCase();\n  if (text.length < 2 || text.length > 40 || !['coding', 'network'].includes(input.kind)) {\n    throw new Error('use a 2 to 40 character query and a supported kind');\n  }\n  return catalog.filter(([kind,title]) => kind === input.kind && title.toLowerCase().includes(text))\n    .map(([,title]) => title).sort();\n}\nasync function selfTest() {\n  assert.deepEqual(await search(Readable.from(['{\"query\":\" ', 'dns \",\"kind\":\"network\"}'])), ['Read a DNS exchange']);\n  assert.deepEqual(await search(Readable.from(['{\"query\":\"absent\",\"kind\":\"coding\"}'])), []);\n  await assert.rejects(search(Readable.from(['{'])), /must be JSON/);\n  await assert.rejects(search(Readable.from(['x'.repeat(257)])), /exceeds/);\n  console.log('four checks passed');\n}\n\nawait selfTest();",
+          "example": {
+            "runtime": "javascript",
+            "filename": "catalog-search.mjs",
+            "expected": "four checks passed"
+          }
+        },
+        {
+          "title": "Map the core onto HTTP deliberately",
+          "text": "An adapter maps validation errors to user-appropriate status codes, applies an origin and policy, and sends JSON. If the parser exits early on an oversized upload, choose bounded draining or closing behavior at the transport layer and test it. Record request outcomes without collecting search text by default. Responses that depend on permissions require a cache policy that preserves user scope."
+        },
+        {
+          "title": "Make result ownership explicit",
+          "text": "Create a new AbortController for each submission and cancel the earlier one. Every callback checks the current request before changing data, status or loading. Render data as text, not interpolated markup. On failure tell the user how to retry and let them keep the prior valid selection. Use an empty-state message with a different action than service failure."
+        },
+        {
+          "title": "Prepare a portfolio walkthrough",
+          "text": "Start with one scan and a sort of the matching subset. Compare a per-kind index only once you know the workload and memory cost. Show a call that finishes late and loses ownership. Explain why a prototype lookup differs from an own property if you later represent filters as object-shaped records. Record the ordering choice and whether it is locale-sensitive."
+        }
+      ],
+      "flow": {
+        "title": "Follow the implementation",
+        "steps": [
+          {
+            "label": "State the search contract from the UI point of view",
+            "detail": "A valid empty search result and an invalid request invite different actions."
+          },
+          {
+            "label": "Test chunking, byte limits and the empty result",
+            "detail": "The core accepts async byte chunks."
+          },
+          {
+            "label": "Map the core onto HTTP deliberately",
+            "detail": "An adapter maps validation errors to user-appropriate status codes, applies an origin and policy, and sends JSON."
+          },
+          {
+            "label": "Make result ownership explicit",
+            "detail": "Create a new AbortController for each submission and cancel the earlier one."
+          },
+          {
+            "label": "Prepare a portfolio walkthrough",
+            "detail": "Start with one scan and a sort of the matching subset."
+          }
+        ]
+      },
+      "exercise": "Run the downloadable project cases. Serve a local form with a bounded POST adapter. Record results for invalid kind, no matches, two overlapping submissions and a recoverable failure. Include a locale-sensitive fixture to explain the difference between code unit and user-facing sort order.",
+      "references": [
+        {
+          "title": "Node.js HTTP request and response objects",
+          "url": "https://nodejs.org/api/http.html",
+          "organization": "Node.js",
+          "accessed": "2026-12-26",
+          "authority": "Maintainer documentation for IncomingMessage, ServerResponse and header timing."
+        },
+        {
+          "title": "Node.js stream pipeline and backpressure",
+          "url": "https://nodejs.org/api/stream.html",
+          "organization": "Node.js",
+          "accessed": "2026-12-26",
+          "authority": "Maintainer definitions of readable and writable flow, pipeline and stream errors."
+        },
+        {
+          "title": "Node.js test runner and mocking",
+          "url": "https://nodejs.org/api/test.html",
+          "organization": "Node.js",
+          "accessed": "2026-12-26",
+          "authority": "Maintainer documentation for local test fixtures and runtime test behavior."
+        },
+        {
+          "title": "WAI accessible forms",
+          "url": "https://www.w3.org/WAI/tutorials/forms/",
+          "organization": "W3C",
+          "accessed": "2026-12-26",
+          "authority": "WAI guidance for labels, validation feedback and usable forms."
+        }
+      ],
+      "questions": [
+        {
+          "id": "js-search-delivery-q1",
+          "prompt": "What should a valid query with no matches produce?",
+          "options": [
+            "Every record",
+            "A forced retry",
+            "A successful empty result",
+            "A syntax error"
+          ],
+          "answer": 2,
+          "difficulty": "beginner",
+          "explanation": "An empty match set is a successful search outcome."
+        },
+        {
+          "id": "js-search-delivery-q2",
+          "prompt": "Why use a separate status region?",
+          "options": [
+            "To hide all form controls",
+            "To force synchronous requests",
+            "To guarantee valid JSON",
+            "To report progress and outcomes without moving focus"
+          ],
+          "answer": 3,
+          "difficulty": "beginner",
+          "explanation": "Status changes can be announced while the user continues to interact."
+        },
+        {
+          "id": "js-search-delivery-q3",
+          "prompt": "Why decode after selecting a bounded byte buffer?",
+          "options": [
+            "A UTF-8 character can span multiple stream chunks",
+            "JSON transport always requires UTF-16",
+            "Buffers cannot hold ASCII",
+            "Promise reactions always decode automatically"
+          ],
+          "answer": 0,
+          "difficulty": "advanced",
+          "explanation": "One chunk can end in the middle of an encoded character."
+        },
+        {
+          "id": "js-search-delivery-q4",
+          "prompt": "What keeps a stale completion from clearing the newest loading state?",
+          "options": [
+            "Close all network connections before rerendering",
+            "Check ownership even in cleanup",
+            "Pause for an arbitrary delay",
+            "Build the index in each handler"
+          ],
+          "answer": 1,
+          "difficulty": "advanced",
+          "explanation": "Older requests must not write observable state after losing ownership."
+        },
+        {
+          "id": "js-search-delivery-q5",
+          "prompt": "What is necessary for caching authorization-dependent results?",
+          "options": [
+            "Cache every failed response",
+            "Share credentials with all readers",
+            "Include access scope in the key or use private storage",
+            "Key by query only"
+          ],
+          "answer": 2,
+          "difficulty": "interview",
+          "explanation": "Caching must preserve the relevant inputs including access scope."
+        },
+        {
+          "id": "js-search-delivery-q6",
+          "prompt": "What evidence would justify adding an index?",
+          "options": [
+            "The total number of named functions",
+            "The number of CSS selectors",
+            "One arbitrary short search",
+            "Representative volume, latency and memory measurements"
+          ],
+          "answer": 3,
+          "difficulty": "interview",
+          "explanation": "Choose added complexity based on the observed scale and budgets."
+        }
+      ],
+      "revisionNotes": "Initial edition with original examples, practice, and scored review."
     }
   ]
 }

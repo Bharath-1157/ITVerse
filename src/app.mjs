@@ -298,6 +298,10 @@ export function createApp({ store, origin, railwayIngress = false, mentor = null
           search: (url.searchParams.get('q') ?? '').trim().slice(0, 80),
           stage: url.searchParams.get('stage'),
         });
+        if (path === '/configurations') return page('configurations', {
+          search: (url.searchParams.get('q') ?? '').trim().slice(0, 80),
+          platformFilter: url.searchParams.get('platform'),
+        });
         if (path === '/standards') return page('standards', { search: (url.searchParams.get('q') ?? '').trim().slice(0, 80) });
         if (path === '/tools/osi') return page('osi-tool');
         if (path === '/captures') return page('captures');
@@ -307,7 +311,10 @@ export function createApp({ store, origin, railwayIngress = false, mentor = null
           const layout = getLayout(packetMatch[1]);
           return layout ? page('packet-tool', { layout }) : page('not-found', {}, 404);
         }
-        if (path === '/practice') return page('practice');
+        if (path === '/practice') return page('practice', {
+          trackFilter: url.searchParams.get('track'),
+          levelFilter: url.searchParams.get('level'),
+        });
         const guideMatch = /^\/protocols\/([a-z0-9-]+)$/.exec(path);
         if (guideMatch) {
           const guide = getProtocol(guideMatch[1]);
