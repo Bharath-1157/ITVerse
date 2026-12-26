@@ -15,3 +15,5 @@ Baseline audited against GitHub main commit [8a083cf](https://github.com/Bharath
 | CI and deployment | TESTED | GitHub CI compiled or ran the CLI projects and tested the VLAN lab. Railway ran the reviewed build with HTTPS and persistent storage. Work remains on configuration lifecycle, backup and restore, deployment automation, and load testing. See [deployment status](DEPLOYMENT_STATUS.md). |
 
 Reviewed source includes the request handlers and views under [src](../src/), the [database migrations](../database/migrations/), structured [curriculum](../curriculum/), [tests](../tests/), [CI workflow](../.github/workflows/ci.yml), and [lab packages](../networking-labs/).
+
+The v0.5.1 release adds 41 lessons, scored multi-select, lesson resume, eight interactive wire layouts, the OSI walkthrough and real traffic captures. The latest matrices track course depth and outstanding validation individually. [Programming](CURRICULUM_COMPLETION_MATRIX.md) · [Networking](NETWORKING_COVERAGE_MATRIX.md) · [Lab evidence](LAB_VALIDATION_REPORT.md) · [Production](DEPLOYMENT_STATUS.md)
