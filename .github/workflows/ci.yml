@@ -22,3 +22,22 @@ jobs:
           fi
       - run: npm run check:projects -- --require-all
       - run: sudo bash networking-labs/vlan-forwarding/lab.sh
+  packet-foundations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install packet lab tools
+        run: |
+          sudo apt-get update -qq
+          sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y iproute2 iputils-ping tcpdump tshark curl dnsmasq-base dnsutils python3
+      - name: Capture and verify real traffic
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/itverse-captures"
+          sudo bash networking-labs/packet-foundations/lab.sh "$RUNNER_TEMP/itverse-captures/foundations.pcap" | tee "$RUNNER_TEMP/itverse-captures/validation.txt"
+      - name: Upload verified capture and lab evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: packet-foundations
+          path: ${{ runner.temp }}/itverse-captures/
+          if-no-files-found: error
