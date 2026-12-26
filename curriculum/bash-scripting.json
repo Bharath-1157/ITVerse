@@ -99,7 +99,244 @@
       "timing": {
         "study": 7,
         "practice": 9
-      }
+      },
+      "level": "beginner",
+      "prerequisites": [],
+      "objectives": [
+        "Count arguments without losing empty values.",
+        "Predict caller and callee quoting behavior.",
+        "Pass percent signs and wildcard characters as data."
+      ],
+      "revisionNotes": "Added learning objectives, a command-argument trace and four worked challenges.",
+      "flow": {
+        "title": "Trace one argument vector through a script",
+        "steps": [
+          {
+            "label": "Call",
+            "detail": "Use quotes to specify one argument per value."
+          },
+          {
+            "label": "Forward",
+            "detail": "Expand quoted @ to retain argument boundaries."
+          },
+          {
+            "label": "Verify",
+            "detail": "Count and print each received value."
+          }
+        ]
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Count the arguments",
+          "prompt": "What does bash show_args.sh \"two words\" \"\" \"100%\" receive?",
+          "solution": "It receives three arguments. It prints <two words>, <>, and <100%> on separate lines. The middle argument exists even though it contains zero bytes."
+        },
+        {
+          "level": "intermediate",
+          "title": "Pass a glob as data",
+          "prompt": "Make show_args.sh print a literal *.txt in a directory that has .txt files.",
+          "solution": "Call bash show_args.sh '*.txt'. The caller's quotes prevent pathname expansion. The callee's \"$@\" and constant printf format preserve the original text."
+        },
+        {
+          "level": "advanced",
+          "title": "Add a line number without changing values",
+          "prompt": "Print 1:<two words>, 2:<> and 3:<100%> using the same arguments.",
+          "solution": "Initialize position=1, then inside for value in \"$@\" use printf '%s:<%s>\\n' \"$position\" \"$value\" and position=$((position + 1)). Recheck the empty and literal wildcard inputs."
+        },
+        {
+          "level": "interview",
+          "title": "Diagnose joined arguments",
+          "prompt": "A wrapper receives three arguments, but a callee receives one. What comparison can uncover the loss?",
+          "solution": "Run probe \"$@\" and probe \"$*\" in a wrapper with IFS set to a space. Quoted @ forwards three words; quoted * combines them in one. Test the wrapper with a space-bearing value and an empty argument."
+        }
+      ]
+    },
+    {
+      "id": "bash-expansion-and-glob-boundaries",
+      "revision": 1,
+      "title": "Trace Bash expansion and verify the argument vector",
+      "summary": "Follow a command from source text to argv and handle unmatched patterns without processing phantom paths.",
+      "skill": "Shell expansion and command resolution",
+      "minutes": 37,
+      "timing": {
+        "study": 16,
+        "practice": 21
+      },
+      "level": "beginner",
+      "objectives": [
+        "Predict when expansions change argument count.",
+        "Choose a deliberate policy for no glob matches.",
+        "Distinguish a function, a builtin and an executable selected through PATH."
+      ],
+      "prerequisites": [
+        "bash-arguments-and-quoting"
+      ],
+      "body": [
+        {
+          "title": "Identify which shell reads the program",
+          "text": "A terminal connects you to a program. A shell interprets commands and can start other programs.\nBash, zsh and fish have different language extensions and may be used interactively. POSIX sh\ndescribes a portable shell language; on an operating system /bin/sh can point to another\ninterpreter such as dash. Launch a Bash program with bash report.sh even when your login\nshell is zsh. Running sh report.sh bypasses a Bash shebang. Running ./report.sh instead\nasks the OS to launch the interpreter on the first line and needs executable permission.\nWith #!/usr/bin/env bash, env selects bash through PATH. Check bash --version on the\ndeployment host. The default macOS /bin/bash can still be 3.2. This lesson avoids Bash 4 features.\n\nCommand lookup is a separate operation from argument construction. type -t identifies a\nshell function, builtin or executable under the current shell configuration. command can\nsuppress ordinary function lookup. Use a trusted PATH or an explicit executable path for\nunattended tasks. A relative command containing a slash has a path already and does not\nneed a PATH search."
+        },
+        {
+          "title": "Follow expansions in order",
+          "text": "Bash tokenizes the line and recognizes shell syntax before expansion. Brace expansion\nprecedes tilde, parameter, arithmetic and command substitution. Bash then word-splits\neligible unquoted expansion results, performs pathname expansion and removes the source\nquotes. A brace expression is textual generation and does not check the filesystem.\nQuoted parameter expansion supplies one argument, including when that value is empty.\nBash does not recursively evaluate shell syntax produced by expanding a variable. A value\ncontaining a dollar sign or quotes does not gain new shell syntax merely by being expanded.\n\nIn this fixture the text *.log stays one argument when quoted. The same text from an\nunquoted expansion can match two files. A space inside a filename produced by globbing\nis preserved because splitting already happened. Command substitution removes trailing\nnewline bytes, while internal newlines survive a quoted capture. Keep original record\ndelimiters by using a file or a direct stream when their exact bytes matter.",
+          "code": "#!/usr/bin/env bash\nexport LC_ALL=C\nunset GLOBIGNORE\nshopt -u nullglob failglob dotglob\nset +f\nwork=$(mktemp -d \"${TMPDIR:-/tmp}/argv-boundary.XXXXXXXX\") || exit 1\ntrap 'rm -rf \"$work\"' EXIT\ncd \"$work\" || exit 1\n: > \"api west.log\"\n: > \"db.log\"\n: > \".private.log\"\n\nshow() {\n  local label=$1 word\n  shift\n  printf '%s argc=%s' \"$label\" \"$#\"\n  for word in \"$@\"; do\n    printf ' <%s>' \"$word\"\n  done\n  printf '\\n'\n}\n\npattern='*.log'\nshow quoted \"$pattern\"\nshow expanded $pattern\nshow absent *.json\nshopt -s nullglob\nshow no_match *.json\nshow brace report-{west,east}.txt\n\ncaptured=$(printf 'first\\nsecond\\n\\n')\nprintf 'captured begins\\n%s\\ncaptured ends\\n' \"$captured\"",
+          "example": {
+            "runtime": "bash",
+            "filename": "trace_argv.sh",
+            "expected": "quoted argc=1 <*.log>\nexpanded argc=2 <api west.log> <db.log>\nabsent argc=1 <*.json>\nno_match argc=0\nbrace argc=2 <report-west.txt> <report-east.txt>\ncaptured begins\nfirst\nsecond\ncaptured ends"
+          }
+        },
+        {
+          "title": "Choose consistent glob and PATH policies",
+          "text": "For an optional match list, enable nullglob in a narrow subshell, expand into an array and\nhandle an empty list deliberately. With Bash defaults an unmatched pattern is retained\nas a literal word, so an unguarded loop can run once with a path that never existed.\nfailglob rejects an unmatched expansion before the command runs. dotglob affects visibility\nof entries whose names begin with a dot. Quote the directory expansion while leaving the\npattern part active, as in \"$directory\"/*.log. Use -- where the called program supports it\nand use an anchored or ./ path to keep an input name beginning with a dash from becoming\nan option.\n\nThe next fixture installs a disposable executable into a private PATH directory. A same-name\nfunction shadows it under ordinary Bash lookup. command selects the executable and the shebang\nchooses /bin/sh for the file, so the file's body uses POSIX syntax. Save the script and run\nbash find_command.sh. Compare the result before and after the execute bit is added.",
+          "code": "#!/usr/bin/env bash\nwork=$(mktemp -d \"${TMPDIR:-/tmp}/command-kind.XXXXXXXX\") || exit 1\ntrap 'rm -rf \"$work\"' EXIT\nPATH=\"$work:/usr/bin:/bin\"\nexport PATH\ncat > \"$work/itverse_probe\" <<'PROGRAM'\n#!/bin/sh\nprintf 'external run\\n'\nPROGRAM\nitverse_probe() { printf 'function run\\n'; }\nprintf 'printf kind=%s\\n' \"$(type -t printf)\"\nprintf 'probe kind=%s\\n' \"$(type -t itverse_probe)\"\nif [ ! -x \"$work/itverse_probe\" ]; then\n  printf 'executable bit=missing\\n'\nfi\nchmod u+x \"$work/itverse_probe\" || exit 1\nitverse_probe\ncommand itverse_probe",
+          "example": {
+            "runtime": "bash",
+            "filename": "find_command.sh",
+            "expected": "printf kind=builtin\nprobe kind=function\nexecutable bit=missing\nfunction run\nexternal run"
+          }
+        },
+        {
+          "title": "Investigate by changing one phase at a time",
+          "text": "Save the first example as trace_argv.sh and run bash -n trace_argv.sh before executing it.\nbash -n checks parseable syntax and does not exercise the created files. For behavioral\nevidence compare the exact argument counts and the diagnostic status after each mutation.\nAdd a literal empty argument, enable dotglob, then try failglob in a separate subshell\nso a failed expansion leaves the parent investigation running. Record which expansion\nchanged the result each time."
+        }
+      ],
+      "exercise": "Add the filename \"-server.log\" to the fixture with : > ./-server.log. Predict the three glob matches and\n       verify the filename is one argument. Move failglob into a subshell and prove a missing match fails before\n       show executes. Compare stdout, stderr and status. Explain why chmod changes a direct executable launch\n       but a readable source file can still be opened by bash filename.",
+      "questions": [
+        {
+          "id": "bash-expansion-and-glob-boundaries-q1",
+          "difficulty": "beginner",
+          "prompt": "Which form keeps an empty argument?",
+          "options": [
+            "$value in an ordinary command argument",
+            "\"$value\"",
+            "An unmatched glob with nullglob",
+            "An unset PATH"
+          ],
+          "answer": 1,
+          "explanation": "Double quotes keep the expanded value in a single word."
+        },
+        {
+          "id": "bash-expansion-and-glob-boundaries-q2",
+          "difficulty": "beginner",
+          "prompt": "With default Bash filename expansion, what happens to a glob with no match?",
+          "options": [
+            "It becomes an error",
+            "It becomes the empty string",
+            "It is kept as a literal word",
+            "It becomes the working directory"
+          ],
+          "answer": 2,
+          "explanation": "Default Bash retains the pattern. nullglob and failglob offer different policies."
+        },
+        {
+          "id": "bash-expansion-and-glob-boundaries-q3",
+          "difficulty": "advanced",
+          "prompt": "Why does api west.log stay one argument after a glob?",
+          "options": [
+            "printf recombines it",
+            "Each filename is quoted in the variable",
+            "Word splitting happens before pathname expansion",
+            "The filesystem inserts an escape character"
+          ],
+          "answer": 2,
+          "explanation": "Pathname expansion supplies each matched filename as a separate word after splitting."
+        },
+        {
+          "id": "bash-expansion-and-glob-boundaries-q4",
+          "difficulty": "advanced",
+          "prompt": "Which bytes does command substitution remove?",
+          "options": [
+            "All spaces",
+            "Every newline",
+            "A single internal newline",
+            "Trailing newlines"
+          ],
+          "answer": 3,
+          "explanation": "Trailing newline bytes are removed. Quoting preserves internal newlines in the result."
+        },
+        {
+          "id": "bash-expansion-and-glob-boundaries-q5",
+          "difficulty": "interview",
+          "prompt": "What does command itverse_probe skip in the fixture?",
+          "options": [
+            "Function lookup for that name",
+            "PATH",
+            "Execute permission",
+            "The file's shebang"
+          ],
+          "answer": 0,
+          "explanation": "The Bash command builtin suppresses ordinary function lookup but still searches PATH for an external program."
+        },
+        {
+          "id": "bash-expansion-and-glob-boundaries-q6",
+          "difficulty": "interview",
+          "prompt": "How do you isolate the effect of nullglob in a helper?",
+          "options": [
+            "Set it globally and leave it enabled",
+            "Set it in a subshell for the glob operation",
+            "Enable it after the glob",
+            "Set IFS to an empty string"
+          ],
+          "answer": 1,
+          "explanation": "Option changes inside a subshell do not leak into the surrounding script."
+        }
+      ],
+      "references": [
+        {
+          "title": "GNU Bash manual, shell expansions and command search",
+          "url": "https://www.gnu.org/software/bash/manual/bash.html#Shell-Expansions"
+        },
+        {
+          "title": "POSIX shell command language, search and execution",
+          "url": "https://pubs.opengroup.org/onlinepubs/9799919799/utilities/V3_chap02.html#tag_19_09_01"
+        }
+      ],
+      "flow": {
+        "title": "Follow the command from input to outcome",
+        "steps": [
+          {
+            "label": "Tokenize",
+            "detail": "Circle the source quotes and expansion operators."
+          },
+          {
+            "label": "Predict",
+            "detail": "Count words after the splitting and matching stages."
+          },
+          {
+            "label": "Check",
+            "detail": "Run the argument probe in its private directory."
+          }
+        ]
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Count empty arguments",
+          "prompt": "Predict the count for show sample '' '*'.",
+          "solution": "The label is shifted away, leaving two arguments. The empty string prints <> and the quoted star prints <*>."
+        },
+        {
+          "level": "intermediate",
+          "title": "Expand only the pattern",
+          "prompt": "List .log files inside a directory named West Site, retaining spaces.",
+          "solution": "Set directory to that exact path, then use a Bash array with files=(\"$directory\"/*.log) and quote \"${files[@]}\" when passing it to another command. With nullglob an absent match produces an empty array."
+        },
+        {
+          "level": "advanced",
+          "title": "Locate a disappearing file",
+          "prompt": "An old backup loop tries to copy the literal *.tar. Prove which phase caused it and correct the no-match behavior.",
+          "solution": "Run show as the sink with an empty directory. Default globbing produces one literal pattern. Use nullglob in a subshell and explicitly handle a zero-element match list before copying."
+        },
+        {
+          "level": "interview",
+          "title": "Debug a different deployment executable",
+          "prompt": "A function called report wins interactively but the scheduler runs a file called report. How do you confirm the difference?",
+          "solution": "Run type -t report and type -a report under the same shell and environment as each execution. Compare PATH and startup files. Give the scheduler an explicit interpreter and executable path and assert the result under its minimal environment."
+        }
+      ],
+      "revisionNotes": "Two standalone Bash programs contrast arguments, glob defaults and executable resolution."
     },
     {
       "id": "bash-read-input-and-status",
@@ -188,7 +425,60 @@
       "timing": {
         "study": 8,
         "practice": 11
-      }
+      },
+      "level": "beginner",
+      "prerequisites": [
+        "bash-arguments-and-quoting"
+      ],
+      "objectives": [
+        "Read literal lines including an unterminated last record.",
+        "Distinguish report data, diagnostics and exit status.",
+        "Match a target exactly, including whitespace."
+      ],
+      "revisionNotes": "Added explicit prerequisite, workflow and four worked challenges.",
+      "flow": {
+        "title": "Trace a line from stdin to the result",
+        "steps": [
+          {
+            "label": "Read",
+            "detail": "Preserve whitespace and backslashes."
+          },
+          {
+            "label": "Compare",
+            "detail": "Check an exact quoted target, including the last record."
+          },
+          {
+            "label": "Return",
+            "detail": "Send the count to stdout and usage errors to stderr."
+          }
+        ]
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Preserve the final record",
+          "prompt": "How many matches does the fixture find in SQL, Bash and a final SQL with no newline?",
+          "solution": "Two. The final read returns nonzero at end of input but leaves the nonempty line in the variable. The right operand of || lets the loop process that record."
+        },
+        {
+          "level": "intermediate",
+          "title": "Match a literal star",
+          "prompt": "What happens when the target is * and the input contains star, SQL and an asterisk with leading spaces?",
+          "solution": "Call the script with '*' quoted. Only the exact one-character star line matches, since the variable on the right of == is quoted and IFS= preserves surrounding spaces."
+        },
+        {
+          "level": "advanced",
+          "title": "Return zero matches separately",
+          "prompt": "Adapt the script so a missing match prints 0 and returns 1, while bad invocation still returns 2.",
+          "solution": "After printing \"$count\", use if (( count == 0 )); then exit 1; fi. Test each result with independent stdout, stderr and status captures."
+        },
+        {
+          "level": "interview",
+          "title": "Keep data and status separate",
+          "prompt": "A caller uses hits=$(bash count_topic.sh ...) and sees only an empty diagnostic in hits after misuse. How should it invoke and read the result?",
+          "solution": "Use if hits=$(bash count_topic.sh with validated arguments); then use the captured count; else status=$? and handle 1 or 2. A diagnostic on stderr is a separate channel."
+        }
+      ]
     },
     {
       "id": "bash-tabular-awk",
@@ -363,362 +653,633 @@
       "timing": {
         "study": 11,
         "practice": 14
-      }
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Sort out the counts",
+          "prompt": "Why does api|2|50 appear rather than api|3|60 in the sample?",
+          "solution": "The api OK row passes validation but only ERROR rows increase count and duration. Two api errors last 20 and 30 ms."
+        },
+        {
+          "level": "intermediate",
+          "title": "Prove the new error updates one service",
+          "prompt": "Add a well-formed api ERROR record of 7 ms. What should stdout contain?",
+          "solution": "The api line becomes api|3|57. search|1|5 is unchanged. Confirm the durations and retain C locale for deterministic sort order."
+        },
+        {
+          "level": "advanced",
+          "title": "Inject late invalid data",
+          "prompt": "The final candidate is api, WARN, 3 with tab separators. What signals reveal failure?",
+          "solution": "awk emits a diagnostic with the input line number, marks the report invalid and exits 2 before aggregation is printed. pipefail propagates the failure even when sort reads EOF and succeeds."
+        },
+        {
+          "level": "interview",
+          "title": "Interpret an empty report",
+          "prompt": "Contrast an existing input with only OK rows and a report with a malformed final row.",
+          "solution": "The all-OK input succeeds with no ERROR rows on stdout. A malformed row fails with status 2 and a diagnostic. Both can yield empty stdout, so consumers must observe the status."
+        }
+      ]
     },
     {
-      "id": "bash-pipeline-stage-status",
+      "id": "bash-pipe-descriptors-visual",
       "revision": 1,
-      "title": "Inspect every Bash pipeline stage before trusting its output",
-      "summary": "Demonstrate partial output from a failed producer, compare the default status with pipefail, and capture PIPESTATUS without accidentally replacing it.",
-      "minutes": 23,
-      "skill": "Pipeline failure and testing",
-      "level": "advanced",
-      "objectives": [
-        "Trace byte flow and process exit status separately for a pipeline.",
-        "Capture the aggregate status and stage statuses in one expansion immediately after the pipeline.",
-        "Design explicit pipeline tests that handle an expected failure without assuming set -e will exit."
-      ],
+      "title": "Trace pipe descriptors, process scope, and stage results",
+      "summary": "Follow stdout through a pipe, keep stderr separate, and capture pipeline status before the next command replaces it.",
+      "skill": "Bash process model",
+      "level": "intermediate",
+      "minutes": 31,
       "prerequisites": [
+        "bash-arguments-and-quoting",
         "bash-tabular-awk"
       ],
-      "revisionNotes": "Initial publication with an executable example, explicit checks, and reviewed primary references.",
+      "objectives": [
+        "Explain how pipe connections and explicit redirections change standard descriptors.",
+        "Predict variable scope inside a pipeline subshell under the stated Bash settings.",
+        "Capture individual stage status immediately and distinguish it from the aggregate pipeline result."
+      ],
       "flow": {
-        "title": "Follow both data and exit statuses",
+        "title": "Follow data and status on separate paths",
         "steps": [
           {
-            "label": "Write",
-            "detail": "A producer emits two valid-looking rows, then returns status 7."
+            "label": "Connect",
+            "detail": "Connect a producer stdout to a consumer stdin."
           },
           {
-            "label": "Consume",
-            "detail": "A consumer sees two rows and exits normally. It does not know the producer failed."
+            "label": "Run",
+            "detail": "Let stages process bytes in their execution environments."
+          },
+          {
+            "label": "Wait",
+            "detail": "Wait for foreground pipeline stages to finish."
           },
           {
             "label": "Inspect",
-            "detail": "Read $? and PIPESTATUS together before any print or assignment changes the recorded command."
-          },
-          {
-            "label": "Decide",
-            "detail": "By default the last stage determines pipeline status. With pipefail an earlier failed stage can reach the caller."
+            "detail": "Copy PIPESTATUS before another command changes it."
           }
         ]
       },
       "body": [
         {
-          "title": "A stream can carry valid data from a failed process",
-          "text": "A pipe transfers bytes between a writer and a reader. It does not automatically include why the producer stopped writing. A collector can therefore receive a few correctly formatted rows before an upstream API, command, or parser fails. Counting the rows is a valid observation about the bytes received, but it is not proof that the upstream operation succeeded.\n\nA default Bash pipeline reports the rightmost command's exit status. An earlier producer can fail while a downstream count or sort exits successfully. With pipefail enabled, a foreground pipeline has status zero only when its stages succeed. Otherwise Bash reports the rightmost nonzero stage's status. This is an aggregate status, not a map of where every failure occurred."
+          "title": "Use one arrow for each standard descriptor",
+          "text": "Every process in the model has descriptor 0 for input, 1 for ordinary output and 2 for diagnostic output. A pipe joins one stage’s stdout to the next stage’s stdin. Its bytes do not automatically contain the exit result. stderr remains connected separately unless redirected. The diagram traces a producer that emits text and exits with status seven, while a successful consumer reads that text. Bash waits for the foreground pipeline before continuing. The PIPESTATUS array records statuses in stage order even when the final output looks useful."
         },
         {
-          "title": "Capture status in a single expansion",
-          "text": "Bash keeps PIPESTATUS as one entry per command in the most recent foreground pipeline. Even a single simple command can replace it. Writing result=$? first and reading PIPESTATUS on a subsequent line can therefore report the assignment's status instead of the pipeline's. Expand both in the same array assignment immediately after the pipeline finishes.\n\nThe sample uses an if condition to handle expected failure explicitly. Commands used to test a condition behave differently under errexit, so the producer explicitly returns 7 instead of depending on set -e to stop anything. The else branch is normal control flow for the experiment. With status[0] holding the aggregate and subsequent entries holding individual stages, debugging can name both the failed stage and the bytes produced."
-        },
-        {
-          "title": "Run a producer/consumer comparison",
-          "text": "Run bash pipeline_status.sh. The experiment runs twice in subshells, keeping its pipefail changes local. The awk process prints how many records actually arrived. Both runs count two rows. The first aggregate status is 0 because the consumer succeeded; the second aggregate status is 7 because pipefail preserves an upstream failure. Stage status always remains 7 then 0.",
-          "code": "#!/usr/bin/env bash\nset -eu\n\nproduce() {\n  printf '%s\\n' first second\n  return 7\n}\n\nconsume() {\n  awk 'END { print \"rows=\" NR }'\n}\n\nexperiment() (\n  local mode=$1\n  local -a status\n  if [[ \"$mode\" == default ]]; then\n    set +o pipefail\n  else\n    set -o pipefail\n  fi\n\n  if produce | consume; then\n    status=( \"$?\" \"${PIPESTATUS[@]}\" )\n  else\n    status=( \"$?\" \"${PIPESTATUS[@]}\" )\n  fi\n  printf '%s status=%s producer=%s consumer=%s\\n' \\\n    \"$mode\" \"${status[0]}\" \"${status[1]}\" \"${status[2]}\"\n)\n\nexperiment default\nexperiment pipefail",
+          "title": "Observe a failing producer with a successful consumer",
+          "text": "Save pipeline_snapshot.sh and run bash pipeline_snapshot.sh. It deliberately uses set +e while demonstrating failure statuses so the shell can inspect them. The code enables pipefail, which makes the aggregate status reflect the rightmost nonzero stage. It then copies the complete array immediately. An assignment is also a command, so expanding the array after another command would inspect newer state.",
+          "code": "#!/usr/bin/env bash\nset +e\nset -o pipefail\n\nproducer() {\n  printf '%s\\n' edge\n  return 7\n}\n\nproducer | tr '[:lower:]' '[:upper:]'\nstages=(\"${PIPESTATUS[@]}\")\nprintf 'stages=%s,%s\\n' \"${stages[0]}\" \"${stages[1]}\"\n\nif producer | tr '[:lower:]' '[:upper:]'; then\n  printf '%s\\n' accepted\nelse\n  result=$?\n  printf 'aggregate=%s\\n' \"$result\"\nfi\n",
           "example": {
             "runtime": "bash",
-            "filename": "pipeline_status.sh",
-            "expected": "rows=2\ndefault status=0 producer=7 consumer=0\nrows=2\npipefail status=7 producer=7 consumer=0"
+            "filename": "pipeline_snapshot.sh",
+            "expected": "EDGE\nstages=7,0\nEDGE\naggregate=7"
           }
         },
         {
-          "title": "Compare three stages and identify the rightmost failure",
-          "text": "This independent sample makes the first two stages return nonzero. The rightmost stage is successful. When pipefail applies, the aggregate is 10, the value from the middle failed stage rather than 9 from the first. Inspecting the list keeps both failures visible. The diagnostic command is the first command after the pipeline, so its argument expansion still sees the original PIPESTATUS values.",
-          "code": "#!/usr/bin/env bash\nset -o pipefail\n(exit 9) | (exit 10) | (exit 0)\nprintf 'aggregate=%s stages=%s,%s,%s\\n' \\\n  \"$?\" \"${PIPESTATUS[0]}\" \"${PIPESTATUS[1]}\" \"${PIPESTATUS[2]}\"",
+          "title": "Read the pipeline example command by command",
+          "text": "The producer function prints one line and returns seven. The pipe creates a read/write byte connection, while tr converts the line and exits successfully. The assignment expands PIPESTATUS from the finished pipeline before it executes, preserving both entries in stages. printf then displays those saved values. The second pipeline appears as an if condition, and pipefail makes it enter else. The first command in else captures $? before printf can replace it. This example intentionally inspects PIPESTATUS and $? in separate runs because saving one with a normal command updates the other shell status state."
+        },
+        {
+          "title": "See why a pipeline loop can lose its counter",
+          "text": "For the following fixture, disable lastpipe when it exists so the pipeline’s final loop runs in a subshell. It can modify its own count, but those changes do not update the parent shell’s count. A process substitution redirects data into a loop that runs in the current shell. This solves the variable-scope requirement while introducing a separate question about how to collect the producer’s result. A production reader must handle that result explicitly when failure matters.",
+          "code": "#!/usr/bin/env bash\nset -eu\nshopt -u lastpipe 2>/dev/null || true\n\ncount=0\nprintf '%s\\n' one two | while IFS= read -r line; do\n  count=$((count + 1))\ndone\nprintf 'pipeline count=%s\\n' \"$count\"\n\nwhile IFS= read -r line; do\n  count=$((count + 1))\ndone < <(printf '%s\\n' one two)\nprintf 'redirected count=%s\\n' \"$count\"\n",
           "example": {
             "runtime": "bash",
-            "filename": "pipeline_multiple_status.sh",
-            "expected": "aggregate=10 stages=9,10,0"
+            "filename": "pipeline_scope.sh",
+            "expected": "pipeline count=0\nredirected count=2"
           }
         },
         {
-          "title": "Make the policy match the job",
-          "text": "Sometimes a consumer intentionally stops early after finding the data it needs. A producer still writing can then receive SIGPIPE. pipefail may surface its nonzero status even if the consumer completed the intended task. Treat that case as an explicit, documented policy boundary. Do not blanket-ignore all nonzero upstream statuses because those statuses can also signal real input corruption.\n\nIf the pipeline produces an artifact, use a job status check before making it visible. In tests replace the producer with one that emits both success and failure cases. Verify stdout, stderr, and the pipeline status separately. For shell portability, keep Bash-only constructs such as PIPESTATUS in scripts invoked with Bash; a script invoked with sh is not made compatible by a Bash shebang."
+          "title": "Read redirections from left to right",
+          "text": "A command such as task >report.txt 2>&1 first connects descriptor 1 to the file, then makes descriptor 2 refer to that same open destination. In task 2>&1 >report.txt, descriptor 2 duplicates the old stdout before stdout is changed to the file. A pipeline connects descriptors before the explicit redirections attached to its command. Consequently task 2>errors.txt | parser passes ordinary output to parser and writes diagnostics separately. Keep diagnostic text out of a structured-data pipe unless the next stage is designed to parse both. Use a new temporary directory when practicing file redirections."
+        },
+        {
+          "title": "Handle status, partial output, and commit policy",
+          "text": "A failing producer can emit valid-looking partial rows before its failure. pipefail reports a failure, but it does not retract bytes already consumed by the next stage or a downstream file write. For an all-or-nothing report, write into a private temporary file, check every required stage, and rename only after validation. A consumer that exits early can close the pipe, causing an upstream writer to receive SIGPIPE or an EPIPE-related failure. Decide whether that is an accepted early-stop condition or an input-processing failure. The appropriate rule depends on whether the consumer intentionally requested only a prefix."
+        },
+        {
+          "title": "Debug process scope without changing the evidence",
+          "text": "Use bash -n for parsing and a controlled xtrace when investigating execution, keeping sensitive values outside the trace. Copy PIPESTATUS before running a diagnostic command. Explain whether a variable belongs to the parent, a subshell, or an external process. Do not replace wait with a sleep, and do not infer process termination from an empty output file. Test no rows, malformed final input, a failed middle stage, early consumer exit, and a destination that cannot be written. Assertions should cover exit status, stdout, stderr and whether a final file was published."
         }
       ],
-      "exercise": "Change the first fixture so produce returns 0. Both experiment modes must then say status=0 producer=0 consumer=0. Restore return 7 and insert a harmless printf before capturing the array. Compare what the broken version records with the checked fixture and explain which command replaced the original pipeline status. Finally name one case where a closed pipe should not be misreported as data corruption.",
+      "exercise": "Run both fixtures under the available Bash version and record it. Add a three-stage pipeline whose first and third stages fail with different codes and predict the pipefail result. Build a report command that writes to a temporary path and publishes only if producer and parser succeed. Inject a malformed final record after several valid records and prove the final report stays absent. Explain whether a process-substitution version observes its producer failure and design an explicit wait or a staged-file alternative.",
       "references": [
         {
-          "title": "Bash manual on pipelines and pipefail",
-          "url": "https://www.gnu.org/software/bash//manual/bash.pdf#page=16",
-          "organization": "GNU Project",
-          "authority": "Specifies how the default and pipefail modes derive a pipeline status.",
+          "title": "Bash manual · Pipelines and execution environments",
+          "url": "https://man7.org/linux/man-pages/man1/bash.1.html",
+          "organization": "GNU Bash manual mirrored by man7.org",
+          "authority": "Documents descriptor connections, pipeline execution and PIPESTATUS.",
           "accessed": "2026-12-26"
         },
         {
-          "title": "Bash manual on PIPESTATUS",
-          "url": "https://www.gnu.org/software/bash//manual/bash.pdf#page=93",
+          "title": "GNU Bash reference manual",
+          "url": "https://www.gnu.org/software/bash/manual/bash.html",
           "organization": "GNU Project",
-          "authority": "Defines the array as statuses from the most recent foreground pipeline.",
-          "accessed": "2026-12-26"
-        },
-        {
-          "title": "Bash manual on set and errexit",
-          "url": "https://www.gnu.org/software/bash/manual/bash.html#The-Set-Builtin",
-          "organization": "GNU Project",
-          "authority": "Specifies conditions where shell error-exit behavior does not apply.",
+          "authority": "Primary manual for redirection order, lastpipe, status and shell execution semantics.",
           "accessed": "2026-12-26"
         }
       ],
+      "revisionNotes": "First publication with exact-output descriptor and process-scope fixtures.",
       "questions": [
         {
-          "id": "data-vs-success",
+          "id": "bash-pipe-stream",
           "difficulty": "beginner",
-          "prompt": "Both consumers print rows=2. Does this prove the producer succeeded?",
+          "prompt": "What does an ordinary | connect?",
           "options": [
-            "Yes because records were valid",
-            "No because the producer can fail after writing some rows",
-            "Only if stdout ends with a newline"
+            "Both exit statuses into stdin",
+            "The two parent shell variables",
+            "The left command’s stdout to the right command’s stdin",
+            "The left stderr to every descriptor"
           ],
-          "answer": 1,
-          "explanation": "The writer can produce bytes before returning nonzero. Counting those bytes says nothing about the writer’s final status."
+          "answer": 2,
+          "explanation": "The pipe transports bytes between descriptor 1 and descriptor 0."
         },
         {
-          "id": "default-pipeline-status",
+          "id": "bash-stage-save",
           "difficulty": "beginner",
-          "prompt": "With the supplied producer returning 7 and consumer returning 0, what is the default aggregate status?",
+          "prompt": "Why copy PIPESTATUS immediately after the pipeline?",
+          "options": [
+            "pipefail deletes it before assignment",
+            "A later command replaces the array with newer status information",
+            "It is randomly reordered after a delay",
+            "It contains output text"
+          ],
+          "answer": 1,
+          "explanation": "The shell updates status state on command execution."
+        },
+        {
+          "id": "bash-pipefail-result",
+          "difficulty": "advanced",
+          "prompt": "With pipefail, what is the aggregate result when stage statuses are 7 and 0?",
           "options": [
             "0",
-            "7",
-            "Cannot be known in Bash"
+            "The number of stages",
+            "A concatenated string 70",
+            "7"
           ],
-          "answer": 0,
-          "explanation": "By default Bash chooses the rightmost command’s exit status, which is the successful consumer’s 0."
+          "answer": 3,
+          "explanation": "pipefail selects the rightmost nonzero result when any stage fails."
         },
         {
-          "id": "rightmost-failing-stage",
+          "id": "bash-scope-count",
           "difficulty": "advanced",
-          "prompt": "With pipefail enabled, what status is returned for stages 9, 10, 0 in that order?",
+          "prompt": "Why does the first loop leave the parent count as zero under the fixture settings?",
           "options": [
-            "9",
-            "10",
-            "0"
+            "Bash makes count immutable",
+            "The loop changes a subshell’s copy of the variable",
+            "read rejects nonnumeric lines",
+            "Pipes cannot carry newlines"
           ],
           "answer": 1,
-          "explanation": "The rightmost nonzero result is 10. PIPESTATUS still retains 9, 10, and 0 separately."
+          "explanation": "lastpipe is disabled, so the pipeline loop has a separate execution environment."
         },
         {
-          "id": "overwritten-stage-array",
-          "difficulty": "advanced",
-          "prompt": "Why expand $? and PIPESTATUS in one assignment rather than splitting them across separate commands?",
-          "options": [
-            "The values have internationalized digits",
-            "A separate assignment can replace the most recent pipeline’s recorded statuses",
-            "The array must be built after printing each stage"
-          ],
-          "answer": 1,
-          "explanation": "The expansion happens before the assignment updates shell state. Expanding the array later can inspect a different, single-command pipeline."
-        },
-        {
-          "id": "errexit-policy",
+          "id": "bash-partial-commit",
           "difficulty": "interview",
-          "prompt": "An expected diagnostic failure occurs inside an if condition. What is the reliable way to handle it?",
+          "prompt": "Why can pipefail still leave a partial report file?",
           "options": [
-            "Assume set -e always terminates a failed condition",
-            "Capture statuses and explicitly branch according to the operation’s contract",
-            "Disable validation and inspect the output visually"
+            "Files are always atomic",
+            "The final command has no exit status",
+            "Already emitted bytes and writes are not rolled back by a status result",
+            "pipefail reports success for all failures"
           ],
-          "answer": 1,
-          "explanation": "Bash conditional tests are an errexit exception. Explicitly evaluate both the output and status and act accordingly."
+          "answer": 2,
+          "explanation": "Atomic publication requires staging and a checked commit point."
         },
         {
-          "id": "sigpipe-early-consumer",
+          "id": "bash-redirect-order",
           "difficulty": "interview",
-          "prompt": "A consumer exits after the first match and the producer is still writing. What should an operator check?",
+          "prompt": "How does task 2>&1 >report differ from task >report 2>&1?",
           "options": [
-            "Whether an expected early pipe close can explain SIGPIPE",
-            "Whether the producer necessarily returned zero",
-            "Whether awk can repair a corrupt filesystem"
+            "The first redirects stdin",
+            "The second forbids errors",
+            "The first keeps stderr at the earlier stdout destination",
+            "They always mean exactly the same thing"
           ],
-          "answer": 0,
-          "explanation": "A short-reading consumer can intentionally close the pipe. Identify expected behavior without ignoring unrelated or unexpected upstream failures."
+          "answer": 2,
+          "explanation": "Descriptor duplication happens in written order, and later changes to stdout do not redo the earlier duplication."
         }
       ],
       "timing": {
-        "study": 10,
-        "practice": 13
-      }
+        "study": 14,
+        "practice": 17
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Trace PIPESTATUS",
+          "prompt": "What statuses are recorded for a producer that prints EDGE, exits 7 and feeds a successful tr?",
+          "solution": "The array contains 7 and 0. The output line EDGE still appears. The aggregate with pipefail is 7."
+        },
+        {
+          "level": "intermediate",
+          "title": "Explain the missing count",
+          "prompt": "Why does one fixture print pipeline count=0, then redirected count=2?",
+          "solution": "The loop on the right of the pipeline normally ran in a subshell with lastpipe disabled. In the input-redirected form the loop itself executes in the current shell."
+        },
+        {
+          "level": "advanced",
+          "title": "Predict output routes",
+          "prompt": "Draw fd 1 and fd 2 for emit 2>&1 >report when the original stdout leads to a caller capture.",
+          "solution": "fd 2 copies the caller capture route. fd 1 then moves to report. The report gets only ordinary output; the caller capture gets the diagnostic."
+        },
+        {
+          "level": "interview",
+          "title": "Plan producer failure handling",
+          "prompt": "A loop driven by producer process substitution can count records yet miss failure. What should an all-or-nothing report do?",
+          "solution": "Use a staged file and an explicit if branch on the producer or a documented launch-and-wait contract. The loop's count and EOF do not attest to producer success. Check the last good report after injecting a producer failure."
+        }
+      ],
+      "relatedLessonIds": [
+        "bash-pipeline-stage-status"
+      ]
     },
     {
-      "id": "bash-traps-atomic-output",
+      "id": "bash-redirect-and-check-producers",
       "revision": 1,
-      "title": "Stage a report safely and clean up with EXIT traps",
-      "summary": "Create scratch paths safely, keep an old report on simulated failure, and publish replacement bytes with a same-directory rename.",
-      "minutes": 28,
-      "skill": "Shell operations and cleanup",
-      "level": "advanced",
+      "title": "Route file descriptors and check the producer before using its output",
+      "summary": "Explain what both ends of a pipe can observe, then validate a stream before its side effects are visible.",
+      "skill": "Redirection, exit semantics and producer status",
+      "minutes": 39,
+      "timing": {
+        "study": 17,
+        "practice": 22
+      },
+      "level": "intermediate",
       "objectives": [
-        "Use mktemp to create a private staging directory, and limit cleanup to paths created by the example.",
-        "Capture the operation’s status as the first action of an EXIT cleanup handler.",
-        "Publish only a fully prepared report and distinguish atomic visibility from crash durability."
+        "Trace descriptors 0, 1 and 2 through ordered redirections.",
+        "Control interpolation in here-documents.",
+        "Keep producer success separate from the presence of output."
       ],
       "prerequisites": [
-        "bash-read-input-and-status",
-        "bash-tabular-awk"
+        "bash-pipe-descriptors-visual"
       ],
-      "revisionNotes": "Initial publication with an executable example, explicit checks, and reviewed primary references.",
+      "body": [
+        {
+          "title": "Draw three routes before you run the command",
+          "text": "A process normally starts with descriptors 0 (input), 1 (ordinary output) and 2\n(diagnostics). A pipe connects a writer's descriptor 1 to the next command's descriptor 0\nbefore command-specific redirections modify either end. Read each command's redirections\nleft to right. In >file 2>&1, Bash directs descriptor 1 to the file and copies that route\ninto descriptor 2. In 2>&1 >file, descriptor 2 keeps the route that descriptor 1 had at\nthe time of the copy. Later changes to descriptor 1 do not update descriptor 2. Redirection\nsyntax also requires the descriptor number to touch its operator. An intervening space\ncan expand the argument list instead of redirecting the intended descriptor.\n\n>&2 routes an ordinary write to standard error. <file reads from the file on descriptor 0.\n>>file appends output. A redirected group { ...; } still executes in the current shell.\nParentheses create a subshell environment, so variable assignments inside do not update\nthe parent. Use explicit opening and closing when claiming a custom descriptor for longer\nthan one command. For example exec 3<file keeps 3 available and exec 3<&- closes it."
+        },
+        {
+          "title": "Prove redirection order and here-document behavior",
+          "text": "Save as redirect_routes.sh and run bash redirect_routes.sh. The braces redirect the first\npipeline group output into a separate capture file. The two files and the capture let you\nobserve every writer independently. The first here-document supplies a literal template.\nQuoting any part of its delimiter suppresses parameter, command and arithmetic expansion\nin its body. With an unquoted delimiter, Bash expands the body when it prepares input.\nFor indented scripts, <<- can remove leading tabs, but does not remove ordinary spaces.",
+          "code": "#!/usr/bin/env bash\nwork=$(mktemp -d \"${TMPDIR:-/tmp}/route-lab.XXXXXXXX\") || exit 1\ntrap 'rm -rf \"$work\"' EXIT\n\nemit() {\n  printf 'report\\n'\n  printf 'warning\\n' >&2\n}\n\nemit > \"$work/merged\" 2>&1 || exit 1\n{ emit 2>&1 > \"$work/result\"; } > \"$work/old-stdout\" || exit 1\n\nprintf 'merged=%s\\n' \"$(paste -sd ':' \"$work/merged\")\"\nprintf 'result=%s\\n' \"$(cat \"$work/result\")\"\nprintf 'old stdout=%s\\n' \"$(cat \"$work/old-stdout\")\"\n\nsite=west\ncat <<'LITERAL'\nliteral=$site\nLITERAL\ncat <<EXPANDED\nexpanded=$site\nEXPANDED\n\nexec 3< \"$work/result\" || exit 1\nIFS= read -r line <&3 || exit 1\nexec 3<&-\nprintf 'fd3 read=%s\\n' \"$line\"",
+          "example": {
+            "runtime": "bash",
+            "filename": "redirect_routes.sh",
+            "expected": "merged=report:warning\nresult=report\nold stdout=warning\nliteral=$site\nexpanded=west\nfd3 read=report"
+          }
+        },
+        {
+          "title": "Make producer success an explicit prerequisite",
+          "text": "Process substitution exposes an asynchronous command's stream as a filename. In\ncat < <(producer), cat can finish with zero after reading valid bytes and EOF even when\nproducer fails. pipefail controls a real pipeline's status, so it alone cannot certify\nthat this producer succeeded. Bash's handling of asynchronous substitution PIDs has changed\nacross releases, and /bin/bash 3.2 does not set $! in this fixture. If your design relies on\nwaiting for substitution processes, pin and verify the shell version and how the PID is\nexposed in your execution context. For this lesson, an explicit file stage works on both\nBash 3 and Bash 5 and clearly separates preparation from publication.\n\nWatch the output file and diagnostic status in the second program, save it as checked_input.sh\nand run bash checked_input.sh. The first form deliberately emits partial data. The second\nform captures into a private temporary file, checks producer status and suppresses the\nconsumer on failure. This policy trades storage for a clear commit boundary. Set a size\nlimit for unbounded inputs, or design a streaming protocol that supports tentative records.",
+          "code": "#!/usr/bin/env bash\nwork=$(mktemp -d \"${TMPDIR:-/tmp}/producer-lab.XXXXXXXX\") || exit 1\ntrap 'rm -rf \"$work\"' EXIT\nset -o pipefail\n\nproducer() {\n  printf 'EDGE\\n'\n  return \"$1\"\n}\n\ncat < <(producer 7)\nprintf 'substitution consumer status=%s\\n' \"$?\"\n\nchecked_consume() {\n  local status\n  if producer \"$1\" > \"$work/staged\"; then\n    while IFS= read -r line; do\n      printf 'committed=%s\\n' \"$line\"\n    done < \"$work/staged\"\n  else\n    status=$?\n    printf 'staged data withheld status=%s\\n' \"$status\"\n    return \"$status\"\n  fi\n}\n\nif checked_consume 7; then\n  exit 1\nelse\n  printf 'caller status=%s\\n' \"$?\"\nfi\nchecked_consume 0 || exit 1",
+          "example": {
+            "runtime": "bash",
+            "filename": "checked_input.sh",
+            "expected": "EDGE\nsubstitution consumer status=0\nstaged data withheld status=7\ncaller status=7\ncommitted=EDGE"
+          }
+        },
+        {
+          "title": "Capture status before preparing your diagnostics",
+          "text": "In a pipeline, capture both \"$?\" and \"${PIPESTATUS[@]}\" in a single expansion before another\ncommand changes them. Ordinary pipeline status uses its last command. With pipefail it is\nzero only when all succeed and otherwise is the rightmost nonzero code. A reader that\ndeliberately quits early can close the pipe and cause its writer to receive SIGPIPE.\nDecide when early termination is part of the contract. When a command's failure is expected,\nwrap it in if and save $? first in else. A function used in the test of an if is within an\nerrexit exception context, including commands in its body. An explicit return in the failing\nbranch supports callers regardless of their errexit setting. Separate local declaration from\ncommand substitution when you need the substitution's own status."
+        }
+      ],
+      "exercise": "Add a final malformed record to producer and return 7. Demonstrate three paths: a real pipeline under\n       pipefail, process substitution with a successful consumer, and staged validation. For each, capture\n       stdout, stderr and status immediately. Show which path can expose partial output. Change the quoted\n       here-document delimiter to an unquoted delimiter and explain which expansion changes the bytes.",
+      "questions": [
+        {
+          "id": "bash-redirect-and-check-producers-q1",
+          "difficulty": "beginner",
+          "prompt": "Which number names standard error?",
+          "options": [
+            "0",
+            "1",
+            "2",
+            "3"
+          ],
+          "answer": 2,
+          "explanation": "Descriptor 2 is conventional standard error."
+        },
+        {
+          "id": "bash-redirect-and-check-producers-q2",
+          "difficulty": "beginner",
+          "prompt": "What is the purpose of quoting a here-document delimiter?",
+          "options": [
+            "Append a file",
+            "Suppress interpolation in the body",
+            "Truncate at the first blank line",
+            "Add quote characters to output"
+          ],
+          "answer": 1,
+          "explanation": "Quoting controls body expansion; quote removal still determines the delimiter name."
+        },
+        {
+          "id": "bash-redirect-and-check-producers-q3",
+          "difficulty": "advanced",
+          "prompt": "What does 2>&1 do at that point in execution?",
+          "options": [
+            "Copies the current stdout route to stderr",
+            "Connects both to stdin",
+            "Creates a symbolic filename",
+            "Delays stderr until stdout closes"
+          ],
+          "answer": 0,
+          "explanation": "Duplication copies the open descriptor route as it exists when that redirection executes."
+        },
+        {
+          "id": "bash-redirect-and-check-producers-q4",
+          "difficulty": "advanced",
+          "prompt": "Can cat exit 0 after its process-substitution producer fails?",
+          "options": [
+            "Only with pipefail disabled",
+            "Only if cat reads an empty stream",
+            "Yes, it can read valid bytes and EOF",
+            "Only in Bash 5"
+          ],
+          "answer": 2,
+          "explanation": "cat reports the success of its own read and write operations."
+        },
+        {
+          "id": "bash-redirect-and-check-producers-q5",
+          "difficulty": "interview",
+          "prompt": "Which option prevents the fixture's partial data from publishing?",
+          "options": [
+            "set -u",
+            "A file stage with an explicit producer status branch",
+            "Renaming the first parameter",
+            "Redirecting stderr to stdout"
+          ],
+          "answer": 1,
+          "explanation": "The consumer runs only after producer returns zero."
+        },
+        {
+          "id": "bash-redirect-and-check-producers-q6",
+          "difficulty": "interview",
+          "prompt": "What can executing printf before reading PIPESTATUS do?",
+          "options": [
+            "Freeze the older array",
+            "Copy every old status into a file",
+            "Replace the pipeline evidence with printf status",
+            "Set pipefail"
+          ],
+          "answer": 2,
+          "explanation": "The next simple command changes the most recent pipeline status information."
+        }
+      ],
+      "references": [
+        {
+          "title": "GNU Bash manual, redirections",
+          "url": "https://www.gnu.org/software/bash/manual/bash.html#Redirections"
+        },
+        {
+          "title": "GNU Bash manual, process substitution and pipeline status",
+          "url": "https://www.gnu.org/software/bash/manual/bash.html#Process-Substitution"
+        },
+        {
+          "title": "POSIX shell command language, pipelines",
+          "url": "https://pubs.opengroup.org/onlinepubs/9799919799/utilities/V3_chap02.html#tag_19_09_02"
+        }
+      ],
       "flow": {
-        "title": "Keep an incomplete report out of the final pathname",
+        "title": "Follow the command from input to outcome",
         "steps": [
           {
-            "label": "Allocate",
-            "detail": "Create an isolated demonstration directory and a private staging directory beneath it."
+            "label": "Draw",
+            "detail": "Connect each writer's descriptor to its destination."
           },
           {
-            "label": "Prepare",
-            "detail": "Write report content into staging, never directly over the live report."
+            "label": "Capture",
+            "detail": "Verify the resulting files and status independently."
           },
           {
-            "label": "Check",
-            "detail": "Simulate failure before publication and preserve the old report and return status."
-          },
-          {
-            "label": "Publish",
-            "detail": "On success, move the complete staged file beside the original within the same mounted filesystem."
-          },
-          {
-            "label": "Clean",
-            "detail": "Use EXIT traps to remove explicitly owned temporary paths without hiding the status of the main operation."
+            "label": "Gate",
+            "detail": "Keep the consumer off the failure path."
           }
         ]
       },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Follow one descriptor",
+          "prompt": "Which file contains warning after emit 2>&1 >result inside the outer group?",
+          "solution": "Descriptor 2 copies the group's current stdout before descriptor 1 is changed. warning lands in old-stdout. result contains report."
+        },
+        {
+          "level": "intermediate",
+          "title": "Write literal and expanded templates",
+          "prompt": "You need one copy of the string $site and one copy of west. How will you generate each?",
+          "solution": "Use a quoted delimiter such as <<'LITERAL' for the first. Set site=west and use <<EXPANDED for the second."
+        },
+        {
+          "level": "advanced",
+          "title": "Hold back an incomplete report",
+          "prompt": "The producer prints EDGE and returns 7. Change a command that consumes it via process substitution so failed data cannot commit.",
+          "solution": "Capture the producer explicitly with if producer 7 > \"$work/staged\"; then consume < \"$work/staged\"; else status=$?; return \"$status\"; fi inside a function. Test for a 7 and no committed output."
+        },
+        {
+          "level": "interview",
+          "title": "Investigate conflicting pipeline results",
+          "prompt": "Two stages report 9 and 7, followed by a successful sink. What statuses can callers observe and what should an audit log record?",
+          "solution": "The default aggregate is 0. pipefail produces 7. Snapshot the aggregate and PIPESTATUS together, then log 9, 7 and 0 in stage order with the aggregate; later commands replace the evidence."
+        }
+      ],
+      "revisionNotes": "Two exact fixtures demonstrate descriptor order, heredocs and an explicit staging boundary.",
+      "projectIds": [
+        "bash-scripting-stage5-verify-handoff"
+      ]
+    },
+    {
+      "id": "bash-portable-text-and-filename-pipelines",
+      "revision": 1,
+      "title": "Process text records and filenames without losing boundaries",
+      "summary": "Build a checked grep, sed and awk pipeline and verify NUL-delimited filename handling across tool families.",
+      "skill": "Portable text pipelines and NUL-delimited paths",
+      "minutes": 44,
+      "timing": {
+        "study": 18,
+        "practice": 26
+      },
+      "level": "intermediate",
+      "objectives": [
+        "Distinguish an expected grep no-match from a file or tool failure.",
+        "Normalize and validate a file format before producing a sorted report.",
+        "Preserve filenames with embedded spaces, newlines and leading dashes."
+      ],
+      "prerequisites": [
+        "bash-tabular-awk",
+        "bash-redirect-and-check-producers"
+      ],
       "body": [
         {
-          "title": "Think about what a reader can see",
-          "text": "An automation job publishes a report at a stable pathname. Opening that file with redirection can truncate the old contents before the producer validates any new data. A concurrent reader might then see an empty or incomplete report. If the producer fails half way through, that partial report may remain under the official name. The safer simple contract is that a reader should see either the old complete report or the new complete report.\n\nStage the new data in a temporary location where other code will not mistake it for the current output. Once it passes validation, rename it onto the final pathname in the same filesystem. A successful rename updates the name atomically relative to readers opening the path. Readers already holding an old file descriptor can still read the old file; this is expected. Atomic visibility does not guarantee power-loss durability. A production durability requirement may need file and directory synchronization and platform-specific checks."
+          "title": "Assign one documented role to each tool",
+          "text": "The sample accepts log rows like level=INFO service=api ms=05. A candidate starts with\nlevel=; other lines are metadata. grep selects candidate lines. Status 0 means grep found\nat least one row. Status 1 is an expected empty selection. A status greater than 1 is an\nerror. Avoid grep -q when a read error must be distinguished from an earlier match because\nimplementations can return success when a match already exists. sed performs ordered text\nsubstitutions. The sample replaces only the expected label separators and strips the\nleading level= field label. Basic regular expressions are the default in sed. Literal\nreplacements generally need escaping for & (which stands for the match), backslash and\nthe chosen delimiter. Favor a second output file over sed -i if GNU and BSD behavior must\nagree; their handling of the backup suffix on -i differs. This fixture uses no in-place\nediting and only standard substitution commands.\n\nawk treats each line as a record, splits fields using -F and applies patterns in order.\nHere the transformed record must have exactly three fields. A raw label value cannot\ncarry the field delimiter. Classify INFO and WARN, bound the width of decimal text and\nreject malformed records. Numeric coercion with $3 + 0 occurs after validation; otherwise\ncoercion might turn malformed content into a plausible number. If the format changes to\nquoted CSV, nested JSON or multiline fields, choose a parser for that format."
         },
         {
-          "title": "Own the directory, trap its lifetime, preserve status",
-          "text": "mktemp -d creates a new directory and gives the caller its path. Generating a name without creating it leaves a race before the next writer uses that name. The example places the staging directory in the report's parent directory so the rename remains within the same filesystem. It names and removes only the staged file before trying to remove the directory. Unexpected leftover files make rmdir fail rather than being silently deleted.\n\nAn EXIT handler captures $? as its first operation, removes its own trap to avoid reentrancy, then attempts cleanup. On a successful main operation, an unexpected cleanup failure becomes status 1. On a failed main operation, cleanup cannot replace a useful original failure code. INT and TERM convert the signal into an exit status before normal EXIT cleanup. A forceful process kill such as SIGKILL cannot run a trap, so scripts that manage shared staging need an explicit recovery policy."
-        },
-        {
-          "title": "Run a failed and successful publication in one private directory",
-          "text": "Save the script as publish_report.sh and run bash publish_report.sh. It creates a private demonstration directory so it cannot overwrite your real report. The worker is a function body executed in a subshell, with an EXIT trap scoped to that invocation. The first call stages a report and exits 9 before renaming it. No data is moved and the previous report remains. The second call moves the prepared complete report in one same-filesystem operation. The remaining staging directory count must be zero.",
-          "code": "#!/usr/bin/env bash\nset -eu\numask 077\n\nclean_owned_file() {\n  local status=$? directory=$1 name=$2\n  trap - EXIT\n  if ! rm -f -- \"$directory/$name\" || ! rmdir -- \"$directory\"; then\n    printf 'could not clean owned path: %s\\n' \"$directory\" >&2\n    if ((status == 0)); then status=1; fi\n  fi\n  exit \"$status\"\n}\n\npublish() (\n  local target=$1 mode=$2 staging\n  staging=$(mktemp -d \"${target%/*}/.stage.XXXXXXXX\") || exit 1\n  trap 'clean_owned_file \"$staging\" report.txt' EXIT\n  trap 'exit 130' INT\n  trap 'exit 143' TERM\n  printf 'new report\\n' > \"$staging/report.txt\" || exit 1\n  if [[ \"$mode\" == fail ]]; then exit 9; fi\n  mv -f -- \"$staging/report.txt\" \"$target\" || exit 1\n)\n\ndemo=$(mktemp -d \"${TMPDIR:-/tmp}/itv-publish.XXXXXXXX\")\ntrap 'clean_owned_file \"$demo\" report.txt' EXIT\ntrap 'exit 130' INT\ntrap 'exit 143' TERM\n\ntarget=\"$demo/report.txt\"\nprintf 'old report\\n' > \"$target\"\nif publish \"$target\" fail; then\n  printf 'expected failure did not occur\\n' >&2\n  exit 1\nelse\n  printf 'failed worker status=%s\\n' \"$?\"\nfi\nprintf 'after failure: %s\\n' \"$(cat -- \"$target\")\"\npublish \"$target\" success\nprintf 'after success: %s\\n' \"$(cat -- \"$target\")\"\nstages=0\nfor path in \"$demo\"/.stage.*; do\n  if [[ -d \"$path\" ]]; then stages=$((stages + 1)); fi\ndone\nprintf 'staging directories=%s\\n' \"$stages\"",
+          "title": "Validate each candidate and gate the final report",
+          "text": "Save as normalize_events.sh and run bash normalize_events.sh. The fixture keeps separate\ntemporary files for grep matches and normalized fields so filter failures have explicit\nbranches. The final awk, sort and uniq pipeline runs with pipefail. sort makes equal rows\nadjacent, which uniq -c requires for a complete count. LC_ALL=C gives deterministic byte\nordering and character classes. The report prints level, service and latency followed by\nrepeated counts. awk may have emitted rows before rejecting a later record. Redirect the\nfinal pipeline to a private staged file and read it only if all stages report success.\nThe normal, empty and malformed inputs exercise three different report contracts.",
+          "code": "#!/usr/bin/env bash\nset -o pipefail\nexport LC_ALL=C\nwork=$(mktemp -d \"${TMPDIR:-/tmp}/events-lab.XXXXXXXX\") || exit 1\ntrap 'rm -rf \"$work\"' EXIT\n\ncat > \"$work/normal\" <<'EVENTS'\n# monitoring capture\nlevel=INFO service=api ms=05\nlevel=WARN service=web ms=7\nlevel=INFO service=api ms=5\nEVENTS\nprintf '# metadata only\\n' > \"$work/empty\"\ncp \"$work/normal\" \"$work/invalid\" || exit 1\nprintf 'level=INFO service=api ms=five\\n' >> \"$work/invalid\"\n\nsummarize() {\n  local input=$1 status\n  if grep -E '^level=' \"$input\" > \"$work/candidates\"; then\n    :\n  else\n    status=$?\n    if [[ $status == 1 ]]; then\n      printf '0 event rows\\n'\n      return 0\n    fi\n    return \"$status\"\n  fi\n  if ! sed -e 's/^level=//' -e 's/ service=/|/' -e 's/ ms=/|/' \\\n    \"$work/candidates\" > \"$work/normalized\"; then\n    return 1\n  fi\n  if awk -F '[|]' '\n    NF != 3 || $1 !~ /^(INFO|WARN)$/ ||\n      $2 !~ /^[a-z][a-z0-9-]*$/ ||\n      $3 !~ /^[0-9][0-9]?[0-9]?$/ { exit 3 }\n    { printf \"%s|%s|%d\\n\", $1, $2, $3 + 0 }\n  ' \"$work/normalized\" | sort | uniq -c > \"$work/report\"; then\n    awk '{ print $2 \" count=\" $1 }' \"$work/report\"\n  else\n    status=$?\n    printf 'rejected event rows\\n' >&2\n    return \"$status\"\n  fi\n}\n\nsummarize \"$work/normal\" || exit 1\nsummarize \"$work/empty\" || exit 1\nif summarize \"$work/invalid\" > \"$work/out\" 2> \"$work/err\"; then\n  exit 1\nelse\n  status=$?\n  [[ $status == 3 && ! -s $work/out ]] || exit 1\n  printf 'invalid status=%s diagnostic=%s\\n' \"$status\" \"$(cat \"$work/err\")\"\nfi\nif summarize \"$work/missing\" > \"$work/out\" 2> \"$work/err\"; then\n  exit 1\nelse\n  status=$?\n  [[ $status -gt 1 && -s $work/err && ! -s $work/out ]] || exit 1\n  printf 'missing status greater than one\\n'\nfi",
           "example": {
             "runtime": "bash",
-            "filename": "publish_report.sh",
-            "expected": "failed worker status=9\nafter failure: old report\nafter success: new report\nstaging directories=0"
+            "filename": "normalize_events.sh",
+            "expected": "INFO|api|5 count=2\nWARN|web|7 count=1\n0 event rows\ninvalid status=3 diagnostic=rejected event rows\nmissing status greater than one"
           }
         },
         {
-          "title": "Inspect trap status without touching files",
-          "text": "This independent script prints the status visible inside its cleanup function, then the caller reports the same preserved status. It makes the lifetime boundary visible without running the publication scenario. The outer shell treats the subshell failure as expected. A cleanup command such as printf succeeds, so the handler explicitly exits with the saved status rather than losing the original cause.",
-          "code": "#!/usr/bin/env bash\ncleanup() {\n  local previous=$?\n  trap - EXIT\n  printf 'cleanup received=%s\\n' \"$previous\"\n  exit \"$previous\"\n}\n\nif (trap cleanup EXIT; exit 23); then\n  exit 1\nelse\n  printf 'caller received=%s\\n' \"$?\"\nfi",
+          "title": "Use record separators that a filename cannot contain",
+          "text": "A filename may contain spaces, tabs, literal quotes, backslashes and newlines. A slash is\na path component separator and a NUL byte cannot appear inside a pathname argument.\nfind -print0 writes each name followed by NUL. xargs -0 reads that form and constructs\ngenuine arguments. GNU and BSD provide these switches; POSIX.1-2024 standardized them.\nFor older available toolchains check support, or use find -exec ... {} +, which hands\nnames to the command directly without a text delimiter. Some xargs implementations invoke\nthe helper once even when no item is read. Give the helper a harmless zero-item branch.\nA helper called with bash -c '...' needs a deliberate $0 placeholder; otherwise the first\nreal argument becomes $0 and disappears from \"$@\". Quoted input operands and absolute or\n./-prefixed paths preserve names beginning with a dash.\n\nSave as enumerate_logs.sh and run bash enumerate_logs.sh. A local helper classifies three\nsynthetic names. The pipeline comparison operates on short category labels after parsing,\nso newline-bearing filenames are never line-sorted. Compare a second walk using\nfind -exec ... {} +, and exercise a directory with no matches.",
+          "code": "#!/usr/bin/env bash\nset -o pipefail\nexport LC_ALL=C\nwork=$(mktemp -d \"${TMPDIR:-/tmp}/filename-lab.XXXXXXXX\") || exit 1\ntrap 'rm -rf \"$work\"' EXIT\nmkdir \"$work/files\" \"$work/empty\" || exit 1\n: > \"$work/files/-edge.log\"\n: > \"$work/files/west wing.log\"\n: > \"$work/files/\"$'line\\nbreak.log'\n\ncat > \"$work/helper.sh\" <<'HELPER' \nfor path in \"$@\"; do\n  case ${path##*/} in\n    -*) printf \"leading dash\\n\" ;;\n    *$'\\n'*) printf \"newline\\n\" ;;\n    *\" \"*) printf \"space\\n\" ;;\n    *) printf \"unexpected\\n\"; exit 1 ;;\n  esac\ndone\nHELPER\nhelper=$(cat \"$work/helper.sh\") || exit 1\n# Pass the helper as one literal argument. File names remain positional data.\nfind \"$work/files\" -type f -name '*.log' -print0 |\n  xargs -0 \"$BASH\" -c \"$helper\" inspect |\n  sort > \"$work/nul\" || exit 1\nfind \"$work/files\" -type f -name '*.log' -exec \"$BASH\" -c \"$helper\" inspect {} + |\n  sort > \"$work/exec\" || exit 1\ncmp -s \"$work/nul\" \"$work/exec\" || exit 1\nfind \"$work/empty\" -type f -name '*.log' -print0 |\n  xargs -0 \"$BASH\" -c \"$helper\" inspect > \"$work/none\" || exit 1\n[[ ! -s $work/none ]] || exit 1\ncat \"$work/nul\" || exit 1\nprintf 'find methods agree; empty produces no output\\n'",
           "example": {
             "runtime": "bash",
-            "filename": "trap_status.sh",
-            "expected": "cleanup received=23\ncaller received=23"
+            "filename": "enumerate_logs.sh",
+            "expected": "leading dash\nnewline\nspace\nfind methods agree; empty produces no output"
           }
         },
         {
-          "title": "Debug common deployment surprises",
-          "text": "If the old report disappears on an aborted run, check whether a redirection wrote directly to its pathname before validation. If the report briefly shows incomplete bytes, check whether staging and publication are on different filesystems. A generic move across devices may have to copy and unlink, which does not have the same visibility property as a same-filesystem rename. The directory path and rename semantics are therefore part of the design, not implementation trivia.\n\nThis tutorial targets paths created in its own private demonstration directory. Do not reuse cleanup logic on arbitrary names in a shared directory without defining ownership and symlink handling. Multiple publishers can still race so the last successful rename wins. A business rule that permits only one publisher needs coordination, and a design that needs physical persistence needs more than the rename property."
+          "title": "Design a failure test for each boundary",
+          "text": "Test text filter selection separately from file availability. Then inject a malformed final\ncandidate with a valid first row. Inspect that awk failed and that the report's caller\ngot no stdout. For filename tests, add a name with a backslash and ensure the helper\nstill receives exactly one filename. Print an inventory count or use a NUL-delimited file\nfor test comparison rather than printing bare filenames one per line. Keep locale pinned\nwhile checking a published sort order, and record the utility family used in the gate."
         }
       ],
-      "exercise": "Run the demo and observe failure status 9, old report preserved, new report published, and zero staging directories. Change the synthetic failure from 9 to 12 and verify that the caller sees 12 while the old bytes are retained. Identify the staged and target paths in publish and explain why the chosen directory matters. For an extra check, change the new report content and confirm only the successful operation changes what is visible.",
-      "references": [
-        {
-          "title": "Bash manual on traps and shell status",
-          "url": "https://www.gnu.org/software/bash/manual/bash.html#Bourne-Shell-Builtins",
-          "organization": "GNU Project",
-          "authority": "Defines EXIT, trap behavior, and the lifetime of shell cleanup handlers.",
-          "accessed": "2026-12-26"
-        },
-        {
-          "title": "GNU Coreutils manual on mktemp",
-          "url": "https://www.gnu.org/software/coreutils/manual/coreutils.pdf#page=195",
-          "organization": "GNU Project",
-          "authority": "Explains safely creating a temporary directory and the name-only race to avoid.",
-          "accessed": "2026-12-26"
-        },
-        {
-          "title": "Linux man-pages: rename(2)",
-          "url": "https://man7.org/linux/man-pages/man2/rename.2.html",
-          "organization": "Linux man-pages project",
-          "authority": "Documents atomic replacement and cross-device errors for the Linux rename syscall.",
-          "accessed": "2026-12-26"
-        }
-      ],
+      "exercise": "Add the candidate level=WARN service=search ms=009 and predict its normalized output. Add a line\n       with four latency digits and prove the failure does not publish partial results. Add a literal\n       backslash-bearing filename to the path fixture, add a corresponding helper branch and require\n       both walks to agree. Run on BSD-derived tools and GNU tools where available and record the\n       observed differences in diagnostics separately from the output contract.",
       "questions": [
         {
-          "id": "staging-visibility",
+          "id": "bash-portable-text-and-filename-pipelines-q1",
           "difficulty": "beginner",
-          "prompt": "When should a replacement report appear at the final pathname?",
+          "prompt": "What does grep status 1 mean for an existing readable file?",
           "options": [
-            "Before generating its first line",
-            "After staging and validation succeed",
-            "As soon as mktemp chooses a name"
+            "A match was printed",
+            "An expected no-match result",
+            "It changed locales",
+            "It always reports permission denial"
           ],
           "answer": 1,
-          "explanation": "The final rename is the publication step. Until then, readers should still encounter the prior complete file."
+          "explanation": "A no-match outcome differs from I/O or invocation errors."
         },
         {
-          "id": "trap-save-status",
+          "id": "bash-portable-text-and-filename-pipelines-q2",
           "difficulty": "beginner",
-          "prompt": "What should the cleanup handler capture before it executes other commands?",
+          "prompt": "Which tool converts the validated 05 field to integer 5?",
           "options": [
-            "The length of the filename",
-            "The current working directory only",
-            "The operation’s exit status from $?"
+            "grep",
+            "sed",
+            "awk",
+            "find"
           ],
           "answer": 2,
-          "explanation": "An ordinary cleanup command can replace $? with its own status. The handler saves the original so the result remains meaningful."
+          "explanation": "The awk rule converts the checked field for numeric output."
         },
         {
-          "id": "stage-same-filesystem",
+          "id": "bash-portable-text-and-filename-pipelines-q3",
           "difficulty": "advanced",
-          "prompt": "Why does publish create the staging directory below the target’s parent directory?",
+          "prompt": "Why is sort placed before uniq -c?",
           "options": [
-            "To create a same-filesystem move that can use rename",
-            "To bypass permission checks on the target",
-            "To ensure the report is automatically durable after a crash"
+            "uniq only groups adjacent equal lines",
+            "sort detects all producer failures",
+            "sort checks the awk schema",
+            "uniq requires filenames rather than text"
           ],
           "answer": 0,
-          "explanation": "A same-filesystem rename has the intended name-visibility behavior. A cross-filesystem move may copy and unlink."
+          "explanation": "Sorting brings equal normalized rows together."
         },
         {
-          "id": "cleanup-kill-limit",
+          "id": "bash-portable-text-and-filename-pipelines-q4",
           "difficulty": "advanced",
-          "prompt": "Which termination cannot execute this EXIT trap?",
+          "prompt": "What separates pathnames safely in the find pipeline?",
           "options": [
-            "An ordinary successful exit",
-            "A SIGKILL",
-            "The simulated exit 9"
+            "A space",
+            "A newline",
+            "A tab",
+            "NUL"
+          ],
+          "answer": 3,
+          "explanation": "NUL cannot be embedded in a pathname argument."
+        },
+        {
+          "id": "bash-portable-text-and-filename-pipelines-q5",
+          "difficulty": "interview",
+          "prompt": "Why is the helper invoked with bash -c script inspect ...?",
+          "options": [
+            "It renames every file",
+            "inspect occupies $0 so all paths remain positional arguments",
+            "It makes grep ignore earlier errors",
+            "It disables Bash expansion outright"
           ],
           "answer": 1,
-          "explanation": "SIGKILL does not let the process run handlers. Cleanup after that termination requires a separate recovery policy."
+          "explanation": "Bash assigns the first argument after the command string to $0."
         },
         {
-          "id": "unexpected-files",
+          "id": "bash-portable-text-and-filename-pipelines-q6",
           "difficulty": "interview",
-          "prompt": "Cleanup finds extra files inside the private staging directory. Why use rmdir after removing the owned file?",
+          "prompt": "What does staging the awk pipeline result protect against?",
           "options": [
-            "It recursively deletes all unknown files",
-            "It returns success even if the directory still contains files",
-            "It detects unexpected leftovers without recursively deleting data"
+            "Filename globbing in an unrelated command",
+            "All future data changes",
+            "Exposing an incomplete report before a late validation failure is known",
+            "Syntax errors in POSIX grep"
           ],
           "answer": 2,
-          "explanation": "rmdir only removes an empty directory. The script can surface an ownership or cleanup problem without deleting arbitrary contents."
-        },
-        {
-          "id": "atomic-not-durable",
-          "difficulty": "interview",
-          "prompt": "A successful rename makes the full report visible. What additional question matters for crash recovery?",
-          "options": [
-            "Were the necessary file data and directory changes durably synchronized?",
-            "Did the script contain a shell shebang?",
-            "Did the synthetic failure print an error?"
-          ],
-          "answer": 0,
-          "explanation": "Atomic visibility governs what readers observe during publication. Durability after a crash depends on data and metadata persistence behavior."
+          "explanation": "The caller sees data only once the whole pipeline reports success."
         }
       ],
-      "timing": {
-        "study": 12,
-        "practice": 16
-      }
+      "references": [
+        {
+          "title": "POSIX grep utility, exit statuses",
+          "url": "https://pubs.opengroup.org/onlinepubs/9799919799/utilities/grep.html"
+        },
+        {
+          "title": "POSIX sed utility, edit commands",
+          "url": "https://pubs.opengroup.org/onlinepubs/9799919799/utilities/sed.html"
+        },
+        {
+          "title": "POSIX awk utility, records and fields",
+          "url": "https://pubs.opengroup.org/onlinepubs/9799919799/utilities/awk.html"
+        },
+        {
+          "title": "GNU Findutils, safe file name handling",
+          "url": "https://www.gnu.org/software/findutils/manual/html_node/find_html/Safe-File-Name-Handling.html"
+        }
+      ],
+      "flow": {
+        "title": "Follow the command from input to outcome",
+        "steps": [
+          {
+            "label": "Define",
+            "detail": "Specify records and valid field shapes."
+          },
+          {
+            "label": "Stage",
+            "detail": "Check each producer before releasing its output."
+          },
+          {
+            "label": "Transport",
+            "detail": "Keep path names as arguments until classification."
+          }
+        ]
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Read grep results separately",
+          "prompt": "What should an existing metadata-only file and a missing file report?",
+          "solution": "An existing metadata-only file produces grep status 1, which becomes the successful 0 event rows output. A missing file gives a status greater than 1 and a diagnostic."
+        },
+        {
+          "level": "intermediate",
+          "title": "Normalize a padded latency",
+          "prompt": "Predict what happens to the two INFO api rows whose values are 05 and 5.",
+          "solution": "Both satisfy the decimal grammar and convert to 5. Sorting groups the normalized rows together and uniq -c reports count=2."
+        },
+        {
+          "level": "advanced",
+          "title": "Prove a late failure is safe",
+          "prompt": "A new record is valid until the last row. How do you verify partial output does not reach downstream consumers?",
+          "solution": "Check the aggregated pipeline status after injecting the bad last row. Confirm status 3, empty caller stdout and one diagnostic. The private staged file can contain tentative rows and must remain unpublished."
+        },
+        {
+          "level": "interview",
+          "title": "Review an unsafe filename pipeline",
+          "prompt": "A script sends newline-delimited find output to xargs. It must support a newline within a filename. What contract fixes it?",
+          "solution": "Use find -print0 and xargs -0 as a pair, or find -exec ... {} + to transfer raw argument vectors. Handle an empty list, quote each input and test spaces, a newline and a leading dash."
+        }
+      ],
+      "revisionNotes": "Two exact fixtures cover normal, no-match, malformed and missing inputs plus equivalent safe filename walkers."
     },
     {
       "id": "bash-scope-and-expansion",
@@ -898,7 +1459,820 @@
       "timing": {
         "study": 10,
         "practice": 14
-      }
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Track unset and empty separately",
+          "prompt": "With LANE set to the empty string, what do ${LANE-default} and ${LANE:-default} produce?",
+          "solution": "The first is empty because LANE is set. The second produces default because the colon form also treats an empty value as missing."
+        },
+        {
+          "level": "intermediate",
+          "title": "Test the child environment",
+          "prompt": "What changes if you run the same child shell before and after export LANE?",
+          "solution": "Before export it sees no LANE and prints missing. After export it inherits the string green."
+        },
+        {
+          "level": "advanced",
+          "title": "Capture success without losing arguments",
+          "prompt": "A parent function accepts a tag and a vector. How can it call a helper that prints data and sometimes returns 7?",
+          "solution": "Call helper \"$label\" \"${args[@]}\" and branch on its exit code. If storing output, use local result first, then if result=$(helper \"$label\" \"${args[@]}\"); then ...; else status=$?; fi so local does not mask the result."
+        },
+        {
+          "level": "interview",
+          "title": "Read settings safely",
+          "prompt": "A teammate recommends sourcing a tenant-supplied file of three setting values. What changes would you ask for?",
+          "solution": "Define a small data grammar, read and validate authorized keys, and assign values as quoted data. source executes shell code and is suitable only for a trusted script library."
+        }
+      ]
+    },
+    {
+      "id": "bash-parse-options-and-bounded-values",
+      "revision": 1,
+      "title": "Parse Bash options and validate values before arithmetic",
+      "summary": "Build a repeatable command-line interface with getopts, arrays, regular expressions and bounded decimal conversion.",
+      "skill": "Options, arrays and validated arithmetic",
+      "minutes": 41,
+      "timing": {
+        "study": 18,
+        "practice": 23
+      },
+      "level": "intermediate",
+      "objectives": [
+        "Distinguish a shell pattern from an extended regular expression.",
+        "Parse options twice without leaking OPTIND.",
+        "Check textual format and range before shell arithmetic."
+      ],
+      "prerequisites": [
+        "bash-scope-and-expansion"
+      ],
+      "body": [
+        {
+          "title": "Define the argument and status contract",
+          "text": "A caller supplies an argument vector. Preserve that vector with \"$@\" and process options\nahead of operands. Bash getopts understands short options described by its option string.\nA colon following a letter requires an argument for that option. A leading colon asks\ngetopts to let the script handle diagnostics: ? means an unknown option and : means a\nrequired option argument was missing. getopts accepts -- as the end of options. It does\nnot implement GNU-style long options. Use a case and shift parser for an intentional\nlong-option grammar, or a dedicated CLI library for a large interface.\n\ngetopts advances OPTIND. Give a reusable parser a local OPTIND=1 so a second call starts\nat its own first option. After parsing, shift \"$((OPTIND - 1))\" to leave operands. Keep\nusage problems on stderr with status 2 and successful data on stdout. [ \"$n\" -gt 1 ] is\na command with separate argument tokens. [[ $name == edge-* ]] uses shell pattern\nmatching. [[ $spec =~ $regex ]] uses extended regular expressions; quote the input where\nyou pass it as an ordinary argument, and leave the regex variable unquoted on the right\nof =~ so it stays a pattern."
+        },
+        {
+          "title": "Separate text recognition from numeric conversion",
+          "text": "The interface accepts one argument in the form name:count. Use ^ and $ to reject extra\ncharacters, capture a short lowercase identifier and extract one to three digit\ncharacters. Capture groups populate BASH_REMATCH after a successful match; copy the\nvalues before another =~ changes them. Setting LC_ALL=C in the parser gives intended\nASCII-only classification. Without validation, Bash arithmetic processes expressions,\nso it is a poor place to first interpret arbitrary external text. A leading zero affects\nBash's default base selection. A validated 008 becomes decimal eight with 10#.\nA small range keeps overflow out of this input contract and permits an explicit\npolicy for zero. Using (( total > 0 )) as a condition checks its truth but an\narithmetic command returning a false result can have a nonzero exit status.\n\nSave the fixture as parse_count_cli.sh and run bash parse_count_cli.sh. The driver runs\na fresh parsing operation for each case and checks both stdout and stderr. A matched\nregex may still yield an out-of-policy range, which is why the cases include edge:08,\ncore:0 and edge:241 for a ceiling of 240.",
+          "code": "#!/usr/bin/env bash\nformat_count() {\n  local LC_ALL=C OPTIND=1 OPTARG option verbose=0\n  local regex='^([a-z][a-z0-9-]{0,19}):([0-9]{1,3})$'\n  local spec name digits count\n  while getopts ':v' option; do\n    case $option in\n      v) verbose=1 ;;\n      *) printf 'unknown option: %s\\n' \"$OPTARG\" >&2; return 2 ;;\n    esac\n  done\n  shift \"$((OPTIND - 1))\"\n  if [[ $# != 1 ]]; then\n    printf 'pass one name:count\\n' >&2\n    return 2\n  fi\n  spec=$1\n  if [[ ! $spec =~ $regex ]]; then\n    printf 'invalid name:count\\n' >&2\n    return 2\n  fi\n  name=${BASH_REMATCH[1]}\n  digits=${BASH_REMATCH[2]}\n  count=$((10#$digits))\n  if (( count > 240 )); then\n    printf 'count exceeds 240\\n' >&2\n    return 2\n  fi\n  if (( verbose )); then\n    printf 'accepted %s = %s\\n' \"$name\" \"$count\"\n  else\n    printf '%s=%s\\n' \"$name\" \"$count\"\n  fi\n}\n\nwork=$(mktemp -d \"${TMPDIR:-/tmp}/getopts-lab.XXXXXXXX\") || exit 1\ntrap 'rm -rf \"$work\"' EXIT\nformat_count -v edge:08 || exit 1\nformat_count -- core:0 || exit 1\n\nrejected() {\n  local status\n  if format_count \"$@\" > \"$work/out\" 2> \"$work/err\"; then\n    return 1\n  else\n    status=$?\n    [[ $status == 2 && ! -s $work/out ]] || return 1\n    printf 'status=%s diagnostic=%s\\n' \"$status\" \"$(cat \"$work/err\")\"\n  fi\n}\nrejected edge:241 || exit 1\nrejected 'edge:1+2' || exit 1\nrejected -x || exit 1\nrejected || exit 1",
+          "example": {
+            "runtime": "bash",
+            "filename": "parse_count_cli.sh",
+            "expected": "accepted edge = 8\ncore=0\nstatus=2 diagnostic=count exceeds 240\nstatus=2 diagnostic=invalid name:count\nstatus=2 diagnostic=unknown option: x\nstatus=2 diagnostic=pass one name:count"
+          }
+        },
+        {
+          "title": "Use arrays as values instead of building shell source",
+          "text": "Bash indexed arrays preserve ordered arguments. The array stores values and quoted\nexpansion \"${args[@]}\" produces one argument per stored value. \"${args[*]}\" joins the\nelements using the first character of IFS. A quoted empty element is one argument. An\nempty array contributes no arguments in the compatible fixture below. Bash 3 and some\nearly 4 releases can reject an empty array expansion under nounset; the fixture does\nnot enable set -u. For optional positional parameters, use \"${1-}\" deliberately or\ncheck \"$#\" before referencing them.\n\nAssociative arrays use string keys and arrived in Bash 4. Use a version check before\nrelying on declare -A when supporting the system Bash on macOS. This next program chooses\na small key table with a case fallback on Bash 3 and associative lookup on Bash 4/5.\nAssociative iteration order is not the input order. Keep an indexed array when the\nsequence of arguments is a contract. Neither representation needs eval.",
+          "code": "#!/usr/bin/env bash\nif (( BASH_VERSINFO[0] >= 4 )); then\n  declare -A states\n  states[edge]=ready\n  states[core]=blocked\n  state_of() { printf '%s\\n' \"${states[$1]-unknown}\"; }\nelse\n  state_of() {\n    case $1 in\n      edge) printf 'ready\\n' ;;\n      core) printf 'blocked\\n' ;;\n      *) printf 'unknown\\n' ;;\n    esac\n  }\nfi\n\ndeliver() {\n  local value\n  printf 'payload argc=%s\\n' \"$#\"\n  for value in \"$@\"; do\n    printf '<%s>\\n' \"$value\"\n  done\n}\nprintf 'edge=%s standby=%s\\n' \"$(state_of edge)\" \"$(state_of standby)\"\nargs=()\ndeliver \"${args[@]}\"\nargs+=(\"west site\" \"\" \"*.txt\")\ndeliver \"${args[@]}\"",
+          "example": {
+            "runtime": "bash",
+            "filename": "lookup_and_payload.sh",
+            "expected": "edge=ready standby=unknown\npayload argc=0\npayload argc=3\n<west site>\n<>\n<*.txt>"
+          }
+        },
+        {
+          "title": "Make parser behavior predictable under repetition",
+          "text": "Add one fixture row for an option after an operand. Confirm your chosen policy: getopts\nhere stops at the first operand and the argument count validation catches extra tokens.\nEmpty input, zero, values at the maximum and one above it belong in separate tests.\nTry a second direct call to format_count immediately after a verbose call, so a global\nOPTIND bug would be exposed. If a machine should consume a report, define field separators\nand escaping on stdout. Keep untrusted text in constant-format printf arguments. Never\nuse source or eval to read a data-only settings file."
+        }
+      ],
+      "exercise": "Extend the parser with :vt: and a required -t value. Add a branch for a missing option value, a\n       successful mode with -t before -v, a value beginning with a dash, and an unknown switch. Test\n       argument boundaries using \"west site\" and an empty optional value. Pin Bash 4+ for a production\n       string-keyed lookup or keep the case fallback, and document that choice in the command's usage.",
+      "questions": [
+        {
+          "id": "bash-parse-options-and-bounded-values-q1",
+          "difficulty": "beginner",
+          "prompt": "What does OPTIND track?",
+          "options": [
+            "The current working directory",
+            "The index of the next argument getopts should process",
+            "The last regex match",
+            "The command's current umask"
+          ],
+          "answer": 1,
+          "explanation": "getopts uses it to advance through arguments and callers can shift by OPTIND minus one."
+        },
+        {
+          "id": "bash-parse-options-and-bounded-values-q2",
+          "difficulty": "beginner",
+          "prompt": "Which expansion keeps each array element separate?",
+          "options": [
+            "\"${args[*]}\"",
+            "\"$args\"",
+            "\"${args[@]}\"",
+            "\"${#args[@]}\""
+          ],
+          "answer": 2,
+          "explanation": "Quoted @ expands each element to its own word."
+        },
+        {
+          "id": "bash-parse-options-and-bounded-values-q3",
+          "difficulty": "advanced",
+          "prompt": "Which RHS should be used with =~ to preserve a regex stored in a variable?",
+          "options": [
+            "\"$regex\"",
+            "$regex",
+            "'$regex'",
+            "$((regex))"
+          ],
+          "answer": 1,
+          "explanation": "Leaving the variable unquoted keeps its expanded contents as an ERE in this Bash context."
+        },
+        {
+          "id": "bash-parse-options-and-bounded-values-q4",
+          "difficulty": "advanced",
+          "prompt": "Why validate 008 before evaluating $((10#$digits))?",
+          "options": [
+            "10# is used only for locale conversion",
+            "Arithmetic strips regex anchors",
+            "The contract expects bounded decimal text and Bash accepts expressions",
+            "getopts will refuse a digit"
+          ],
+          "answer": 2,
+          "explanation": "Validate format and length first, then choose decimal to avoid default leading-zero interpretation."
+        },
+        {
+          "id": "bash-parse-options-and-bounded-values-q5",
+          "difficulty": "interview",
+          "prompt": "What alternative handles a small string-key map on Bash 3.2?",
+          "options": [
+            "Use declare -A unchanged",
+            "Store shell source in variables and eval it",
+            "Enable nullglob",
+            "Select values with a case statement"
+          ],
+          "answer": 3,
+          "explanation": "case provides a portable fixed lookup without relying on associative arrays."
+        },
+        {
+          "id": "bash-parse-options-and-bounded-values-q6",
+          "difficulty": "interview",
+          "prompt": "Why declare local OPTIND=1 in a reusable function?",
+          "options": [
+            "To parse the function's arguments independently on each call",
+            "To change the initial Bash version",
+            "To force a regex match to start at zero",
+            "To silence stderr"
+          ],
+          "answer": 0,
+          "explanation": "getopts advances OPTIND, and local initialization prevents a prior call from changing where the next parse begins."
+        }
+      ],
+      "references": [
+        {
+          "title": "GNU Bash manual, getopts",
+          "url": "https://www.gnu.org/software/bash/manual/bash.html#Bourne-Shell-Builtins"
+        },
+        {
+          "title": "GNU Bash manual, conditional constructs and regex matching",
+          "url": "https://www.gnu.org/software/bash/manual/bash.html#Conditional-Constructs"
+        },
+        {
+          "title": "GNU Bash manual, shell arithmetic and arrays",
+          "url": "https://www.gnu.org/software/bash/manual/bash.html#Shell-Arithmetic"
+        }
+      ],
+      "flow": {
+        "title": "Follow the command from input to outcome",
+        "steps": [
+          {
+            "label": "Parse",
+            "detail": "Separate command switches and the data operand."
+          },
+          {
+            "label": "Validate",
+            "detail": "Match shape and range before conversion."
+          },
+          {
+            "label": "Verify",
+            "detail": "Assert status, stdout, stderr and repeated parsing."
+          }
+        ]
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Interpret the option boundary",
+          "prompt": "What operands remain after format_count -- core:0?",
+          "solution": "getopts consumes -- as the option terminator. After shifting, the operand vector contains one argument, core:0."
+        },
+        {
+          "level": "intermediate",
+          "title": "Derive the accepted integer",
+          "prompt": "Predict the result for edge:008 and edge:2+2.",
+          "solution": "edge:008 matches the digit grammar and 10#008 yields 8. edge:2+2 fails anchored validation before arithmetic."
+        },
+        {
+          "level": "advanced",
+          "title": "Add a required short-option value",
+          "prompt": "Add a -t tag flag and distinguish an unrecognized flag from a missing tag value.",
+          "solution": "Use :vt: as the option string. Handle t) using OPTARG, :) as missing argument, and \\?) as unknown. Test -t alone and -x separately. Keep OPTIND local."
+        },
+        {
+          "level": "interview",
+          "title": "Port an associative lookup",
+          "prompt": "Your production script runs on Bash 3.2 and an Ubuntu host. It needs an ordered argument list and a small name-to-state lookup.",
+          "solution": "Store the ordered values in an indexed array and invoke the downstream command with \"${args[@]}\". For the small fixed map use case everywhere or select a case fallback on Bash 3. Add the same missing-key fixture on both versions."
+        }
+      ],
+      "revisionNotes": "Two exact fixtures validate option parsing, decimal and zero handling, array arguments and a Bash 3 associative lookup fallback."
+    },
+    {
+      "id": "bash-traps-atomic-output",
+      "revision": 1,
+      "title": "Stage a report safely and clean up with EXIT traps",
+      "summary": "Create scratch paths safely, keep an old report on simulated failure, and publish replacement bytes with a same-directory rename.",
+      "minutes": 28,
+      "skill": "Shell operations and cleanup",
+      "level": "advanced",
+      "objectives": [
+        "Use mktemp to create a private staging directory, and limit cleanup to paths created by the example.",
+        "Capture the operation’s status as the first action of an EXIT cleanup handler.",
+        "Publish only a fully prepared report and distinguish atomic visibility from crash durability."
+      ],
+      "prerequisites": [
+        "bash-read-input-and-status",
+        "bash-tabular-awk"
+      ],
+      "revisionNotes": "Initial publication with an executable example, explicit checks, and reviewed primary references.",
+      "flow": {
+        "title": "Keep an incomplete report out of the final pathname",
+        "steps": [
+          {
+            "label": "Allocate",
+            "detail": "Create an isolated demonstration directory and a private staging directory beneath it."
+          },
+          {
+            "label": "Prepare",
+            "detail": "Write report content into staging, never directly over the live report."
+          },
+          {
+            "label": "Check",
+            "detail": "Simulate failure before publication and preserve the old report and return status."
+          },
+          {
+            "label": "Publish",
+            "detail": "On success, move the complete staged file beside the original within the same mounted filesystem."
+          },
+          {
+            "label": "Clean",
+            "detail": "Use EXIT traps to remove explicitly owned temporary paths without hiding the status of the main operation."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Think about what a reader can see",
+          "text": "An automation job publishes a report at a stable pathname. Opening that file with redirection can truncate the old contents before the producer validates any new data. A concurrent reader might then see an empty or incomplete report. If the producer fails half way through, that partial report may remain under the official name. The safer simple contract is that a reader should see either the old complete report or the new complete report.\n\nStage the new data in a temporary location where other code will not mistake it for the current output. Once it passes validation, rename it onto the final pathname in the same filesystem. A successful rename updates the name atomically relative to readers opening the path. Readers already holding an old file descriptor can still read the old file; this is expected. Atomic visibility does not guarantee power-loss durability. A production durability requirement may need file and directory synchronization and platform-specific checks."
+        },
+        {
+          "title": "Own the directory, trap its lifetime, preserve status",
+          "text": "mktemp -d creates a new directory and gives the caller its path. Generating a name without creating it leaves a race before the next writer uses that name. The example places the staging directory in the report's parent directory so the rename remains within the same filesystem. It names and removes only the staged file before trying to remove the directory. Unexpected leftover files make rmdir fail rather than being silently deleted.\n\nAn EXIT handler captures $? as its first operation, removes its own trap to avoid reentrancy, then attempts cleanup. On a successful main operation, an unexpected cleanup failure becomes status 1. On a failed main operation, cleanup cannot replace a useful original failure code. INT and TERM convert the signal into an exit status before normal EXIT cleanup. A forceful process kill such as SIGKILL cannot run a trap, so scripts that manage shared staging need an explicit recovery policy."
+        },
+        {
+          "title": "Run a failed and successful publication in one private directory",
+          "text": "Save the script as publish_report.sh and run bash publish_report.sh. It creates a private demonstration directory so it cannot overwrite your real report. The worker is a function body executed in a subshell, with an EXIT trap scoped to that invocation. The first call stages a report and exits 9 before renaming it. No data is moved and the previous report remains. The second call moves the prepared complete report in one same-filesystem operation. The remaining staging directory count must be zero.",
+          "code": "#!/usr/bin/env bash\nset -eu\numask 077\n\nclean_owned_file() {\n  local status=$? directory=$1 name=$2\n  trap - EXIT\n  if ! rm -f -- \"$directory/$name\" || ! rmdir -- \"$directory\"; then\n    printf 'could not clean owned path: %s\\n' \"$directory\" >&2\n    if ((status == 0)); then status=1; fi\n  fi\n  exit \"$status\"\n}\n\npublish() (\n  local target=$1 mode=$2 staging\n  staging=$(mktemp -d \"${target%/*}/.stage.XXXXXXXX\") || exit 1\n  trap 'clean_owned_file \"$staging\" report.txt' EXIT\n  trap 'exit 130' INT\n  trap 'exit 143' TERM\n  printf 'new report\\n' > \"$staging/report.txt\" || exit 1\n  if [[ \"$mode\" == fail ]]; then exit 9; fi\n  mv -f -- \"$staging/report.txt\" \"$target\" || exit 1\n)\n\ndemo=$(mktemp -d \"${TMPDIR:-/tmp}/itv-publish.XXXXXXXX\")\ntrap 'clean_owned_file \"$demo\" report.txt' EXIT\ntrap 'exit 130' INT\ntrap 'exit 143' TERM\n\ntarget=\"$demo/report.txt\"\nprintf 'old report\\n' > \"$target\"\nif publish \"$target\" fail; then\n  printf 'expected failure did not occur\\n' >&2\n  exit 1\nelse\n  printf 'failed worker status=%s\\n' \"$?\"\nfi\nprintf 'after failure: %s\\n' \"$(cat -- \"$target\")\"\npublish \"$target\" success\nprintf 'after success: %s\\n' \"$(cat -- \"$target\")\"\nstages=0\nfor path in \"$demo\"/.stage.*; do\n  if [[ -d \"$path\" ]]; then stages=$((stages + 1)); fi\ndone\nprintf 'staging directories=%s\\n' \"$stages\"",
+          "example": {
+            "runtime": "bash",
+            "filename": "publish_report.sh",
+            "expected": "failed worker status=9\nafter failure: old report\nafter success: new report\nstaging directories=0"
+          }
+        },
+        {
+          "title": "Inspect trap status without touching files",
+          "text": "This independent script prints the status visible inside its cleanup function, then the caller reports the same preserved status. It makes the lifetime boundary visible without running the publication scenario. The outer shell treats the subshell failure as expected. A cleanup command such as printf succeeds, so the handler explicitly exits with the saved status rather than losing the original cause.",
+          "code": "#!/usr/bin/env bash\ncleanup() {\n  local previous=$?\n  trap - EXIT\n  printf 'cleanup received=%s\\n' \"$previous\"\n  exit \"$previous\"\n}\n\nif (trap cleanup EXIT; exit 23); then\n  exit 1\nelse\n  printf 'caller received=%s\\n' \"$?\"\nfi",
+          "example": {
+            "runtime": "bash",
+            "filename": "trap_status.sh",
+            "expected": "cleanup received=23\ncaller received=23"
+          }
+        },
+        {
+          "title": "Debug common deployment surprises",
+          "text": "If the old report disappears on an aborted run, check whether a redirection wrote directly to its pathname before validation. If the report briefly shows incomplete bytes, check whether staging and publication are on different filesystems. A generic move across devices may have to copy and unlink, which does not have the same visibility property as a same-filesystem rename. The directory path and rename semantics are therefore part of the design, not implementation trivia.\n\nThis tutorial targets paths created in its own private demonstration directory. Do not reuse cleanup logic on arbitrary names in a shared directory without defining ownership and symlink handling. Multiple publishers can still race so the last successful rename wins. A business rule that permits only one publisher needs coordination, and a design that needs physical persistence needs more than the rename property."
+        }
+      ],
+      "exercise": "Run the demo and observe failure status 9, old report preserved, new report published, and zero staging directories. Change the synthetic failure from 9 to 12 and verify that the caller sees 12 while the old bytes are retained. Identify the staged and target paths in publish and explain why the chosen directory matters. For an extra check, change the new report content and confirm only the successful operation changes what is visible.",
+      "references": [
+        {
+          "title": "Bash manual on traps and shell status",
+          "url": "https://www.gnu.org/software/bash/manual/bash.html#Bourne-Shell-Builtins",
+          "organization": "GNU Project",
+          "authority": "Defines EXIT, trap behavior, and the lifetime of shell cleanup handlers.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "GNU Coreutils manual on mktemp",
+          "url": "https://www.gnu.org/software/coreutils/manual/coreutils.pdf#page=195",
+          "organization": "GNU Project",
+          "authority": "Explains safely creating a temporary directory and the name-only race to avoid.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Linux man-pages: rename(2)",
+          "url": "https://man7.org/linux/man-pages/man2/rename.2.html",
+          "organization": "Linux man-pages project",
+          "authority": "Documents atomic replacement and cross-device errors for the Linux rename syscall.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "questions": [
+        {
+          "id": "staging-visibility",
+          "difficulty": "beginner",
+          "prompt": "When should a replacement report appear at the final pathname?",
+          "options": [
+            "Before generating its first line",
+            "After staging and validation succeed",
+            "As soon as mktemp chooses a name"
+          ],
+          "answer": 1,
+          "explanation": "The final rename is the publication step. Until then, readers should still encounter the prior complete file."
+        },
+        {
+          "id": "trap-save-status",
+          "difficulty": "beginner",
+          "prompt": "What should the cleanup handler capture before it executes other commands?",
+          "options": [
+            "The length of the filename",
+            "The current working directory only",
+            "The operation’s exit status from $?"
+          ],
+          "answer": 2,
+          "explanation": "An ordinary cleanup command can replace $? with its own status. The handler saves the original so the result remains meaningful."
+        },
+        {
+          "id": "stage-same-filesystem",
+          "difficulty": "advanced",
+          "prompt": "Why does publish create the staging directory below the target’s parent directory?",
+          "options": [
+            "To create a same-filesystem move that can use rename",
+            "To bypass permission checks on the target",
+            "To ensure the report is automatically durable after a crash"
+          ],
+          "answer": 0,
+          "explanation": "A same-filesystem rename has the intended name-visibility behavior. A cross-filesystem move may copy and unlink."
+        },
+        {
+          "id": "cleanup-kill-limit",
+          "difficulty": "advanced",
+          "prompt": "Which termination cannot execute this EXIT trap?",
+          "options": [
+            "An ordinary successful exit",
+            "A SIGKILL",
+            "The simulated exit 9"
+          ],
+          "answer": 1,
+          "explanation": "SIGKILL does not let the process run handlers. Cleanup after that termination requires a separate recovery policy."
+        },
+        {
+          "id": "unexpected-files",
+          "difficulty": "interview",
+          "prompt": "Cleanup finds extra files inside the private staging directory. Why use rmdir after removing the owned file?",
+          "options": [
+            "It recursively deletes all unknown files",
+            "It returns success even if the directory still contains files",
+            "It detects unexpected leftovers without recursively deleting data"
+          ],
+          "answer": 2,
+          "explanation": "rmdir only removes an empty directory. The script can surface an ownership or cleanup problem without deleting arbitrary contents."
+        },
+        {
+          "id": "atomic-not-durable",
+          "difficulty": "interview",
+          "prompt": "A successful rename makes the full report visible. What additional question matters for crash recovery?",
+          "options": [
+            "Were the necessary file data and directory changes durably synchronized?",
+            "Did the script contain a shell shebang?",
+            "Did the synthetic failure print an error?"
+          ],
+          "answer": 0,
+          "explanation": "Atomic visibility governs what readers observe during publication. Durability after a crash depends on data and metadata persistence behavior."
+        }
+      ],
+      "timing": {
+        "study": 12,
+        "practice": 16
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Predict failure artifacts",
+          "prompt": "The worker emits new content and then exits 9. What remains at the target?",
+          "solution": "Old report stays visible because publish exits before mv. The trap removes the staged file and staging directory, and the worker status remains 9."
+        },
+        {
+          "level": "intermediate",
+          "title": "Name the replacement boundary",
+          "prompt": "Which action makes a new report visible and why put staging beside the target?",
+          "solution": "mv replaces the destination after preparation. Creating the stage inside the target's parent keeps the source and target on the same filesystem so the move can be a rename."
+        },
+        {
+          "level": "advanced",
+          "title": "Preserve two failure causes",
+          "prompt": "How should cleanup report its own failure when the main status was already 12?",
+          "solution": "Record 12 before doing cleanup. Report the cleanup problem separately on stderr and retain 12. If the main operation succeeded and cleanup failed, set a documented nonzero status."
+        },
+        {
+          "level": "interview",
+          "title": "Distinguish visibility and durability",
+          "prompt": "A colleague claims a successful rename proves the report will survive an immediate power failure.",
+          "solution": "The reader observes a whole previous or new pathname state under local same-filesystem rename. A power-loss guarantee needs separate persistence of staged bytes and the directory update, plus storage-specific testing."
+        }
+      ]
+    },
+    {
+      "id": "bash-own-and-reap-background-jobs",
+      "revision": 1,
+      "title": "Supervise background jobs and preserve signal outcomes",
+      "summary": "Track the exact child process owned by a script, wait for each result and clean up on termination.",
+      "skill": "Job control, signals and wait",
+      "minutes": 41,
+      "timing": {
+        "study": 17,
+        "practice": 24
+      },
+      "level": "intermediate",
+      "objectives": [
+        "Collect each worker's status by its captured PID.",
+        "Explain when a process group matters.",
+        "Preserve a TERM outcome and demonstrate cleanup in a disposable run."
+      ],
+      "prerequisites": [
+        "bash-traps-atomic-output"
+      ],
+      "body": [
+        {
+          "title": "Separate interactive jobs from unattended children",
+          "text": "A process has a PID. An interactive Bash job is the shell's representation of a pipeline or\nother unit of work, and job control normally gives a foreground job the terminal. jobs lists\nshell-managed jobs, fg brings a job such as %1 to the foreground, and bg resumes a stopped\njob without giving it the foreground terminal. In an interactive terminal run sleep 20,\npress Ctrl-Z, run jobs and bg %1, then run fg %1 and press Ctrl-C. Use a fresh terminal and\nonly the sleep process you started. Ctrl-C typically sends SIGINT to the foreground process\ngroup. Do not use interactive jobspec notation as the work ownership model for a scheduled\nscript. Noninteractive Bash normally leaves job control off.\n\nA script can launch a child with & and capture $! immediately, before another async launch\noverwrites it. A successful launch says little about the child's later result. wait with the\nsaved PID returns that child's status. A bare wait can wait for all current children, but\ndoes not give you each outcome. Bash wait -n arrived after Bash 3.2; use individual waits\nwhere ordered status collection is acceptable. Waiting for two launch-order workers below\ndoes not serialize their execution. It only determines the order in which the supervisor\nprints their statuses."
+        },
+        {
+          "title": "Wait once for every owned worker",
+          "text": "Save as collect_workers.sh and run bash collect_workers.sh. The two functions write\ndifferent files to remove nondeterministic stdout interleaving from the result. Track each\nPID explicitly and read its output only on the success path. A worker that returns 7\nhas produced bytes in this lab, but those bytes are not accepted as a completed result.\nThe private staging directory allows the example to inspect both outputs without colliding\nwith a concurrent run. Exit behavior for an unexpected wait failure should reflect the\nintended job contract, for example fail the overall run after all workers have been reaped.",
+          "code": "#!/usr/bin/env bash\nwork=$(mktemp -d \"${TMPDIR:-/tmp}/wait-lab.XXXXXXXX\") || exit 1\ntrap 'rm -rf \"$work\"' EXIT\n\nworker() {\n  printf '%s\\n' \"$2\" > \"$1\" || return 1\n  return \"$3\"\n}\n\nworker \"$work/edge\" ready 0 &\nedge_pid=$!\nworker \"$work/core\" partial 7 &\ncore_pid=$!\n\nreport() {\n  local name=$1 pid=$2 status\n  if wait \"$pid\"; then\n    printf '%s result=%s\\n' \"$name\" \"$(cat \"$work/$name\")\"\n  else\n    status=$?\n    printf '%s withheld status=%s\\n' \"$name\" \"$status\"\n  fi\n}\nreport edge \"$edge_pid\"\nreport core \"$core_pid\"",
+          "example": {
+            "runtime": "bash",
+            "filename": "collect_workers.sh",
+            "expected": "edge result=ready\ncore withheld status=7"
+          }
+        },
+        {
+          "title": "Define a cancellation policy and prove it",
+          "text": "SIGTERM is a catchable request to stop. SIGKILL cannot be trapped, and the shell cannot\nclean up after a power failure. Trap TERM and INT to request an exit, and then use an\nEXIT handler to perform cleanup once. Save $? as the first action of EXIT. If a shell\nis blocked in its wait builtin, a caught signal with a trap interrupts that wait and\nthe trap runs. A synchronous external command can delay trap execution until it\ncompletes. To bound a stubborn process or a complete process tree, use a supervisor\nwith an explicit timeout and escalation policy. A signal sent to one PID does not\nautomatically reach descendants. An OS process group can cover related processes when\nestablished and owned by the supervisor. This fixture launches a short-lived Bash worker\nand signals only the processes it owns.\n\nSave the following file as own_worker.sh. Run bash own_worker.sh. It uses a separately\ninvoked Bash so the self-signal is delivered to the supervisor process, not the\ncaller's shell. The supervisor sends itself TERM after installing the traps and\nwaiting for its worker to announce readiness through a FIFO. That handshake avoids\nracing a signal against the worker installing its own trap. The EXIT handler signals\nand waits on the owned worker, removes a staging file and preserves exit status 143.\nThe outer harness checks that the artifact is gone. A wait in the worker can defer\ncleanup until its current one-second sleep finishes. The worker runs for at most five\nseconds after announcing readiness if the parent disappears. This fixture does not demonstrate process-tree\nescalation or cancellation of a daemon that chooses to ignore TERM.",
+          "code": "#!/usr/bin/env bash\nif [[ ${1-} == --worker ]]; then\n  trap 'exit 143' TERM\n  printf 'ready\\n' > \"$2\" || exit 1\n  for ((i = 0; i < 5; i++)); do\n    sleep 1\n  done\n  exit 0\nfi\nif [[ ${1-} == --supervisor ]]; then\n  stage=$2\n  ready=$stage.ready\n  child=\n  cleanup() {\n    local status=$?\n    trap - EXIT\n    if [[ -n $child ]]; then\n      kill -TERM \"$child\" 2>/dev/null || :\n      wait \"$child\" 2>/dev/null || :\n    fi\n    rm -f \"$stage\" \"$ready\" || exit 1\n    printf 'cleanup ran after status=%s\\n' \"$status\"\n    exit \"$status\"\n  }\n  trap cleanup EXIT\n  trap 'exit 143' TERM\n  trap 'exit 130' INT\n  printf 'pending\\n' > \"$stage\" || exit 1\n  mkfifo \"$ready\" || exit 1\n  \"$BASH\" \"$0\" --worker \"$ready\" &\n  child=$!\n  IFS= read -r state < \"$ready\" || exit 1\n  [[ $state == ready ]] || exit 1\n  kill -TERM \"$$\" || exit 1\n  exit 99\nfi\n\nwork=$(mktemp -d \"${TMPDIR:-/tmp}/supervisor-lab.XXXXXXXX\") || exit 1\ntrap 'rm -rf \"$work\"' EXIT\nstage=$work/pending\nif \"$BASH\" \"$0\" --supervisor \"$stage\"; then\n  exit 1\nelse\n  status=$?\n  [[ $status == 143 ]] || exit 1\n  printf 'caller received=%s\\n' \"$status\"\nfi\n[[ ! -e $stage && ! -e $stage.ready ]] || exit 1\nprintf 'staging file=removed\\n'",
+          "example": {
+            "runtime": "bash",
+            "filename": "own_worker.sh",
+            "expected": "cleanup ran after status=143\ncaller received=143\nstaging file=removed"
+          }
+        },
+        {
+          "title": "Decide when to promote supervision to an external tool",
+          "text": "A shell can coordinate a small known set of child commands. After reaping a child, remove\nits PID from any cleanup list. Process identifiers can eventually be reused, so a file of\nold PIDs is not durable ownership evidence. When a worker forks grandchildren, needs a\ndeadline or must restart with limits and logging, use a supervisor with a declared process\ncontainment policy. On Linux, a systemd service unit can manage a cgroup, time out startup\nand stop a service according to the unit's configured kill policy. Keep child ownership\nseparate from application state. A script can finish cleanup yet still need to report a\nfailed operation."
+        }
+      ],
+      "exercise": "Change the two worker codes to 7 and 0 and assert the report order remains edge then core while only\n       core's bytes are accepted. In own_worker.sh change the supervisor's TERM action to exit 42 and the\n       asserted status to 42, then verify both status lines and staging cleanup. Write a policy for a child\n       that ignores TERM and one that forks a grandchild. Explain what the shell demonstrates and what\n       a process supervisor must verify separately.",
+      "questions": [
+        {
+          "id": "bash-own-and-reap-background-jobs-q1",
+          "difficulty": "beginner",
+          "prompt": "What does $! give after worker &?",
+          "options": [
+            "The worker's final result code",
+            "The PID of the most recent background job",
+            "The parent process group",
+            "The exit status of wait"
+          ],
+          "answer": 1,
+          "explanation": "Capture it before launching another background task."
+        },
+        {
+          "id": "bash-own-and-reap-background-jobs-q2",
+          "difficulty": "beginner",
+          "prompt": "What distinguishes fg from wait in an interactive shell?",
+          "options": [
+            "fg gives a job the foreground terminal; wait collects completion",
+            "wait makes files executable",
+            "fg only changes PATH",
+            "They behave identically"
+          ],
+          "answer": 0,
+          "explanation": "Foreground job control and waiting for completion are separate operations."
+        },
+        {
+          "id": "bash-own-and-reap-background-jobs-q3",
+          "difficulty": "advanced",
+          "prompt": "Which action must happen first in the EXIT handler?",
+          "options": [
+            "Print a log line",
+            "Remove all files in the working directory",
+            "Save the incoming exit status",
+            "Start a second worker"
+          ],
+          "answer": 2,
+          "explanation": "A command run before saving $? can overwrite the status you intended to report."
+        },
+        {
+          "id": "bash-own-and-reap-background-jobs-q4",
+          "difficulty": "advanced",
+          "prompt": "Which signal can the script not trap?",
+          "options": [
+            "SIGTERM",
+            "SIGINT",
+            "SIGHUP",
+            "SIGKILL"
+          ],
+          "answer": 3,
+          "explanation": "The kernel enforces SIGKILL without running a signal handler."
+        },
+        {
+          "id": "bash-own-and-reap-background-jobs-q5",
+          "difficulty": "interview",
+          "prompt": "How can a process tree survive TERM sent to one PID?",
+          "options": [
+            "Signals always follow stdout",
+            "The recipient's descendants may not receive the signal",
+            "wait blocks all signals",
+            "All SIGTERM requests are ignored by default"
+          ],
+          "answer": 1,
+          "explanation": "By default the targeted PID identifies a single process. Defined groups or service managers can supervise a wider boundary."
+        },
+        {
+          "id": "bash-own-and-reap-background-jobs-q6",
+          "difficulty": "interview",
+          "prompt": "Why wait for a worker after requesting that it stop?",
+          "options": [
+            "To confirm completion and collect its status",
+            "To reset PATH",
+            "To guarantee it completed successfully",
+            "To promote it to the foreground terminal"
+          ],
+          "answer": 0,
+          "explanation": "Successfully sending a signal does not prove the process has exited."
+        }
+      ],
+      "references": [
+        {
+          "title": "GNU Bash manual, job control and signals",
+          "url": "https://www.gnu.org/software/bash/manual/bash.html#Job-Control"
+        },
+        {
+          "title": "GNU Bash manual, wait and other job-control builtins",
+          "url": "https://www.gnu.org/software/bash/manual/bash.html#Job-Control-Builtins"
+        },
+        {
+          "title": "systemd.kill, Linux service process termination",
+          "url": "https://www.freedesktop.org/software/systemd/man/latest/systemd.kill.html"
+        }
+      ],
+      "flow": {
+        "title": "Follow the command from input to outcome",
+        "steps": [
+          {
+            "label": "Own",
+            "detail": "Track the child immediately at launch."
+          },
+          {
+            "label": "Wait",
+            "detail": "Keep each completion result separate."
+          },
+          {
+            "label": "Exit",
+            "detail": "Reap the child and return the intended status."
+          }
+        ]
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Save each launch identity",
+          "prompt": "Launch two independent workers. Where do you record their PIDs?",
+          "solution": "Immediately after starting each worker with &, assign its own variable from $!. Wait on those two saved PIDs."
+        },
+        {
+          "level": "intermediate",
+          "title": "Decline a partial result",
+          "prompt": "The second worker writes some bytes and returns 7. What should your validation assert?",
+          "solution": "The report should show core withheld status=7, no core result value, and both waits should complete. The temporary files should be removed when the parent exits."
+        },
+        {
+          "level": "advanced",
+          "title": "Preserve cancellation as a result",
+          "prompt": "The cleanup rm succeeds after a trapped TERM. What should the caller receive?",
+          "solution": "Read $? before cleanup changes it and exit from the handler with the recorded 143. Check both the exit code and the missing staging file."
+        },
+        {
+          "level": "interview",
+          "title": "Choose the process boundary",
+          "prompt": "A worker forks and its child keeps running after TERM to the worker. How do you reason about the fix?",
+          "solution": "The worker PID covers one process. Define a dedicated owned process group or supervised service boundary and a timeout/escalation policy, then verify that all owned processes are gone without signaling other jobs."
+        }
+      ],
+      "revisionNotes": "Two exact fixtures capture per-worker statuses and run a real TERM/EXIT cleanup in a disposable supervisor."
+    },
+    {
+      "id": "bash-pipeline-stage-status",
+      "revision": 1,
+      "title": "Inspect every Bash pipeline stage before trusting its output",
+      "summary": "Demonstrate partial output from a failed producer, compare the default status with pipefail, and capture PIPESTATUS without accidentally replacing it.",
+      "minutes": 23,
+      "skill": "Pipeline failure and testing",
+      "level": "advanced",
+      "objectives": [
+        "Trace byte flow and process exit status separately for a pipeline.",
+        "Capture the aggregate status and stage statuses in one expansion immediately after the pipeline.",
+        "Design explicit pipeline tests that handle an expected failure without assuming set -e will exit."
+      ],
+      "prerequisites": [
+        "bash-tabular-awk"
+      ],
+      "revisionNotes": "Initial publication with an executable example, explicit checks, and reviewed primary references.",
+      "flow": {
+        "title": "Follow both data and exit statuses",
+        "steps": [
+          {
+            "label": "Write",
+            "detail": "A producer emits two valid-looking rows, then returns status 7."
+          },
+          {
+            "label": "Consume",
+            "detail": "A consumer sees two rows and exits normally. It does not know the producer failed."
+          },
+          {
+            "label": "Inspect",
+            "detail": "Read $? and PIPESTATUS together before any print or assignment changes the recorded command."
+          },
+          {
+            "label": "Decide",
+            "detail": "By default the last stage determines pipeline status. With pipefail an earlier failed stage can reach the caller."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "A stream can carry valid data from a failed process",
+          "text": "A pipe transfers bytes between a writer and a reader. It does not automatically include why the producer stopped writing. A collector can therefore receive a few correctly formatted rows before an upstream API, command, or parser fails. Counting the rows is a valid observation about the bytes received, but it is not proof that the upstream operation succeeded.\n\nA default Bash pipeline reports the rightmost command's exit status. An earlier producer can fail while a downstream count or sort exits successfully. With pipefail enabled, a foreground pipeline has status zero only when its stages succeed. Otherwise Bash reports the rightmost nonzero stage's status. This is an aggregate status, not a map of where every failure occurred."
+        },
+        {
+          "title": "Capture status in a single expansion",
+          "text": "Bash keeps PIPESTATUS as one entry per command in the most recent foreground pipeline. Even a single simple command can replace it. Writing result=$? first and reading PIPESTATUS on a subsequent line can therefore report the assignment's status instead of the pipeline's. Expand both in the same array assignment immediately after the pipeline finishes.\n\nThe sample uses an if condition to handle expected failure explicitly. Commands used to test a condition behave differently under errexit, so the producer explicitly returns 7 instead of depending on set -e to stop anything. The else branch is normal control flow for the experiment. With status[0] holding the aggregate and subsequent entries holding individual stages, debugging can name both the failed stage and the bytes produced."
+        },
+        {
+          "title": "Run a producer/consumer comparison",
+          "text": "Run bash pipeline_status.sh. The experiment runs twice in subshells, keeping its pipefail changes local. The awk process prints how many records actually arrived. Both runs count two rows. The first aggregate status is 0 because the consumer succeeded; the second aggregate status is 7 because pipefail preserves an upstream failure. Stage status always remains 7 then 0.",
+          "code": "#!/usr/bin/env bash\nset -eu\n\nproduce() {\n  printf '%s\\n' first second\n  return 7\n}\n\nconsume() {\n  awk 'END { print \"rows=\" NR }'\n}\n\nexperiment() (\n  local mode=$1\n  local -a status\n  if [[ \"$mode\" == default ]]; then\n    set +o pipefail\n  else\n    set -o pipefail\n  fi\n\n  if produce | consume; then\n    status=( \"$?\" \"${PIPESTATUS[@]}\" )\n  else\n    status=( \"$?\" \"${PIPESTATUS[@]}\" )\n  fi\n  printf '%s status=%s producer=%s consumer=%s\\n' \\\n    \"$mode\" \"${status[0]}\" \"${status[1]}\" \"${status[2]}\"\n)\n\nexperiment default\nexperiment pipefail",
+          "example": {
+            "runtime": "bash",
+            "filename": "pipeline_status.sh",
+            "expected": "rows=2\ndefault status=0 producer=7 consumer=0\nrows=2\npipefail status=7 producer=7 consumer=0"
+          }
+        },
+        {
+          "title": "Compare three stages and identify the rightmost failure",
+          "text": "This independent sample makes the first two stages return nonzero. The rightmost stage is successful. When pipefail applies, the aggregate is 10, the value from the middle failed stage rather than 9 from the first. Inspecting the list keeps both failures visible. The diagnostic command is the first command after the pipeline, so its argument expansion still sees the original PIPESTATUS values.",
+          "code": "#!/usr/bin/env bash\nset -o pipefail\n(exit 9) | (exit 10) | (exit 0)\nprintf 'aggregate=%s stages=%s,%s,%s\\n' \\\n  \"$?\" \"${PIPESTATUS[0]}\" \"${PIPESTATUS[1]}\" \"${PIPESTATUS[2]}\"",
+          "example": {
+            "runtime": "bash",
+            "filename": "pipeline_multiple_status.sh",
+            "expected": "aggregate=10 stages=9,10,0"
+          }
+        },
+        {
+          "title": "Make the policy match the job",
+          "text": "Sometimes a consumer intentionally stops early after finding the data it needs. A producer still writing can then receive SIGPIPE. pipefail may surface its nonzero status even if the consumer completed the intended task. Treat that case as an explicit, documented policy boundary. Do not blanket-ignore all nonzero upstream statuses because those statuses can also signal real input corruption.\n\nIf the pipeline produces an artifact, use a job status check before making it visible. In tests replace the producer with one that emits both success and failure cases. Verify stdout, stderr, and the pipeline status separately. For shell portability, keep Bash-only constructs such as PIPESTATUS in scripts invoked with Bash; a script invoked with sh is not made compatible by a Bash shebang."
+        }
+      ],
+      "exercise": "Change the first fixture so produce returns 0. Both experiment modes must then say status=0 producer=0 consumer=0. Restore return 7 and insert a harmless printf before capturing the array. Compare what the broken version records with the checked fixture and explain which command replaced the original pipeline status. Finally name one case where a closed pipe should not be misreported as data corruption.",
+      "references": [
+        {
+          "title": "Bash manual on pipelines and pipefail",
+          "url": "https://www.gnu.org/software/bash//manual/bash.pdf#page=16",
+          "organization": "GNU Project",
+          "authority": "Specifies how the default and pipefail modes derive a pipeline status.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Bash manual on PIPESTATUS",
+          "url": "https://www.gnu.org/software/bash//manual/bash.pdf#page=93",
+          "organization": "GNU Project",
+          "authority": "Defines the array as statuses from the most recent foreground pipeline.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Bash manual on set and errexit",
+          "url": "https://www.gnu.org/software/bash/manual/bash.html#The-Set-Builtin",
+          "organization": "GNU Project",
+          "authority": "Specifies conditions where shell error-exit behavior does not apply.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "questions": [
+        {
+          "id": "data-vs-success",
+          "difficulty": "beginner",
+          "prompt": "Both consumers print rows=2. Does this prove the producer succeeded?",
+          "options": [
+            "Yes because records were valid",
+            "No because the producer can fail after writing some rows",
+            "Only if stdout ends with a newline"
+          ],
+          "answer": 1,
+          "explanation": "The writer can produce bytes before returning nonzero. Counting those bytes says nothing about the writer’s final status."
+        },
+        {
+          "id": "default-pipeline-status",
+          "difficulty": "beginner",
+          "prompt": "With the supplied producer returning 7 and consumer returning 0, what is the default aggregate status?",
+          "options": [
+            "0",
+            "7",
+            "Cannot be known in Bash"
+          ],
+          "answer": 0,
+          "explanation": "By default Bash chooses the rightmost command’s exit status, which is the successful consumer’s 0."
+        },
+        {
+          "id": "rightmost-failing-stage",
+          "difficulty": "advanced",
+          "prompt": "With pipefail enabled, what status is returned for stages 9, 10, 0 in that order?",
+          "options": [
+            "9",
+            "10",
+            "0"
+          ],
+          "answer": 1,
+          "explanation": "The rightmost nonzero result is 10. PIPESTATUS still retains 9, 10, and 0 separately."
+        },
+        {
+          "id": "overwritten-stage-array",
+          "difficulty": "advanced",
+          "prompt": "Why expand $? and PIPESTATUS in one assignment rather than splitting them across separate commands?",
+          "options": [
+            "The values have internationalized digits",
+            "A separate assignment can replace the most recent pipeline’s recorded statuses",
+            "The array must be built after printing each stage"
+          ],
+          "answer": 1,
+          "explanation": "The expansion happens before the assignment updates shell state. Expanding the array later can inspect a different, single-command pipeline."
+        },
+        {
+          "id": "errexit-policy",
+          "difficulty": "interview",
+          "prompt": "An expected diagnostic failure occurs inside an if condition. What is the reliable way to handle it?",
+          "options": [
+            "Assume set -e always terminates a failed condition",
+            "Capture statuses and explicitly branch according to the operation’s contract",
+            "Disable validation and inspect the output visually"
+          ],
+          "answer": 1,
+          "explanation": "Bash conditional tests are an errexit exception. Explicitly evaluate both the output and status and act accordingly."
+        },
+        {
+          "id": "sigpipe-early-consumer",
+          "difficulty": "interview",
+          "prompt": "A consumer exits after the first match and the producer is still writing. What should an operator check?",
+          "options": [
+            "Whether an expected early pipe close can explain SIGPIPE",
+            "Whether the producer necessarily returned zero",
+            "Whether awk can repair a corrupt filesystem"
+          ],
+          "answer": 0,
+          "explanation": "A short-reading consumer can intentionally close the pipe. Identify expected behavior without ignoring unrelated or unexpected upstream failures."
+        }
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 13
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Read bytes independently from status",
+          "prompt": "Why does rows=2 appear in both modes even when produce returns 7?",
+          "solution": "The consumer reads two complete rows and then EOF. Its own success does not imply producer success."
+        },
+        {
+          "level": "intermediate",
+          "title": "Predict three stages",
+          "prompt": "Change the first two stages to statuses 11 and 4, leaving the third at 0. What is pipefail's aggregate?",
+          "solution": "The array is 11,4,0, and the aggregate is 4 because Bash reports the rightmost nonzero status under pipefail."
+        },
+        {
+          "level": "advanced",
+          "title": "Test the snapshot boundary",
+          "prompt": "Move a diagnostic printf ahead of the status snapshot. What evidence is lost and how do you recover it?",
+          "solution": "The diagnostic replaces both the previous aggregate and PIPESTATUS. Immediately after the pipeline, capture status=( \"$?\" \"${PIPESTATUS[@]}\" ) in the reached branch and print from that saved array."
+        },
+        {
+          "level": "interview",
+          "title": "Discuss intentional SIGPIPE",
+          "prompt": "A consumer only needs one row and closes its input. Can a nonzero producer status be expected?",
+          "solution": "Yes. Once all pipe readers close, a writer may receive SIGPIPE and Bash may show a signal-derived status. Define whether early consumption is permitted and test it separately from corrupt input or a real producer failure."
+        }
+      ]
     },
     {
       "id": "bash-bounded-automation",
@@ -1078,7 +2452,224 @@
       "timing": {
         "study": 11,
         "practice": 22
-      }
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Predict retry count",
+          "prompt": "How many attempts does retry 3 probe make in the fixture?",
+          "solution": "Two. The probe first returns the defined transient code 75, then succeeds. The loop stops immediately on success."
+        },
+        {
+          "level": "intermediate",
+          "title": "Propagate permanent failure",
+          "prompt": "What changes if probe always returns 2?",
+          "solution": "The first call fails permanently. retry returns 2 without another attempt or a retry log, because only 75 is designated transient."
+        },
+        {
+          "level": "advanced",
+          "title": "Prove the attempt limit",
+          "prompt": "Make probe always return 75 and run retry with a limit of 3. What evidence should be captured?",
+          "solution": "It prints retry messages after attempts 1 and 2, then exits 75 after attempt 3 with no success message. Assert the three probe calls and the specific exit status."
+        },
+        {
+          "level": "interview",
+          "title": "Design retries around side effects",
+          "prompt": "An upstream side effect happened just before an I/O error. The schedule runs again within a minute. What contract prevents duplicates?",
+          "solution": "Make the change idempotent with a stable operation identity or duplicate detection, check the previous outcome where available, and bound retries plus concurrent scheduling. A transient status alone does not make a write safe to repeat."
+        }
+      ]
+    },
+    {
+      "id": "bash-schedule-idempotent-publication",
+      "revision": 1,
+      "title": "Publish an idempotent report under a scheduler-like environment",
+      "summary": "Exercise a publication job with a minimal environment, a validation gate, a concurrency lock and a failure matrix.",
+      "skill": "Scheduled automation and observable publication",
+      "minutes": 52,
+      "timing": {
+        "study": 21,
+        "practice": 31
+      },
+      "level": "advanced",
+      "objectives": [
+        "Define the effects and statuses of a repeatable report job.",
+        "Prevent overlapping writes and preserve the last good result.",
+        "Reproduce scheduler assumptions without changing a real crontab."
+      ],
+      "prerequisites": [
+        "bash-bounded-automation",
+        "bash-portable-text-and-filename-pipelines",
+        "bash-own-and-reap-background-jobs"
+      ],
+      "body": [
+        {
+          "title": "Write the behavior contract before scheduling the job",
+          "text": "The input is a regular file whose nonempty rows contain lowercase service identifiers and\none state, ready or blocked, separated by |. Duplicate identifiers are invalid. The public\nartifact sorts entries in C locale. This job converges: applying the same valid source\ntwice leaves the published bytes unchanged, and the second call reports unchanged without\nreplacing the file. Invalid input leaves the previous report visible. A caller gets\nstatus 75 if another launch owns the lock. This exercise assigns 2 to usage errors and\n3 to invalid or unreadable input. Other local failures use 1. Make those meanings explicit\nin deployment notes so a scheduled retry can decide whether a failure is transient.\n\nA common idempotence mistake is to append repeated data. Compare the complete candidate\nwith the current report and replace only when content differs. The Linux rename primitive\nordinarily provides an atomic name replacement on the same filesystem. The portable\nfixture puts the replacement file in the destination directory to avoid a cross-filesystem\nmove and assumes a local filesystem and a stable, user-owned destination. This boundary\ngives readers a complete previous or next file. Durability through a machine crash\nrequires further filesystem-specific synchronization of file and directory data."
+        },
+        {
+          "title": "Make overlap, permissions and diagnostics explicit",
+          "text": "mkdir gives cooperating invocations a single creation boundary for a lock directory\nin this lab's private destination. The initializer owns successful creation and installs\nan EXIT handler to release it. A second invocation encountering the directory returns\n75 without clearing it. SIGKILL or a host failure can leave a stale directory. Resume only\nafter establishing no live owner, or select a system tool with an appropriate lock\nlifetime before deploying. On Linux, util-linux flock can bind the lock to an open\nfile descriptor. Service supervisors and timer units can provide a managed scheduling\nboundary. A scheduler's overlap behavior depends on its implementation and service policy.\n\nRestrictive umask keeps newly created private artifacts from becoming world-readable.\nThis sample expects an owned, writable destination with no symlink at the destination\nor final pathname and no untrusted writer in its parent directories. These checks are\nboundary assertions for that setup. Use a dedicated service account and a directory it\nowns. Keep stdout limited to structured change or no-change outcomes and stderr to\ndiagnostics that exclude raw input content or secrets. Trace only with synthetic data,\nsince bash -x can log expanded values. bash -n checks syntax, a ShellCheck pass can\nfind common quoting and portability issues, and fixtures show what the program\nactually does. Each check has a different scope."
+        },
+        {
+          "title": "Run the complete job and test recovery",
+          "text": "Save as publish_status.sh and run bash publish_status.sh. With no arguments it runs its\nlocal harness. The harness launches --publish with env -i and a predictable interpreter,\nPATH, HOME and locale. It stages a sorted report, checks the second identical run does\nnot replace it, injects bad input, and simulates deterministic overlap by creating the\nlock before running another invocation. No cron job is installed. The separate --publish\nentry point takes absolute input and destination paths, like the process contract you\nwould hand to a scheduler.",
+          "code": "#!/usr/bin/env bash\nexport PATH=/usr/bin:/bin LC_ALL=C\numask 077\nset -o pipefail\n\npublish() (\n  local input=$1 destination=$2 lock stage='' status report\n  if [[ $input != /* || $destination != /* ]]; then\n    printf 'absolute paths required\\n' >&2\n    return 2\n  fi\n  if [[ ! -f $input || ! -r $input ]]; then\n    printf 'input unavailable\\n' >&2\n    return 3\n  fi\n  if [[ ! -d $destination || -L $destination || ! -O $destination || ! -w $destination ]]; then\n    printf 'destination unavailable\\n' >&2\n    return 1\n  fi\n  lock=$destination/.publish-lock\n  report=$destination/report.txt\n  if mkdir \"$lock\" 2>/dev/null; then\n    :\n  elif [[ -d $lock && ! -L $lock ]]; then\n    printf 'publisher busy\\n' >&2\n    return 75\n  else\n    printf 'lock unavailable\\n' >&2\n    return 1\n  fi\n\n  cleanup() {\n    local rc=$?\n    trap - EXIT\n    if [[ -n $stage ]] && ! rm -f \"$stage\"; then\n      [[ $rc != 0 ]] || rc=1\n    fi\n    if ! rmdir \"$lock\"; then\n      [[ $rc != 0 ]] || rc=1\n    fi\n    exit \"$rc\"\n  }\n  trap cleanup EXIT\n  trap 'exit 143' TERM\n  trap 'exit 130' INT\n\n  if [[ -L $report || ( -e $report && ! -f $report ) ]]; then\n    printf 'report pathname unavailable\\n' >&2\n    return 1\n  fi\n  stage=$(mktemp \"$destination/.report-stage.XXXXXXXX\") || return 1\n  if awk -F '[|]' '\n    NF != 2 || $1 !~ /^[a-z][a-z0-9-]*$/ ||\n      $2 !~ /^(ready|blocked)$/ || seen[$1]++ { bad = 1; exit }\n    { print }\n    END { if (bad || NR == 0) exit 3 }\n  ' \"$input\" | sort > \"$stage\"; then\n    :\n  else\n    status=$?\n    printf 'report validation failed\\n' >&2\n    return \"$status\"\n  fi\n  if [[ -f $report ]]; then\n    if cmp -s \"$stage\" \"$report\"; then\n      printf 'state=unchanged\\n'\n      return 0\n    else\n      status=$?\n      if [[ $status != 1 ]]; then\n        printf 'comparison failed\\n' >&2\n        return 1\n      fi\n    fi\n  fi\n  mv -f \"$stage\" \"$report\" || return 1\n  stage=\n  printf 'state=published\\n'\n)\n\nif [[ ${1-} == --publish && $# == 3 ]]; then\n  publish \"$2\" \"$3\"\n  exit \"$?\"\nelif [[ $# != 0 ]]; then\n  printf 'usage: bash publish_status.sh --publish INPUT DIRECTORY\\n' >&2\n  exit 2\nfi\n\ncase $0 in\n  /*) script=$0 ;;\n  *) script=$PWD/$0 ;;\nesac\nwork=$(mktemp -d \"${TMPDIR:-/tmp}/publish-lab.XXXXXXXX\") || exit 1\ntrap 'rm -rf \"$work\"' EXIT\nmkdir \"$work/output\" \"$work/elsewhere\" || exit 1\nprintf 'web|ready\\napi|blocked\\n' > \"$work/source\"\nprintf 'api|blocked\\nweb|ready\\n' > \"$work/expected\"\nfrom_minimal_environment() (\n  cd \"$work/elsewhere\" || exit 1\n  env -i HOME=\"$work\" PATH=/usr/bin:/bin \\\n    \"$BASH\" \"$script\" --publish \"$work/source\" \"$work/output\"\n)\nfrom_minimal_environment || exit 1\nln \"$work/output/report.txt\" \"$work/same-inode\" || exit 1\nfrom_minimal_environment || exit 1\n[[ $work/same-inode -ef $work/output/report.txt ]] || exit 1\n\nexpect_failure() {\n  local expected=$1 status\n  if from_minimal_environment > \"$work/out\" 2> \"$work/err\"; then\n    return 1\n  else\n    status=$?\n    [[ $status == \"$expected\" && ! -s $work/out ]] || return 1\n    printf 'status=%s diagnostic=%s\\n' \"$status\" \"$(cat \"$work/err\")\"\n  fi\n}\n\nmkdir \"$work/output/.publish-lock\" || exit 1\nexpect_failure 75 || exit 1\nrmdir \"$work/output/.publish-lock\" || exit 1\nprintf 'api|ready\\napi|blocked\\n' > \"$work/source\"\nexpect_failure 3 || exit 1\n[[ ! -e $work/output/.publish-lock ]] || exit 1\nshopt -s nullglob\nremaining=(\"$work/output\"/.report-stage.*)\n[[ ${#remaining[@]} == 0 ]] || exit 1\ncmp -s \"$work/expected\" \"$work/output/report.txt\" || exit 1\nprintf 'last good report preserved\\n'",
+          "example": {
+            "runtime": "bash",
+            "filename": "publish_status.sh",
+            "expected": "state=published\nstate=unchanged\nstatus=75 diagnostic=publisher busy\nstatus=3 diagnostic=report validation failed\nlast good report preserved"
+          }
+        },
+        {
+          "title": "Write a scheduler contract and test without installing",
+          "text": "In a Linux per-user crontab, the scheduling fields describe minute, hour, day of month,\nmonth and day of week. A sample hourly line runs at minute 15. The command invokes Bash\nexplicitly while the scheduler can still use /bin/sh to interpret the line. Set PATH and\nlocale deliberately, provide absolute paths to all inputs and make the output and log\ndirectories before installation. An unescaped percent sign in the crontab command has\nspecial meaning on common cron implementations. Keep format-heavy logging inside the\nBash script. Inspect the referenced implementation before using cron-specific extensions.\n\nThis is an example to adapt for a test account. The fixture above verifies an equivalent\nminimal environment and different working directory; it does not install a crontab or\ntest a live daemon. For supervision, decide who owns retry/backoff, log retention and\nstale-lock recovery. Record command paths, failure classes and the Ubuntu or macOS\nenvironment used for your proof, leaving authentic secrets and full records out of logs.",
+          "code": "SHELL=/bin/sh\nPATH=/usr/bin:/bin\nLC_ALL=C\n15 * * * * /bin/bash /srv/itverse/bin/publish_status.sh --publish /srv/itverse/in/status.txt /srv/itverse/out >> /srv/itverse/log/publish.log 2>&1"
+        }
+      ],
+      "exercise": "Run the harness with a directory containing spaces and from a different working directory. Add a\n       successful change after the invalid source, then prove the final bytes and a released lock.\n       Simulate the overlapping invocation with a preexisting lock and confirm the second script\n       preserves the lock and report. Inspect file permissions with ls -ld and produce a small table\n       for stdout, stderr, status and final bytes. Document where you would set a retry limit and\n       how a service supervisor would observe the result.",
+      "questions": [
+        {
+          "id": "bash-schedule-idempotent-publication-q1",
+          "difficulty": "beginner",
+          "prompt": "Which run should report state=unchanged?",
+          "options": [
+            "A repeat with an identical validated candidate",
+            "An invalid input",
+            "A run with a missing input path",
+            "An overlap detected before staging"
+          ],
+          "answer": 0,
+          "explanation": "The candidate compares byte-for-byte equal with the existing report."
+        },
+        {
+          "id": "bash-schedule-idempotent-publication-q2",
+          "difficulty": "beginner",
+          "prompt": "What has to succeed before a cooperating run may publish?",
+          "options": [
+            "A sleep command",
+            "Creation of the lock directory and validation of the candidate",
+            "Printing the old report",
+            "Changing the login shell"
+          ],
+          "answer": 1,
+          "explanation": "The run must own the lock and verify the complete new report before replacement."
+        },
+        {
+          "id": "bash-schedule-idempotent-publication-q3",
+          "difficulty": "advanced",
+          "prompt": "What can a rename within this destination teach?",
+          "options": [
+            "Automatic durability under any crash",
+            "A complete old or new file view at the report name",
+            "A lock always releases after SIGKILL",
+            "All readers close preexisting file handles"
+          ],
+          "answer": 1,
+          "explanation": "Same-filesystem name replacement provides an atomic visibility boundary under the stated conditions."
+        },
+        {
+          "id": "bash-schedule-idempotent-publication-q4",
+          "difficulty": "advanced",
+          "prompt": "What does env -i exercise in the harness?",
+          "options": [
+            "All cron calendar rules",
+            "Absence of inherited interactive environment variables",
+            "Disk durability after power loss",
+            "GNU Bash release updates"
+          ],
+          "answer": 1,
+          "explanation": "The entry point receives only the environment deliberately passed to it."
+        },
+        {
+          "id": "bash-schedule-idempotent-publication-q5",
+          "difficulty": "interview",
+          "prompt": "What must a skipped overlapping invocation avoid?",
+          "options": [
+            "Returning its status",
+            "Writing a diagnostic",
+            "Removing another invocation's lock",
+            "Leaving the report readable"
+          ],
+          "answer": 2,
+          "explanation": "It never acquired the lock and must leave its lifetime to the owner."
+        },
+        {
+          "id": "bash-schedule-idempotent-publication-q6",
+          "difficulty": "interview",
+          "prompt": "Where should secret-bearing Bash variables be traced?",
+          "options": [
+            "In a public cron log",
+            "In argument lists sent to all processes",
+            "Only with synthetic or suitably isolated data under an explicit policy",
+            "In the structured change status"
+          ],
+          "answer": 2,
+          "explanation": "xtrace shows expanded values and can expose real secrets in otherwise ordinary lines."
+        }
+      ],
+      "references": [
+        {
+          "title": "crontab(5), scheduler environment and format",
+          "url": "https://man7.org/linux/man-pages/man5/crontab.5.html"
+        },
+        {
+          "title": "rename(2), file replacement and filesystem scope",
+          "url": "https://man7.org/linux/man-pages/man2/rename.2.html"
+        },
+        {
+          "title": "flock(1), advisory lock lifetime",
+          "url": "https://man7.org/linux/man-pages/man1/flock.1.html"
+        },
+        {
+          "title": "GNU Bash manual, shell execution environment",
+          "url": "https://www.gnu.org/software/bash/manual/bash.html#Command-Execution-Environment"
+        }
+      ],
+      "flow": {
+        "title": "Follow the command from input to outcome",
+        "steps": [
+          {
+            "label": "Initialize",
+            "detail": "Declare inputs, environment and ownership."
+          },
+          {
+            "label": "Reconcile",
+            "detail": "Lock, validate and compare before writing."
+          },
+          {
+            "label": "Prove",
+            "detail": "Verify repeated runs, conflicts and failed input."
+          }
+        ]
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Interpret the schedule",
+          "prompt": "When does 15 * * * * run and which program reads publish_status.sh?",
+          "solution": "It runs at minute 15 of each hour for which cron operates. The cron command line invokes /bin/bash explicitly to run the script."
+        },
+        {
+          "level": "intermediate",
+          "title": "Verify idempotence independently",
+          "prompt": "How does the harness distinguish an unchanged message from an actual avoided replacement?",
+          "solution": "It links the first result to a second path. After the rerun, -ef confirms both paths still refer to the same inode. A replacement would break that assertion."
+        },
+        {
+          "level": "advanced",
+          "title": "Demonstrate safe overlap handling",
+          "prompt": "What state should the second invocation leave when the lock already exists?",
+          "solution": "It should return 75 and publisher busy, leave both published bytes and the existing lock alone, and emit no ordinary output."
+        },
+        {
+          "level": "interview",
+          "title": "Respond to a stale lock",
+          "prompt": "A host crash left the lock directory. What would you document before introducing automatic recovery?",
+          "solution": "Establish who owns the destination, which processes may still be active, how ownership proves the lock is stale, and how the previous report is preserved. Consider a service-managed or descriptor-held lock if the scheduler must recover automatically."
+        }
+      ],
+      "revisionNotes": "A complete local project verifies idempotence, overlap policy and invalid input from a scheduler-like environment."
     },
     {
       "id": "bash-reconcile-handoffs",
@@ -1105,7 +2696,7 @@
         {
           "title": "Work through the complete reconciler",
           "text": "Save this script as reconcile.sh. Cases that fail input checks must exit before the script creates a candidate. The final line is processed even without a terminating newline. Quoted array handling preserves elements. In apply mode run two times against a private directory to compare updated and unchanged. For a dry-run without an input file, use printf \"%s\\n%s\" \"edge|ready\" \"core|blocked\" | bash reconcile.sh --dry-run. It prints both rows and opens no output path. Repeat with core|unknown and observe nonzero status and no plan.",
-          "code": "#!/usr/bin/env bash\nset -u\numask 077\nfail() { printf '%s\\n' \"$1\" >&2; return 2; }\nmode=${1-}\ntarget=${2-}\ncase \"$mode\" in\n  --dry-run|--apply) ;;\n  *) fail 'usage: reconcile.sh --dry-run|--apply [output]'; exit 2 ;;\nesac\nif [[ $mode == --apply && -z $target ]]; then\n  fail 'apply requires a destination'\n  exit 2\nfi\ndeclare -a records\nrecords=()\nline_number=0\nwhile IFS= read -r line || [[ -n $line ]]; do\n  line_number=$((line_number + 1))\n  case \"$line\" in ''|\\#*) continue ;; esac\n  if [[ $line != *'|'* ]]; then fail \"invalid record at line $line_number\"; exit 2; fi\n  item=${line%%|*}\n  state=${line#*|}\n  if [[ ! $item =~ ^[a-z][a-z0-9-]{0,19}$ || ( $state != ready && $state != blocked ) ]]; then\n    fail \"invalid record at line $line_number\"\n    exit 2\n  fi\n  records[${#records[@]}]=$item'|'$state\ndone\nif [[ ${#records[@]} -eq 0 ]]; then fail 'no records'; exit 2; fi\nplan() { printf '%s\\n' \"${records[@]}\"; }\nif [[ $mode == --dry-run ]]; then\n  plan\n  exit\nfi\nparent=$(dirname -- \"$target\") || exit 1\nif [[ ! -d $parent || -d $target || -L $target ]]; then\n  fail 'destination must be a regular file in an existing directory'\n  exit 2\nfi\nstage=$(mktemp \"$parent/.handoff.XXXXXXXX\") || exit 1\ntrap 'rm -f -- \"$stage\"' EXIT\nplan > \"$stage\" || exit 1\nif [[ -f $target ]] && cmp -s -- \"$stage\" \"$target\"; then\n  printf 'unchanged\\n'\nelif mv -f -- \"$stage\" \"$target\"; then\n  printf 'updated\\n'\nelse\n  exit 1\nfi",
+          "code": "#!/usr/bin/env bash\nset -u\numask 077\nfail() { printf '%s\\n' \"$1\" >&2; return 2; }\nmode=${1-}\ntarget=${2-}\ncase \"$mode\" in\n  --dry-run|--apply) ;;\n  *) fail 'usage: reconcile.sh --dry-run|--apply [output]'; exit 2 ;;\nesac\nif [[ $mode == --apply && -z $target ]]; then\n  fail 'apply requires a destination'\n  exit 2\nfi\ndeclare -a records\nrecords=()\nrecord_count=0\nline_number=0\nwhile IFS= read -r line || [[ -n $line ]]; do\n  line_number=$((line_number + 1))\n  case \"$line\" in ''|\\#*) continue ;; esac\n  if [[ $line != *'|'* ]]; then fail \"invalid record at line $line_number\"; exit 2; fi\n  item=${line%%|*}\n  state=${line#*|}\n  if [[ ! $item =~ ^[a-z][a-z0-9-]{0,19}$ || ( $state != ready && $state != blocked ) ]]; then\n    fail \"invalid record at line $line_number\"\n    exit 2\n  fi\n  records[record_count]=$item'|'$state\n  record_count=$((record_count + 1))\ndone\nif (( record_count == 0 )); then fail 'no records'; exit 2; fi\nplan() { printf '%s\\n' \"${records[@]}\"; }\nif [[ $mode == --dry-run ]]; then\n  plan\n  exit\nfi\nparent=$(dirname -- \"$target\") || exit 1\nif [[ ! -d $parent || -d $target || -L $target ]]; then\n  fail 'destination must be a regular file in an existing directory'\n  exit 2\nfi\nstage=$(mktemp \"$parent/.handoff.XXXXXXXX\") || exit 1\ntrap 'rm -f -- \"$stage\"' EXIT\nplan > \"$stage\" || exit 1\nif [[ -f $target ]] && cmp -s -- \"$stage\" \"$target\"; then\n  printf 'unchanged\\n'\nelif mv -f -- \"$stage\" \"$target\"; then\n  printf 'updated\\n'\nelse\n  exit 1\nfi",
           "example": {
             "runtime": "bash",
             "filename": "reconcile.sh",
@@ -1265,194 +2856,37 @@
           "explanation": "Tool choice should match structured parsing and coordination needs."
         }
       ],
-      "revisionNotes": "Initial edition with original examples, practice, and scored review.",
+      "revisionNotes": "Added worked challenges and made the empty-input status predictable with Bash 3.2 nounset enabled.",
       "timing": {
         "study": 12,
         "practice": 24
-      }
-    },
-    {
-      "id": "bash-pipe-descriptors-visual",
-      "revision": 1,
-      "title": "Trace pipe descriptors, process scope, and stage results",
-      "summary": "Follow stdout through a pipe, keep stderr separate, and capture pipeline status before the next command replaces it.",
-      "skill": "Bash process model",
-      "level": "intermediate",
-      "minutes": 31,
-      "prerequisites": [
-        "bash-arguments-and-quoting",
-        "bash-pipeline-stage-status"
-      ],
-      "objectives": [
-        "Explain how pipe connections and explicit redirections change standard descriptors.",
-        "Predict variable scope inside a pipeline subshell under the stated Bash settings.",
-        "Capture individual stage status immediately and distinguish it from the aggregate pipeline result."
-      ],
-      "flow": {
-        "title": "Follow data and status on separate paths",
-        "steps": [
-          {
-            "label": "Connect",
-            "detail": "Connect a producer stdout to a consumer stdin."
-          },
-          {
-            "label": "Run",
-            "detail": "Let stages process bytes in their execution environments."
-          },
-          {
-            "label": "Wait",
-            "detail": "Wait for foreground pipeline stages to finish."
-          },
-          {
-            "label": "Inspect",
-            "detail": "Copy PIPESTATUS before another command changes it."
-          }
-        ]
       },
-      "body": [
+      "challenges": [
         {
-          "title": "Use one arrow for each standard descriptor",
-          "text": "Every process in the model has descriptor 0 for input, 1 for ordinary output and 2 for diagnostic output. A pipe joins one stage’s stdout to the next stage’s stdin. Its bytes do not automatically contain the exit result. stderr remains connected separately unless redirected. The diagram traces a producer that emits text and exits with status seven, while a successful consumer reads that text. Bash waits for the foreground pipeline before continuing. The PIPESTATUS array records statuses in stage order even when the final output looks useful."
+          "level": "beginner",
+          "title": "Identify plan output",
+          "prompt": "What happens to the initial comment in the first dry-run example?",
+          "solution": "The parser skips the comment and prints edge|ready and core|blocked in input order. Dry-run never initializes a target or a stage."
         },
         {
-          "title": "Observe a failing producer with a successful consumer",
-          "text": "Save pipeline_snapshot.sh and run bash pipeline_snapshot.sh. It deliberately uses set +e while demonstrating failure statuses so the shell can inspect them. The code enables pipefail, which makes the aggregate status reflect the rightmost nonzero stage. It then copies the complete array immediately. An assignment is also a command, so expanding the array after another command would inspect newer state.",
-          "code": "#!/usr/bin/env bash\nset +e\nset -o pipefail\n\nproducer() {\n  printf '%s\\n' edge\n  return 7\n}\n\nproducer | tr '[:lower:]' '[:upper:]'\nstages=(\"${PIPESTATUS[@]}\")\nprintf 'stages=%s,%s\\n' \"${stages[0]}\" \"${stages[1]}\"\n\nif producer | tr '[:lower:]' '[:upper:]'; then\n  printf '%s\\n' accepted\nelse\n  result=$?\n  printf 'aggregate=%s\\n' \"$result\"\nfi\n",
-          "example": {
-            "runtime": "bash",
-            "filename": "pipeline_snapshot.sh",
-            "expected": "EDGE\nstages=7,0\nEDGE\naggregate=7"
-          }
+          "level": "intermediate",
+          "title": "Prove repeat application",
+          "prompt": "Apply the same valid plan twice to a new file in a private writable directory.",
+          "solution": "The first run prints updated and publishes the report. The second prints unchanged and avoids replacement. Verify both published bytes and the absence of .handoff.* temporary files."
         },
         {
-          "title": "Read the pipeline example command by command",
-          "text": "The producer function prints one line and returns seven. The pipe creates a read/write byte connection, while tr converts the line and exits successfully. The assignment expands PIPESTATUS from the finished pipeline before it executes, preserving both entries in stages. printf then displays those saved values. The second pipeline appears as an if condition, and pipefail makes it enter else. The first command in else captures $? before printf can replace it. This example intentionally inspects PIPESTATUS and $? in separate runs because saving one with a normal command updates the other shell status state."
+          "level": "advanced",
+          "title": "Protect against a malformed last row",
+          "prompt": "A valid first record is followed by cloud|unknown. How do you prove apply does not publish partial state?",
+          "solution": "Capture stdout, stderr and exit status. Expect status 2, a diagnostic naming the second input line and empty stdout. An existing target should keep its bytes because staging follows full validation."
         },
         {
-          "title": "See why a pipeline loop can lose its counter",
-          "text": "For the following fixture, disable lastpipe when it exists so the pipeline’s final loop runs in a subshell. It can modify its own count, but those changes do not update the parent shell’s count. A process substitution redirects data into a loop that runs in the current shell. This solves the variable-scope requirement while introducing a separate question about how to collect the producer’s result. A production reader must handle that result explicitly when failure matters.",
-          "code": "#!/usr/bin/env bash\nset -eu\nshopt -u lastpipe 2>/dev/null || true\n\ncount=0\nprintf '%s\\n' one two | while IFS= read -r line; do\n  count=$((count + 1))\ndone\nprintf 'pipeline count=%s\\n' \"$count\"\n\nwhile IFS= read -r line; do\n  count=$((count + 1))\ndone < <(printf '%s\\n' one two)\nprintf 'redirected count=%s\\n' \"$count\"\n",
-          "example": {
-            "runtime": "bash",
-            "filename": "pipeline_scope.sh",
-            "expected": "pipeline count=0\nredirected count=2"
-          }
-        },
-        {
-          "title": "Read redirections from left to right",
-          "text": "A command such as task >report.txt 2>&1 first connects descriptor 1 to the file, then makes descriptor 2 refer to that same open destination. In task 2>&1 >report.txt, descriptor 2 duplicates the old stdout before stdout is changed to the file. A pipeline connects descriptors before the explicit redirections attached to its command. Consequently task 2>errors.txt | parser passes ordinary output to parser and writes diagnostics separately. Keep diagnostic text out of a structured-data pipe unless the next stage is designed to parse both. Use a new temporary directory when practicing file redirections."
-        },
-        {
-          "title": "Handle status, partial output, and commit policy",
-          "text": "A failing producer can emit valid-looking partial rows before its failure. pipefail reports a failure, but it does not retract bytes already consumed by the next stage or a downstream file write. For an all-or-nothing report, write into a private temporary file, check every required stage, and rename only after validation. A consumer that exits early can close the pipe, causing an upstream writer to receive SIGPIPE or an EPIPE-related failure. Decide whether that is an accepted early-stop condition or an input-processing failure. The appropriate rule depends on whether the consumer intentionally requested only a prefix."
-        },
-        {
-          "title": "Debug process scope without changing the evidence",
-          "text": "Use bash -n for parsing and a controlled xtrace when investigating execution, keeping sensitive values outside the trace. Copy PIPESTATUS before running a diagnostic command. Explain whether a variable belongs to the parent, a subshell, or an external process. Do not replace wait with a sleep, and do not infer process termination from an empty output file. Test no rows, malformed final input, a failed middle stage, early consumer exit, and a destination that cannot be written. Assertions should cover exit status, stdout, stderr and whether a final file was published."
+          "level": "interview",
+          "title": "Handle two valid writers",
+          "prompt": "Two processes validate distinct plans for the same valid output file. Does rename serialize the complete update decision?",
+          "solution": "Each rename can publish complete bytes while the second still overwrites the first. Lock the compare and commit region or serialize scheduling; choose a conflict policy rather than assuming that atomic rename resolves it."
         }
-      ],
-      "exercise": "Run both fixtures under the available Bash version and record it. Add a three-stage pipeline whose first and third stages fail with different codes and predict the pipefail result. Build a report command that writes to a temporary path and publishes only if producer and parser succeed. Inject a malformed final record after several valid records and prove the final report stays absent. Explain whether a process-substitution version observes its producer failure and design an explicit wait or a staged-file alternative.",
-      "references": [
-        {
-          "title": "Bash manual · Pipelines and execution environments",
-          "url": "https://man7.org/linux/man-pages/man1/bash.1.html",
-          "organization": "GNU Bash manual mirrored by man7.org",
-          "authority": "Documents descriptor connections, pipeline execution and PIPESTATUS.",
-          "accessed": "2026-12-26"
-        },
-        {
-          "title": "GNU Bash reference manual",
-          "url": "https://www.gnu.org/software/bash/manual/bash.html",
-          "organization": "GNU Project",
-          "authority": "Primary manual for redirection order, lastpipe, status and shell execution semantics.",
-          "accessed": "2026-12-26"
-        }
-      ],
-      "revisionNotes": "First publication with exact-output descriptor and process-scope fixtures.",
-      "questions": [
-        {
-          "id": "bash-pipe-stream",
-          "difficulty": "beginner",
-          "prompt": "What does an ordinary | connect?",
-          "options": [
-            "Both exit statuses into stdin",
-            "The two parent shell variables",
-            "The left command’s stdout to the right command’s stdin",
-            "The left stderr to every descriptor"
-          ],
-          "answer": 2,
-          "explanation": "The pipe transports bytes between descriptor 1 and descriptor 0."
-        },
-        {
-          "id": "bash-stage-save",
-          "difficulty": "beginner",
-          "prompt": "Why copy PIPESTATUS immediately after the pipeline?",
-          "options": [
-            "pipefail deletes it before assignment",
-            "A later command replaces the array with newer status information",
-            "It is randomly reordered after a delay",
-            "It contains output text"
-          ],
-          "answer": 1,
-          "explanation": "The shell updates status state on command execution."
-        },
-        {
-          "id": "bash-pipefail-result",
-          "difficulty": "advanced",
-          "prompt": "With pipefail, what is the aggregate result when stage statuses are 7 and 0?",
-          "options": [
-            "0",
-            "The number of stages",
-            "A concatenated string 70",
-            "7"
-          ],
-          "answer": 3,
-          "explanation": "pipefail selects the rightmost nonzero result when any stage fails."
-        },
-        {
-          "id": "bash-scope-count",
-          "difficulty": "advanced",
-          "prompt": "Why does the first loop leave the parent count as zero under the fixture settings?",
-          "options": [
-            "Bash makes count immutable",
-            "The loop changes a subshell’s copy of the variable",
-            "read rejects nonnumeric lines",
-            "Pipes cannot carry newlines"
-          ],
-          "answer": 1,
-          "explanation": "lastpipe is disabled, so the pipeline loop has a separate execution environment."
-        },
-        {
-          "id": "bash-partial-commit",
-          "difficulty": "interview",
-          "prompt": "Why can pipefail still leave a partial report file?",
-          "options": [
-            "Files are always atomic",
-            "The final command has no exit status",
-            "Already emitted bytes and writes are not rolled back by a status result",
-            "pipefail reports success for all failures"
-          ],
-          "answer": 2,
-          "explanation": "Atomic publication requires staging and a checked commit point."
-        },
-        {
-          "id": "bash-redirect-order",
-          "difficulty": "interview",
-          "prompt": "How does task 2>&1 >report differ from task >report 2>&1?",
-          "options": [
-            "The first redirects stdin",
-            "The second forbids errors",
-            "The first keeps stderr at the earlier stdout destination",
-            "They always mean exactly the same thing"
-          ],
-          "answer": 2,
-          "explanation": "Descriptor duplication happens in written order, and later changes to stdout do not redo the earlier duplication."
-        }
-      ],
-      "timing": {
-        "study": 14,
-        "practice": 17
-      }
+      ]
     }
   ]
 }

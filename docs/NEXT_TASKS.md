@@ -1,6 +1,6 @@
 # ITVerse remaining work
 
-ITVerse now has 252 lessons and 1,317 scored questions across 132 modules. The 12 programming courses publish 219 lessons across 105 modules, and Networking publishes 33 lessons across 27. Every module has at least one lesson. Each of the 252 lessons has a walkthrough, a runnable CLI or browser exercise, and separate study and practice estimates. The current checklist links 812 of 1,271 identified concepts to published lessons. The full publication gates are still open. [Programming matrix](CURRICULUM_COMPLETION_MATRIX.md) · [Networking matrix](NETWORKING_COVERAGE_MATRIX.md)
+ITVerse now has 279 lessons and 1,479 scored questions across 132 modules. The 12 programming courses publish 246 lessons across 105 modules, and Networking publishes 33 lessons across 27. Every module has at least one lesson. Each of the 279 lessons has a walkthrough, a runnable CLI or browser exercise, and separate study and practice estimates. The current checklist links 958 of 1,272 identified concepts to published lessons. The full publication gates are still open. [Programming matrix](CURRICULUM_COMPLETION_MATRIX.md) · [Networking matrix](NETWORKING_COVERAGE_MATRIX.md)
 
 ## Start here
 
@@ -23,10 +23,10 @@ All programming modules now have lessons. The staged expansion starts with the b
 | TypeScript | 17 | Mapped, conditional and utility types, the boundary between validation and static types, declarations, compiler configuration, decorators where supported, and type-safe application architecture. |
 | HTML | 17 | Semantic documents, metadata and SEO, multimedia, Canvas alternatives, international text and keyboard and assistive-technology checks. |
 | CSS | 16 | Positioning, custom properties, theme architecture, layout and painting, transitions, animation costs, motion preferences and browser compatibility. |
-| SQL | 11 | DDL, DML, DCL and TCL in PostgreSQL, normalization, permissions, isolation, migration recovery, query plans on realistic data and optimization. |
-| Bash | 9 | Expansion, arrays, functions and scope, `grep`, `sed` and `find`, process lifecycle, signals, cron, idempotency and operational logs. |
-| Go | 10 | Structs and methods, generics, packages and modules, streaming I/O, cancellation across services, table-driven tests, races and profiling. |
-| Rust | 12 | Cargo, enums and patterns, smart pointers, generic bounds, async runtimes, unsafe and FFI contracts, compiler diagnostics and performance. |
+| SQL | 18 | DDL, DML, DCL and TCL in PostgreSQL, normalization, permissions, isolation, migration recovery, query plans on realistic data and optimization. |
+| Bash | 15 | Expansion, arrays, functions and scope, `grep`, `sed` and `find`, process lifecycle, signals, cron, idempotency and operational logs. |
+| Go | 18 | Structs and methods, generics, packages and modules, streaming I/O, cancellation across services, table-driven tests, races and profiling. |
+| Rust | 18 | Cargo, enums and patterns, smart pointers, generic bounds, async runtimes, unsafe and FFI contracts, compiler diagnostics and performance. |
 
 ### Projects and course integration
 
@@ -38,7 +38,7 @@ All programming modules now have lessons. The staged expansion starts with the b
 ### Chapter and question gates
 
 - Backfill declared level, objectives, ordered prerequisites, guided flow and revision notes for the 66 older lessons missing the new metadata. Add two or more working examples per programming chapter, line-by-line explanation, implementation details appropriate to level, practical uses, common mistakes, diagnostics, coding practice and an independent mini-project. Review the remaining lessons against the same checklist.
-- Structured execution covers 350 CLI lesson fixtures and 32 browser lesson cases, including SQLite and PostgreSQL workflows. Chromium checks authored HTML/CSS behavior, the diagram controls, code editor, and quiz progress. Add fixture coverage for further supporting examples and device-specific practice. Add standards validation and verify representative lessons in additional browsers. Run strict compilation, failure fixtures and standard-library tests for the other languages, and exercise PostgreSQL lessons on the documented server version. Record exact toolchain versions. [Lesson checker](../scripts/check-lessons.mjs) · [CI workflow](../.github/workflows/ci.yml)
+- Structured execution covers 400 CLI lesson fixtures and 32 browser lesson cases, including SQLite and PostgreSQL workflows. Chromium checks authored HTML/CSS behavior, the diagram controls, code editor, and quiz progress. Add fixture coverage for further supporting examples and device-specific practice. Add standards validation and verify representative lessons in additional browsers. Run strict compilation, failure fixtures and standard-library tests for the other languages, and exercise PostgreSQL lessons on the documented server version. Record exact toolchain versions. [Lesson checker](../scripts/check-lessons.mjs) · [CI workflow](../.github/workflows/ci.yml)
 - The assessment bank contains 1,155 questions, with 1,014 programming questions and 141 networking questions. Sixty-six lessons still have one question in each of the beginner, advanced and interview tiers. Add questions grounded in actual chapter examples and extend scoring beyond choice questions to code and debugging, packet analysis, CLI diagnosis, configuration and operational scenarios. Each scored task needs a verified explanation, a rubric where appropriate and evidence that incorrect and partial submissions are handled consistently.
 - Track accuracy by topic and improvement across revisions, and show skill mastery and interview readiness with the underlying practice evidence. Verify that retakes, insufficient evidence, curriculum revisions and independent learner accounts produce the right summaries. Keep untrusted code grading in a separate isolated worker if browser execution is introduced.
 - Expand the existing walkthroughs for deeper memory, thread and runtime cases. Give each a text alternative, a walkthrough and a lesson link. Review keyboard, screen-reader, narrow-screen and reduced-motion behavior.

@@ -119,6 +119,8 @@ function localRunInstructions(example) {
   const name = file.slice(0, file.lastIndexOf('.'));
   let compile;
   let run;
+  let setup = '';
+  let verify;
   switch (example.runtime) {
     case 'c':
       compile = ['cc', ...cCompileArguments(example, name)];
@@ -144,14 +146,36 @@ function localRunInstructions(example) {
         : ['tsc', '--strict', '--noEmit', '--target', 'ES2022', file];
       run = ['node', example.emit ? 'compiled/' + name + '.js' : file];
       break;
+    case 'bash':
+      run = ['bash', file];
+      break;
+    case 'go':
+      compile = ['go', 'build', '-o', name, file];
+      run = ['./' + name];
+      break;
+    case 'rust': {
+      const compiler = ['rustc', '--edition=' + (example.standard ?? '2021'), '-D', 'warnings', file];
+      compile = [...compiler, '-o', name];
+      run = ['./' + name];
+      if (example.testCount) verify = [...compiler, '--test', '-o', name + '-tests'].join(' ') + '\n./' + name + '-tests';
+      break;
+    }
+    case 'sqlite':
+      run = ['sqlite3', '-batch', '-bail', '-init', file, "':memory:'", '.quit'];
+      break;
+    case 'postgres':
+      setup = 'Set ITVERSE_TEST_POSTGRES_URL to a disposable PostgreSQL database for this exercise.';
+      run = ['psql', '"$ITVERSE_TEST_POSTGRES_URL"', '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-f', file];
+      break;
     default:
       return '';
   }
   const quote = value => "'" + value.replaceAll("'", "'\\''") + "'";
   const input = example.stdin === undefined ? '' : 'printf %s ' + quote(example.stdin) + ' | ';
   const command = input + [...run, ...(example.args ?? []).map(quote)].join(' ');
-  const commands = compile ? compile.join(' ') + '\n' + command : command;
+  const commands = [compile?.join(' '), command, verify].filter(Boolean).join('\n');
   return `<details class="workspace-output"><summary>${compile ? 'Compile and run locally' : 'Run locally'}</summary>
+    ${setup ? `<p>${html(setup)}</p>` : ''}
     ${example.companions ? `<p>Save ${example.companions.map(file => `<code>${html(file)}</code>`).join(', ')} next to this file.</p>` : ''}
     <pre tabindex="0"><code>${html(commands)}</code></pre></details>`;
 }

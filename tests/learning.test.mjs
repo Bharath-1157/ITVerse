@@ -326,6 +326,7 @@ test('expanded courses have ordered study paths, worked challenges, and valid pr
   for (const trackId of [
     'c-developer', 'cpp-developer', 'python-developer', 'java-developer',
     'javascript-developer', 'typescript-developer', 'html-developer', 'css-developer',
+    'sql-developer', 'bash-scripting', 'go-developer', 'rust-developer',
   ]) {
     const syllabus = getSyllabus(trackId);
     const lessons = getStudyLessons(trackId);

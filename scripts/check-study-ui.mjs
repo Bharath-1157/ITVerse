@@ -123,6 +123,21 @@ try {
   await htmlPreview.getByText(/Static preview ready/).waitFor();
   assert.ok((await page.frameLocator('[title="Rendered markup preview"]').locator('main').first().innerText()).trim());
 
+  await page.goto(origin + '/lessons/go-mutexes-joins-and-race-checking');
+  const goWorkspace = page.locator('[data-code-workspace]').first();
+  await goWorkspace.getByText('Compile and run locally', { exact: true }).click();
+  assert.match(await goWorkspace.innerText(), /go build -o joined_totals joined_totals\.go/);
+
+  await page.goto(origin + '/lessons/rust-owned-collections-and-closure-capture');
+  const rustWorkspace = page.locator('[data-code-workspace]').first();
+  await rustWorkspace.getByText('Compile and run locally', { exact: true }).click();
+  assert.match(await rustWorkspace.innerText(), /rustc --edition=2021 -D warnings/);
+
+  await page.goto(origin + '/lessons/sql-grouping-null-and-having');
+  const sqlWorkspace = page.locator('[data-code-workspace]').first();
+  await sqlWorkspace.getByText('Run locally', { exact: true }).click();
+  assert.match(await sqlWorkspace.innerText(), /sqlite3|psql/);
+
   await page.goto(origin + '/register');
   await page.getByLabel('Display name').fill('ITVerse fixture');
   await page.getByLabel('Email address').fill('fixture@example.test');

@@ -1,0 +1,520 @@
+[
+  {
+    "id": "sql-developer-site-readiness-rollup",
+    "trackId": "sql-developer",
+    "level": "beginner",
+    "title": "Build a maintenance readiness rollup",
+    "summary": "Load a local CSV into temporary PostgreSQL tables, preserve every site, and count accepted and ready observations separately.",
+    "setup": "Use PostgreSQL 16 and psql with a disposable database already selected. Save readiness_rollup.sql. Create readiness.csv with the header site_code,state followed by east,ready; west,waiting; west,ready; west,ready as four separate lines.",
+    "filename": "readiness_rollup.sql",
+    "code": "BEGIN;\nCREATE TEMP TABLE site_catalog(site_code text PRIMARY KEY);\nINSERT INTO site_catalog VALUES ('east'),('north'),('west');\n\nCREATE TEMP TABLE rows_from_file(site_code text,state text);\n\\copy rows_from_file (site_code,state) FROM PSTDIN WITH (FORMAT csv, HEADER true)\n\nWITH accepted AS (\n  SELECT r.site_code,r.state\n  FROM rows_from_file r JOIN site_catalog s ON s.site_code=r.site_code\n  WHERE r.state IN ('ready','waiting')\n)\nSELECT s.site_code,COUNT(a.site_code),COUNT(*) FILTER (WHERE a.state='ready')\nFROM site_catalog s LEFT JOIN accepted a ON s.site_code=a.site_code\nGROUP BY s.site_code ORDER BY s.site_code;\n\nSELECT 'rejected',COUNT(*)\nFROM rows_from_file r LEFT JOIN site_catalog s ON s.site_code=r.site_code\nWHERE s.site_code IS NULL OR r.state IS NULL OR r.state NOT IN ('ready','waiting');\nROLLBACK;\n",
+    "run": "psql -X -qAt -v ON_ERROR_STOP=1 -f readiness_rollup.sql < readiness.csv",
+    "expected": "east|1|1\nnorth|0|0\nwest|3|2\nrejected|0",
+    "steps": [
+      {
+        "title": "Define stable report identity",
+        "text": "Put the complete expected site list in a catalog, separate from observations in the current file."
+      },
+      {
+        "title": "Stage the local CSV",
+        "text": "Load the input with psql's client-side copy command. PSTDIN refers to the supplied input stream rather than an inline data block in the SQL script."
+      },
+      {
+        "title": "Classify before grouping",
+        "text": "Build an accepted relation with known sites and supported states. Keep a separate rejected row count. A measured waiting state is accepted but does not contribute to the ready count."
+      },
+      {
+        "title": "Preserve sites without observations",
+        "text": "Left join accepted observations to the catalog. COUNT(a.site_code) ignores the null-extended rows. FILTER restricts the second COUNT to ready observations."
+      },
+      {
+        "title": "Check the order and boundary cases",
+        "text": "Use ORDER BY site_code to stabilize the report. Run the same query with a header-only CSV, an unsupported state, or repeated observations."
+      }
+    ],
+    "checks": [
+      "One row per catalog site in ascending order.",
+      "An existing waiting observation contributes to the accepted denominator, not the ready numerator.",
+      "An unknown site, missing state, or unsupported state contributes one rejected row each.",
+      "The script uses temporary relations inside a rolled-back transaction."
+    ],
+    "extensions": [
+      "Add a separate rejection report with one category per input row and verify multiple invalid attributes cannot duplicate a rejection.",
+      "Add a day column, then group by site and day without dropping sites that have no observations."
+    ],
+    "references": [
+      {
+        "title": "PostgreSQL 16 psql, client COPY and PSTDIN",
+        "url": "https://www.postgresql.org/docs/16/app-psql.html"
+      },
+      {
+        "title": "PostgreSQL 16 aggregate filtering",
+        "url": "https://www.postgresql.org/docs/16/sql-expressions.html#SYNTAX-AGGREGATES"
+      },
+      {
+        "title": "PostgreSQL 16 table expressions and joins",
+        "url": "https://www.postgresql.org/docs/16/queries-table-expressions.html"
+      }
+    ],
+    "verification": {
+      "runtime": "postgres",
+      "cases": [
+        {
+          "name": "Readiness report with repeated West events and no North events",
+          "status": 0,
+          "stdin": "site_code,state\neast,ready\nwest,waiting\nwest,ready\nwest,ready\n",
+          "stdout": "east|1|1\nnorth|0|0\nwest|3|2\nrejected|0",
+          "stderr": ""
+        },
+        {
+          "name": "Empty CSV keeps the site catalog visible",
+          "status": 0,
+          "stdin": "site_code,state\n",
+          "stdout": "east|0|0\nnorth|0|0\nwest|0|0\nrejected|0",
+          "stderr": ""
+        },
+        {
+          "name": "Unknown sites and unsupported states are reported separately",
+          "status": 0,
+          "stdin": "site_code,state\nwest,ready\nwest,unknown\nsouth,ready\neast,\nnorth,waiting\n",
+          "stdout": "east|0|0\nnorth|1|0\nwest|1|1\nrejected|3",
+          "stderr": ""
+        },
+        {
+          "name": "A known site with waiting observations has zero ready events",
+          "status": 0,
+          "stdin": "site_code,state\neast,waiting\neast,waiting\n",
+          "stdout": "east|2|0\nnorth|0|0\nwest|0|0\nrejected|0",
+          "stderr": ""
+        }
+      ]
+    }
+  },
+  {
+    "id": "bash-scripting-stage5-verify-handoff",
+    "trackId": "bash-scripting",
+    "level": "interview",
+    "title": "Verify a complete handoff stream",
+    "summary": "Design a bounded Bash stream validator that reports only fully framed and validated inputs.",
+    "setup": "Save verify_handoff.sh and run under Bash 3.2 or newer. No external commands, network or setup files are required at runtime. The input header is HANDOFF|1, followed by up to 100 ITEM|service|ms records and exactly one END|count record.",
+    "filename": "verify_handoff.sh",
+    "code": "#!/usr/bin/env bash\nexport LC_ALL=C\nif [[ $# != 0 ]]; then\n  printf 'usage: bash verify_handoff.sh < input\\n' >&2\n  exit 2\nfi\n\ninvalid() {\n  printf 'line %s: %s\\n' \"$line_number\" \"$1\" >&2\n  exit 3\n}\n\nrows=0\ntotal=0\nline_number=0\nclosed=0\nnames=()\nitem='^ITEM[|]([a-z][a-z0-9-]{0,19})[|]([0-9]{1,3})$'\nend='^END[|]([0-9]{1,3})$'\n\nwhile IFS= read -r line || [[ -n $line ]]; do\n  line_number=$((line_number + 1))\n  if (( line_number == 1 )); then\n    [[ $line == 'HANDOFF|1' ]] || invalid 'bad header'\n  elif (( closed )); then\n    invalid 'unexpected data after trailer'\n  elif [[ $line =~ $item ]]; then\n    name=${BASH_REMATCH[1]}\n    digits=${BASH_REMATCH[2]}\n    (( rows < 100 )) || invalid 'too many items'\n    for previous in \"${names[@]}\"; do\n      [[ $name != \"$previous\" ]] || invalid 'duplicate item'\n    done\n    names+=(\"$name\")\n    rows=$((rows + 1))\n    total=$((total + 10#$digits))\n  elif [[ $line =~ $end ]]; then\n    expected=${BASH_REMATCH[1]}\n    (( 10#$expected == rows )) || invalid 'item count mismatch'\n    closed=1\n  else\n    invalid 'bad item or trailer'\n  fi\ndone\n\nif (( ! closed )); then\n  printf 'handoff missing complete trailer\\n' >&2\n  exit 4\nfi\nprintf 'items=%s total_ms=%s\\n' \"$rows\" \"$total\"\n",
+    "run": "printf '%s\\n' 'HANDOFF|1' 'ITEM|api|08' 'ITEM|core|12' 'END|2' | bash verify_handoff.sh",
+    "expected": "items=2 total_ms=20",
+    "steps": [
+      {
+        "title": "Define the frame and status contract",
+        "text": "Decide which states accept a header, an item or a trailer. Return 2 for usage, 3 for invalid content, and 4 when a complete trailer never arrives. Treat a zero-item frame as valid only when it carries the explicit zero trailer."
+      },
+      {
+        "title": "Read literal records and validate decimal text",
+        "text": "IFS= and read -r preserve the raw record. The additional loop condition handles a final nonempty line without a newline. Anchored EREs enforce the documented separators, service name and decimal field shape before arithmetic uses an explicit base."
+      },
+      {
+        "title": "Bound the duplicate check and aggregation",
+        "text": "The indexed array is ordered and available on Bash 3.2. Limit it to 100 items so a simple linear duplicate check per row uses bounded memory and bounded comparison work. The numeric total cannot exceed 99,900 under the grammar."
+      },
+      {
+        "title": "Gate output on the complete stream",
+        "text": "Count validation happens at the trailer, but reporting waits until EOF confirms there is no second frame or extra record. A malformed final line must return a diagnostic and empty stdout even if all earlier records were valid."
+      },
+      {
+        "title": "Explain the transport boundary",
+        "text": "A valid frame proves the structure and count observed by the checker. If a true pipeline producer must certify its own complete execution, check the pipeline's producer exit status explicitly. If input can be arbitrarily large or untrusted, enforce an external byte and line-length bound before Bash reads it."
+      }
+    ],
+    "checks": [
+      "Verify zero and a stored leading zero remain meaningful decimal data.",
+      "Send a complete frame with the final newline omitted.",
+      "Give a duplicate item, incomplete trailer and trailing data, and capture distinct diagnostics and statuses.",
+      "Verify failure cases emit no stdout despite valid preceding records."
+    ],
+    "extensions": [
+      "Add a separate producer that writes a valid complete frame and then returns 7. Capture the two stage statuses and demonstrate why a valid frame alone does not prove producer success.",
+      "Propose a bounded record parser for arbitrarily large allowed streams. Explain which memory and line length bounds move outside Bash."
+    ],
+    "references": [
+      {
+        "title": "GNU Bash Reference Manual, Bash builtins and read",
+        "url": "https://www.gnu.org/software/bash/manual/bash.html#Bash-Builtins",
+        "organization": "GNU Project",
+        "accessed": "2026-12-27",
+        "authority": "Defines read and its delimiter and escaping behavior."
+      },
+      {
+        "title": "GNU Bash Reference Manual, conditional expressions and EREs",
+        "url": "https://www.gnu.org/software/bash/manual/bash.html#Conditional-Constructs",
+        "organization": "GNU Project",
+        "accessed": "2026-12-27",
+        "authority": "Defines the pattern and regex matching operators."
+      }
+    ],
+    "verification": {
+      "runtime": "bash",
+      "cases": [
+        {
+          "name": "complete frame without final newline",
+          "stdin": "HANDOFF|1\nITEM|api|08\nITEM|core|12\nEND|2",
+          "stdout": "items=2 total_ms=20",
+          "stderr": "",
+          "status": 0
+        },
+        {
+          "name": "explicit zero-item frame",
+          "stdin": "HANDOFF|1\nEND|0\n",
+          "stdout": "items=0 total_ms=0",
+          "stderr": "",
+          "status": 0
+        },
+        {
+          "name": "truncated after a valid item",
+          "stdin": "HANDOFF|1\nITEM|api|21\n",
+          "stdout": "",
+          "stderr": "handoff missing complete trailer",
+          "status": 4
+        },
+        {
+          "name": "reject duplicate item",
+          "stdin": "HANDOFF|1\nITEM|api|21\nITEM|api|5\nEND|2\n",
+          "stdout": "",
+          "stderr": "line 3: duplicate item",
+          "status": 3
+        },
+        {
+          "name": "reject wrong trailer count",
+          "stdin": "HANDOFF|1\nITEM|api|21\nEND|2\n",
+          "stdout": "",
+          "stderr": "line 3: item count mismatch",
+          "status": 3
+        },
+        {
+          "name": "reject data after trailer",
+          "stdin": "HANDOFF|1\nEND|0\nITEM|api|21\n",
+          "stdout": "",
+          "stderr": "line 3: unexpected data after trailer",
+          "status": 3
+        },
+        {
+          "name": "reject unexpected CLI argument",
+          "stdin": "",
+          "stdout": "",
+          "stderr": "usage: bash verify_handoff.sh < input",
+          "status": 2,
+          "args": [
+            "ignore"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "go-developer-ordered-worker-report",
+    "trackId": "go-developer",
+    "level": "interview",
+    "title": "Build an ordered report with a bounded Go worker pool",
+    "summary": "Classify measurements concurrently while preserving input order and handling invalid data before starting workers.",
+    "setup": "Save ordered_report.go. Use Go 1.22 or newer. Each input is an integer from 0 to 1000, and a reading of 100 or more is flagged for review. The CLI accepts at most 24 readings and up to four workers.",
+    "filename": "ordered_report.go",
+    "code": "package main\n\nimport (\n\t\"errors\"\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n\t\"strings\"\n\t\"sync\"\n)\n\nconst reportLimit = 24\nconst maxReading = 1000\n\ntype work struct{ index, reading int }\n\nfunc decode(fields []string) ([]int, error) {\n\tif len(fields) > reportLimit {\n\t\treturn nil, errors.New(\"maximum is 24 readings\")\n\t}\n\treadings := make([]int, 0, len(fields))\n\tfor i, raw := range fields {\n\t\tvalue, err := strconv.Atoi(raw)\n\t\tif err != nil || value < 0 || value > maxReading {\n\t\t\treturn nil, fmt.Errorf(\"invalid reading %d\", i+1)\n\t\t}\n\t\treadings = append(readings, value)\n\t}\n\treturn readings, nil\n}\n\nfunc orderedLabels(workers int, readings []int) []string {\n\tjobs := make(chan work, 2)\n\tresults := make([]string, len(readings))\n\tvar running sync.WaitGroup\n\trunning.Add(workers)\n\tfor i := 0; i < workers; i++ {\n\t\tgo func() {\n\t\t\tdefer running.Done()\n\t\t\tfor item := range jobs {\n\t\t\t\tlabel := \"nominal\"\n\t\t\t\tif item.reading >= 100 {\n\t\t\t\t\tlabel = \"review\"\n\t\t\t\t}\n\t\t\t\tresults[item.index] = label\n\t\t\t}\n\t\t}()\n\t}\n\tfor i, value := range readings {\n\t\tjobs <- work{index: i, reading: value}\n\t}\n\tclose(jobs)\n\trunning.Wait()\n\treturn results\n}\n\nfunc report(args []string) (string, error) {\n\tif len(args) < 1 {\n\t\treturn \"\", errors.New(\"usage: ordered_report workers [readings...]\")\n\t}\n\tworkers, err := strconv.Atoi(args[0])\n\tif err != nil || workers < 1 || workers > 4 {\n\t\treturn \"\", errors.New(\"workers must be 1 to 4\")\n\t}\n\treadings, err := decode(args[1:])\n\tif err != nil {\n\t\treturn \"\", err\n\t}\n\treturn \"[\" + strings.Join(orderedLabels(workers, readings), \", \") + \"]\", nil\n}\n\nfunc main() {\n\toutput, err := report(os.Args[1:])\n\tif err != nil {\n\t\tfmt.Fprintln(os.Stderr, err)\n\t\tos.Exit(2)\n\t}\n\tfmt.Println(output)\n}\n",
+    "run": "go build -o ordered_report ordered_report.go\n./ordered_report 3 7 120 3 100\n./ordered_report 4\n./ordered_report 2 7 bad\ngo run -race ordered_report.go 3 7 120 3 100",
+    "expected": "[nominal, review, nominal, review]",
+    "steps": [
+      {
+        "title": "Validate before concurrency",
+        "text": "Parse the worker count and every reading. An invalid row yields a diagnostic and no partial stdout."
+      },
+      {
+        "title": "Give each work item its own slot",
+        "text": "Send the original index and the reading. Each worker writes only that one slot in a fixed-length slice. No worker appends to shared storage."
+      },
+      {
+        "title": "Bound the number of pending jobs",
+        "text": "Use a fixed worker pool and a two-slot channel buffer. Plan how a blocked coordinator makes progress as a worker receives."
+      },
+      {
+        "title": "Close and join once",
+        "text": "The coordinator owns the send channel, closes after sending and waits for completion before reading the results."
+      },
+      {
+        "title": "Verify the invariant",
+        "text": "Repeat a mixed case with one and four workers. Compare exact output order and validate the same case under the race detector where supported."
+      }
+    ],
+    "checks": [
+      "Input order survives out-of-order worker completion.",
+      "The empty case prints [] and terminates.",
+      "Invalid worker counts and invalid fields produce status 2 and empty stdout.",
+      "More than 24 readings are rejected before launching workers."
+    ],
+    "extensions": [
+      "Add cancellation. Define what happens to unstarted items and how the coordinator joins every goroutine.",
+      "Compare a single-worker baseline with a fixed pool on a costly transformation and document what the benchmark includes."
+    ],
+    "references": [
+      {
+        "title": "Go memory model",
+        "url": "https://go.dev/ref/mem",
+        "organization": "Go Project",
+        "accessed": "2026-12-27",
+        "authority": "Defines synchronization and channel ordering."
+      },
+      {
+        "title": "Go sync.WaitGroup",
+        "url": "https://pkg.go.dev/sync#WaitGroup",
+        "organization": "Go Project",
+        "accessed": "2026-12-27",
+        "authority": "Defines worker completion and the Wait relationship."
+      }
+    ],
+    "verification": {
+      "runtime": "go",
+      "cases": [
+        {
+          "name": "mixed input",
+          "args": [
+            "3",
+            "7",
+            "120",
+            "3",
+            "100"
+          ],
+          "status": 0,
+          "stdout": "[nominal, review, nominal, review]",
+          "stderr": ""
+        },
+        {
+          "name": "empty",
+          "args": [
+            "4"
+          ],
+          "status": 0,
+          "stdout": "[]",
+          "stderr": ""
+        },
+        {
+          "name": "invalid worker count",
+          "args": [
+            "0",
+            "7"
+          ],
+          "status": 2,
+          "stdout": "",
+          "stderr": "workers must be 1 to 4"
+        },
+        {
+          "name": "malformed reading after valid reading",
+          "args": [
+            "2",
+            "7",
+            "bad"
+          ],
+          "status": 2,
+          "stdout": "",
+          "stderr": "invalid reading 2"
+        },
+        {
+          "name": "capacity exceeded",
+          "args": [
+            "2",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1"
+          ],
+          "status": 2,
+          "stdout": "",
+          "stderr": "maximum is 24 readings"
+        },
+        {
+          "name": "ordered at one worker",
+          "args": [
+            "1",
+            "7",
+            "120",
+            "3",
+            "100"
+          ],
+          "status": 0,
+          "stdout": "[nominal, review, nominal, review]",
+          "stderr": ""
+        }
+      ]
+    }
+  },
+  {
+    "id": "rust-developer-top-queue-ranking",
+    "trackId": "rust-developer",
+    "title": "Rank the busiest lab queues with a bounded top-K heap",
+    "summary": "Aggregate a bounded snapshot, resolve ties deterministically and defend a memory and runtime budget in an interview.",
+    "level": "interview",
+    "setup": "Use Rust edition 2021 with only the standard library. The program accepts TOP from 1 to 10 and reads a UTF-8 snapshot from standard input. Each row supplies queue,count. Queue labels start with a lowercase ASCII letter and may contain up to 24 lowercase letters, digits or hyphens in total. Counts are decimal unsigned 64-bit integers. Repeated labels are summed. The input limit is 4096 bytes including delimiters. LF and CRLF both work, and the final row can end at EOF.",
+    "filename": "queue_rank.rs",
+    "code": "use std::{\n    cmp::{Ordering, Reverse},\n    collections::{BinaryHeap, HashMap},\n    fmt,\n    io::{self, Read, Write},\n    process::ExitCode,\n};\n\nconst MAX_INPUT_BYTES: usize = 4096;\nconst MAX_RESULTS: usize = 10;\n\n#[derive(Debug, PartialEq, Eq)]\nstruct Ranked<'a> {\n    label: &'a str,\n    total: u64,\n}\n\nimpl Ord for Ranked<'_> {\n    fn cmp(&self, other: &Self) -> Ordering {\n        self.total\n            .cmp(&other.total)\n            .then_with(|| other.label.cmp(self.label))\n    }\n}\n\nimpl PartialOrd for Ranked<'_> {\n    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {\n        Some(self.cmp(other))\n    }\n}\n\n#[derive(Debug)]\nenum SnapshotError {\n    Input(io::Error),\n    TooLarge,\n    InvalidUtf8,\n    Empty,\n    Row { number: usize, reason: &'static str },\n}\n\nimpl fmt::Display for SnapshotError {\n    fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {\n        match self {\n            Self::Input(error) => write!(output, \"input: {error}\"),\n            Self::TooLarge => write!(output, \"input exceeds {MAX_INPUT_BYTES} bytes\"),\n            Self::InvalidUtf8 => write!(output, \"input must be valid UTF-8\"),\n            Self::Empty => write!(output, \"input contains no queue rows\"),\n            Self::Row { number, reason } => write!(output, \"row {number}: {reason}\"),\n        }\n    }\n}\n\nfn read_snapshot(input: impl Read) -> Result<Vec<u8>, SnapshotError> {\n    let mut bytes = Vec::new();\n    input\n        .take((MAX_INPUT_BYTES + 1) as u64)\n        .read_to_end(&mut bytes)\n        .map_err(SnapshotError::Input)?;\n    if bytes.len() > MAX_INPUT_BYTES {\n        return Err(SnapshotError::TooLarge);\n    }\n    Ok(bytes)\n}\n\nfn valid_label(label: &str) -> bool {\n    label.len() <= 24\n        && matches!(label.as_bytes().first(), Some(b'a'..=b'z'))\n        && label.bytes().all(|byte| {\n            byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-'\n        })\n}\n\nfn totals(snapshot: &str) -> Result<HashMap<&str, u64>, SnapshotError> {\n    let mut totals = HashMap::new();\n    for (index, line) in snapshot.lines().enumerate() {\n        let invalid = |reason| SnapshotError::Row {\n            number: index + 1,\n            reason,\n        };\n        let (label, count) = line\n            .split_once(',')\n            .ok_or_else(|| invalid(\"expected queue,count\"))?;\n        if !valid_label(label) {\n            return Err(invalid(\"invalid queue name\"));\n        }\n        if count.is_empty() || !count.bytes().all(|byte| byte.is_ascii_digit()) {\n            return Err(invalid(\"count must be an unsigned decimal\"));\n        }\n        let count: u64 = count\n            .parse()\n            .map_err(|_| invalid(\"count exceeds u64\"))?;\n        let total: &mut u64 = totals.entry(label).or_default();\n        *total = total\n            .checked_add(count)\n            .ok_or_else(|| invalid(\"total exceeds u64\"))?;\n    }\n    if totals.is_empty() {\n        return Err(SnapshotError::Empty);\n    }\n    Ok(totals)\n}\n\nfn top_queues(totals: HashMap<&str, u64>, limit: usize) -> Vec<Ranked<'_>> {\n    let mut selected = BinaryHeap::new();\n    for (label, total) in totals {\n        selected.push(Reverse(Ranked { label, total }));\n        if selected.len() > limit {\n            let _ = selected.pop();\n        }\n    }\n    selected\n        .into_sorted_vec()\n        .into_iter()\n        .map(|Reverse(entry)| entry)\n        .collect()\n}\n\nfn rank(snapshot: &[u8], limit: usize) -> Result<Vec<Ranked<'_>>, SnapshotError> {\n    let snapshot = std::str::from_utf8(snapshot).map_err(|_| SnapshotError::InvalidUtf8)?;\n    Ok(top_queues(totals(snapshot)?, limit))\n}\n\nfn result_limit() -> Option<usize> {\n    let mut arguments = std::env::args_os().skip(1);\n    let first = arguments.next()?;\n    let number = first.to_str()?.parse().ok()?;\n    (arguments.next().is_none() && (1..=MAX_RESULTS).contains(&number)).then_some(number)\n}\n\nfn write_report(entries: &[Ranked<'_>], mut output: impl Write) -> io::Result<()> {\n    for (index, entry) in entries.iter().enumerate() {\n        writeln!(output, \"{} {} {}\", index + 1, entry.label, entry.total)?;\n    }\n    output.flush()\n}\n\nfn main() -> ExitCode {\n    let Some(limit) = result_limit() else {\n        eprintln!(\"usage: queue_rank TOP (1..={MAX_RESULTS})\");\n        return ExitCode::from(2);\n    };\n    let snapshot = match read_snapshot(io::stdin().lock()) {\n        Ok(bytes) => bytes,\n        Err(error) => {\n            eprintln!(\"{error}\");\n            return ExitCode::FAILURE;\n        }\n    };\n    let entries = match rank(&snapshot, limit) {\n        Ok(entries) => entries,\n        Err(error) => {\n            eprintln!(\"{error}\");\n            return ExitCode::FAILURE;\n        }\n    };\n    if let Err(error) = write_report(&entries, io::stdout().lock()) {\n        eprintln!(\"output: {error}\");\n        return ExitCode::FAILURE;\n    }\n    ExitCode::SUCCESS\n}\n",
+    "run": "rustc --edition=2021 -D warnings queue_rank.rs -o queue_rank\nprintf 'cache,7\\nedge,4\\ncore,6\\nedge,3\\nzz,7\\n' | ./queue_rank 2\nprintf 'cache,7\\nedge,broken\\n' | ./queue_rank 2",
+    "expected": "1 cache 7\n2 edge 7",
+    "steps": [
+      {
+        "title": "Keep the input and its views together",
+        "text": "Read at most one more than the allowed number of bytes using Read::take. Validate the full byte slice as UTF-8 before taking borrowed queue labels. Keep that snapshot alive through report formatting. The map owns its counts, and its &str keys borrow from the snapshot."
+      },
+      {
+        "title": "Validate and aggregate before ranking",
+        "text": "Read one comma-delimited pair per row and attach its line number to syntax, label, count and aggregation errors. Start a missing map entry at zero. Individual parsed counts can fit even when their sum overflows; use checked_add at every update."
+      },
+      {
+        "title": "Keep the worst selected item accessible",
+        "text": "A better Ranked value has a higher total or, on a tie, a lexically earlier label. Reverse lets BinaryHeap expose the worst selected item at the root. Push each queue's total and remove the root when the candidate count exceeds TOP. After any number of entries, explain why the heap retains the best min(TOP, entries seen) entries."
+      },
+      {
+        "title": "Publish ordered results only after validation",
+        "text": "Repeat with reordered rows and confirm ranking stays identical. Convert the heap to sorted order and print one row per chosen label. Keep data and I/O errors on stderr with status 1 and usage errors on stderr with status 2. A validation error after a good row still produces empty stdout."
+      },
+      {
+        "title": "Defend the algorithm in an interview",
+        "text": "Let U be the number of unique queues and K the chosen result count. Aggregation scans the input once with expected constant-time hash updates; the ranking pass takes O(U log(K+1)) time and retains O(K) candidates. The snapshot and map require additional memory proportional to their contents. Compare with sorting all U totals and discuss when the simpler full sort may be preferable."
+      }
+    ],
+    "checks": [
+      "The sample prints cache 7 before edge 7. The equally busy zz falls outside TOP=2 because it sorts later.",
+      "CRLF, a final row without a newline, and zero values preserve both totals and ordering.",
+      "A bad row or a checked-add overflow after valid input produces status 1, preserves its row number, and leaves stdout empty.",
+      "An over-limit snapshot is rejected by the byte check, and TOP outside the supported range is a usage error."
+    ],
+    "extensions": [
+      "Implement a full-sort baseline and compare it with the heap across empty, singleton, repeated-name and all-tie inputs. Run fixed data through both versions and assert identical results before benchmarking them.",
+      "Allow snapshots larger than 4096 bytes while retaining a fixed per-row and unique-key cap. Explain why an unbounded stream would require owned map keys and a distinct memory policy.",
+      "Add a --json format using a reviewed serializer in a Cargo version. Confirm JSON escaping and keep parsing, ranking and publication independently testable."
+    ],
+    "references": [
+      {
+        "title": "Rust standard library — BinaryHeap",
+        "url": "https://doc.rust-lang.org/std/collections/struct.BinaryHeap.html",
+        "organization": "Rust Project",
+        "authority": "Documents maximum access, insertion, removal and conversion into a sorted vector.",
+        "accessed": "2026-12-26"
+      },
+      {
+        "title": "Rust standard library — Reverse",
+        "url": "https://doc.rust-lang.org/std/cmp/struct.Reverse.html",
+        "organization": "Rust Project",
+        "authority": "Defines reversed ordering for heap candidates.",
+        "accessed": "2026-12-26"
+      },
+      {
+        "title": "Rust standard library — HashMap Entry",
+        "url": "https://doc.rust-lang.org/std/collections/hash_map/enum.Entry.html",
+        "organization": "Rust Project",
+        "authority": "Describes aggregation through the entry API.",
+        "accessed": "2026-12-26"
+      },
+      {
+        "title": "Rust standard library — Read::take",
+        "url": "https://doc.rust-lang.org/std/io/trait.Read.html#method.take",
+        "organization": "Rust Project",
+        "authority": "Documents the byte-limited input adapter.",
+        "accessed": "2026-12-26"
+      },
+      {
+        "title": "Rust standard library — u64::checked_add",
+        "url": "https://doc.rust-lang.org/std/primitive.u64.html#method.checked_add",
+        "organization": "Rust Project",
+        "authority": "Checks aggregate overflow explicitly.",
+        "accessed": "2026-12-26"
+      },
+      {
+        "title": "Rust standard library — ExitCode",
+        "url": "https://doc.rust-lang.org/std/process/struct.ExitCode.html",
+        "organization": "Rust Project",
+        "authority": "Documents portable success and failure construction and numerical custom statuses.",
+        "accessed": "2026-12-26"
+      }
+    ],
+    "verification": {
+      "runtime": "rust",
+      "standard": "2021",
+      "cases": [
+        {
+          "name": "aggregate repeats and order tied labels before cutoff",
+          "args": [
+            "2"
+          ],
+          "stdin": "cache,7\nedge,4\ncore,6\nedge,3\nzz,7\n",
+          "status": 0,
+          "stdout": "1 cache 7\n2 edge 7",
+          "stderr": ""
+        },
+        {
+          "name": "CRLF and zero at final EOF",
+          "args": [
+            "5"
+          ],
+          "stdin": "west,0\r\neast,1\r\neast,0",
+          "status": 0,
+          "stdout": "1 east 1\n2 west 0",
+          "stderr": ""
+        },
+        {
+          "name": "malformed second row blocks output",
+          "args": [
+            "2"
+          ],
+          "stdin": "cache,7\nedge,broken\n",
+          "status": 1,
+          "stdout": "",
+          "stderr": "row 2: count must be an unsigned decimal"
+        },
+        {
+          "name": "valid individual values overflow their total",
+          "args": [
+            "2"
+          ],
+          "stdin": "edge,18446744073709551615\nedge,1\n",
+          "status": 1,
+          "stdout": "",
+          "stderr": "row 2: total exceeds u64"
+        },
+        {
+          "name": "byte cap precedes row parsing",
+          "args": [
+            "2"
+          ],
+          "stdin": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "status": 1,
+          "stdout": "",
+          "stderr": "input exceeds 4096 bytes"
+        },
+        {
+          "name": "usage errors go to stderr",
+          "args": [
+            "0"
+          ],
+          "stdin": "cache,7\nedge,4\ncore,6\nedge,3\nzz,7\n",
+          "status": 2,
+          "stdout": "",
+          "stderr": "usage: queue_rank TOP (1..=10)"
+        }
+      ]
+    }
+  }
+]

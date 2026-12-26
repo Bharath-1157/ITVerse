@@ -1,0 +1,4414 @@
+[
+  {
+    "id": "sql-grouping-null-and-having-walkthrough",
+    "lessonId": "sql-grouping-null-and-having",
+    "title": "Trace the population before aggregating",
+    "summary": "Separate incoming slots, known values, and output groups.",
+    "frames": [
+      {
+        "title": "Form the groups",
+        "caption": "One row per raw slot enters grouping.",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "six rows",
+            "detail": "two site keys",
+            "x": 30,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "2",
+            "label": "group by site",
+            "detail": "east and west",
+            "x": 295,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "3",
+            "label": "two groups",
+            "detail": "different availability",
+            "x": 560,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Count values rather than slots",
+        "caption": "The same West group has four slots, three values, and two distinct values.",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "west",
+            "detail": "5, NULL, 5, 0",
+            "x": 30,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "2",
+            "label": "three counts",
+            "detail": "all, known, distinct",
+            "x": 295,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "3",
+            "label": "4 | 3 | 2",
+            "detail": "retain denominator",
+            "x": 560,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Filter the completed group",
+        "caption": "The East group fails the two-observation condition even though it has two slots.",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "east group",
+            "detail": "2 rows, 0 values",
+            "x": 30,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "2",
+            "label": "HAVING count >= 2",
+            "detail": "false",
+            "x": 295,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "3",
+            "label": "discard group",
+            "detail": "west is retained",
+            "x": 560,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "warning"
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Group arrows show logical query processing. A physical engine may use another valid execution strategy."
+    ]
+  },
+  {
+    "id": "sql-join-cardinality-and-row-preservation-walkthrough",
+    "lessonId": "sql-join-cardinality-and-row-preservation",
+    "title": "See pairs and row preservation",
+    "summary": "Follow the relationship from matched pair to corrected report.",
+    "frames": [
+      {
+        "title": "Represent the match",
+        "caption": "A pairs with A, while B and C remain unmatched.",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "planned A B",
+            "detail": "left relation",
+            "x": 30,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "2",
+            "label": "matching A",
+            "detail": "one pair",
+            "x": 295,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "3",
+            "label": "actual A C",
+            "detail": "right relation",
+            "x": 560,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Preserve the unmatched side",
+        "caption": "The full join returns all three keys with their original sides visible.",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "A matches",
+            "detail": "A / A",
+            "x": 30,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "2",
+            "label": "B unmatched",
+            "detail": "B / NULL",
+            "x": 295,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "3",
+            "label": "C unmatched",
+            "detail": "NULL / C",
+            "x": 560,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Correct the ticket grain",
+        "caption": "Three actions and two comments produce six raw pairs. Aggregating the separate collections preserves each count.",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "two child lists",
+            "detail": "3 actions, 2 comments",
+            "x": 30,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "2",
+            "label": "separate aggregates",
+            "detail": "one row per ticket",
+            "x": 295,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "3",
+            "label": "ticket 1",
+            "detail": "3 and 2",
+            "x": 560,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Pairing arrows are logical input-to-result links. Null-extended values represent the missing side."
+    ]
+  },
+  {
+    "id": "sql-subqueries-sets-and-recursive-paths-walkthrough",
+    "lessonId": "sql-subqueries-sets-and-recursive-paths",
+    "title": "Membership, combination, and recursion",
+    "summary": "Follow one absent key and one bounded walk.",
+    "frames": [
+      {
+        "title": "Correlate C to checks",
+        "caption": "An unassigned NULL row does not meet equality with C.",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "outer C",
+            "detail": "device row",
+            "x": 30,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "2",
+            "label": "inner checks",
+            "detail": "no c.device = C",
+            "x": 295,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "3",
+            "label": "NOT EXISTS true",
+            "detail": "retain C",
+            "x": 560,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Choose duplicate policy",
+        "caption": "A appears multiple times in the batches; only the ALL variant preserves every occurrence.",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "A,A,B and A,C",
+            "detail": "two rowsets",
+            "x": 30,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "2",
+            "label": "set or bag",
+            "detail": "UNION / UNION ALL",
+            "x": 295,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "3",
+            "label": "A,B,C or A,A,A,B,C",
+            "detail": "different contracts",
+            "x": 560,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Extend only legal paths",
+        "caption": "A>B>D cannot return to B because B is already on that path.",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "A>B>D",
+            "detail": "working row",
+            "x": 30,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "2",
+            "label": "edge D to B",
+            "detail": "candidate",
+            "x": 295,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "3",
+            "label": "reject repeat",
+            "detail": "B is in the path",
+            "x": 560,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "warning"
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Path-local checks allow another route to reach a destination without looping along the same route."
+    ]
+  },
+  {
+    "id": "sql-measured-plans-and-selective-indexes-walkthrough",
+    "lessonId": "sql-measured-plans-and-selective-indexes",
+    "title": "See what a plan metric proves",
+    "summary": "Keep index definitions, actual rows, and plan decisions distinct.",
+    "frames": [
+      {
+        "title": "Estimate and measure",
+        "caption": "Costs and row estimates precede execution. ANALYZE adds actual metrics.",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "SELECT predicate",
+            "detail": "site 4 and active",
+            "x": 30,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "2",
+            "label": "plan estimates",
+            "detail": "rows and cost",
+            "x": 295,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "3",
+            "label": "observed rows",
+            "detail": "20 after execution",
+            "x": 560,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Build the active-only index",
+        "caption": "The partial predicate restricts which rows appear in the index, while INCLUDE carries reading as payload.",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "observations rows",
+            "detail": "active or inactive",
+            "x": 30,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "2",
+            "label": "WHERE active",
+            "detail": "eligible index rows",
+            "x": 295,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "3",
+            "label": "(site,sequence)",
+            "detail": "include reading",
+            "x": 560,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Compare means and loops",
+        "caption": "A child emitting 50 rows per loop may run 100 times, which affects total work.",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "inner plan node",
+            "detail": "actual rows 50",
+            "x": 30,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "2",
+            "label": "actual loops 100",
+            "detail": "repeated work",
+            "x": 295,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "3",
+            "label": "roughly 5,000 rows",
+            "detail": "not 50 total",
+            "x": 560,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Measured fixtures fix output and plan invariants while allowing cost-based plan variation."
+    ]
+  },
+  {
+    "id": "sql-functions-procedures-and-trigger-contracts-walkthrough",
+    "lessonId": "sql-functions-procedures-and-trigger-contracts",
+    "title": "Follow an explicit action into a table event",
+    "summary": "Contrast function, procedure, and view invocation.",
+    "frames": [
+      {
+        "title": "Call a calculation",
+        "caption": "SELECT evaluates a function and displays its returned value.",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "surcharge(10)",
+            "detail": "SELECT expression",
+            "x": 30,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "2",
+            "label": "pure function",
+            "detail": "add 2",
+            "x": 295,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "3",
+            "label": "12",
+            "detail": "query result",
+            "x": 560,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Execute a procedure",
+        "caption": "CALL updates a row, and the trigger observes the changed row within that transaction.",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "CALL add_units",
+            "detail": "explicit command",
+            "x": 30,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "2",
+            "label": "UPDATE meters",
+            "detail": "10 → 14",
+            "x": 295,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "3",
+            "label": "AFTER trigger",
+            "detail": "audits 10 and 14",
+            "x": 560,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Roll back a shared boundary",
+        "caption": "The meter and audit record share one transaction and restore together.",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "transaction state",
+            "detail": "base plus audit",
+            "x": 30,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "2",
+            "label": "ROLLBACK TO",
+            "detail": "same savepoint",
+            "x": 295,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "3",
+            "label": "meter 10",
+            "detail": "zero audit rows",
+            "x": 560,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The SQLite example adapts view writes through an explicit trigger. The PostgreSQL view example follows its own automatic-updatability rules."
+    ]
+  },
+  {
+    "id": "sql-constraint-rollouts-and-reader-roles-walkthrough",
+    "lessonId": "sql-constraint-rollouts-and-reader-roles",
+    "title": "Stage data validation and restrict the read interface",
+    "summary": "Follow a historical row and a read-only role through separate boundaries.",
+    "frames": [
+      {
+        "title": "Add the initial constraint",
+        "caption": "New writes are checked while historical validation is still pending.",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "legacy state",
+            "detail": "old incompatible row",
+            "x": 30,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "2",
+            "label": "NOT VALID check",
+            "detail": "new writes checked",
+            "x": 295,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "3",
+            "label": "validation pending",
+            "detail": "old rows still present",
+            "x": 560,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "warning"
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Repair and validate",
+        "caption": "Once the legacy state is repaired, validation checks all stored rows.",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "backfill",
+            "detail": "legacy becomes open",
+            "x": 30,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "2",
+            "label": "VALIDATE CONSTRAINT",
+            "detail": "all rows checked",
+            "x": 295,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "3",
+            "label": "convalidated true",
+            "detail": "verified",
+            "x": 560,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Restrict the report surface",
+        "caption": "The role can resolve the schema and read the report view. Raw reads and writes have separate privileges.",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "reader role",
+            "detail": "USAGE and report SELECT",
+            "x": 30,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "2",
+            "label": "report view",
+            "detail": "code and state",
+            "x": 295,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "3",
+            "label": "base/raw access",
+            "detail": "denied",
+            "x": 560,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "warning"
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "This lesson tests synthetic permissions on an isolated PostgreSQL cluster."
+    ]
+  },
+  {
+    "id": "sql-row-locks-and-retry-workflows-walkthrough",
+    "lessonId": "sql-row-locks-and-retry-workflows",
+    "title": "Follow conflicting writes and their state",
+    "summary": "Handle a lock conflict at an explicit transaction boundary.",
+    "frames": [
+      {
+        "title": "A holds the stock row",
+        "caption": "An in-flight UPDATE obtains the matching row lock while preserving transaction state.",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "stock 1",
+            "detail": "committed state",
+            "x": 30,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "2",
+            "label": "A UPDATE",
+            "detail": "sets available 0",
+            "x": 295,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "3",
+            "label": "row held by A",
+            "detail": "commit pending",
+            "x": 560,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "B declines to wait",
+        "caption": "NOWAIT fails immediately, and the savepoint allows B to recover without finishing the whole transaction.",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "B asks for row",
+            "detail": "FOR UPDATE NOWAIT",
+            "x": 30,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "2",
+            "label": "55P03",
+            "detail": "lock unavailable",
+            "x": 295,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "3",
+            "label": "ROLLBACK TO",
+            "detail": "transaction can continue",
+            "x": 560,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Re-evaluate the write",
+        "caption": "A commits before B's next command. The guarded condition no longer permits a reservation.",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "A commits",
+            "detail": "stock now 0",
+            "x": 30,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "2",
+            "label": "B conditional UPDATE",
+            "detail": "available > 0",
+            "x": 295,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "3",
+            "label": "zero accepted rows",
+            "detail": "keep invariant",
+            "x": 560,
+            "y": 117,
+            "w": 210,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The fixture distinguishes MVCC reads, lock acquisition, retry policy and external idempotency."
+    ]
+  },
+  {
+    "id": "bash-expansion-and-glob-boundaries-trace",
+    "lessonId": "bash-expansion-and-glob-boundaries",
+    "title": "Trace Bash expansion and verify the argument vector",
+    "summary": "The same parameter value becomes a literal argument or two matched paths.",
+    "frames": [
+      {
+        "title": "Keep one word or expose a pattern",
+        "caption": "The same parameter value becomes a literal argument or two matched paths.",
+        "line": "\"$pattern\" versus $pattern",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "Source token",
+            "detail": "A named parameter",
+            "kind": "active",
+            "x": 25,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "2",
+            "label": "Expansion",
+            "detail": "Quote or expand patterns",
+            "kind": "active",
+            "x": 292,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "3",
+            "label": "Argument vector",
+            "detail": "1 literal versus 2 paths",
+            "kind": "success",
+            "x": 559,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Choose empty-match behavior",
+        "caption": "An unmatched glob needs a policy before file processing begins.",
+        "line": "shopt -s nullglob",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "Pattern",
+            "detail": "*.json",
+            "kind": "active",
+            "x": 25,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "2",
+            "label": "Match list",
+            "detail": "No visible files match",
+            "kind": "muted",
+            "x": 292,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "3",
+            "label": "Argument count",
+            "detail": "Default 1, nullglob 0",
+            "kind": "success",
+            "x": 559,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Resolve the executable",
+        "caption": "Command lookup chooses a callable program after the shell has assembled its arguments.",
+        "line": "command itverse_probe",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "Invocation",
+            "detail": "Explicit command builtin",
+            "kind": "active",
+            "x": 25,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "2",
+            "label": "Lookup",
+            "detail": "Skip function, scan PATH",
+            "kind": "active",
+            "x": 292,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "3",
+            "label": "Executable",
+            "detail": "Permission and shebang",
+            "kind": "success",
+            "x": 559,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Command lookup chooses a callable program after the shell has assembled its arguments."
+    ]
+  },
+  {
+    "id": "bash-redirect-and-check-producers-trace",
+    "lessonId": "bash-redirect-and-check-producers",
+    "title": "Route file descriptors and check the producer before using its output",
+    "summary": "A descriptor copy points to the destination in use at the instant of duplication.",
+    "frames": [
+      {
+        "title": "Track the original route",
+        "caption": "A descriptor copy points to the destination in use at the instant of duplication.",
+        "line": "2>&1 >result",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "Before copy",
+            "detail": "Stdout points to group capture",
+            "kind": "active",
+            "x": 25,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "2",
+            "label": "Copy fd 1",
+            "detail": "Stderr points to group capture",
+            "kind": "active",
+            "x": 292,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "3",
+            "label": "Replace fd 1",
+            "detail": "Report goes to result",
+            "kind": "success",
+            "x": 559,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Do not infer the producer result",
+        "caption": "Reading bytes and EOF cannot distinguish producer success from failure.",
+        "line": "cat < <(producer 7)",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "Producer",
+            "detail": "Writes EDGE, status 7",
+            "kind": "warning",
+            "x": 25,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "2",
+            "label": "Stream",
+            "detail": "Bytes then EOF",
+            "kind": "active",
+            "x": 292,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "3",
+            "label": "Consumer",
+            "detail": "Read succeeds, status 0",
+            "kind": "warning",
+            "x": 559,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Commit a checked stream",
+        "caption": "Explicit status handling gives one place to decide whether staged bytes can be consumed.",
+        "line": "if producer > \"$work/staged\"",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "Prepare",
+            "detail": "Write private staged data",
+            "kind": "active",
+            "x": 25,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "2",
+            "label": "Validate",
+            "detail": "Capture producer status",
+            "kind": "active",
+            "x": 292,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "3",
+            "label": "Publish",
+            "detail": "Consume on status zero",
+            "kind": "success",
+            "x": 559,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Explicit status handling gives one place to decide whether staged bytes can be consumed."
+    ]
+  },
+  {
+    "id": "bash-own-and-reap-background-jobs-trace",
+    "lessonId": "bash-own-and-reap-background-jobs",
+    "title": "Supervise background jobs and preserve signal outcomes",
+    "summary": "The shell can start both workers before collecting their statuses in a chosen order.",
+    "frames": [
+      {
+        "title": "Separate launch and completion",
+        "caption": "The shell can start both workers before collecting their statuses in a chosen order.",
+        "line": "worker edge &",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "Launch",
+            "detail": "Start a background worker",
+            "kind": "active",
+            "x": 25,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "2",
+            "label": "Record",
+            "detail": "Save $! immediately",
+            "kind": "active",
+            "x": 292,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "3",
+            "label": "Collect",
+            "detail": "Wait for that PID",
+            "kind": "success",
+            "x": 559,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Receive a shutdown request",
+        "caption": "The TERM handler chooses the status that the EXIT handler must preserve.",
+        "line": "trap 'exit 143' TERM",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "TERM",
+            "detail": "Delivered to supervisor",
+            "kind": "warning",
+            "x": 25,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "2",
+            "label": "Exit",
+            "detail": "Status becomes 143",
+            "kind": "active",
+            "x": 292,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "3",
+            "label": "Cleanup",
+            "detail": "Stop and reap owned worker",
+            "kind": "success",
+            "x": 559,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Identify the signal boundary",
+        "caption": "One owned PID and a supervised process tree are different signal boundaries.",
+        "line": "kill -TERM \"$child\"",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "Target",
+            "detail": "A single PID",
+            "kind": "active",
+            "x": 25,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "2",
+            "label": "Policy",
+            "detail": "Group or service cgroup",
+            "kind": "active",
+            "x": 292,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "3",
+            "label": "Verify",
+            "detail": "Confirm owned work stopped",
+            "kind": "success",
+            "x": 559,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "One owned PID and a supervised process tree are different signal boundaries."
+    ]
+  },
+  {
+    "id": "bash-parse-options-and-bounded-values-trace",
+    "lessonId": "bash-parse-options-and-bounded-values",
+    "title": "Parse Bash options and validate values before arithmetic",
+    "summary": "A fresh option cursor walks short options and leaves the remaining argument vector intact.",
+    "frames": [
+      {
+        "title": "Separate flags from operands",
+        "caption": "A fresh option cursor walks short options and leaves the remaining argument vector intact.",
+        "line": "shift \"$((OPTIND - 1))\"",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "Arguments",
+            "detail": "-v and edge:08",
+            "kind": "active",
+            "x": 25,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "2",
+            "label": "getopts",
+            "detail": "Consume option flags",
+            "kind": "active",
+            "x": 292,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "3",
+            "label": "Operand",
+            "detail": "One name:count value",
+            "kind": "success",
+            "x": 559,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Validate before arithmetic",
+        "caption": "ASCII digits, an explicit base and a bounded result give arithmetic a predictable input.",
+        "line": "regex then $((10#$digits))",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "Text",
+            "detail": "edge:08",
+            "kind": "active",
+            "x": 25,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "2",
+            "label": "Recognition",
+            "detail": "Name and 1–3 digits",
+            "kind": "active",
+            "x": 292,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "3",
+            "label": "Value",
+            "detail": "Decimal 8, within 240",
+            "kind": "success",
+            "x": 559,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Choose data structures by contract",
+        "caption": "The ordered payload and keyed lookup can use different representations across versions.",
+        "line": "BASH_VERSINFO[0]",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "Payload",
+            "detail": "Indexed array",
+            "kind": "active",
+            "x": 25,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "2",
+            "label": "Lookup",
+            "detail": "case or associative array",
+            "kind": "active",
+            "x": 292,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "3",
+            "label": "Arguments",
+            "detail": "One word per element",
+            "kind": "success",
+            "x": 559,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The ordered payload and keyed lookup can use different representations across versions."
+    ]
+  },
+  {
+    "id": "bash-portable-text-and-filename-pipelines-trace",
+    "lessonId": "bash-portable-text-and-filename-pipelines",
+    "title": "Process text records and filenames without losing boundaries",
+    "summary": "Each tool has a different input contract and different evidence of failure.",
+    "frames": [
+      {
+        "title": "Separate row selection and normalization",
+        "caption": "Each tool has a different input contract and different evidence of failure.",
+        "line": "grep → sed → awk",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "Select",
+            "detail": "grep identifies candidate rows",
+            "kind": "active",
+            "x": 25,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "2",
+            "label": "Transform",
+            "detail": "sed normalizes fields",
+            "kind": "active",
+            "x": 292,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "3",
+            "label": "Validate",
+            "detail": "awk checks record shape",
+            "kind": "success",
+            "x": 559,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Hold tentative rows in staging",
+        "caption": "A final bad record can invalidate earlier rows that were individually valid.",
+        "line": "set -o pipefail",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "Pipeline",
+            "detail": "Some valid output produced",
+            "kind": "active",
+            "x": 25,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "2",
+            "label": "Failure",
+            "detail": "awk returns status 3",
+            "kind": "warning",
+            "x": 292,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "3",
+            "label": "Caller",
+            "detail": "No published bytes",
+            "kind": "success",
+            "x": 559,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Keep filename boundaries",
+        "caption": "One path may contain a line break without becoming two arguments.",
+        "line": "find -print0 | xargs -0",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "Walk",
+            "detail": "Write one NUL per path",
+            "kind": "active",
+            "x": 25,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "2",
+            "label": "Transfer",
+            "detail": "Parse NUL-delimited names",
+            "kind": "active",
+            "x": 292,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "3",
+            "label": "Helper",
+            "detail": "One positional item per path",
+            "kind": "success",
+            "x": 559,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "One path may contain a line break without becoming two arguments."
+    ]
+  },
+  {
+    "id": "bash-schedule-idempotent-publication-trace",
+    "lessonId": "bash-schedule-idempotent-publication",
+    "title": "Publish an idempotent report under a scheduler-like environment",
+    "summary": "A clean environment and unrelated working directory expose dependencies on interactive sessions.",
+    "frames": [
+      {
+        "title": "Reproduce the scheduler boundary",
+        "caption": "A clean environment and unrelated working directory expose dependencies on interactive sessions.",
+        "line": "env -i HOME=... PATH=...",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "Scheduler",
+            "detail": "No interactive setup",
+            "kind": "active",
+            "x": 25,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "2",
+            "label": "Entry point",
+            "detail": "Explicit Bash and paths",
+            "kind": "active",
+            "x": 292,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "3",
+            "label": "Publisher",
+            "detail": "Predictable execution",
+            "kind": "success",
+            "x": 559,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Prevent competing writers",
+        "caption": "Only the invocation that creates the lock reaches validation and commit.",
+        "line": "mkdir \"$lock\"",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "Start",
+            "detail": "Two possible invocations",
+            "kind": "active",
+            "x": 25,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "2",
+            "label": "Gate",
+            "detail": "One lock directory owner",
+            "kind": "warning",
+            "x": 292,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "3",
+            "label": "Busy path",
+            "detail": "Status 75, no mutation",
+            "kind": "success",
+            "x": 559,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "Compare and publish deliberately",
+        "caption": "Invalid or unchanged candidates preserve the previous report without replacement.",
+        "line": "cmp -s \"$stage\" \"$report\"",
+        "nodes": [
+          {
+            "id": "1",
+            "label": "Staged bytes",
+            "detail": "Complete sorted report",
+            "kind": "active",
+            "x": 25,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "2",
+            "label": "Compare",
+            "detail": "Same, different or error",
+            "kind": "active",
+            "x": 292,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          },
+          {
+            "id": "3",
+            "label": "Publish",
+            "detail": "Only on validated change",
+            "kind": "success",
+            "x": 559,
+            "y": 112,
+            "w": 213,
+            "h": 91
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2"
+          },
+          {
+            "from": "2",
+            "to": "3"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Invalid or unchanged candidates preserve the previous report without replacement."
+    ]
+  },
+  {
+    "id": "go-modules-build-and-release-walkthrough",
+    "lessonId": "go-modules-build-and-release",
+    "title": "Walk through build and test a first Go module",
+    "summary": "Start from a blank directory and follow a package from source and import through its built executable.",
+    "frames": [
+      {
+        "title": "Read the module identity",
+        "caption": "The Go command reads the module directive from the source root.",
+        "line": "go mod init example.com/itverse/goqueue",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Module root",
+            "detail": "Holds go.mod",
+            "kind": "active",
+            "x": 34,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n1",
+            "label": "Go command",
+            "detail": "Resolves the path",
+            "kind": "default",
+            "x": 297,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n2",
+            "label": "Module path",
+            "detail": "example.com/…",
+            "kind": "success",
+            "x": 560,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          }
+        ],
+        "edges": [
+          {
+            "to": "n1",
+            "from": "n0"
+          },
+          {
+            "to": "n2",
+            "from": "n1"
+          }
+        ]
+      },
+      {
+        "title": "Resolve the package",
+        "caption": "The main package calls an exported identifier through an import.",
+        "line": "queue.Remaining(5, 2)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Command main",
+            "detail": "cmd/queue",
+            "kind": "active",
+            "x": 34,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n1",
+            "label": "Imported package",
+            "detail": "queue",
+            "kind": "default",
+            "x": 297,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n2",
+            "label": "Remaining",
+            "detail": "Returns 3 and nil",
+            "kind": "success",
+            "x": 560,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          }
+        ],
+        "edges": [
+          {
+            "to": "n1",
+            "from": "n0"
+          },
+          {
+            "to": "n2",
+            "from": "n1"
+          }
+        ]
+      },
+      {
+        "title": "Verify the output",
+        "caption": "The same source supports package tests and a target executable.",
+        "line": "go test ./...   go build ./cmd/queue",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Package source",
+            "detail": "Build graph",
+            "kind": "active",
+            "x": 34,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n1",
+            "label": "Tests",
+            "detail": "Check count and errors",
+            "kind": "default",
+            "x": 297,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n2",
+            "label": "Command",
+            "detail": "Prints remaining: 3",
+            "kind": "success",
+            "x": 560,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          }
+        ],
+        "edges": [
+          {
+            "to": "n1",
+            "from": "n0"
+          },
+          {
+            "to": "n2",
+            "from": "n1"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Package paths and arrows represent Go tool resolution; they do not depict an executable file layout."
+    ]
+  },
+  {
+    "id": "go-values-arrays-and-runes-walkthrough",
+    "lessonId": "go-values-arrays-and-runes",
+    "title": "Walk through count Go values, array copies and UTF-8 runes",
+    "summary": "Choose counting units, trace value copying, and keep missing values distinct from empty or zero results.",
+    "frames": [
+      {
+        "title": "Make a value copy",
+        "caption": "Assigning the array preserves an independent copy of its elements.",
+        "line": "copyOf := values",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "values",
+            "detail": "[4 8 12]",
+            "kind": "active",
+            "x": 34,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n1",
+            "label": "Assignment",
+            "detail": "Copies values",
+            "kind": "default",
+            "x": 297,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n2",
+            "label": "copyOf",
+            "detail": "[4 8 12]",
+            "kind": "success",
+            "x": 560,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          }
+        ],
+        "edges": [
+          {
+            "to": "n1",
+            "from": "n0"
+          },
+          {
+            "to": "n2",
+            "from": "n1"
+          }
+        ]
+      },
+      {
+        "title": "Access shared storage",
+        "caption": "The slice write changes the corresponding element in the original array.",
+        "line": "prefix[0] = 9",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "prefix",
+            "detail": "References element 0",
+            "kind": "active",
+            "x": 34,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n1",
+            "label": "values",
+            "detail": "[9 8 12]",
+            "kind": "default",
+            "x": 297,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n2",
+            "label": "copyOf",
+            "detail": "[3 8 12]",
+            "kind": "success",
+            "x": 560,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          }
+        ],
+        "edges": [
+          {
+            "to": "n1",
+            "from": "n0"
+          },
+          {
+            "to": "n2",
+            "from": "n1"
+          }
+        ]
+      },
+      {
+        "title": "Decode by byte offsets",
+        "caption": "The iterator steps over each UTF-8 sequence; it does not increment offsets by exactly one.",
+        "line": "for offset, char := range text",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "A",
+            "detail": "Offset 0, width 1",
+            "kind": "active",
+            "x": 34,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n1",
+            "label": "é",
+            "detail": "Offset 1, width 2",
+            "kind": "default",
+            "x": 297,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n2",
+            "label": "黒",
+            "detail": "Offset 3, width 3",
+            "kind": "success",
+            "x": 560,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          }
+        ],
+        "edges": [
+          {
+            "to": "n1",
+            "from": "n0"
+          },
+          {
+            "to": "n2",
+            "from": "n1"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The array alias diagram models observable values, independent of how the compiler chooses stack or heap allocation."
+    ]
+  },
+  {
+    "id": "go-methods-embedding-and-errors-walkthrough",
+    "lessonId": "go-methods-embedding-and-errors",
+    "title": "Walk through trace receiver methods, embedding and typed errors",
+    "summary": "Separate a receiver copy from shared state, check method sets and preserve failure types across boundaries.",
+    "frames": [
+      {
+        "title": "Copy the embedded count",
+        "caption": "The struct copy starts with the current embedded field value.",
+        "line": "clone := meter",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Original",
+            "detail": "Count 5",
+            "kind": "active",
+            "x": 34,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n1",
+            "label": "Value copy",
+            "detail": "Copies the integer",
+            "kind": "default",
+            "x": 297,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n2",
+            "label": "Clone",
+            "detail": "Count 5",
+            "kind": "success",
+            "x": 560,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          }
+        ],
+        "edges": [
+          {
+            "to": "n1",
+            "from": "n0"
+          },
+          {
+            "to": "n2",
+            "from": "n1"
+          }
+        ]
+      },
+      {
+        "title": "Change the copied receiver",
+        "caption": "Auto-addressing selects the cloned struct’s address at this call site.",
+        "line": "clone.Add(2)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Clone",
+            "detail": "Addressable",
+            "kind": "active",
+            "x": 34,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n1",
+            "label": "*AuditMeter",
+            "detail": "Promotes pointer Add",
+            "kind": "default",
+            "x": 297,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n2",
+            "label": "After call",
+            "detail": "Clone 7, original 5",
+            "kind": "success",
+            "x": 560,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          }
+        ],
+        "edges": [
+          {
+            "to": "n1",
+            "from": "n0"
+          },
+          {
+            "to": "n2",
+            "from": "n1"
+          }
+        ]
+      },
+      {
+        "title": "Unwrap a failure",
+        "caption": "The operation adds context and the typed cause keeps the rejected delta.",
+        "line": "errors.As(err, &cause)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Wrapped error",
+            "detail": "store increment",
+            "kind": "active",
+            "x": 34,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n1",
+            "label": "Cause",
+            "detail": "*DeltaError",
+            "kind": "default",
+            "x": 297,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n2",
+            "label": "Cause data",
+            "detail": "Delta −1",
+            "kind": "success",
+            "x": 560,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          }
+        ],
+        "edges": [
+          {
+            "to": "n1",
+            "from": "n0"
+          },
+          {
+            "to": "n2",
+            "from": "n1"
+          }
+        ]
+      },
+      {
+        "title": "Unwind inside one goroutine",
+        "caption": "The recovery closure runs before the earlier deferred output.",
+        "line": "panic(\"broken invariant\")",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Unwind",
+            "detail": "processing",
+            "kind": "active",
+            "x": 34,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n1",
+            "label": "Recover closure",
+            "detail": "Last registered",
+            "kind": "default",
+            "x": 297,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n2",
+            "label": "Deferred argument",
+            "detail": "acquired",
+            "kind": "success",
+            "x": 560,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          }
+        ],
+        "edges": [
+          {
+            "to": "n1",
+            "from": "n0"
+          },
+          {
+            "to": "n2",
+            "from": "n1"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The first three frames trace data and dispatch. The last frame describes one goroutine’s unwind order."
+    ]
+  },
+  {
+    "id": "go-generic-keys-and-constraints-walkthrough",
+    "lessonId": "go-generic-keys-and-constraints",
+    "title": "Walk through design generic operations with explicit constraints",
+    "summary": "Reuse a collection operation for named types and choose a key contract that preserves predictable equality.",
+    "frames": [
+      {
+        "title": "Infer the concrete parameter",
+        "caption": "The compiler chooses Zone from the []Zone argument.",
+        "line": "unique([]Zone{\"east\", \"west\", \"east\"})",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Argument",
+            "detail": "[]Zone",
+            "kind": "active",
+            "x": 34,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n1",
+            "label": "T",
+            "detail": "Zone",
+            "kind": "default",
+            "x": 297,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n2",
+            "label": "Result",
+            "detail": "[]Zone",
+            "kind": "success",
+            "x": 560,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          }
+        ],
+        "edges": [
+          {
+            "to": "n1",
+            "from": "n0"
+          },
+          {
+            "to": "n2",
+            "from": "n1"
+          }
+        ]
+      },
+      {
+        "title": "Skip a duplicate",
+        "caption": "The seen map controls whether another element is appended.",
+        "line": "if _, found := seen[value]; found",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Current value",
+            "detail": "east again",
+            "kind": "active",
+            "x": 34,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n1",
+            "label": "Seen map",
+            "detail": "Already present",
+            "kind": "default",
+            "x": 297,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n2",
+            "label": "Output",
+            "detail": "east, west",
+            "kind": "success",
+            "x": 560,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          }
+        ],
+        "edges": [
+          {
+            "to": "n1",
+            "from": "n0"
+          },
+          {
+            "to": "n2",
+            "from": "n1"
+          }
+        ]
+      },
+      {
+        "title": "Admit a named type",
+        "caption": "UpperLimit matches the underlying int64 term.",
+        "line": "lo(UpperLimit(24), UpperLimit(20))",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Arguments",
+            "detail": "UpperLimit",
+            "kind": "active",
+            "x": 34,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n1",
+            "label": "Constraint",
+            "detail": "~int | ~int64",
+            "kind": "default",
+            "x": 297,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n2",
+            "label": "Return",
+            "detail": "UpperLimit(20)",
+            "kind": "success",
+            "x": 560,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          }
+        ],
+        "edges": [
+          {
+            "to": "n1",
+            "from": "n0"
+          },
+          {
+            "to": "n2",
+            "from": "n1"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Constraint checks occur at compile time. The duplicate trace follows actual runtime entries."
+    ]
+  },
+  {
+    "id": "go-mutexes-joins-and-race-checking-walkthrough",
+    "lessonId": "go-mutexes-joins-and-race-checking",
+    "title": "Walk through protect a shared invariant and join Go workers",
+    "summary": "Follow a lock-protected update, show that every worker finished, and run a race check on the same workload.",
+    "frames": [
+      {
+        "title": "Register the work",
+        "caption": "The group count is set before each goroutine starts.",
+        "line": "workers.Add(1)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Coordinator",
+            "detail": "Adds expected work",
+            "kind": "active",
+            "x": 34,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n1",
+            "label": "Worker",
+            "detail": "Receives its batch",
+            "kind": "default",
+            "x": 297,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n2",
+            "label": "WaitGroup",
+            "detail": "Tracks outstanding work",
+            "kind": "success",
+            "x": 560,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          }
+        ],
+        "edges": [
+          {
+            "to": "n1",
+            "from": "n0"
+          },
+          {
+            "to": "n2",
+            "from": "n1"
+          }
+        ]
+      },
+      {
+        "title": "Update both fields",
+        "caption": "A worker holds one lock while updating the count and sum.",
+        "line": "t.count++; t.sum += value",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Worker",
+            "detail": "Has one sample",
+            "kind": "active",
+            "x": 34,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n1",
+            "label": "Mutex",
+            "detail": "Excludes peers",
+            "kind": "default",
+            "x": 297,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n2",
+            "label": "Shared state",
+            "detail": "Count and sum updated",
+            "kind": "success",
+            "x": 560,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          }
+        ],
+        "edges": [
+          {
+            "to": "n1",
+            "from": "n0"
+          },
+          {
+            "to": "n2",
+            "from": "n1"
+          }
+        ]
+      },
+      {
+        "title": "Join and read",
+        "caption": "A snapshot taken after Wait observes the finished workload.",
+        "line": "workers.Wait(); all.snapshot()",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Workers",
+            "detail": "All signaled Done",
+            "kind": "active",
+            "x": 34,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n1",
+            "label": "Coordinator",
+            "detail": "Wait returns",
+            "kind": "default",
+            "x": 297,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n2",
+            "label": "Report",
+            "detail": "Count 6, sum 21",
+            "kind": "success",
+            "x": 560,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          }
+        ],
+        "edges": [
+          {
+            "to": "n1",
+            "from": "n0"
+          },
+          {
+            "to": "n2",
+            "from": "n1"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The diagrams show ordering guaranteed by synchronization, independent of any particular goroutine schedule."
+    ]
+  },
+  {
+    "id": "go-http-client-deadlines-and-streams-walkthrough",
+    "lessonId": "go-http-client-deadlines-and-streams",
+    "title": "Walk through verify a Go HTTP client on a real loopback connection",
+    "summary": "Distinguish a test request from TCP behavior, bound a response and propagate cancellation through the client.",
+    "frames": [
+      {
+        "title": "Start the loopback listener",
+        "caption": "The test process owns both endpoints and no remote service is involved.",
+        "line": "server := httptest.NewServer(routes)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Client",
+            "detail": "Sends target path",
+            "kind": "active",
+            "x": 34,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n1",
+            "label": "Loopback listener",
+            "detail": "Actual connection",
+            "kind": "default",
+            "x": 297,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n2",
+            "label": "Handler",
+            "detail": "Returns status and body",
+            "kind": "success",
+            "x": 560,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          }
+        ],
+        "edges": [
+          {
+            "to": "n1",
+            "from": "n0"
+          },
+          {
+            "to": "n2",
+            "from": "n1"
+          }
+        ]
+      },
+      {
+        "title": "Bound the output",
+        "caption": "An extra byte detects a body beyond the accepted maximum.",
+        "line": "io.LimitReader(response.Body, 9)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Response",
+            "detail": "Nine bytes",
+            "kind": "active",
+            "x": 34,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n1",
+            "label": "Reader",
+            "detail": "Reads at most nine",
+            "kind": "default",
+            "x": 297,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n2",
+            "label": "Client result",
+            "detail": "Rejects oversize",
+            "kind": "success",
+            "x": 560,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          }
+        ],
+        "edges": [
+          {
+            "to": "n1",
+            "from": "n0"
+          },
+          {
+            "to": "n2",
+            "from": "n1"
+          }
+        ]
+      },
+      {
+        "title": "Act only after entry",
+        "caption": "The test cancels through the caller and verifies the server context observes it.",
+        "line": "<-entered; cancel()",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Handler",
+            "detail": "Already entered",
+            "kind": "active",
+            "x": 34,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n1",
+            "label": "Client context",
+            "detail": "Canceled",
+            "kind": "default",
+            "x": 297,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n2",
+            "label": "Request context",
+            "detail": "Ends handler wait",
+            "kind": "success",
+            "x": 560,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          }
+        ],
+        "edges": [
+          {
+            "to": "n1",
+            "from": "n0"
+          },
+          {
+            "to": "n2",
+            "from": "n1"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The shutdown exercise and the demonstrated in-flight client cancel are separate contracts."
+    ]
+  },
+  {
+    "id": "go-files-partial-reads-and-cleanup-walkthrough",
+    "lessonId": "go-files-partial-reads-and-cleanup",
+    "title": "Walk through handle partial Go reads and verify file cleanup",
+    "summary": "Follow the data and error returned by a Reader, then make a file operation report close failures.",
+    "frames": [
+      {
+        "title": "Return bytes and status",
+        "caption": "The final read supplies usable bytes and terminal status together.",
+        "line": "return n, io.EOF",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Reader",
+            "detail": "Six final bytes",
+            "kind": "active",
+            "x": 34,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n1",
+            "label": "Copy loop",
+            "detail": "Consumes six",
+            "kind": "default",
+            "x": 297,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n2",
+            "label": "Terminal state",
+            "detail": "Clean EOF",
+            "kind": "success",
+            "x": 560,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          }
+        ],
+        "edges": [
+          {
+            "to": "n1",
+            "from": "n0"
+          },
+          {
+            "to": "n2",
+            "from": "n1"
+          }
+        ]
+      },
+      {
+        "title": "Reject a short write",
+        "caption": "The copy observes a broken Writer contract before reporting success.",
+        "line": "io.Copy(shortWriter{}, input)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Input",
+            "detail": "Four bytes",
+            "kind": "active",
+            "x": 34,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n1",
+            "label": "Writer",
+            "detail": "Writes three",
+            "kind": "default",
+            "x": 297,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n2",
+            "label": "Return",
+            "detail": "3 and ErrShortWrite",
+            "kind": "success",
+            "x": 560,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          }
+        ],
+        "edges": [
+          {
+            "to": "n1",
+            "from": "n0"
+          },
+          {
+            "to": "n2",
+            "from": "n1"
+          }
+        ]
+      },
+      {
+        "title": "Write, reread and remove",
+        "caption": "Closing makes the report available to verify and an existing path blocks a second write.",
+        "line": "os.O_CREATE | os.O_WRONLY | os.O_EXCL",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "New file",
+            "detail": "ready=3",
+            "kind": "active",
+            "x": 34,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n1",
+            "label": "Second creation",
+            "detail": "File exists",
+            "kind": "default",
+            "x": 297,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n2",
+            "label": "Cleanup",
+            "detail": "File removed",
+            "kind": "success",
+            "x": 560,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          }
+        ],
+        "edges": [
+          {
+            "to": "n1",
+            "from": "n0"
+          },
+          {
+            "to": "n2",
+            "from": "n1"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The final-byte test uses a synthetic reader that is intentionally stricter than a typical small local file read."
+    ]
+  },
+  {
+    "id": "go-gc-profiles-and-runtime-metrics-walkthrough",
+    "lessonId": "go-gc-profiles-and-runtime-metrics",
+    "title": "Walk through measure Go allocation, retention and blocking",
+    "summary": "Read real runtime metrics and build a profiling experiment that identifies CPU, heap or coordination work.",
+    "frames": [
+      {
+        "title": "Read a baseline",
+        "caption": "The first metric read records completed collection cycles.",
+        "line": "metrics.Read(samples)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Runtime",
+            "detail": "Exposes named metrics",
+            "kind": "active",
+            "x": 34,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n1",
+            "label": "Before count",
+            "detail": "Read kind and value",
+            "kind": "default",
+            "x": 297,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n2",
+            "label": "Workload",
+            "detail": "Retain the sample",
+            "kind": "success",
+            "x": 560,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          }
+        ],
+        "edges": [
+          {
+            "to": "n1",
+            "from": "n0"
+          },
+          {
+            "to": "n2",
+            "from": "n1"
+          }
+        ]
+      },
+      {
+        "title": "Observe collection",
+        "caption": "Manual collections advance the observed total but the exact live bytes vary.",
+        "line": "runtime.GC(); runtime.GC()",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Retained slice",
+            "detail": "Kept reachable",
+            "kind": "active",
+            "x": 34,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n1",
+            "label": "Two GC calls",
+            "detail": "Additional cycles",
+            "kind": "default",
+            "x": 297,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n2",
+            "label": "New sample",
+            "detail": "Reported live bytes",
+            "kind": "success",
+            "x": 560,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          }
+        ],
+        "edges": [
+          {
+            "to": "n1",
+            "from": "n0"
+          },
+          {
+            "to": "n2",
+            "from": "n1"
+          }
+        ]
+      },
+      {
+        "title": "Choose a profile",
+        "caption": "Different views answer allocation, retention and waiting questions.",
+        "line": "go tool pprof -alloc_space -top mem.out",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Benchmark",
+            "detail": "Controlled workload",
+            "kind": "active",
+            "x": 34,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n1",
+            "label": "Memory profile",
+            "detail": "Sampled allocations",
+            "kind": "default",
+            "x": 297,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          },
+          {
+            "id": "n2",
+            "label": "Interpretation",
+            "detail": "Compare allocated vs live",
+            "kind": "success",
+            "x": 560,
+            "y": 110,
+            "w": 204,
+            "h": 94
+          }
+        ],
+        "edges": [
+          {
+            "to": "n1",
+            "from": "n0"
+          },
+          {
+            "to": "n2",
+            "from": "n1"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The metric frame shows the controlled experiment. A collector cycle in a deployed application need not start on this timeline."
+    ]
+  },
+  {
+    "id": "rust-owned-collections-and-closure-capture-walkthrough",
+    "lessonId": "rust-owned-collections-and-closure-capture",
+    "title": "Trace a shared label into an owned report structure",
+    "summary": "Track who owns the text and who owns the count.",
+    "frames": [
+      {
+        "title": "Store records",
+        "caption": "The vector stores String owners and holds room for growth.",
+        "line": "Vec<String>",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Vector",
+            "detail": "four entries",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "String",
+            "detail": "owns UTF-8 bytes",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Capacity",
+            "detail": "reserve for elements",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Borrow the label",
+        "caption": "The iterator yields references and the String yields a view.",
+        "line": "iter().map(String::as_str)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Vec borrow",
+            "detail": "&[String]",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Label view",
+            "detail": "&str",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "No copy",
+            "detail": "backed by input",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Update counts",
+        "caption": "The report owns the count but borrows names from the input.",
+        "line": "counts.entry(label)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Key",
+            "detail": "borrowed label",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Entry",
+            "detail": "look up or insert",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Count",
+            "detail": "increment value",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Consume into order",
+        "caption": "The temporary map is consumed and the ordered map yields pairs.",
+        "line": "collect::<BTreeMap<_, _>>()",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "HashMap",
+            "detail": "unordered tally",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "BTreeMap",
+            "detail": "ordered keys",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Report",
+            "detail": "café then rack",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Use a separate owned-key model when the report must outlive the label source."
+    ]
+  },
+  {
+    "id": "rust-model-patterns-and-error-conversion-walkthrough",
+    "lessonId": "rust-model-patterns-and-error-conversion",
+    "title": "Trace a successful count and two classes of failure",
+    "summary": "Follow the typed data out of patterns and into the caller's error policy.",
+    "frames": [
+      {
+        "title": "Check a constructor",
+        "caption": "Only counts within bounds become valid counter values.",
+        "line": "Counter::new(count)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "External count",
+            "detail": "0 through u16 range",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Decision",
+            "detail": "count ≤ 1000",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Published state",
+            "detail": "Option<Counter>",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Match a specific form",
+        "caption": "A single variant can have different valid payload cases.",
+        "line": "State::Running { queue } if ...",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Running",
+            "detail": "borrowed counter",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Guard",
+            "detail": "zero pending",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Outcome",
+            "detail": "idle or pending",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Add domain context",
+        "caption": "The compiler converts the parser's failure as the function returns early.",
+        "line": "text.trim().parse()?",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Source",
+            "detail": "ParseIntError",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Conversion",
+            "detail": "ReadError::Parse",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Caller",
+            "detail": "keeps cause",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Respond by variant",
+        "caption": "The caller can treat validation branches separately.",
+        "line": "Result<u16, ReadError>",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Outcome",
+            "detail": "value or typed error",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Variant",
+            "detail": "absence, parse, range",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Action",
+            "detail": "report appropriate cause",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "A match guard supplies a branch condition; handle the unguarded part of the variant as well."
+    ]
+  },
+  {
+    "id": "rust-associated-types-and-dispatch-walkthrough",
+    "lessonId": "rust-associated-types-and-dispatch",
+    "title": "Follow dispatch information and reference counts",
+    "summary": "Compare a source contract and a single-threaded ownership contract.",
+    "frames": [
+      {
+        "title": "Connect an iterator",
+        "caption": "The source's item type comes from its iterator implementation.",
+        "line": "type Item = I::Item",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Iterator",
+            "detail": "chooses item",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Blanket impl",
+            "detail": "adapts operation",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Source",
+            "detail": "same item type",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Dispatch a known source",
+        "caption": "The generic call specializes for the concrete source.",
+        "line": "sum_static(source)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Call site",
+            "detail": "known source type",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Trait bound",
+            "detail": "Item = u16",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Implementation",
+            "detail": "concrete call",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Dispatch through an object",
+        "caption": "The value retains the information needed for its method dispatch.",
+        "line": "sum_dynamic(stream.as_mut())",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Trait object",
+            "detail": "data and dispatch",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Methods",
+            "detail": "select at runtime",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Result",
+            "detail": "u32 sum",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Release a read guard",
+        "caption": "The owner count can stay unchanged while the borrow state changes.",
+        "line": "drop(reading)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Two owners",
+            "detail": "same Rc data",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Shared guard",
+            "detail": "ends before write",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Exclusive guard",
+            "detail": "may update",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The scope of a RefCell borrow determines access. The Rc count determines shared lifetime."
+    ]
+  },
+  {
+    "id": "rust-shared-state-and-thread-lifetimes-walkthrough",
+    "lessonId": "rust-shared-state-and-thread-lifetimes",
+    "title": "Follow queue ownership and lock state at shutdown",
+    "summary": "Trace the pending item and see what the worker can borrow.",
+    "frames": [
+      {
+        "title": "Fill the slot",
+        "caption": "The fixture sends its first value before starting the consumer.",
+        "line": "sync_channel(1)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Sender",
+            "detail": "owns input",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Queue",
+            "detail": "one item retained",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Next send",
+            "detail": "Full yields item",
+            "kind": "warning",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Move worker resources",
+        "caption": "The closure owns a receiver and a cloned counted handle.",
+        "line": "thread::spawn(move || ...)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Receiver",
+            "detail": "one worker",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Arc clone",
+            "detail": "shared ownership",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Mutex",
+            "detail": "exclusive update",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Drain the channel",
+        "caption": "The last sender drops and the receiver has a termination signal.",
+        "line": "drop(send)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Remaining work",
+            "detail": "drain first",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "End of stream",
+            "detail": "disconnected",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Join",
+            "detail": "wait for final state",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Borrow in scope",
+        "caption": "A scope can contain independent work on non-overlapping slices.",
+        "line": "split_at_mut(2)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Mutable slice",
+            "detail": "borrow once",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Two disjoint slices",
+            "detail": "scoped workers",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Scope ends",
+            "detail": "reuse owner",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Test the queue state and completion separately. The fixture has no ordering assumptions between independent threads."
+    ]
+  },
+  {
+    "id": "rust-future-polling-and-pinning-walkthrough",
+    "lessonId": "rust-future-polling-and-pinning",
+    "title": "Follow one task from initial poll through completion",
+    "summary": "Distinguish task readiness from actual executor activity.",
+    "frames": [
+      {
+        "title": "Pin before polling",
+        "caption": "The Box handle can move without relocating the Gate.",
+        "line": "Box::pin(Gate { ... })",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Future storage",
+            "detail": "owned allocation",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Pin guarantee",
+            "detail": "stable pointee",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Next",
+            "detail": "poll with Context",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Register the wait",
+        "caption": "A pending poll records the route back to the task.",
+        "line": "Poll::Pending",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "State",
+            "detail": "no value yet",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Context",
+            "detail": "clone a Waker",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Pending",
+            "detail": "wait for progress",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Publish and wake",
+        "caption": "Signal only after releasing the shared lock.",
+        "line": "waiter.wake()",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Producer",
+            "detail": "stores 42",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Signal",
+            "detail": "one wake request",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Driver",
+            "detail": "poll again",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Ready or canceled",
+        "caption": "A ready poll completes; dropping a pending task releases its resources.",
+        "line": "Poll::Ready / drop(future)",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Second poll",
+            "detail": "Ready(42)",
+            "kind": "success",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Other task",
+            "detail": "may stay pending",
+            "kind": "active",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Drop",
+            "detail": "release saved guard",
+            "kind": "default",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "This example drives two polls solely to expose the contract. Real runtimes also manage queues and wake scheduling."
+    ]
+  },
+  {
+    "id": "rust-cargo-workspace-and-feature-contracts-walkthrough",
+    "lessonId": "rust-cargo-workspace-and-feature-contracts",
+    "title": "Follow code and features across a workspace",
+    "summary": "Use the package graph and consumer contracts to explain each verification step.",
+    "frames": [
+      {
+        "title": "Select the workspace",
+        "caption": "One virtual root declares its members and resolver.",
+        "line": "[workspace]",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Workspace",
+            "detail": "two packages",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Shared lockfile",
+            "detail": "one resolution",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Packages",
+            "detail": "library and CLI",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Use the public crate name",
+        "caption": "The external test relies on the same public function as the CLI.",
+        "line": "use reading_model::count",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Library",
+            "detail": "public count",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Integration test",
+            "detail": "outside its module",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Contract",
+            "detail": "0 through 1000",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Enable a feature",
+        "caption": "The CLI forwards a feature to its path dependency.",
+        "line": "pretty → reading-model/label",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "CLI selector",
+            "detail": "pretty",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Library feature",
+            "detail": "label API",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Output",
+            "detail": "reading count=4",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      },
+      {
+        "title": "Build both paths",
+        "caption": "Run the same checks with and without the optional API.",
+        "line": "cargo test --workspace",
+        "nodes": [
+          {
+            "id": "n0",
+            "label": "Default",
+            "detail": "count=4",
+            "kind": "active",
+            "x": 30,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n1",
+            "label": "Extra feature",
+            "detail": "reading count=4",
+            "kind": "default",
+            "x": 298,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          },
+          {
+            "id": "n2",
+            "label": "Docs and tests",
+            "detail": "public behavior",
+            "kind": "success",
+            "x": 566,
+            "y": 112,
+            "w": 204,
+            "h": 92
+          }
+        ],
+        "edges": [
+          {
+            "from": "n0",
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "to": "n2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Cargo.lock captures dependency resolution. Keep toolchain and target identifiers alongside reproducible build instructions."
+    ]
+  }
+]

@@ -7,6 +7,222 @@
   "description": "Build small Go programs with typed functions, explicit errors, slices, and maps.",
   "lessons": [
     {
+      "id": "go-modules-build-and-release",
+      "title": "Build and test a first Go module",
+      "summary": "Start from a blank directory and follow a package from source and import through its built executable.",
+      "minutes": 30,
+      "timing": {
+        "study": 12,
+        "practice": 18
+      },
+      "level": "beginner",
+      "revision": 1,
+      "revisionNotes": "First publication with runnable Go examples, a traced walkthrough and worked challenges.",
+      "skill": "Go",
+      "objectives": [
+        "Distinguish a module path, package name and imported package path.",
+        "Build one command from a module and invoke its package tests.",
+        "Explain what the target environment and recorded build information establish."
+      ],
+      "prerequisites": [],
+      "flow": {
+        "title": "Follow the example from input to observation",
+        "steps": [
+          {
+            "label": "Read the module identity",
+            "detail": "The Go command reads the module directive from the source root."
+          },
+          {
+            "label": "Resolve the package",
+            "detail": "The main package calls an exported identifier through an import."
+          },
+          {
+            "label": "Verify the output",
+            "detail": "The same source supports package tests and a target executable."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Distinguish the toolchain and module",
+          "text": "Install the current Go toolchain for your operating system from the Go download page and run go version. This chapter's examples require Go 1.22 or newer. The Go command compiles and coordinates packages. A module is a versioned collection of packages identified by the module directive in go.mod. In this local exercise use example.com/itverse/goqueue as a reserved example path. For published code choose the path you control. The source folder for this executable is cmd/queue, its package clause is package main and its entry is func main. Its imported queue package is a separate folder with a package clause of queue. Files in the same folder generally form one package; using the whole package path of a command includes its applicable source files."
+        },
+        {
+          "title": "Run the core as a single source file",
+          "text": "Save queue_basics.go and run go run queue_basics.go. The program branches on a small bounded input and gives the same bytes to stdout each run. The zero return on the error branch is accompanied by a nonnil error. Callers must inspect both results. Use var for a declaration anywhere a variable declaration is permitted, and := only inside functions with at least one new nonblank name in the current block. A switch case normally ends without entering its neighbor. A labeled break can exit an enclosing loop even from inside a switch; use the smallest control structure that makes the stop reason clear.",
+          "code": "package main\n\nimport (\n\t\"errors\"\n\t\"fmt\"\n)\n\nfunc remaining(open, closed int) (int, error) {\n\tswitch {\n\tcase open < 0 || closed < 0:\n\t\treturn 0, errors.New(\"counts must be nonnegative\")\n\tcase closed > open:\n\t\treturn 0, errors.New(\"closed exceeds open\")\n\tdefault:\n\t\treturn open - closed, nil\n\t}\n}\n\nfunc main() {\n\tcounts := [][2]int{{5, 2}, {3, 3}, {1, 2}}\n\tfor _, pair := range counts {\n\t\tvalue, err := remaining(pair[0], pair[1])\n\t\tif err != nil {\n\t\t\tfmt.Println(err)\n\t\t\tcontinue\n\t\t}\n\t\tfmt.Println(\"remaining:\", value)\n\t}\n}",
+          "example": {
+            "runtime": "go",
+            "filename": "queue_basics.go",
+            "expected": "remaining: 3\nremaining: 0\nclosed exceeds open"
+          }
+        },
+        {
+          "title": "Split the package at an import boundary",
+          "text": "In an empty folder run go mod init example.com/itverse/goqueue and go mod edit -go=1.22. Create queue/remaining.go with package queue and move the counted operation there as Remaining. An initial uppercase Unicode letter makes the identifier eligible for export; keep the rest of the decisions package-private. Create cmd/queue/main.go with package main, import \"example.com/itverse/goqueue/queue\" and call queue.Remaining. A test named TestRemaining in queue/remaining_test.go checks the same package without running main. Starting from the module root, use go fmt ./..., go vet ./..., go test ./... and go build -o queue-report ./cmd/queue. Use go version -m ./queue-report to read available version and module build metadata. go run queue_basics.go is useful for a one-file lesson. Use go run ./cmd/queue when the package spans files. Keep a go.sum alongside go.mod when dependencies populate it. A local replace is a development override, so verify the release in a clean checkout without machine-specific directories."
+        },
+        {
+          "title": "Set deployment expectations from the target",
+          "text": "The default build targets the current GOOS and GOARCH. Try GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o queue-linux ./cmd/queue for the pure-Go package, then inspect the result with go version -m queue-linux or file queue-linux where available. Verify behavior on the actual target, since producing an executable on the current machine only proves a cross build. A build linked with cgo also needs an appropriate target C toolchain and libraries. Use a repeatable clean source, Go toolchain version and explicit target before comparing artifacts. A semantically compatible build does not by itself promise identical bytes."
+        },
+        {
+          "title": "Download the queue package",
+          "text": "Save remaining.go in queue/ below the module root. It contains the same count contract as the single-file program.",
+          "filename": "remaining.go",
+          "code": "package queue\n\nimport \"errors\"\n\nfunc Remaining(open, closed int) (int, error) {\n\tswitch {\n\tcase open < 0 || closed < 0:\n\t\treturn 0, errors.New(\"counts must be nonnegative\")\n\tcase closed > open:\n\t\treturn 0, errors.New(\"closed exceeds open\")\n\tdefault:\n\t\treturn open - closed, nil\n\t}\n}"
+        },
+        {
+          "title": "Download the package test",
+          "text": "Save remaining_test.go next to remaining.go. It runs from the module root with go test ./... and compares the status and value.",
+          "filename": "remaining_test.go",
+          "code": "package queue\n\nimport \"testing\"\n\nfunc TestRemaining(t *testing.T) {\n\tcases := []struct {\n\t\tname               string\n\t\topen, closed, want int\n\t\tbad                bool\n\t}{\n\t\t{\"partial\", 5, 2, 3, false},\n\t\t{\"finished\", 3, 3, 0, false},\n\t\t{\"over\", 1, 2, 0, true},\n\t\t{\"negative\", -1, 0, 0, true},\n\t}\n\tfor _, tc := range cases {\n\t\tt.Run(tc.name, func(t *testing.T) {\n\t\t\tgot, err := Remaining(tc.open, tc.closed)\n\t\t\tif got != tc.want || (err != nil) != tc.bad {\n\t\t\t\tt.Fatalf(\"Remaining(%d, %d) = %d, %v\", tc.open, tc.closed, got, err)\n\t\t\t}\n\t\t})\n\t}\n}"
+        },
+        {
+          "title": "Download the command entry point",
+          "text": "Save main.go in cmd/queue/. Check that the import path matches the module directive and the queue directory.",
+          "filename": "main.go",
+          "code": "package main\n\nimport (\n\t\"fmt\"\n\n\t\"example.com/itverse/goqueue/queue\"\n)\n\nfunc main() {\n\tcounts := [][2]int{{5, 2}, {3, 3}, {1, 2}}\n\tfor _, pair := range counts {\n\t\tvalue, err := queue.Remaining(pair[0], pair[1])\n\t\tif err != nil {\n\t\t\tfmt.Println(err)\n\t\t\tcontinue\n\t\t}\n\t\tfmt.Println(\"remaining:\", value)\n\t}\n}"
+        }
+      ],
+      "exercise": "Run the single-file example, extract Remaining into a package, and write a table test for 5/2, 3/3, 1/2 and −1/0. Run fmt, vet and test, then build queue-report and compare its stdout with the original. Inspect a second target’s metadata.",
+      "references": [
+        {
+          "title": "Go install and version check",
+          "url": "https://go.dev/doc/install",
+          "organization": "Go Project",
+          "accessed": "2026-12-27",
+          "authority": "Official toolchain installation instructions and initial verification."
+        },
+        {
+          "title": "Organizing a Go module",
+          "url": "https://go.dev/doc/modules/layout",
+          "organization": "Go Project",
+          "accessed": "2026-12-27",
+          "authority": "Maintainer patterns for packages and command layouts."
+        },
+        {
+          "title": "Go specification · Exported identifiers and declarations",
+          "url": "https://go.dev/ref/spec#Exported_identifiers",
+          "organization": "Go Project",
+          "accessed": "2026-12-27",
+          "authority": "Specifies package visibility and exported identifiers."
+        },
+        {
+          "title": "Go command · Build and test",
+          "url": "https://pkg.go.dev/cmd/go",
+          "organization": "Go Project",
+          "accessed": "2026-12-27",
+          "authority": "Defines command, module environment and package patterns."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Choose the normal output",
+          "prompt": "What comes out for 3 opened and 3 closed requests?",
+          "solution": "remaining returns 0 and nil. The command prints remaining: 0. Zero is a regular result and cannot stand in for an error."
+        },
+        {
+          "level": "intermediate",
+          "title": "Diagnose an inaccessible name",
+          "prompt": "Why does queue.remaining fail in main after package extraction?",
+          "solution": "The lowercase declaration is package-private. Export Remaining and update the call. The module path also needs the /queue package suffix."
+        },
+        {
+          "level": "advanced",
+          "title": "Test an actual release boundary",
+          "prompt": "How do you verify the extracted package and command independently?",
+          "solution": "Use a table test for Remaining with count and error assertions. Build ./cmd/queue then run the binary and assert its exact output and exit status."
+        },
+        {
+          "level": "interview",
+          "title": "Explain a build handoff",
+          "prompt": "An amd64 Linux service runs on an arm64 developer machine. What do you hand operations?",
+          "solution": "Give them an artifact built for linux/amd64, its source revision, toolchain version and runtime configuration. Record native target smoke evidence or label target execution pending."
+        }
+      ],
+      "questions": [
+        {
+          "id": "go-modules-build-and-release-q1",
+          "difficulty": "beginner",
+          "prompt": "Which file declares this module’s identity?",
+          "options": [
+            "go.sum",
+            "go.mod",
+            "remaining.go",
+            "queue-report"
+          ],
+          "answer": 1,
+          "explanation": "The module directive is stored in go.mod."
+        },
+        {
+          "id": "go-modules-build-and-release-q2",
+          "difficulty": "beginner",
+          "prompt": "Which name can an importing package use?",
+          "options": [
+            "the unexported helper remainingCount",
+            "package main",
+            "Remaining",
+            "_remaining"
+          ],
+          "answer": 2,
+          "explanation": "An eligible package declaration starting uppercase is exported."
+        },
+        {
+          "id": "go-modules-build-and-release-q3",
+          "difficulty": "advanced",
+          "prompt": "Which command runs tests inside all packages here?",
+          "options": [
+            "go run ./...",
+            "go fmt",
+            "go test ./...",
+            "go version"
+          ],
+          "answer": 2,
+          "explanation": "The package pattern ./... expands to packages under the current root."
+        },
+        {
+          "id": "go-modules-build-and-release-q4",
+          "difficulty": "advanced",
+          "prompt": "What does go build ./cmd/queue select?",
+          "options": [
+            "The complete main package there",
+            "One randomly chosen Go source",
+            "Only functions beginning uppercase",
+            "Code from all modules in cache"
+          ],
+          "answer": 0,
+          "explanation": "It builds the selected package and the imported dependency graph."
+        },
+        {
+          "id": "go-modules-build-and-release-q5",
+          "difficulty": "interview",
+          "prompt": "Why build on one target but run smoke tests on the target environment?",
+          "options": [
+            "Cross builds cannot compile source",
+            "A build and an actual deployment check answer different questions",
+            "It forces Go to use a shell for control flow",
+            "It proves identical timing"
+          ],
+          "answer": 1,
+          "explanation": "Target execution verifies environment-dependent behavior."
+        },
+        {
+          "id": "go-modules-build-and-release-q6",
+          "difficulty": "interview",
+          "prompt": "Why avoid a machine-specific local replace in a release checkpoint?",
+          "options": [
+            "It changes every identifier to lowercase",
+            "It disables tests",
+            "It forces every package into package main",
+            "A clean caller may not have the replaced path"
+          ],
+          "answer": 3,
+          "explanation": "Local replaces can bind resolution to a path on one workstation."
+        }
+      ]
+    },
+    {
       "id": "go-functions-and-errors",
       "revision": 1,
       "title": "Functions, types, and explicit errors",
@@ -102,6 +318,59 @@
       "timing": {
         "study": 7,
         "practice": 9
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Trace a successful result",
+          "prompt": "Trace the checked conversion and multiplication with inputs 3 and 5. When is the numeric result available?",
+          "solution": "When both argument validation and the overflow check succeed, the product is 15. Interpret the number only after the separate error result is nil."
+        },
+        {
+          "level": "intermediate",
+          "title": "Distinguish no new names",
+          "prompt": "In one block, a and err have already been declared. Which assignment updates both using another function call?",
+          "solution": "Use a, err = next(). The short declaration := needs at least one new nonblank variable in the current block. Keep the concrete types compatible with both existing names."
+        },
+        {
+          "level": "advanced",
+          "title": "Exercise overflow explicitly",
+          "prompt": "Choose three boundary inputs for a function that only accepts nonnegative factors.",
+          "solution": "Include 0 × 3, MaxInt × 1, and MaxInt × 2. Check for legitimate zero, the largest normal output and a distinct overflow error. Keep guard division out of the zero branch."
+        },
+        {
+          "level": "interview",
+          "title": "Place validation at a usable seam",
+          "prompt": "A caller needs to tell invalid input from overflow without parsing terminal output. What function and adapter contracts help?",
+          "solution": "Return a numeric result plus distinguishable structured or sentinel errors. The command translates the errors to a diagnostic and exit status, while direct callers can use errors.Is or errors.As."
+        }
+      ],
+      "level": "beginner",
+      "objectives": [
+        "Check an error result before using a returned count.",
+        "Choose a declaration or an assignment with the appropriate scope.",
+        "Trace a successful conversion and a rejected overflow case."
+      ],
+      "prerequisites": [
+        "go-modules-build-and-release"
+      ],
+      "revisionNotes": "Added study prerequisites, explicit objectives and four worked challenges.",
+      "flow": {
+        "title": "Trace a successful and a rejected call",
+        "steps": [
+          {
+            "label": "Read the inputs",
+            "detail": "Choose expected types and identify the valid domain."
+          },
+          {
+            "label": "Call the function",
+            "detail": "Receive both the requested result and an error."
+          },
+          {
+            "label": "Branch before using the result",
+            "detail": "Use the number only when validation and arithmetic succeed."
+          }
+        ]
       }
     },
     {
@@ -204,7 +473,259 @@
       "timing": {
         "study": 8,
         "practice": 9
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Read a missing key",
+          "prompt": "A count map has \"train\":0 and no \"review\" entry. What two values come from each lookup?",
+          "solution": "Both numeric results are 0. The presence flag is true for train and false for review. Keep the distinction when zero is a valid state."
+        },
+        {
+          "level": "intermediate",
+          "title": "See an element alias",
+          "prompt": "Given base := []int{4, 6, 8} and part := base[:2], predict base after setting part[1]=3.",
+          "solution": "The base becomes [4 3 8]. Both slices describe elements in one backing array. No append was needed for this alias."
+        },
+        {
+          "level": "advanced",
+          "title": "Make output deterministic",
+          "prompt": "Write acceptance criteria for a string-key count report that must be diffable.",
+          "solution": "Accumulate counts, collect keys and sort them before rendering. Use an input with repeated keys in different order and require identical sorted stdout. Test a present zero separately if allowed."
+        },
+        {
+          "level": "interview",
+          "title": "Check ownership at a return",
+          "prompt": "A helper returns a subslice over a large input to keep just ten records. Which risks can you test?",
+          "solution": "The subslice may allow caller writes to change the input and may keep a large backing array reachable. Test mutation behavior and take a heap profile if retention matters; copy the relevant elements if the returned slice should own its storage."
+        }
+      ],
+      "level": "beginner",
+      "objectives": [
+        "Explain what is shared when two slices have one backing array.",
+        "Separate missing map keys from present keys with zero values.",
+        "Produce deterministic reports without relying on map iteration order."
+      ],
+      "prerequisites": [
+        "go-functions-and-errors"
+      ],
+      "revisionNotes": "Added explicit objectives, course prerequisites and worked data-structure exercises.",
+      "flow": {
+        "title": "Trace collection state",
+        "steps": [
+          {
+            "label": "Build the input",
+            "detail": "Choose a slice for ordered samples and a map for counts."
+          },
+          {
+            "label": "Check the read",
+            "detail": "Name the shared elements and inspect map membership."
+          },
+          {
+            "label": "Render in stable order",
+            "detail": "Sort the keys and emit counts that tests can compare."
+          }
+        ]
       }
+    },
+    {
+      "id": "go-values-arrays-and-runes",
+      "title": "Count Go values, array copies and UTF-8 runes",
+      "summary": "Choose counting units, trace value copying, and keep missing values distinct from empty or zero results.",
+      "minutes": 29,
+      "timing": {
+        "study": 13,
+        "practice": 16
+      },
+      "level": "beginner",
+      "revision": 1,
+      "revisionNotes": "First publication with runnable Go examples, a traced walkthrough and worked challenges.",
+      "skill": "Go",
+      "objectives": [
+        "Convert a checked value without relying on overflow behavior.",
+        "Trace a copied array and a slice that aliases its original elements.",
+        "Count bytes and decoded runes and recognize invalid UTF-8."
+      ],
+      "prerequisites": [
+        "go-functions-and-errors"
+      ],
+      "flow": {
+        "title": "Follow the example from input to observation",
+        "steps": [
+          {
+            "label": "Make a value copy",
+            "detail": "Assigning the array preserves an independent copy of its elements."
+          },
+          {
+            "label": "Access shared storage",
+            "detail": "The slice write changes the corresponding element in the original array."
+          },
+          {
+            "label": "Decode by byte offsets",
+            "detail": "The iterator steps over each UTF-8 sequence; it does not increment offsets by exactly one."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Use an explicit unit and representation",
+          "text": "An array's length is part of its type. Assigning [3]uint8 to another variable copies three values. A slice describes a contiguous sequence backed by an array. Assigning a slice copies the description and both variables may refer to the same elements. The zero value of an array is a fully usable array of element zero values. An uninitialized slice is nil and still has length and capacity zero. An empty slice from []byte{} need not be nil. When JSON or API contracts distinguish absence and an empty collection, inspect both length and nilness explicitly. Similarly, an unset map entry gives the element type's zero alongside a false presence flag."
+        },
+        {
+          "title": "Trace mutation and a checked conversion",
+          "text": "The fixture copies one three-byte array and aliases a two-element prefix with values[:2]. Changing copyOf[0] changes the copied array. Changing prefix[0] changes values[0]. An array is often useful for a fixed width, such as three fields in a synthetic status record. A uint8 conversion from a nonconstant integer keeps the low eight bits; it does not automatically reject 256. Call packetByte first when the input is intended to fit. Untyped constants are checked when used as typed values. iota advances once per ConstSpec in a const block, allowing concise event categories without depending on the underlying names at runtime.",
+          "code": "package main\n\nimport (\n\t\"errors\"\n\t\"fmt\"\n)\n\nconst (\n\tready = iota\n\tretired\n)\n\nfunc packetByte(value int) (uint8, error) {\n\tif value < 0 || value > 255 {\n\t\treturn 0, errors.New(\"byte out of range\")\n\t}\n\treturn uint8(value), nil\n}\n\nfunc main() {\n\tvalues := [3]uint8{4, 8, 12}\n\tcopyOf := values\n\tprefix := values[:2]\n\tcopyOf[0] = 3\n\tprefix[0] = 9\n\tvalue, err := packetByte(256)\n\tfmt.Printf(\"original=%v copy=%v prefix=%v\\n\", values, copyOf, prefix)\n\tfmt.Printf(\"converted=%d err=%v kinds=%d,%d\\n\", value, err, ready, retired)\n}",
+          "example": {
+            "runtime": "go",
+            "filename": "array_boundary.go",
+            "expected": "original=[9 8 12] copy=[3 8 12] prefix=[9 8]\nconverted=0 err=byte out of range kinds=0,1"
+          }
+        },
+        {
+          "title": "Observe byte offsets and decoded values",
+          "text": "A Go string can hold arbitrary bytes. len counts bytes. A range over a string emits a starting byte offset and a decoded rune per iteration. A rune is an alias for int32 and represents a code point in this iteration, not a grapheme or display column. The fixture uses explicit escapes for é and 黒 to make the code points unambiguous. Their two- and three-byte sequences begin at offsets 1 and 3 after a one-byte A. An invalid byte is decoded as U+FFFD with width 1; a valid encoded U+FFFD is also a replacement code point but occupies three UTF-8 bytes. A decoder can use utf8.ValidString when malformed input is unacceptable, or utf8.DecodeRuneInString when the error width itself matters.",
+          "code": "package main\n\nimport (\n\t\"fmt\"\n\t\"unicode/utf8\"\n)\n\nfunc main() {\n\ttext := \"A\\u00e9\\u9ed2\"\n\tfmt.Printf(\"bytes=%d runes=%d\\n\", len(text), utf8.RuneCountInString(text))\n\tfor offset, char := range text {\n\t\tfmt.Printf(\"%d %U\\n\", offset, char)\n\t}\n\tbad := string([]byte{0xff})\n\tchar, width := utf8.DecodeRuneInString(bad)\n\tfmt.Printf(\"valid=%t fallback=%U width=%d\\n\", utf8.ValidString(bad), char, width)\n}",
+          "example": {
+            "runtime": "go",
+            "filename": "string_units.go",
+            "expected": "bytes=6 runes=3\n0 U+0041\n1 U+00E9\n3 U+9ED2\nvalid=false fallback=U+FFFD width=1"
+          }
+        },
+        {
+          "title": "Pick stable outputs for real tools",
+          "text": "A CLI can show both bytes transferred and decoded code points. For displayed cursor positions, grapheme clusters and rendering depend on Unicode segmentation and terminal behavior; rune count alone understates or overstates display width in some inputs. If a byte limit truncates valid UTF-8 in the middle of an encoded rune, search backward for a legal boundary or stream validated runes. For a map-based report, collect keys, sort them and only then emit lines. This portable order makes fixture output independently reproducible. Sorting keys adds work compared with a map scan, so reserve sorted output for user reports or interfaces that require stable order."
+        }
+      ],
+      "exercise": "Run both files. Change the prefix to an explicitly copied slice and verify how the first line changes. Compare U+FFFD with an invalid byte. Check conversion of −1, 0, 255 and 256, then write a sentence distinguishing all three string-counting units.",
+      "references": [
+        {
+          "title": "Go specification · String types",
+          "url": "https://go.dev/ref/spec#String_types",
+          "organization": "Go Project",
+          "accessed": "2026-12-27",
+          "authority": "Defines strings as immutable byte sequences and indexed bytes."
+        },
+        {
+          "title": "Go specification · Array types, slices and range",
+          "url": "https://go.dev/ref/spec#Array_types",
+          "organization": "Go Project",
+          "accessed": "2026-12-27",
+          "authority": "Defines array types and value representation used in the example."
+        },
+        {
+          "title": "Go standard library · Unicode UTF-8 encoding",
+          "url": "https://pkg.go.dev/unicode/utf8",
+          "organization": "Go Project",
+          "accessed": "2026-12-27",
+          "authority": "Maintainer reference for validation, rune decoding and widths."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Predict the alias write",
+          "prompt": "Which containers change after prefix[0] = 9?",
+          "solution": "values and prefix both read 9 at element zero because they share backing storage. copyOf retains its own first element, 3."
+        },
+        {
+          "level": "intermediate",
+          "title": "Measure a second character",
+          "prompt": "What is len(\"Aé\") and where does é start during range?",
+          "solution": "The encoded string measures 3 bytes. A starts at byte 0 and é starts at byte 1 and occupies bytes 1 and 2."
+        },
+        {
+          "level": "advanced",
+          "title": "Validate a byte boundary",
+          "prompt": "Test packetByte with four values. Which cases must return an error?",
+          "solution": "−1 and 256 fail. 0 and 255 succeed, including the legitimate zero value. Check err for every case."
+        },
+        {
+          "level": "interview",
+          "title": "Design a report metric",
+          "prompt": "A count labeled characters mismatches display for decomposed é. What should the interface clarify?",
+          "solution": "Specify whether it counts bytes, Unicode code points or grapheme clusters. Decomposed e plus the combining accent gives two code points but can occupy one user-perceived cluster."
+        }
+      ],
+      "questions": [
+        {
+          "id": "go-values-arrays-and-runes-q1",
+          "difficulty": "beginner",
+          "prompt": "Which operation copies all array elements?",
+          "options": [
+            "Assign an [3]uint8 to another array variable",
+            "Convert an array to a slice with [:]",
+            "Pass an existing slice by value",
+            "Store a pointer to the array"
+          ],
+          "answer": 0,
+          "explanation": "An assignment copies the values of this fixed array type."
+        },
+        {
+          "id": "go-values-arrays-and-runes-q2",
+          "difficulty": "beginner",
+          "prompt": "How many bytes are in the string fixture?",
+          "options": [
+            "1",
+            "3",
+            "5",
+            "6"
+          ],
+          "answer": 3,
+          "explanation": "A occupies one byte, é two and 黒 three."
+        },
+        {
+          "id": "go-values-arrays-and-runes-q3",
+          "difficulty": "advanced",
+          "prompt": "What is the offset reported for 黒?",
+          "options": [
+            "0",
+            "2",
+            "3",
+            "5"
+          ],
+          "answer": 2,
+          "explanation": "The previous two runes used three bytes total."
+        },
+        {
+          "id": "go-values-arrays-and-runes-q4",
+          "difficulty": "advanced",
+          "prompt": "Which pair demonstrates the difference between nil and empty?",
+          "options": [
+            "var s []byte and []byte{}",
+            "[0]byte{} and [0]byte{}",
+            "byte(0) and byte(1)",
+            "len(\" \") and len(\"\")"
+          ],
+          "answer": 0,
+          "explanation": "Both slice lengths are zero and only the first slice is nil."
+        },
+        {
+          "id": "go-values-arrays-and-runes-q5",
+          "difficulty": "interview",
+          "prompt": "Why compare an error separately at a byte boundary?",
+          "options": [
+            "uint8 does not support zero",
+            "A valid value of zero and rejected input can both return numeric zero",
+            "Returning errors disables integer conversions",
+            "An error is always true when the count is even"
+          ],
+          "answer": 1,
+          "explanation": "The explicit error signals whether the numeric result is meaningful."
+        },
+        {
+          "id": "go-values-arrays-and-runes-q6",
+          "difficulty": "interview",
+          "prompt": "What disambiguates the returned RuneError for a malformed one-byte input?",
+          "options": [
+            "The starting index is always negative",
+            "The string is guaranteed to include no bytes",
+            "The decode width is one, while encoded U+FFFD uses three bytes",
+            "The rune is an alias for uint8"
+          ],
+          "answer": 2,
+          "explanation": "DecodeRuneInString reports replacement with size 1 for invalid encoding."
+        }
+      ]
     },
     {
       "id": "go-interface-boundaries",
@@ -392,7 +913,848 @@
       "timing": {
         "study": 10,
         "practice": 12
-      }
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Name the minimal dependency",
+          "prompt": "A reporting function only needs ReadLabel(id). What interface belongs at the call site?",
+          "solution": "Declare an interface with the single read method the reporting code calls. A fake and an actual store can implement it without depending on unrelated write operations."
+        },
+        {
+          "level": "intermediate",
+          "title": "Explain a typed nil",
+          "prompt": "Why is an interface holding (*Store)(nil) unequal to nil?",
+          "solution": "The interface has a dynamic type of *Store and a nil dynamic value. A nil interface has neither. Calling a pointer method still depends on how the method handles a nil receiver."
+        },
+        {
+          "level": "advanced",
+          "title": "Test a context-rich failure",
+          "prompt": "A repository wraps its missing-label sentinel with additional context. How can a caller test the category?",
+          "solution": "Use errors.Is for the expected sentinel and separately check any user-facing text when wording is part of the interface. fmt.Errorf with %w is one way to preserve the cause."
+        },
+        {
+          "level": "interview",
+          "title": "Argue for the consumer seam",
+          "prompt": "A proposed interface copies ten methods from a database implementation. What evidence justifies a smaller interface?",
+          "solution": "List the operations the consuming feature actually calls, write a fake that only supplies those semantics, and check normal and failure cases. Keep the larger implementation available for other consumers that need it."
+        }
+      ]
+    },
+    {
+      "id": "go-methods-embedding-and-errors",
+      "title": "Trace receiver methods, embedding and typed errors",
+      "summary": "Separate a receiver copy from shared state, check method sets and preserve failure types across boundaries.",
+      "minutes": 32,
+      "timing": {
+        "study": 14,
+        "practice": 18
+      },
+      "level": "intermediate",
+      "revision": 1,
+      "revisionNotes": "First publication with runnable Go examples, a traced walkthrough and worked challenges.",
+      "skill": "Go",
+      "objectives": [
+        "Use a pointer receiver when one operation must mutate a shared struct.",
+        "Reason about interface satisfaction and method promotion through embedding.",
+        "Wrap an error and inspect its concrete type without comparing text."
+      ],
+      "prerequisites": [
+        "go-slices-and-maps",
+        "go-interface-boundaries"
+      ],
+      "flow": {
+        "title": "Follow the example from input to observation",
+        "steps": [
+          {
+            "label": "Copy the embedded count",
+            "detail": "The struct copy starts with the current embedded field value."
+          },
+          {
+            "label": "Change the copied receiver",
+            "detail": "Auto-addressing selects the cloned struct’s address at this call site."
+          },
+          {
+            "label": "Unwrap a failure",
+            "detail": "The operation adds context and the typed cause keeps the rejected delta."
+          },
+          {
+            "label": "Unwind inside one goroutine",
+            "detail": "The recovery closure runs before the earlier deferred output."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Read a call and a method set separately",
+          "text": "A method has an explicit receiver. A value receiver gets a copy of the receiver, so assigning to one of its plain integer fields leaves the caller unchanged. Fields that hold pointers, maps or slices may still refer to shared storage; a copy does not recursively clone those objects. A method with a pointer receiver can mutate the addressed struct. Go can rewrite a call such as meter.Add(2) to (&meter).Add(2) when meter is addressable. An interface conversion uses method sets instead. If Add only has a pointer receiver, Meter does not implement an interface requiring Add, even when meter.Add(2) compiles. A map index of struct values is not addressable and must be read into a local, modified, then assigned back or modeled with pointers."
+        },
+        {
+          "title": "Embed a component deliberately",
+          "text": "An anonymous embedded field still represents a field. Eligible methods and fields may be promoted so an outer value can express the component's behavior directly. Embedded Meter and embedded *Meter give different method sets to outer values. Promotion does not make the outer type a subclass and does not dynamically override the receiver of a call made inside Meter. Keep ownership explicit in a domain model. The fixture embeds Meter because a zero AuditMeter then contains a usable initialized Meter with a count of zero. It also supplies an Add method that rejects an invalid increment before changing count, leaving the valid state available to the caller."
+        },
+        {
+          "title": "Inspect a wrapped failure",
+          "text": "The failing call returns a typed *DeltaError. fmt.Errorf with %w adds operation context and preserves the underlying error. errors.As(err, &delta) searches the chain and sets delta on a match. The target variable is itself a pointer to DeltaError, so &delta is a pointer to that variable. errors.Is is for matching a specified target according to the error chain and matching rules. A type assertion on a general interface, such as v.(string), observes its dynamic type and can use a comma-ok result to branch safely. As traverses wrapped errors, which a direct error type assertion does not.",
+          "code": "package main\n\nimport (\n\t\"errors\"\n\t\"fmt\"\n)\n\ntype Meter struct{ count int }\ntype AuditMeter struct{ Meter }\n\ntype DeltaError struct{ Delta int }\n\nfunc (e *DeltaError) Error() string { return fmt.Sprintf(\"invalid delta %d\", e.Delta) }\n\nfunc (m Meter) Count() int { return m.count }\nfunc (m *Meter) Add(delta int) error {\n\tif delta < 0 || delta > 1000 || m.count > 1000-delta {\n\t\treturn &DeltaError{Delta: delta}\n\t}\n\tm.count += delta\n\treturn nil\n}\n\ntype Counter interface{ Count() int }\ntype Adder interface{ Add(int) error }\n\nvar _ Counter = AuditMeter{}\nvar _ Adder = (*AuditMeter)(nil)\n\nfunc main() {\n\tvar meter AuditMeter\n\tif err := meter.Add(5); err != nil {\n\t\tpanic(err)\n\t}\n\tclone := meter\n\tif err := clone.Add(2); err != nil {\n\t\tpanic(err)\n\t}\n\tif bad := meter.Add(-1); bad != nil {\n\t\terr := fmt.Errorf(\"store increment: %w\", bad)\n\t\tvar cause *DeltaError\n\t\tif errors.As(err, &cause) {\n\t\t\tfmt.Printf(\"meter=%d clone=%d bad=%d\\n\", meter.Count(), clone.Count(), cause.Delta)\n\t\t}\n\t}\n}",
+          "example": {
+            "runtime": "go",
+            "filename": "receiver_error.go",
+            "expected": "meter=5 clone=7 bad=-1"
+          }
+        },
+        {
+          "title": "Put cleanup and panic recovery at the right boundary",
+          "text": "Defer registers a call for when the function returns or unwinds after a panic. Its ordinary arguments are evaluated when registration happens. Deferred calls run in last-in, first-out order, which is useful when an acquired resource depends on an earlier resource. A deferred closure can read local variables when it finally runs. Panic is for faults that warrant abandoning normal return paths. A deferred function on the same goroutine can call recover directly during panic unwinding. It cannot recover a panic on a worker goroutine. A request boundary may report and isolate unexpected faults, while predictable validation still returns errors with useful context. Avoid silently recovering without recording failure or ensuring the operation left consistent state.",
+          "code": "package main\n\nimport \"fmt\"\n\nfunc guarded() {\n\tstate := \"acquired\"\n\tdefer fmt.Println(\"argument:\", state)\n\tdefer func() {\n\t\tif value := recover(); value != nil {\n\t\t\tfmt.Printf(\"recovered=%v state=%s\\n\", value, state)\n\t\t}\n\t}()\n\tstate = \"processing\"\n\tpanic(\"broken invariant\")\n}\n\nfunc main() {\n\tguarded()\n\tfmt.Println(\"returned\")\n}",
+          "example": {
+            "runtime": "go",
+            "filename": "defer_boundary.go",
+            "expected": "recovered=broken invariant state=processing\nargument: acquired\nreturned"
+          }
+        }
+      ],
+      "exercise": "Run both files. Then make the negative compile check var _ Adder = AuditMeter{} in a copy and observe its diagnostic. Verify that adding 995 succeeds after 5, then adding 1 fails without changing Count. Swap the defer registration order and predict both lines before running.",
+      "references": [
+        {
+          "title": "Go specification · Method sets",
+          "url": "https://go.dev/ref/spec#Method_sets",
+          "organization": "Go Project",
+          "accessed": "2026-12-27",
+          "authority": "Defines method sets for defined and pointer types."
+        },
+        {
+          "title": "Go specification · Struct types",
+          "url": "https://go.dev/ref/spec#Struct_types",
+          "organization": "Go Project",
+          "accessed": "2026-12-27",
+          "authority": "Defines embedded members and method promotion."
+        },
+        {
+          "title": "Go specification · Defer statements",
+          "url": "https://go.dev/ref/spec#Defer_statements",
+          "organization": "Go Project",
+          "accessed": "2026-12-27",
+          "authority": "Defines registration, argument evaluation and unwind order."
+        },
+        {
+          "title": "Go errors package · As and Is",
+          "url": "https://pkg.go.dev/errors",
+          "organization": "Go Project",
+          "accessed": "2026-12-27",
+          "authority": "Provides the rules for inspecting wrapped errors."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Read the independent count",
+          "prompt": "Why is meter still 5 after clone.Add(2)?",
+          "solution": "The embedded Meter currently contains only a plain integer. Copying the enclosing value copies its embedded count. clone.Add mutates the address of clone’s own field."
+        },
+        {
+          "level": "intermediate",
+          "title": "Explain the interface assignment",
+          "prompt": "Why can meter.Add compile while var _ Adder = AuditMeter{} fails?",
+          "solution": "The call can take the address of its receiver automatically. The value type’s method set excludes Add promoted from *Meter. *AuditMeter satisfies the needed method."
+        },
+        {
+          "level": "advanced",
+          "title": "Expose typed causes",
+          "prompt": "Write a test for a wrapper that reports context but preserves the delta.",
+          "solution": "Check errors.As(err, &cause) with var cause *DeltaError, then assert cause.Delta == -1. Test a loosely matching string wrapper separately to confirm it cannot preserve the type."
+        },
+        {
+          "level": "interview",
+          "title": "Place recovery at a boundary",
+          "prompt": "A background worker panics while a client handler has a deferred recover. What happens?",
+          "solution": "The handler’s recover cannot catch another goroutine’s panic. If application requirements permit recovery, place it inside the worker with a result/error and clear state ownership; otherwise let the failure stop as intended."
+        }
+      ],
+      "questions": [
+        {
+          "id": "go-methods-embedding-and-errors-q1",
+          "difficulty": "beginner",
+          "prompt": "Which keeps a record mutation visible to the caller?",
+          "options": [
+            "A pointer receiver on that record",
+            "A different package name",
+            "A copied integer field",
+            "A shadowed local count"
+          ],
+          "answer": 0,
+          "explanation": "A pointer receiver operates on the addressed record."
+        },
+        {
+          "id": "go-methods-embedding-and-errors-q2",
+          "difficulty": "beginner",
+          "prompt": "Which outstanding count does the fixture print for the original after rejection?",
+          "options": [
+            "0",
+            "5",
+            "7",
+            "-1"
+          ],
+          "answer": 1,
+          "explanation": "The failed validation returns before mutating the original count."
+        },
+        {
+          "id": "go-methods-embedding-and-errors-q3",
+          "difficulty": "advanced",
+          "prompt": "What matches the concrete cause through a wrapping chain?",
+          "options": [
+            "A direct string equality check",
+            "The zero value of DeltaError",
+            "errors.As with a suitable target",
+            "Only a direct assertion on the top error"
+          ],
+          "answer": 2,
+          "explanation": "As inspects the error tree to find an assignable or matched type."
+        },
+        {
+          "id": "go-methods-embedding-and-errors-q4",
+          "difficulty": "advanced",
+          "prompt": "When is state captured as the ordinary fmt.Println argument?",
+          "options": [
+            "After panic",
+            "When defer registers",
+            "After the recovery closure finishes",
+            "At compile time"
+          ],
+          "answer": 1,
+          "explanation": "The call runs later, but its arguments are evaluated on registration."
+        },
+        {
+          "id": "go-methods-embedding-and-errors-q5",
+          "difficulty": "interview",
+          "prompt": "What changes if Meter instead holds a map field and you copy AuditMeter?",
+          "options": [
+            "The map entries are recursively copied",
+            "A Go compiler error always occurs",
+            "The map becomes read only",
+            "The map fields can still refer to the same entries"
+          ],
+          "answer": 3,
+          "explanation": "Value copies do not implicitly clone referenced mutable storage."
+        },
+        {
+          "id": "go-methods-embedding-and-errors-q6",
+          "difficulty": "interview",
+          "prompt": "Which scope can directly recover a worker panic?",
+          "options": [
+            "A deferred function on the worker goroutine",
+            "Any defer in the accepting handler",
+            "Any watchdog in a separate process",
+            "A periodic time.After case"
+          ],
+          "answer": 0,
+          "explanation": "Recover applies to panics in the same goroutine as the deferred call."
+        }
+      ]
+    },
+    {
+      "id": "go-generic-keys-and-constraints",
+      "title": "Design generic operations with explicit constraints",
+      "summary": "Reuse a collection operation for named types and choose a key contract that preserves predictable equality.",
+      "minutes": 30,
+      "timing": {
+        "study": 13,
+        "practice": 17
+      },
+      "level": "intermediate",
+      "revision": 1,
+      "revisionNotes": "First publication with runnable Go examples, a traced walkthrough and worked challenges.",
+      "skill": "Go",
+      "objectives": [
+        "Distinguish a type parameter constraint from an ordinary interface value.",
+        "Apply a comparable key constraint and a type set that admits named integer types.",
+        "Keep a generic helper focused and specify its ordering and ownership."
+      ],
+      "prerequisites": [
+        "go-values-arrays-and-runes",
+        "go-methods-embedding-and-errors"
+      ],
+      "flow": {
+        "title": "Follow the example from input to observation",
+        "steps": [
+          {
+            "label": "Infer the concrete parameter",
+            "detail": "The compiler chooses Zone from the []Zone argument."
+          },
+          {
+            "label": "Skip a duplicate",
+            "detail": "The seen map controls whether another element is appended."
+          },
+          {
+            "label": "Admit a named type",
+            "detail": "UpperLimit matches the underlying int64 term."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Start with one calculation that varies by type",
+          "text": "Suppose a report needs unique identifiers in first-seen order. The same algorithm works with a slice of string project identifiers or a slice of integer IDs. The variational part is the type of each element, so one type parameter T can carry that relationship from the input slice to the output slice. A separate generic type is unnecessary if only a function needs parameterization. The function may use only operations guaranteed by the constraint. any permits storage and passing values, but a map key needs comparability. A comparable constraint supports the equality needed by keys."
+        },
+        {
+          "title": "Deduplicate while retaining first appearance",
+          "text": "Map iteration order is not the contract. Unique walks the original slice once and appends an element only when it first enters seen. The output gets its own slice storage; if T itself embeds references, copying T can retain those aliases. The algorithm adds one map record for each distinct key. Do not use <= to order comparable values; structs can be comparable without having an ordering operation. For external input typed as any, convert to a concrete ID type at the boundary. A broadly instantiated comparable type parameter may carry an interface value whose dynamic value is not comparable, which can panic during comparison or map access. This fixture uses only concrete named string and integer keys.",
+          "code": "package main\n\nimport \"fmt\"\n\ntype Zone string\ntype Ticket int\n\nfunc unique[T comparable](values []T) []T {\n\tresult := make([]T, 0, len(values))\n\tseen := make(map[T]struct{}, len(values))\n\tfor _, value := range values {\n\t\tif _, found := seen[value]; found {\n\t\t\tcontinue\n\t\t}\n\t\tseen[value] = struct{}{}\n\t\tresult = append(result, value)\n\t}\n\treturn result\n}\n\nfunc main() {\n\tfmt.Println(unique([]Zone{\"east\", \"west\", \"east\"}))\n\tfmt.Println(unique([]Ticket{42, 17, 42, 99}))\n}",
+          "example": {
+            "runtime": "go",
+            "filename": "unique_keys.go",
+            "expected": "[east west]\n[42 17 99]"
+          }
+        },
+        {
+          "title": "Describe an underlying type and preserve the result type",
+          "text": "The tilde in ~int means types with underlying type int, including named types like Ticket. A union of terms such as ~int | ~int64 allows operations common to both alternatives. Same-family comparison works because each call chooses one concrete T. The result remains that exact T. This differs from accepting two interface values, which could carry unrelated dynamic types. An ordinary method interface is still right for a component boundary such as a service store, where the caller needs behavior and alternative implementations. Use a type parameter for a single algorithm with a type relationship across its arguments and result.",
+          "code": "package main\n\nimport \"fmt\"\n\ntype UpperLimit int64\n\ntype integerRange interface{ ~int | ~int64 }\n\nfunc lo[T integerRange](a, b T) T {\n\tif a < b {\n\t\treturn a\n\t}\n\treturn b\n}\n\nfunc main() {\n\tfmt.Printf(\"lower=%d type=%T\\n\", lo(8, 3), lo(8, 3))\n\tlimit := lo(UpperLimit(24), UpperLimit(20))\n\tfmt.Printf(\"limit=%d type=%T\\n\", limit, limit)\n}",
+          "example": {
+            "runtime": "go",
+            "filename": "named_limit.go",
+            "expected": "lower=3 type=int\nlimit=20 type=main.UpperLimit"
+          }
+        },
+        {
+          "title": "Make a negative compiler result an experiment",
+          "text": "In a scratch edit, remove the tilde from ~int64 and rerun the UpperLimit example. The exact diagnostic varies by compiler, but the named type no longer meets the new constraint. Restore it and try unique on [][]int in a separate scratch file. It cannot deduplicate slices as direct map keys. A domain-specific helper can deduplicate by a canonical comparable projection when the product has defined a key equivalence and collision policy. Tests should assert one case with duplicates, one empty input, preserved order and whether reference-containing elements are independent. Generic code should make each of these expectations apparent to its callers."
+        }
+      ],
+      "exercise": "Run both fixtures. Add a duplicate and confirm stable output. Try [][]int as a deliberate compile failure and record the diagnostic. Restore the file. Add ints below zero to lo and verify the result, then try one named type without a tilde to see the constraint match change.",
+      "references": [
+        {
+          "title": "Go project · An Introduction to Generics",
+          "url": "https://go.dev/blog/intro-generics",
+          "organization": "Go Project",
+          "accessed": "2026-12-27",
+          "authority": "Introduces type parameters, constraints and inference."
+        },
+        {
+          "title": "Go specification · General interfaces and type sets",
+          "url": "https://go.dev/ref/spec#General_interfaces",
+          "organization": "Go Project",
+          "accessed": "2026-12-27",
+          "authority": "Defines union terms, tilde terms and type sets."
+        },
+        {
+          "title": "Go specification · Type constraints",
+          "url": "https://go.dev/ref/spec#Type_constraints",
+          "organization": "Go Project",
+          "accessed": "2026-12-27",
+          "authority": "Defines constraint satisfaction and comparable behavior."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Predict first-seen order",
+          "prompt": "What does unique([]int{7, 2, 7, 1, 2}) produce?",
+          "solution": "It returns [7 2 1]. It goes through the slice and appends only on the first observation. Map iteration does not determine the order."
+        },
+        {
+          "level": "intermediate",
+          "title": "Diagnose a rejected type",
+          "prompt": "Why does a slice of []int values fail when passed to unique?",
+          "solution": "The candidate T is []int. Slice values are not comparable, so they cannot be used as map keys. Choose a well-defined key type if the domain requires content deduplication."
+        },
+        {
+          "level": "advanced",
+          "title": "Test aliasing independently",
+          "prompt": "How would you show the result slice has new storage but its pointer values can still alias the source objects?",
+          "solution": "Use a slice of pointers, change one slot of the result and verify the source slot is unchanged. Restore a shared pointer and mutate the pointed object, then observe through both slices."
+        },
+        {
+          "level": "interview",
+          "title": "Choose parameters or methods",
+          "prompt": "Show how you would evolve a report store and a sorted summary independently.",
+          "solution": "Describe a minimal consumer-owned store method interface so the report can accept a fake. Keep generic operations for the ordered values or key projections where input and output types remain related."
+        }
+      ],
+      "questions": [
+        {
+          "id": "go-generic-keys-and-constraints-q1",
+          "difficulty": "beginner",
+          "prompt": "Which constraint is appropriate for a map keyed by T?",
+          "options": [
+            "any",
+            "comparable",
+            "[]byte",
+            "func()"
+          ],
+          "answer": 1,
+          "explanation": "The key type must support equality and the map’s lookup operation."
+        },
+        {
+          "id": "go-generic-keys-and-constraints-q2",
+          "difficulty": "beginner",
+          "prompt": "What determines output order in unique?",
+          "options": [
+            "Hash order",
+            "Alphabetical order",
+            "First occurrence in input",
+            "A goroutine schedule"
+          ],
+          "answer": 2,
+          "explanation": "The function walks the input and emits each new value immediately."
+        },
+        {
+          "id": "go-generic-keys-and-constraints-q3",
+          "difficulty": "advanced",
+          "prompt": "Which type is returned from lo with UpperLimit values?",
+          "options": [
+            "UpperLimit",
+            "int",
+            "any",
+            "int64"
+          ],
+          "answer": 0,
+          "explanation": "Type inference chooses UpperLimit for T and the return type remains T."
+        },
+        {
+          "id": "go-generic-keys-and-constraints-q4",
+          "difficulty": "advanced",
+          "prompt": "What does ~int64 add compared with an int64 term?",
+          "options": [
+            "Floating point values",
+            "A required runtime cast",
+            "An automatic sort",
+            "Named types whose underlying type is int64"
+          ],
+          "answer": 3,
+          "explanation": "The tilde term describes types by underlying type."
+        },
+        {
+          "id": "go-generic-keys-and-constraints-q5",
+          "difficulty": "interview",
+          "prompt": "Does comparable imply an ordering with <?",
+          "options": [
+            "Yes for every comparable type",
+            "No, a comparable struct need not be orderable",
+            "Only after converting to any",
+            "Every key is sorted automatically"
+          ],
+          "answer": 1,
+          "explanation": "Comparability means equality is available; it is distinct from ordering."
+        },
+        {
+          "id": "go-generic-keys-and-constraints-q6",
+          "difficulty": "interview",
+          "prompt": "What improves a public generic key API handling unknown JSON?",
+          "options": [
+            "Make it accept arbitrary any values as keys",
+            "Apply only a formatting rule",
+            "Validate and convert to the promised comparable domain type before keying",
+            "Catch panics to silently discard invalid rows"
+          ],
+          "answer": 2,
+          "explanation": "A concrete validated representation makes key invariants visible."
+        }
+      ]
+    },
+    {
+      "id": "go-strict-stream-contracts",
+      "title": "Read bounded streams and validate serialized records",
+      "summary": "Trace Go's Reader and Scanner contracts, decode one JSON value and design database and CLI failure boundaries.",
+      "skill": "Go",
+      "level": "intermediate",
+      "minutes": 22,
+      "revision": 1,
+      "prerequisites": [
+        "go-functions-and-errors",
+        "go-slices-and-maps"
+      ],
+      "objectives": [
+        "Make parsers work with memory inputs and files through io.Reader.",
+        "Distinguish EOF, a token-size failure and invalid serialized data.",
+        "Define which outputs and transactions succeed after a malformed input."
+      ],
+      "flow": {
+        "title": "Work through the example",
+        "steps": [
+          {
+            "label": "Set a contract",
+            "detail": "Choose record limits and a serialized shape before decoding."
+          },
+          {
+            "label": "Read",
+            "detail": "Inject a reader and distinguish data from read status."
+          },
+          {
+            "label": "Verify",
+            "detail": "Reject malformed or excess data without reporting success."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Program to behavior instead of a file path",
+          "text": "Reader exposes sequential bytes even when the source is a file, string, connection or test double. Writer provides a matching output seam. Open a path in the outer command, check the open error and defer Close only after success. If you implement a low-level Read loop, consume n > 0 bytes even when the same call reports an error or EOF. The bytes and status can arrive together. Pass path context with fmt.Errorf using %w so a caller can still use errors.Is or errors.As."
+        },
+        {
+          "title": "Give the decoder one value and a domain model",
+          "text": "Decode asks for one JSON value and allows subsequent values in a stream. This command expects one value. Decode a second time and require EOF, allowing trailing whitespace only. DisallowUnknownFields catches unexpected names, but the implementation can still allow case-insensitive matches and duplicate keys; it is not a canonical-format or security validator. Separate parsing types from invariants such as positive sample counts. For a size limit at a higher trust boundary, reject excess bytes explicitly rather than silently truncating them.",
+          "code": "package main\n\nimport (\n    \"encoding/json\"\n    \"errors\"\n    \"fmt\"\n    \"io\"\n    \"strings\"\n)\n\ntype reading struct {\n    Name string `json:\"name\"`\n    Samples int `json:\"samples\"`\n}\n\nfunc decode(source io.Reader) (reading, error) {\n    var sample reading\n    parser := json.NewDecoder(source)\n    parser.DisallowUnknownFields()\n    if err := parser.Decode(&sample); err != nil {\n        return reading{}, fmt.Errorf(\"reading: %w\", err)\n    }\n    if err := parser.Decode(new(any)); !errors.Is(err, io.EOF) {\n        return reading{}, errors.New(\"expected one JSON value\")\n    }\n    if sample.Name == \"\" || sample.Samples < 1 || sample.Samples > 200 {\n        return reading{}, errors.New(\"reading fields out of range\")\n    }\n    return sample, nil\n}\n\nfunc main() {\n    normal, err := decode(strings.NewReader(`{\"name\":\"fiber\",\"samples\":12}`))\n    if err != nil {\n        panic(err)\n    }\n    fmt.Printf(\"%s %d\\n\", normal.Name, normal.Samples)\n    _, err = decode(strings.NewReader(`{\"name\":\"fiber\",\"samples\":12} {}`))\n    fmt.Println(err)\n}",
+          "example": {
+            "runtime": "go",
+            "filename": "decode_reading.go",
+            "expected": "fiber 12\nexpected one JSON value"
+          }
+        },
+        {
+          "title": "Choose what happens when a line is too large",
+          "text": "Scanner breaks input into tokens with a resource limit. For short records, pick and document a maximum and check Scanner.Err after the loop; Scan returning false alone is also what clean EOF looks like. With Buffer, the actual largest accepted token can be smaller than the configured bound because the split function may need space for a delimiter. The fixture sets a small capacity intentionally and uses an oversized line well beyond the limit. Use bufio.Reader for precise framing and size accounting when the protocol needs more control.",
+          "code": "package main\n\nimport (\n    \"bufio\"\n    \"fmt\"\n    \"io\"\n    \"strings\"\n)\n\nfunc count(input io.Reader) (int, error) {\n    reader := bufio.NewScanner(input)\n    reader.Buffer(make([]byte, 4), 16)\n    count := 0\n    for reader.Scan() {\n        count++\n    }\n    if err := reader.Err(); err != nil {\n        return 0, fmt.Errorf(\"read records: %w\", err)\n    }\n    return count, nil\n}\n\nfunc main() {\n    valid, err := count(strings.NewReader(\"red\\nblue\\n\"))\n    fmt.Printf(\"records=%d failed=%t\\n\", valid, err != nil)\n    invalid, err := count(strings.NewReader(\"red\\n\" + strings.Repeat(\"x\", 20)))\n    fmt.Printf(\"records=%d failed=%t\\n\", invalid, err != nil)\n}",
+          "example": {
+            "runtime": "go",
+            "filename": "scan_limit.go",
+            "expected": "records=2 failed=false\nrecords=0 failed=true"
+          }
+        },
+        {
+          "title": "Extend the same boundary to CSV and SQL",
+          "text": "CSV may contain delimiters inside quoted fields. Use encoding/csv rather than splitting every line at commas, then check required columns and whether the reader should allow uneven rows. A write adapter can use DB.BeginTx with a context. Check the BeginTx error, defer rollback immediately, run all reads and writes intended for the unit through Tx methods, and return the Commit error if commit fails. Bind values through the driver's prepared statement or ExecContext parameter mechanism. This design permits a rollback before a CLI reports success."
+        },
+        {
+          "title": "Decide error presentation and measure at the right scope",
+          "text": "Keep log messages and data output separate: valid report on stdout, failure details on stderr and a nonzero status. Avoid os.Exit in any scope with cleanup that still needs to run because it does not run delayed calls. A command main can call run, which owns its deferred cleanup, then translate its returned error to status. For performance, measure realistic token sizes and consider memory costs of buffering, decoded string allocations and unique keys together."
+        }
+      ],
+      "exercise": "Core practice. Run both exact fixtures. Test a single valid object with trailing spaces, a second JSON value, and a scanner token beyond the configured limit. Explain which check produces each failure.\n\nOptional extension. Add a test that rejects an unknown field. Replace strings.NewReader with os.Open at the command boundary and verify error context with a missing path. Describe when deferred SQL rollback runs after an error versus after a successful commit.",
+      "references": [
+        {
+          "title": "Go standard library — encoding/json Decoder",
+          "url": "https://pkg.go.dev/encoding/json",
+          "organization": "Go Project",
+          "authority": "Official stream-decoder API and JSON mapping rules.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Go standard library — bufio.Scanner",
+          "url": "https://pkg.go.dev/bufio",
+          "organization": "Go Project",
+          "authority": "Official documentation for token boundaries, buffer ceilings and errors.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Go standard library — database/sql BeginTx and Tx",
+          "url": "https://pkg.go.dev/database/sql#DB.BeginTx",
+          "organization": "Go Project",
+          "authority": "Primary database boundary and transaction API with context.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication. Includes a reproducible example and practice cases.",
+      "questions": [
+        {
+          "id": "go-strict-stream-contracts-q1",
+          "difficulty": "beginner",
+          "prompt": "Why accept io.Reader instead of a filename in decode?",
+          "options": [
+            "It gives the decoder a database transaction automatically.",
+            "It always reads the entire input into a slice first.",
+            "The same parser can consume a file or an in-memory fixture.",
+            "It guarantees that every token will fit in memory."
+          ],
+          "answer": 2,
+          "explanation": "Reader establishes a narrow stream interface independent of origin."
+        },
+        {
+          "id": "go-strict-stream-contracts-q2",
+          "difficulty": "beginner",
+          "prompt": "What must be inspected when Scanner.Scan stops?",
+          "options": [
+            "The parity of the last token number.",
+            "Scanner.Err distinguishes reported failure from clean completion.",
+            "Whether the file extension is .txt.",
+            "The address of the input variable."
+          ],
+          "answer": 1,
+          "explanation": "Scan returns false in several cases. Err supplies the read or tokenization error."
+        },
+        {
+          "id": "go-strict-stream-contracts-q3",
+          "difficulty": "advanced",
+          "prompt": "What does the second JSON Decode enforce?",
+          "options": [
+            "Only whitespace can follow the intended single value.",
+            "All floating point values become strings.",
+            "A mandatory second object is decoded into the record.",
+            "The parser begins streaming database rows."
+          ],
+          "answer": 0,
+          "explanation": "EOF after the first parsed value excludes extra valid or invalid non-whitespace input."
+        },
+        {
+          "id": "go-strict-stream-contracts-q4",
+          "difficulty": "advanced",
+          "prompt": "Why wrap a read failure with %w?",
+          "options": [
+            "It makes the file reopen itself.",
+            "It strips the inner error out of the result.",
+            "It compares all errors using only the message.",
+            "Callers retain structured error matching while receiving useful context."
+          ],
+          "answer": 3,
+          "explanation": "Wrapping preserves the underlying error in the chain."
+        },
+        {
+          "id": "go-strict-stream-contracts-q5",
+          "difficulty": "interview",
+          "prompt": "How should an import persist records if the last one may fail?",
+          "options": [
+            "Split each row into unrelated committed transactions to simplify rollback.",
+            "Print each accepted row before associating a transaction.",
+            "Keep intended operations in one transaction and report after a successful commit.",
+            "Close the transaction after the first successful row."
+          ],
+          "answer": 2,
+          "explanation": "The transaction boundary should match the promised all-or-nothing unit."
+        },
+        {
+          "id": "go-strict-stream-contracts-q6",
+          "difficulty": "interview",
+          "prompt": "A larger line scan silently produced a short valid-looking report. What test exposes the bug?",
+          "options": [
+            "Only test an empty input and assert zero rows.",
+            "Pass a valid prefix then an oversized token and assert nonzero status with no success report.",
+            "Replace all fixtures with lines just below the limit.",
+            "Ignore scanner status and benchmark the parser."
+          ],
+          "answer": 1,
+          "explanation": "A prefix followed by read failure exercises the partial report path."
+        }
+      ],
+      "timing": {
+        "study": 10,
+        "practice": 12
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Stop at one value",
+          "prompt": "What should the parser do with one valid JSON object followed by two spaces?",
+          "solution": "Decode the object successfully and then accept EOF on the second Decode. Trailing whitespace is permitted without admitting a second JSON value."
+        },
+        {
+          "level": "intermediate",
+          "title": "Observe a scanner failure",
+          "prompt": "A valid line precedes an oversized line. How can a short-looking report mask failure?",
+          "solution": "Scanner.Scan returns false on both completion and scanner error. Always check Scanner.Err before claiming the prefix count is a complete answer."
+        },
+        {
+          "level": "advanced",
+          "title": "Keep failure after a prefix testable",
+          "prompt": "Design a test for a decoder expected to reject unknown shapes and extra data.",
+          "solution": "Include a valid item, an otherwise valid item with an unknown field, a valid item followed by whitespace, and a valid item followed by a second item. Assert each outcome before persistence."
+        },
+        {
+          "level": "interview",
+          "title": "Choose transaction and stdout rules",
+          "prompt": "An import command cannot publish partial success but validates rows while reading. Where are commit and stdout?",
+          "solution": "Use a transactional or staged boundary for the records, abort on validation failure, and emit the success summary only after commit succeeds. Send diagnostics to stderr in the command layer."
+        }
+      ]
+    },
+    {
+      "id": "go-files-partial-reads-and-cleanup",
+      "title": "Handle partial Go reads and verify file cleanup",
+      "summary": "Follow the data and error returned by a Reader, then make a file operation report close failures.",
+      "minutes": 29,
+      "timing": {
+        "study": 12,
+        "practice": 17
+      },
+      "level": "intermediate",
+      "revision": 1,
+      "revisionNotes": "First publication with runnable Go examples, a traced walkthrough and worked challenges.",
+      "skill": "Go",
+      "objectives": [
+        "Consume n bytes before deciding what an error returned with them means.",
+        "Report partial writes and propagate a close error to CLI callers.",
+        "Use temporary paths and assert both data and cleanup behavior."
+      ],
+      "prerequisites": [
+        "go-strict-stream-contracts",
+        "go-methods-embedding-and-errors"
+      ],
+      "flow": {
+        "title": "Follow the example from input to observation",
+        "steps": [
+          {
+            "label": "Return bytes and status",
+            "detail": "The final read supplies usable bytes and terminal status together."
+          },
+          {
+            "label": "Reject a short write",
+            "detail": "The copy observes a broken Writer contract before reporting success."
+          },
+          {
+            "label": "Write, reread and remove",
+            "detail": "Closing makes the report available to verify and an existing path blocks a second write."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Read two results from a Reader",
+          "text": "An io.Reader fills at most len(p) bytes in a supplied buffer. Its n and err are separate facts. A reader may return the last bytes with io.EOF, or return bytes with nil and report io.EOF on the next call. A low-level loop that checks err before processing p[:n] can throw away a valid last record. Other errors can also arrive with bytes. Decide whether partial data may be delivered by the API or whether the command promises no completed output on failure. A short successful read is allowed; it does not imply EOF. For fixed-size binary records consider io.ReadFull, which distinguishes clean EOF at the start from an incomplete record at the end."
+        },
+        {
+          "title": "Force the final-byte edge case",
+          "text": "The fixture implements a Reader that sends its final bytes and EOF together, which makes the failure mode visible even when a familiar file reader happens to return EOF later. io.Copy handles this contract and reports totals. When implementing a Writer, return an error for short writes. io.Copy also detects a short write when a Writer incorrectly returns fewer bytes with nil error. For byte streams, distinguish the number of bytes consumed from records accepted. io.Copy does not mean the copied bytes are already persisted to storage, nor does it close either stream.",
+          "code": "package main\n\nimport (\n\t\"bytes\"\n\t\"fmt\"\n\t\"io\"\n)\n\ntype finalRead struct{ remaining string }\n\nfunc (r *finalRead) Read(p []byte) (int, error) {\n\tn := copy(p, r.remaining)\n\tr.remaining = r.remaining[n:]\n\tif r.remaining == \"\" {\n\t\treturn n, io.EOF\n\t}\n\treturn n, nil\n}\n\ntype shortWriter struct{}\n\nfunc (shortWriter) Write(p []byte) (int, error) { return len(p) - 1, nil }\n\nfunc main() {\n\tvar text bytes.Buffer\n\tn, err := io.Copy(&text, &finalRead{remaining: \"final\\n\"})\n\tfmt.Printf(\"bytes=%d data=%q error=%v\\n\", n, text.String(), err)\n\tn, err = io.Copy(shortWriter{}, &finalRead{remaining: \"nope\"})\n\tfmt.Printf(\"bytes=%d short=%t\\n\", n, err == io.ErrShortWrite)\n}",
+          "example": {
+            "runtime": "go",
+            "filename": "read_results.go",
+            "expected": "bytes=6 data=\"final\\n\" error=<nil>\nbytes=3 short=true"
+          }
+        },
+        {
+          "title": "Make cleanup explicit at the file boundary",
+          "text": "CreateTemp generates an exclusive temporary name inside a chosen directory. The tool here creates a temporary directory, constructs a filesystem-only staging path with filepath.Join, writes and closes the file, and then reopens its bytes for verification. It removes the directory after the fixture completes. A writer can encounter an error late, including at Close or Sync. Preserve the first failure and any cleanup failure that affects the operation’s contract. Using errors.Join combines error causes, and a named error result lets a deferred function update the returned error. Avoid an os.Exit inside scopes where deferred cleanup still has work. For durable changes, define data and directory synchronization requirements on the target OS and filesystem separately. This fixture checks data and cleanup, without claiming durable writes.",
+          "code": "package main\n\nimport (\n\t\"errors\"\n\t\"fmt\"\n\t\"os\"\n\t\"path/filepath\"\n)\n\nfunc writeReport(path string, contents []byte) (err error) {\n\tfile, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0600)\n\tif err != nil {\n\t\treturn err\n\t}\n\tdefer func() { err = errors.Join(err, file.Close()) }()\n\t_, err = file.Write(contents)\n\treturn err\n}\n\nfunc run() error {\n\tdir, err := os.MkdirTemp(\"\", \"queue-report-\")\n\tif err != nil {\n\t\treturn err\n\t}\n\tdefer os.RemoveAll(dir)\n\tpath := filepath.Join(dir, \"queue.txt\")\n\tif err = writeReport(path, []byte(\"ready=3\\n\")); err != nil {\n\t\treturn err\n\t}\n\tdata, err := os.ReadFile(path)\n\tif err != nil {\n\t\treturn err\n\t}\n\terr = writeReport(path, []byte(\"ready=0\\n\"))\n\tfmt.Printf(\"saved=%q duplicate=%t\\n\", data, errors.Is(err, os.ErrExist))\n\tif err = os.Remove(path); err != nil {\n\t\treturn err\n\t}\n\t_, err = os.Stat(path)\n\tfmt.Println(\"removed:\", errors.Is(err, os.ErrNotExist))\n\treturn nil\n}\n\nfunc main() {\n\tif err := run(); err != nil {\n\t\tfmt.Fprintln(os.Stderr, err)\n\t\tos.Exit(2)\n\t}\n}",
+          "example": {
+            "runtime": "go",
+            "filename": "file_report.go",
+            "expected": "saved=\"ready=3\\n\" duplicate=true\nremoved: true"
+          }
+        },
+        {
+          "title": "Keep adapters thin and path assumptions visible",
+          "text": "The program core can take io.Reader and io.Writer so a caller may pass a file, socket, in-memory buffer or test double. Resolve filenames in the outer command after validating explicit arguments and using filepath for host OS paths. An existing destination error here protects the previous report. A different tool might deliberately replace an old artifact, using a sibling temp file and rename after a successful write and close. State the assumptions of that workflow: rename behavior and support for atomic replacement can differ across operating systems and filesystems. Report a cleanup failure through diagnostics when callers need it. For unit tests use a temporary directory and verify exact contents and path state after both success and failure, rather than reading a shared local filename."
+        }
+      ],
+      "exercise": "Run both files. Change finalRead.remaining to an empty string and verify that io.Copy returns zero and nil. For the file case, simulate an existing destination and a missing parent. Assert that the previous report survives rejection. Explain how a fake closer could exercise the close-error branch without relying on a filesystem accident.",
+      "references": [
+        {
+          "title": "Go io package · Reader, Writer and Copy",
+          "url": "https://pkg.go.dev/io",
+          "organization": "Go Project",
+          "accessed": "2026-12-27",
+          "authority": "Defines partial reads, error ordering and short writes."
+        },
+        {
+          "title": "Go os package · File and temporary paths",
+          "url": "https://pkg.go.dev/os",
+          "organization": "Go Project",
+          "accessed": "2026-12-27",
+          "authority": "Defines OpenFile flags, close operations and temporary directory creation."
+        },
+        {
+          "title": "Go errors.Join",
+          "url": "https://pkg.go.dev/errors#Join",
+          "organization": "Go Project",
+          "accessed": "2026-12-27",
+          "authority": "Defines a multi-cause error with nil filtering."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Keep final bytes",
+          "prompt": "A Reader returns 5 and EOF in the same call. What should the loop do?",
+          "solution": "Consume buf[:5], then interpret EOF as normal completion for an unframed stream. For a fixed record check whether five bytes satisfy the intended size."
+        },
+        {
+          "level": "intermediate",
+          "title": "Identify short output",
+          "prompt": "Why does the shortWriter fixture yield three bytes and ErrShortWrite?",
+          "solution": "It reports writing len(p)-1 for a four-byte write with no error, breaking the Writer contract. io.Copy reports what was written and detects the short write."
+        },
+        {
+          "level": "advanced",
+          "title": "Test cleanup error handling",
+          "prompt": "How do you simulate a write and close failure independently?",
+          "solution": "Move the write-and-close sequence behind an io.WriteCloser parameter and return fixture failures for Write and Close. Assert errors.Is against both causes when errors.Join is returned."
+        },
+        {
+          "level": "interview",
+          "title": "Choose a file publication policy",
+          "prompt": "A tool must publish a replacement without exposing a partial file. What can you verify?",
+          "solution": "Write and validate a staging file in the destination directory, close it, then use supported replacement semantics for the target. Test file contents after success and after simulated failure, and document filesystem durability assumptions."
+        }
+      ],
+      "questions": [
+        {
+          "id": "go-files-partial-reads-and-cleanup-q1",
+          "difficulty": "beginner",
+          "prompt": "Can a Reader return data with io.EOF?",
+          "options": [
+            "Only after one empty read",
+            "Only for files opened read/write",
+            "Yes, the caller consumes n bytes first",
+            "Only when the slice is nil"
+          ],
+          "answer": 2,
+          "explanation": "Reader allows the last data and terminal status to arrive together."
+        },
+        {
+          "id": "go-files-partial-reads-and-cleanup-q2",
+          "difficulty": "beginner",
+          "prompt": "How much does a normal copy of \"final\\n\" report?",
+          "options": [
+            "0 bytes",
+            "5 bytes",
+            "7 bytes",
+            "6 bytes"
+          ],
+          "answer": 3,
+          "explanation": "There are five letters and a newline."
+        },
+        {
+          "id": "go-files-partial-reads-and-cleanup-q3",
+          "difficulty": "advanced",
+          "prompt": "Which flag makes an existing output fail here?",
+          "options": [
+            "os.O_EXCL paired with os.O_CREATE",
+            "os.O_WRONLY alone",
+            "os.O_RDONLY",
+            "os.ModeDir"
+          ],
+          "answer": 0,
+          "explanation": "The exclusive creation flag prevents using an existing destination."
+        },
+        {
+          "id": "go-files-partial-reads-and-cleanup-q4",
+          "difficulty": "advanced",
+          "prompt": "What should a Writer do on a partial write?",
+          "options": [
+            "Always return nil error",
+            "Return the written count and an error",
+            "Retry across processes",
+            "Append the lost byte silently"
+          ],
+          "answer": 1,
+          "explanation": "The Writer contract requires a non-nil error for a short write."
+        },
+        {
+          "id": "go-files-partial-reads-and-cleanup-q5",
+          "difficulty": "interview",
+          "prompt": "What does a successful close in the example prove?",
+          "options": [
+            "Every filesystem guarantees durable directory updates",
+            "The write survived a power failure",
+            "The close reported no error for this operation",
+            "The file was renamed atomically"
+          ],
+          "answer": 2,
+          "explanation": "Durability and publish semantics are separate platform questions."
+        },
+        {
+          "id": "go-files-partial-reads-and-cleanup-q6",
+          "difficulty": "interview",
+          "prompt": "Which cleanup gets skipped by a direct os.Exit inside run?",
+          "options": [
+            "The function’s deferred calls",
+            "Every open system file on machine",
+            "All deferred statements in later calls only",
+            "Only log flushing in the parent process"
+          ],
+          "answer": 0,
+          "explanation": "os.Exit exits immediately and does not run Go defers."
+        }
+      ]
     },
     {
       "id": "go-cancellable-channel",
@@ -580,7 +1942,859 @@
       "timing": {
         "study": 11,
         "practice": 14
-      }
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Find the blocked operation",
+          "prompt": "No receiver is reading an unbuffered result channel. What is happening at the producer’s send?",
+          "solution": "The producer cannot complete the send without a receiver, unless its select chooses a different ready arm. A cancellation signal can let a cooperative producer leave."
+        },
+        {
+          "level": "intermediate",
+          "title": "Choose close ownership",
+          "prompt": "Should the receiver close the producer-owned result stream when it loses interest?",
+          "solution": "The receiver signals cancellation. The producer or its coordinator owns close after all sends stop. Closing from an unrelated receiver risks a send to a closed channel."
+        },
+        {
+          "level": "advanced",
+          "title": "Verify early cancellation",
+          "prompt": "Design a worker test that stops after the first result without stranding workers.",
+          "solution": "Give workers the cancelable context, receive one result, cancel, then wait for a worker-joined signal with a separate watchdog. Assert the stream closes from its owner."
+        },
+        {
+          "level": "interview",
+          "title": "Audit downstream cancellation",
+          "prompt": "A server cancels its request, but its producer is blocked in a database call. What contract crosses the boundary?",
+          "solution": "The database operation should accept a context and honor it where supported. Carry cancellation through each blocking stage and test dependency completion so cancellation is observable beyond the outer function."
+        }
+      ]
+    },
+    {
+      "id": "go-channel-handoff-visual",
+      "revision": 1,
+      "title": "Trace channel handoff, buffering, and sender shutdown",
+      "summary": "Observe a blocking rendezvous, publish data through a channel, and end a producer without leaving blocked sends.",
+      "skill": "Go concurrency",
+      "level": "intermediate",
+      "minutes": 24,
+      "prerequisites": [
+        "go-functions-and-errors",
+        "go-cancellable-channel"
+      ],
+      "objectives": [
+        "Explain what a send or receive waits for with zero and nonzero capacity.",
+        "Use directional channels and a single close owner.",
+        "Wait for producer termination after cancellation instead of assuming it exited."
+      ],
+      "flow": {
+        "title": "Follow one value across a channel",
+        "steps": [
+          {
+            "label": "Wait",
+            "detail": "An unbuffered send needs a receiving operation."
+          },
+          {
+            "label": "Transfer",
+            "detail": "The matching operations complete a handoff."
+          },
+          {
+            "label": "Signal",
+            "detail": "A consumer closes a separate stop channel."
+          },
+          {
+            "label": "Join",
+            "detail": "The consumer waits until the producer confirms exit."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Draw goroutines as independent progress paths",
+          "text": "A goroutine is a function execution managed by the Go runtime. Its lifetime continues until that function returns; starting it does not give it automatic cleanup when the caller stops caring. A channel connects send and receive operations, while a buffer is a bounded queue of values. The diagram uses separate lanes for main and producer. An unbuffered channel has no queued slot, so a send cannot complete without a matching receive. A buffer allows some sends to complete before a receiver runs. A blocked goroutine can retain its locals and everything reachable through them."
+        },
+        {
+          "title": "Make the rendezvous order observable",
+          "text": "Save channel_handoff.go and run go run channel_handoff.go. The producer sends one integer and waits for an acknowledgment on a different channel before printing. The acknowledgment deliberately orders the two diagnostic messages. The transfer channel carries values; the done channel only records worker completion. Using separate purposes keeps the ownership contract visible.",
+          "code": "package main\n\nimport \"fmt\"\n\nfunc main() {\n    values := make(chan int)\n    acknowledge := make(chan struct{})\n    done := make(chan struct{})\n    go func() {\n        defer close(done)\n        values <- 14\n        <-acknowledge\n        fmt.Println(\"producer complete\")\n    }()\n    value := <-values\n    fmt.Printf(\"consumer=%d\\n\", value)\n    close(acknowledge)\n    <-done\n    fmt.Println(\"joined\")\n}\n",
+          "example": {
+            "runtime": "go",
+            "filename": "channel_handoff.go",
+            "expected": "consumer=14\nproducer complete\njoined"
+          }
+        },
+        {
+          "title": "Read each synchronization point",
+          "text": "make(chan int) creates a channel with capacity zero. The two struct{} channels carry no data payload. go starts the anonymous producer function. defer close(done) makes termination observable when that function returns. values <- 14 pairs with the main receive and transfers the integer. The producer’s next receive waits until main closes acknowledge. main can therefore print consumer=14 first, then release the producer to print its message. Reading done waits for deferred close. There is no sleep, scheduling guess, or requirement that the producer run first. The channel operations provide the intended synchronization relationships."
+        },
+        {
+          "title": "Cancel an otherwise unbounded producer",
+          "text": "A consumer that receives only one item must provide an exit route for later sends. Select between sending and a stop signal. Closing stop asks the producer to return; reading done proves it did return. Cancellation can race a ready send, so a specification should allow work already in flight. Here values is unbuffered and main does not receive again after its first item. That makes the stop case the only ready branch once main closes stop.",
+          "code": "package main\n\nimport \"fmt\"\n\nfunc produce(stop <-chan struct{}, values chan<- int, done chan<- struct{}) {\n    defer close(done)\n    defer close(values)\n    for value := 0; ; value++ {\n        select {\n        case values <- value:\n        case <-stop:\n            return\n        }\n    }\n}\n\nfunc main() {\n    stop := make(chan struct{})\n    values := make(chan int)\n    done := make(chan struct{})\n    go produce(stop, values, done)\n    fmt.Printf(\"first=%d\\n\", <-values)\n    close(stop)\n    <-done\n    _, open := <-values\n    fmt.Printf(\"producer stopped; values open=%t\\n\", open)\n}\n",
+          "example": {
+            "runtime": "go",
+            "filename": "channel_shutdown.go",
+            "expected": "first=0\nproducer stopped; values open=false"
+          }
+        },
+        {
+          "title": "Use capacity as an explicit bound",
+          "text": "Changing values to make(chan int, 2) creates room for two queued values. A successful send then means the channel accepted a value, rather than the consumer processed it. A producer may enqueue items before it observes stop. Receiving from a closed buffered channel drains queued values first; only an empty closed channel returns the element’s zero value with ok false. The second fixture’s empty-and-closed assertion depends on its unbuffered channel. Write a separate buffered contract that tolerates bounded leftovers or explicitly drains them. Capacity is a resource bound, not a complete cancellation policy."
+        },
+        {
+          "title": "Close ownership and channel corner cases",
+          "text": "The producer is the only sender of values and therefore closes it after sending stops. The consumer closes the separate stop channel. Closing the same channel twice or sending after it is closed panics. A nil channel blocks both sends and receives; inside select, its case cannot proceed. An empty, open channel is different from a closed channel. Keep those states labeled in a diagram when diagnosing a hang. With several producers, use a coordinator that waits for all senders before closing the shared output."
+        },
+        {
+          "title": "Check liveness and shared object access",
+          "text": "Channel communication can publish data safely, while sending a pointer does not make all later mutations safe. Once a pointer is handed to a consumer, decide who may mutate the object or protect shared access separately. Run go test -race on real tests to detect executed data races. Race detection does not prove all goroutines terminate. Add a bounded fixture deadline and wait for every launched worker, including error paths. During a hang, a goroutine profile can reveal a producer stuck on chan send after its consumer returned. First inspect the shutdown contract before increasing channel capacity."
+        }
+      ],
+      "exercise": "Core practice. Run both traces. Label the synchronized send/receive and completion edges. Add a buffered variant of capacity two and test that any in-flight result stays within the selected capacity and worker shutdown is observed before the test exits.\n\nOptional extension. Add two producers and a WaitGroup coordinator, then prove the output channel closes only after both return. Include a context cancellation path for a private fake I/O function and wait for all workers under a test deadline. Compare channel capacity with the maximum number of active workers in your design.",
+      "references": [
+        {
+          "title": "Go specification · Channel types, send, receive and close",
+          "url": "https://go.dev/ref/spec#Channel_types",
+          "organization": "Go Project",
+          "authority": "Defines channel capacity and channel operation semantics.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "The Go memory model · Channel synchronization",
+          "url": "https://go.dev/ref/mem",
+          "organization": "Go Project",
+          "authority": "Defines ordering relationships established by sends, receives and close.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Go concurrency patterns · Pipelines and cancellation",
+          "url": "https://go.dev/blog/pipelines",
+          "organization": "Go Project",
+          "authority": "Explains producer shutdown and signaling in streaming pipelines.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication with two deterministic channel and shutdown traces.",
+      "questions": [
+        {
+          "id": "go-unbuffered",
+          "difficulty": "beginner",
+          "prompt": "When can an unbuffered send complete?",
+          "options": [
+            "Whenever the goroutine starts",
+            "After an implicit queue allocates",
+            "Only after close",
+            "When a matching receive participates in the handoff"
+          ],
+          "answer": 3,
+          "explanation": "There is no queued capacity for an unbuffered channel."
+        },
+        {
+          "id": "go-values-close",
+          "difficulty": "beginner",
+          "prompt": "Who closes values in the second program?",
+          "options": [
+            "Every receiver",
+            "The garbage collector",
+            "The producer after it stops sending",
+            "The consumer before cancellation"
+          ],
+          "answer": 2,
+          "explanation": "A single sender-side owner closes its output after all sends finish."
+        },
+        {
+          "id": "go-ordered-print",
+          "difficulty": "advanced",
+          "prompt": "What forces producer complete to print after consumer=14?",
+          "options": [
+            "The first send prints its value",
+            "fmt serializes whole goroutines",
+            "The producer waits for main to close acknowledge",
+            "Goroutines run in lexical order"
+          ],
+          "answer": 2,
+          "explanation": "The acknowledgment is an explicit ordering step after the consumer print."
+        },
+        {
+          "id": "go-buffer-close",
+          "difficulty": "advanced",
+          "prompt": "What does receiving from a closed, nonempty buffered channel do?",
+          "options": [
+            "It returns queued values before reporting the empty closed state",
+            "It discards every queued value",
+            "It always panics",
+            "It yields only the zero value immediately"
+          ],
+          "answer": 0,
+          "explanation": "Closing prevents new sends while existing buffered values remain readable."
+        },
+        {
+          "id": "go-stop-join",
+          "difficulty": "interview",
+          "prompt": "Why does main receive from done after closing stop?",
+          "options": [
+            "To stop garbage collection",
+            "To acknowledge each item twice",
+            "To prove the producer returned and completed its deferred cleanup",
+            "To allocate the channel buffer"
+          ],
+          "answer": 2,
+          "explanation": "A cancellation request by itself is not a completion confirmation."
+        },
+        {
+          "id": "go-pointer-race",
+          "difficulty": "interview",
+          "prompt": "A pointer is sent through a channel, then both goroutines mutate its object. What is still required?",
+          "options": [
+            "An ownership or synchronization rule for those later mutations",
+            "Nothing, because pointers sent through channels become immutable",
+            "Only a larger buffer",
+            "Only a nil check"
+          ],
+          "answer": 0,
+          "explanation": "The handoff orders specified actions but does not serialize arbitrary later shared mutations."
+        }
+      ],
+      "timing": {
+        "study": 11,
+        "practice": 13
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Interpret zero capacity",
+          "prompt": "What event must occur for a normal unbuffered send to complete?",
+          "solution": "A receive must rendezvous with that send. A send arm in a select may instead be bypassed by a different ready case, such as cancellation."
+        },
+        {
+          "level": "intermediate",
+          "title": "Explain buffered closure",
+          "prompt": "Two items remain buffered when the sender closes. What does ranging over the channel do?",
+          "solution": "It consumes the two queued items, then exits when the closed channel is drained. Closure does not discard the buffer."
+        },
+        {
+          "level": "advanced",
+          "title": "Test no blocked sends",
+          "prompt": "How can a consumer prove producer exit when it deliberately stops receiving early?",
+          "solution": "Pass a cancellation signal, stop consuming at the controlled point, cancel and wait for an explicit producer completion signal with a watchdog. Check closure ownership separately."
+        },
+        {
+          "level": "interview",
+          "title": "Separate synchronization and ownership",
+          "prompt": "A sender writes a pointer to a record over a channel and mutates it again after the send. Is all access now ordered?",
+          "solution": "The handoff can publish earlier writes. Later unsynchronized mutation can still race with receiver reads. Transfer ownership, make the record immutable, or synchronize later sharing."
+        }
+      ]
+    },
+    {
+      "id": "go-mutexes-joins-and-race-checking",
+      "title": "Protect a shared invariant and join Go workers",
+      "summary": "Follow a lock-protected update, show that every worker finished, and run a race check on the same workload.",
+      "minutes": 35,
+      "timing": {
+        "study": 15,
+        "practice": 20
+      },
+      "level": "advanced",
+      "revision": 1,
+      "revisionNotes": "First publication with runnable Go examples, a traced walkthrough and worked challenges.",
+      "skill": "Go",
+      "objectives": [
+        "Distinguish protecting shared fields from waiting for worker completion.",
+        "Use a mutex to update related state under one lock and take a coherent snapshot.",
+        "Run the race detector and explain which uncertainty remains after a clean run."
+      ],
+      "prerequisites": [
+        "go-channel-handoff-visual",
+        "go-methods-embedding-and-errors"
+      ],
+      "flow": {
+        "title": "Follow the example from input to observation",
+        "steps": [
+          {
+            "label": "Register the work",
+            "detail": "The group count is set before each goroutine starts."
+          },
+          {
+            "label": "Update both fields",
+            "detail": "A worker holds one lock while updating the count and sum."
+          },
+          {
+            "label": "Join and read",
+            "detail": "A snapshot taken after Wait observes the finished workload."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Separate ordering from scheduling policy",
+          "text": "A goroutine runs a function concurrently with other goroutines. The runtime schedules runnable goroutines onto execution resources. Their exact order is not a reliable program invariant. Current implementations manage Gs, OS threads (Ms), and Ps that hold the resources needed to run Go code. Those scheduler names are implementation details, unlike the language memory model. A mutex, a channel operation or a documented operation from sync can give an ordering relationship that program logic may depend on. An arbitrary sleep has no equivalent guarantee. Replace guesses about timing with an observable operation such as receiving a done message or joining a wait group."
+        },
+        {
+          "title": "Keep related state in one critical section",
+          "text": "The example accumulates both sample count and sample total. The lock covers both updates and the snapshot because the report needs a pair from one logical instant. Incrementing two independent atomic variables would permit a reader to observe a newer count with an older total. Atomics work when the invariant fits the operation, for example an independent metric counter, or when a complete immutable snapshot is published through a single atomic pointer. A mutex also orders visibility across goroutines through unlock and later lock. A value containing a mutex should not be copied after first use."
+        },
+        {
+          "title": "Join workers and audit the final count",
+          "text": "Add the number of goroutines to a WaitGroup before starting them. Each worker defers Done, then updates the same *totals. Wait blocks until the work count reaches zero. The group is a lifecycle tool. The mutex protects updates that can run at the same time; Wait does not serialize those workers. Their output here is deterministic because integer sums and counts commute, the total stays comfortably inside int range, and only the main goroutine prints.",
+          "code": "package main\n\nimport (\n\t\"fmt\"\n\t\"sync\"\n)\n\ntype totals struct {\n\tmu         sync.Mutex\n\tcount, sum int\n}\n\nfunc (t *totals) add(value int) {\n\tt.mu.Lock()\n\tdefer t.mu.Unlock()\n\tt.count++\n\tt.sum += value\n}\n\nfunc (t *totals) snapshot() (int, int) {\n\tt.mu.Lock()\n\tdefer t.mu.Unlock()\n\treturn t.count, t.sum\n}\n\nfunc main() {\n\tvar all totals\n\tvar workers sync.WaitGroup\n\tfor _, batch := range [][]int{{2, 4}, {3, 5, 6}, {1}} {\n\t\tworkers.Add(1)\n\t\tgo func(values []int) {\n\t\t\tdefer workers.Done()\n\t\t\tfor _, value := range values {\n\t\t\t\tall.add(value)\n\t\t\t}\n\t\t}(batch)\n\t}\n\tworkers.Wait()\n\tcount, sum := all.snapshot()\n\tfmt.Printf(\"count=%d sum=%d\\n\", count, sum)\n}",
+          "example": {
+            "runtime": "go",
+            "filename": "joined_totals.go",
+            "expected": "count=6 sum=21"
+          }
+        },
+        {
+          "title": "Use a race run and diagnose a wait separately",
+          "text": "Run go run -race joined_totals.go with a supported OS and architecture and the required cgo toolchain. This instruments data access and reports observed unsynchronized conflicting memory accesses along with source stacks. Run a regular fixture to validate business output, and a race variant under several representative concurrent workloads. A clean check covers executed paths. It gives no proof about paths the run did not schedule. A blocked program can also be race-free. A bounded test or goroutine profile helps find a blocked send, wait or lock. Avoid holding a lock across user callbacks, network I/O or a channel operation that may need a goroutine currently waiting on the same lock."
+        },
+        {
+          "title": "Wait on a condition with a predicate",
+          "text": "A bounded producer often separates state ownership from notifications. With a sync.Cond, take its lock, inspect the shared predicate and call Wait inside a loop while that predicate is false. Wait releases the lock while waiting and reacquires it before returning. Even after a signal, another goroutine could change the predicate before you resume, so check again. For cancellable one-time shutdown, a closed done channel or context is often easier to compose with select. To close a results channel with multiple senders, a coordinator can wait for all senders and close after Wait returns. Receivers drain until closed; they do not close the senders' channel."
+        }
+      ],
+      "exercise": "Run the fixture normally and with -race. Add a fourth batch [7, 8], then verify count=8 sum=36 in both runs. Add a concurrent observer that checks snapshots for impossible pairs when each input equals one. Document which synchronization ensures the observer sees a coherent pair and which operation ensures final completion.",
+      "references": [
+        {
+          "title": "The Go memory model",
+          "url": "https://go.dev/ref/mem",
+          "organization": "Go Project",
+          "accessed": "2026-12-27",
+          "authority": "Defines synchronization and situations where concurrent access is ordered."
+        },
+        {
+          "title": "Go sync package · Mutex, WaitGroup and Cond",
+          "url": "https://pkg.go.dev/sync",
+          "organization": "Go Project",
+          "accessed": "2026-12-27",
+          "authority": "Maintainer documentation for synchronization and copy restrictions."
+        },
+        {
+          "title": "Go data race detector",
+          "url": "https://go.dev/doc/articles/race_detector",
+          "organization": "Go Project",
+          "accessed": "2026-12-27",
+          "authority": "Documents supported checks, reported stacks and dynamic coverage."
+        },
+        {
+          "title": "Go runtime scheduler definitions",
+          "url": "https://go.dev/src/runtime/HACKING",
+          "organization": "Go Project",
+          "accessed": "2026-12-27",
+          "authority": "Maintainer description of G, M and P implementation terminology."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Predict the final batch count",
+          "prompt": "What final pair comes from the three batches in the example?",
+          "solution": "The lengths sum to 6 and the values sum to 21. Worker completion order cannot affect either final integer."
+        },
+        {
+          "level": "intermediate",
+          "title": "Diagnose a misleading join",
+          "prompt": "A worker group reliably finishes but the result sometimes loses increments. How can that happen?",
+          "solution": "Wait observes completion after the competing increments. It does not order writes among running workers. Share a pointer to a mutex-protected accumulator or aggregate via a single owner."
+        },
+        {
+          "level": "advanced",
+          "title": "Prove a two-field snapshot",
+          "prompt": "Design a concurrent observer test that catches a mixed counter and sum for unit readings.",
+          "solution": "Make every sample 1. Read both fields under the snapshot lock and assert count == sum at every sample. Run the test with -race and an explicit stop signal so observers eventually join."
+        },
+        {
+          "level": "interview",
+          "title": "Decide between mutex and atomics",
+          "prompt": "Two metrics must agree for every caller-visible snapshot. What design keeps one logical value?",
+          "solution": "Prefer one critical section around the updates and snapshot. An alternate design publishes a complete immutable pair through a single atomic pointer and defines how concurrent writers update it."
+        }
+      ],
+      "questions": [
+        {
+          "id": "go-mutexes-joins-and-race-checking-q1",
+          "difficulty": "beginner",
+          "prompt": "Why add the worker count before launching?",
+          "options": [
+            "To make Wait observe the intended work",
+            "To assign a physical CPU per worker",
+            "To allocate a TCP socket",
+            "To make additions atomic without a mutex"
+          ],
+          "answer": 0,
+          "explanation": "The lifecycle count must be established before waiting on the group."
+        },
+        {
+          "id": "go-mutexes-joins-and-race-checking-q2",
+          "difficulty": "beginner",
+          "prompt": "Which pair appears in normal execution?",
+          "options": [
+            "count=3 sum=21",
+            "count=6 sum=20",
+            "count=6 sum=21",
+            "count=1 sum=6"
+          ],
+          "answer": 2,
+          "explanation": "Every value enters once and the group is joined before the snapshot."
+        },
+        {
+          "id": "go-mutexes-joins-and-race-checking-q3",
+          "difficulty": "advanced",
+          "prompt": "Why share a single mutex for both fields?",
+          "options": [
+            "Mutexes eliminate goroutines",
+            "A report needs a coherent pair",
+            "Go map iteration requires it for every map",
+            "Wait requires a Mutex parameter"
+          ],
+          "answer": 1,
+          "explanation": "The lock provides one critical section for the state invariant."
+        },
+        {
+          "id": "go-mutexes-joins-and-race-checking-q4",
+          "difficulty": "advanced",
+          "prompt": "What did a clean go run -race establish?",
+          "options": [
+            "The source has no potential deadlocks",
+            "No program can ever fail",
+            "The source compiles to faster machine code",
+            "The detector reported no race in the paths that ran"
+          ],
+          "answer": 3,
+          "explanation": "Race detection is dynamic and only observes executed paths."
+        },
+        {
+          "id": "go-mutexes-joins-and-race-checking-q5",
+          "difficulty": "interview",
+          "prompt": "Who closes a results channel after multiple independent senders finish?",
+          "options": [
+            "The first sender to finish",
+            "The receiver after its first item",
+            "A coordinator that has joined every sender",
+            "The mutex’s Unlock method"
+          ],
+          "answer": 2,
+          "explanation": "A coordinator can prove no future sender will write."
+        },
+        {
+          "id": "go-mutexes-joins-and-race-checking-q6",
+          "difficulty": "interview",
+          "prompt": "Why check a condition again after Wait?",
+          "options": [
+            "It reacquires the lock, but another goroutine may have changed state before the reacquisition",
+            "It returns before unlocking",
+            "It never signals different goroutines",
+            "The language forbids condition predicates"
+          ],
+          "answer": 0,
+          "explanation": "Reacquisition does not preserve a previously signaled predicate."
+        }
+      ],
+      "projectIds": [
+        "go-developer-ordered-worker-report"
+      ]
+    },
+    {
+      "id": "go-tests-benchmarks-observability",
+      "title": "Test boundaries and measure Go performance",
+      "summary": "Build named cases, fuzz a parser invariant, inspect allocations, and reproduce your module and toolchain.",
+      "skill": "Go",
+      "level": "advanced",
+      "minutes": 26,
+      "revision": 1,
+      "prerequisites": [
+        "go-strict-stream-contracts"
+      ],
+      "objectives": [
+        "Promote input cases to table-driven subtests and fuzz an invariant.",
+        "Measure allocation and CPU with representative fixtures.",
+        "State the toolchain, dependencies and profiling settings needed for reproducibility."
+      ],
+      "flow": {
+        "title": "Work through the example",
+        "steps": [
+          {
+            "label": "Protect",
+            "detail": "Add tests for valid, invalid, boundary and overflow inputs."
+          },
+          {
+            "label": "Measure",
+            "detail": "Select a benchmark and record its unit and allocations."
+          },
+          {
+            "label": "Explain",
+            "detail": "Locate a hot path with a profile and verify any rewrite using the same workload."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Keep unit expectations independent of the clock",
+          "text": "Build a table with input, expected output and error expectation. For parser boundaries, include zero, trailing text, signs and overflow rather than only an expected happy case. The runnable example is a simple command fixture. In a maintained Go package move those same cases into TestPositive in a *_test.go file and use t.Run with a readable name for each subtest. Fatal stops the current subtest and reports a failing case without losing the rest of the table.",
+          "code": "package main\n\nimport (\n    \"fmt\"\n    \"strconv\"\n    \"strings\"\n)\n\nfunc positive(text string) (int, error) {\n    value, err := strconv.Atoi(text)\n    if err != nil || value <= 0 {\n        return 0, fmt.Errorf(\"expected positive decimal\")\n    }\n    return value, nil\n}\n\nfunc main() {\n    fixtures := []struct {\n        input string\n        want int\n        invalid bool\n    }{\n        {\"17\", 17, false},\n        {\"0\", 0, true},\n        {\"3x\", 0, true},\n        {strings.Repeat(\"9\", 80), 0, true},\n    }\n    for _, tc := range fixtures {\n        got, err := positive(tc.input)\n        if got != tc.want || (err != nil) != tc.invalid {\n            panic(\"fixture mismatch for \" + tc.input)\n        }\n    }\n    fmt.Printf(\"validated %d cases\\n\", len(fixtures))\n}",
+          "example": {
+            "runtime": "go",
+            "filename": "positive_cases.go",
+            "expected": "validated 4 cases"
+          }
+        },
+        {
+          "title": "Use different tests to ask different questions",
+          "text": "Go's fuzz runner mutates seed values to find counterexamples to an invariant. Supply a property true for every accepted result, then keep regression seed cases for defects. The small example tests positivity and no panic; extend it with a stronger round-trip property and an explicit sign policy. The race detector finds races on executed paths only. Cover concurrency with intentionally parallel calls and run go test -race where the target supports it. Code coverage shows which statements ran. It does not prove cases were checked correctly.",
+          "code": "package main\n\nimport \"testing\"\n\nfunc FuzzPositive(f *testing.F) {\n    for _, value := range []string{\"29\", \"0\", \"-1\", \"2x\"} {\n        f.Add(value)\n    }\n    f.Fuzz(func(t *testing.T, input string) {\n        value, err := positive(input)\n        if err == nil && value <= 0 {\n            t.Fatalf(\"successful conversion of %q is not positive\", input)\n        }\n    })\n}\n\nfunc BenchmarkPositive(b *testing.B) {\n    b.ReportAllocs()\n    for i := 0; i < b.N; i++ {\n        if _, err := positive(\"29\"); err != nil {\n            b.Fatal(err)\n        }\n    }\n}",
+          "filename": "positive_cases_test.go"
+        },
+        {
+          "title": "Benchmark the operation that users actually need",
+          "text": "Save the fuzz and benchmark code in positive_test.go next to positive_cases.go. Initialize a module and run go test, go test -fuzz=FuzzPositive -fuzztime=10s, then go test -run '^$' -bench=Positive -benchmem -count=5. Keep setup separate when measuring a parser call and keep documented setup included when measuring an end-to-end command. Report ns/op, bytes/op and allocs/op with the input, machine, versions and warmup."
+        },
+        {
+          "title": "Use profiles to diagnose rather than guess",
+          "text": "Collect a repeatable workload and run go test -run '^$' -bench=Positive -cpuprofile cpu.out -memprofile mem.out. For trivial parsers this profile may have insufficient samples, so scale or profile a larger workload that includes all real steps. Use go tool pprof -top cpu.out to locate CPU hotspots. Memory views such as alloc_space describe cumulative allocated bytes and can differ from currently live bytes. A blocking or mutex profile answers separate questions and has its own collection overhead."
+        },
+        {
+          "title": "Ship tooling information with the code",
+          "text": "go.mod defines the module identity and requested versions. go.sum authenticates downloaded module content with checksums; it does not by itself fully reproduce machines, private modules or local replacements. Keep source formatting with gofmt, vet supported code paths and record go version and target settings. For a private module configure the necessary private module prefixes and registry access through the organization's approved mechanisms rather than committing credentials. If a diagnostic is optimized away, a debug build with reduced optimization and inlining may aid debugging; measure production performance with normal optimized settings."
+        }
+      ],
+      "exercise": "Core practice. Run positive_cases.go, then save the test example beside it and use the shown go test command. Add two targeted cases and perform one benchmark baseline with -benchmem. Record the exact environment and one output line before benchmarking a change.\n\nOptional extension. Create the tests file and a named TestPositive table. Add tests for +17 and -17 and document whether each is supported. Run the standard, fuzz and benchmark commands and record timings. Introduce a deliberately inefficient string allocation, compare five baseline and modified runs and confirm the same tests pass. Save commands, Go version, GOOS/GOARCH, input shape and whether profiles collected useful CPU samples.",
+      "references": [
+        {
+          "title": "Go standard library — testing",
+          "url": "https://pkg.go.dev/testing",
+          "organization": "Go Project",
+          "authority": "Maintainer guide for table subtests, fuzz targets and benchmark commands.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Go user manual — Managing dependencies",
+          "url": "https://go.dev/doc/modules/managing-dependencies",
+          "organization": "Go Project",
+          "authority": "Primary documentation for modules, requirements and dependency tooling.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Go user manual — Diagnostics",
+          "url": "https://go.dev/doc/diagnostics",
+          "organization": "Go Project",
+          "authority": "Maintainer guidance for profiling, tracing and debugging.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication. Includes a reproducible example and practice cases.",
+      "questions": [
+        {
+          "id": "go-tests-benchmarks-observability-q1",
+          "difficulty": "beginner",
+          "prompt": "What does a table-driven subtest name help identify?",
+          "options": [
+            "The currently pinned database connection.",
+            "A heap address encoded as a source filename.",
+            "The exact fixture that failed without reading all values from a combined output.",
+            "Which dynamic linker is always selected."
+          ],
+          "answer": 2,
+          "explanation": "Names connect errors to cases and allow targeted runs."
+        },
+        {
+          "id": "go-tests-benchmarks-observability-q2",
+          "difficulty": "beginner",
+          "prompt": "What does b.ReportAllocs add to reported benchmark metrics?",
+          "options": [
+            "Runtime packet-capture times.",
+            "Allocation counts and bytes per operation.",
+            "SQL transaction usage.",
+            "All goroutine stacks by default."
+          ],
+          "answer": 1,
+          "explanation": "Go benchmarks can report memory allocation metrics alongside time."
+        },
+        {
+          "id": "go-tests-benchmarks-observability-q3",
+          "difficulty": "advanced",
+          "prompt": "What does a clean go test -race result prove?",
+          "options": [
+            "No detected race occurred in the executed workload on that run.",
+            "There are no races in any possible scheduling path.",
+            "All future code changes preserve the locking strategy.",
+            "The test achieved full statement coverage."
+          ],
+          "answer": 0,
+          "explanation": "Dynamic detection requires the conflicting access to occur on a checked execution."
+        },
+        {
+          "id": "go-tests-benchmarks-observability-q4",
+          "difficulty": "advanced",
+          "prompt": "Why add a stronger property to the positivity fuzz target?",
+          "options": [
+            "Fuzz execution can only pass string literals.",
+            "Benchmarks run properties automatically.",
+            "A Go parser cannot report errors to tests.",
+            "A parser that rejects every string satisfies the initial conditional property vacuously."
+          ],
+          "answer": 3,
+          "explanation": "Include required acceptance behavior or round-trip properties to catch else-path regressions."
+        },
+        {
+          "id": "go-tests-benchmarks-observability-q5",
+          "difficulty": "interview",
+          "prompt": "What evidence supports attributing slowdown to allocations?",
+          "options": [
+            "A single cold measurement with different test inputs.",
+            "The directory name of a slow package.",
+            "An allocation profile and repeated comparable benchmark results for the same workload.",
+            "The presence of go.sum in the workspace."
+          ],
+          "answer": 2,
+          "explanation": "A measured profile and controlled workload help isolate cause."
+        },
+        {
+          "id": "go-tests-benchmarks-observability-q6",
+          "difficulty": "interview",
+          "prompt": "Which files or facts should accompany a reproducible comparison?",
+          "options": [
+            "Only a screenshot of the fastest run.",
+            "Toolchain and target, module selection, test command, input and multiple timings.",
+            "An unrecorded local module replacement.",
+            "The full personal shell environment including credentials."
+          ],
+          "answer": 1,
+          "explanation": "Reproducibility requires explicit build and workload inputs while secrets stay external."
+        }
+      ],
+      "timing": {
+        "study": 11,
+        "practice": 15
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Choose assertions that last",
+          "prompt": "What should a parser unit test assert instead of a guessed network duration?",
+          "solution": "Assert values, error identity, status and documented boundaries using controlled input. A timed workload belongs in a separate benchmark or integration check."
+        },
+        {
+          "level": "intermediate",
+          "title": "Detect skipped boundary logic",
+          "prompt": "Why might all normal fixtures pass while malformed input still arrives as valid?",
+          "solution": "The tests may omit invalid values. Add subtests for bad syntax, boundary size, valid zero and empty cases; check exact outcomes per input."
+        },
+        {
+          "level": "advanced",
+          "title": "Design an allocation comparison",
+          "prompt": "How do you compare two text-processing helper implementations while controlling setup noise?",
+          "solution": "Build equivalent inputs before timing, execute both variants under the same environment, report allocations and timing, and keep returned results observable. Verify output equivalence separately."
+        },
+        {
+          "level": "interview",
+          "title": "Report a regression for reproduction",
+          "prompt": "A throughput graph looks worse. What do you preserve alongside the numbers?",
+          "solution": "Keep exact revisions, Go version, OS/arch, commands, workload shape and repetitions. Capture relevant profiles under equivalent conditions to locate likely causes."
+        }
+      ]
+    },
+    {
+      "id": "go-gc-profiles-and-runtime-metrics",
+      "title": "Measure Go allocation, retention and blocking",
+      "summary": "Read real runtime metrics and build a profiling experiment that identifies CPU, heap or coordination work.",
+      "minutes": 38,
+      "timing": {
+        "study": 15,
+        "practice": 23
+      },
+      "level": "advanced",
+      "revision": 1,
+      "revisionNotes": "First publication with runnable Go examples, a traced walkthrough and worked challenges.",
+      "skill": "Go",
+      "objectives": [
+        "Distinguish allocated bytes, live objects and application latency.",
+        "Use typed runtime metrics and read a real goroutine profile.",
+        "Collect and interpret comparable CPU, heap and blocking experiments."
+      ],
+      "prerequisites": [
+        "go-tests-benchmarks-observability",
+        "go-mutexes-joins-and-race-checking"
+      ],
+      "flow": {
+        "title": "Follow the example from input to observation",
+        "steps": [
+          {
+            "label": "Read a baseline",
+            "detail": "The first metric read records completed collection cycles."
+          },
+          {
+            "label": "Observe collection",
+            "detail": "Manual collections advance the observed total but the exact live bytes vary."
+          },
+          {
+            "label": "Choose a profile",
+            "detail": "Different views answer allocation, retention and waiting questions."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Reason from reachability before tuning the collector",
+          "text": "A garbage collector reclaims unreachable managed memory. Application references, including those retained in maps, caches and blocked goroutines, can keep objects alive. A request may allocate many short-lived objects without growing the long-term live heap. Conversely a small, steady allocation stream can retain old state and slowly grow the live heap. Current Go implementations do substantial mark work concurrently, with some stop-the-world phases. The Go GC guide documents pacing and tradeoffs; those implementation details can evolve. Evidence for a memory issue should separate load, elapsed time, live heap, allocation rate and object retention. A single memory snapshot rarely explains all of them."
+        },
+        {
+          "title": "Observe actual runtime data with a stable fixture",
+          "text": "The code checks the kind of a live-byte metric before reading its uint64 value. It requests two manual GC cycles with a kept slice reference to distinguish this exercise from ordinary automatic timing. Counters may advance by more than the explicit triggers. It compares monotonic direction and the metric’s shape instead of asserting an exact allocation count, which changes with Go versions, platforms and compiler decisions. runtime.KeepAlive marks the last point where the slice needs to stay reachable. The goroutine profile is genuine binary profile data written into an in-memory buffer. This example checks that it exists; profiling interpretation uses the separate benchmark experiment.",
+          "code": "package main\n\nimport (\n\t\"bytes\"\n\t\"fmt\"\n\t\"runtime\"\n\t\"runtime/metrics\"\n\t\"runtime/pprof\"\n)\n\nfunc main() {\n\tsamples := []metrics.Sample{\n\t\t{Name: \"/gc/cycles/total:gc-cycles\"},\n\t\t{Name: \"/gc/heap/live:bytes\"},\n\t}\n\tmetrics.Read(samples)\n\tif samples[0].Value.Kind() != metrics.KindUint64 || samples[1].Value.Kind() != metrics.KindUint64 {\n\t\tpanic(\"runtime metrics unavailable\")\n\t}\n\tbefore := samples[0].Value.Uint64()\n\tbuffer := make([]byte, 128*1024)\n\tfor i := 0; i < len(buffer); i += 4096 {\n\t\tbuffer[i] = 3\n\t}\n\truntime.GC()\n\truntime.GC()\n\tmetrics.Read(samples)\n\tadvanced := samples[0].Value.Uint64() >= before+2\n\tfmt.Println(\"cycles advanced:\", advanced)\n\tfmt.Println(\"live metric available:\", samples[1].Value.Uint64() > 0)\n\tvar profile bytes.Buffer\n\tif err := pprof.Lookup(\"goroutine\").WriteTo(&profile, 0); err != nil {\n\t\tpanic(err)\n\t}\n\tfmt.Println(\"goroutine profile written:\", profile.Len() > 0)\n\truntime.KeepAlive(buffer)\n}",
+          "example": {
+            "runtime": "go",
+            "filename": "heap_metrics.go",
+            "expected": "cycles advanced: true\nlive metric available: true\ngoroutine profile written: true"
+          }
+        },
+        {
+          "title": "Build an allocation experiment under the same workload",
+          "text": "In a new dependency-free module, save this companion as allocation_test.go. Run go test -run '^$' -bench . -benchmem -count 3. Both variants return the same logical output and make that output escape through the same package-level sink. The different initial capacity is the experimental variable. Expect the growth variant to report additional slice allocation work. Exact operations, bytes and timings depend on compiler, architecture and runtime. Do not promote local timings to service capacity estimates. Run coarse measurements and profiles in separate invocations because instrumentation can change the workload.",
+          "code": "package allocation\n\nimport \"testing\"\n\nvar sink []int\n\nfunc grown(size int) []int {\n\tvar values []int\n\tfor i := 0; i < size; i++ {\n\t\tvalues = append(values, i)\n\t}\n\treturn values\n}\n\nfunc reserved(size int) []int {\n\tvalues := make([]int, 0, size)\n\tfor i := 0; i < size; i++ {\n\t\tvalues = append(values, i)\n\t}\n\treturn values\n}\n\nfunc TestEquivalent(t *testing.T) {\n\ta, b := grown(128), reserved(128)\n\tif len(a) != 128 || len(b) != 128 {\n\t\tt.Fatal(\"invalid length\")\n\t}\n\tfor i := range a {\n\t\tif a[i] != i || b[i] != i {\n\t\t\tt.Fatalf(\"invalid value at %d: %d, %d\", i, a[i], b[i])\n\t\t}\n\t}\n}\n\nfunc BenchmarkGrown(b *testing.B) {\n\tfor i := 0; i < b.N; i++ {\n\t\tsink = grown(128)\n\t}\n}\n\nfunc BenchmarkReserved(b *testing.B) {\n\tfor i := 0; i < b.N; i++ {\n\t\tsink = reserved(128)\n\t}\n}",
+          "filename": "allocation_test.go"
+        },
+        {
+          "title": "Match the artifact to the question",
+          "text": "Run go test -run '^$' -bench . -benchtime 500ms -cpuprofile cpu.out, then go tool pprof -top cpu.out for sampled CPU. In a separate run use -memprofile mem.out and inspect go tool pprof -alloc_space -top mem.out for allocated bytes or -inuse_space for live retained bytes at collection time. A block profile samples time waiting on supported synchronization points. Use go test -blockprofile block.out on a deliberately blocking workload, and inspect the stack paths instead of looking for deadlocked work in a CPU chart. Use go test -trace trace.out for a short representative scenario if you need event timing and goroutine transitions. Store workload, Go version, OS/architecture, concurrency and flags with the captured evidence. Start by checking application behavior and repeat the same operation after one change."
+        }
+      ],
+      "exercise": "Run the metric fixture and the companion benchmarks in a new module. Record allocations/op for both variants, test their outputs, collect a heap profile, and inspect alloc_space vs inuse_space in two pprof runs. Discuss why a lower allocated byte count can coexist with high retained memory elsewhere.",
+      "references": [
+        {
+          "title": "Guide to the Go garbage collector",
+          "url": "https://go.dev/doc/gc-guide",
+          "organization": "Go Project",
+          "accessed": "2026-12-27",
+          "authority": "Explains Go memory, GC pacing and tuning tradeoffs."
+        },
+        {
+          "title": "Go runtime/metrics package",
+          "url": "https://pkg.go.dev/runtime/metrics",
+          "organization": "Go Project",
+          "accessed": "2026-12-27",
+          "authority": "Defines the live-byte and completed-cycle samples and metric kinds."
+        },
+        {
+          "title": "Go diagnostics guide",
+          "url": "https://go.dev/doc/diagnostics",
+          "organization": "Go Project",
+          "accessed": "2026-12-27",
+          "authority": "Maps profiling, test tracing and runtime tools to diagnostic questions."
+        },
+        {
+          "title": "Go runtime/pprof package",
+          "url": "https://pkg.go.dev/runtime/pprof",
+          "organization": "Go Project",
+          "accessed": "2026-12-27",
+          "authority": "Provides runtime profile types and collection APIs."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Separate two memory numbers",
+          "prompt": "A workload allocates 20 MB each second and live heap stays similar. What does that establish?",
+          "solution": "The sampled workload allocates significantly without matching long-run live growth in that window. Some allocation may be reclaimed; it does not rule out changing live state or pause costs under different load."
+        },
+        {
+          "level": "intermediate",
+          "title": "Diagnose an unsupported metric",
+          "prompt": "What should a future compatibility probe do before reading a named metric as uint64?",
+          "solution": "After metrics.Read check Value.Kind. Report unavailable for an unknown or unexpected metric. Do not turn missing evidence into a numeric zero without reporting the distinction."
+        },
+        {
+          "level": "advanced",
+          "title": "Make a fair benchmark comparison",
+          "prompt": "Which invariants should match when testing preallocation against append growth?",
+          "solution": "Keep size, data, returned values, sink, run conditions and toolchain fixed. Compare allocs/op and timings across repetitions. Validate that both outputs are equivalent first."
+        },
+        {
+          "level": "interview",
+          "title": "Choose evidence for a stalled service",
+          "prompt": "Latency rises while CPUs are less busy. Which measurements do you collect first?",
+          "solution": "Correlate request latency and concurrency with goroutine, block or mutex evidence, and optionally a short execution trace. A CPU profile alone samples on-CPU work and does not explain all waiting."
+        }
+      ],
+      "questions": [
+        {
+          "id": "go-gc-profiles-and-runtime-metrics-q1",
+          "difficulty": "beginner",
+          "prompt": "What can keep an object live?",
+          "options": [
+            "A reachable reference from a cache",
+            "The value of time.Now alone",
+            "A prior unreachable integer",
+            "The absence of a collection client"
+          ],
+          "answer": 0,
+          "explanation": "Reachable references keep heap objects eligible to remain."
+        },
+        {
+          "id": "go-gc-profiles-and-runtime-metrics-q2",
+          "difficulty": "beginner",
+          "prompt": "What is stable in the fixture’s expectation?",
+          "options": [
+            "The exact heap bytes on every machine",
+            "A particular final cycle count",
+            "A completed-profile check and at least two additional GC cycles",
+            "Identical CPU timing in each run"
+          ],
+          "answer": 2,
+          "explanation": "The fixture observes the trend and shape rather than machine-specific measurements."
+        },
+        {
+          "id": "go-gc-profiles-and-runtime-metrics-q3",
+          "difficulty": "advanced",
+          "prompt": "Which profile mode describes cumulative allocated bytes from the heap profile?",
+          "options": [
+            "inuse_objects",
+            "alloc_space",
+            "cpu",
+            "block"
+          ],
+          "answer": 1,
+          "explanation": "alloc_space describes allocation space over the profile’s scope."
+        },
+        {
+          "id": "go-gc-profiles-and-runtime-metrics-q4",
+          "difficulty": "advanced",
+          "prompt": "Why use a package-level sink in both benchmarks?",
+          "options": [
+            "It resets the heap",
+            "It forces all runtime data onto the stack",
+            "It always reduces allocations",
+            "It makes both returned slices observably used in equivalent conditions"
+          ],
+          "answer": 3,
+          "explanation": "Using equivalent sinks controls a key difference in benchmark escape and optimization."
+        },
+        {
+          "id": "go-gc-profiles-and-runtime-metrics-q5",
+          "difficulty": "interview",
+          "prompt": "Which artifact is most relevant to goroutines waiting on coordination?",
+          "options": [
+            "Only a binary checksum",
+            "A type declaration listing",
+            "A block profile or execution trace",
+            "A static go.mod comment"
+          ],
+          "answer": 2,
+          "explanation": "Waiting is distinct from on-CPU work."
+        },
+        {
+          "id": "go-gc-profiles-and-runtime-metrics-q6",
+          "difficulty": "interview",
+          "prompt": "What information helps another engineer repeat a profiling result?",
+          "options": [
+            "Toolchain, target, workload and exact profile flags",
+            "Only the smallest ns/op number",
+            "A screenshot without commands",
+            "The date without any source revision"
+          ],
+          "answer": 0,
+          "explanation": "Measurements become usable evidence when their inputs and scope are reproducible."
+        }
+      ]
     },
     {
       "id": "go-http-handler-contracts",
@@ -776,358 +2990,241 @@
       "timing": {
         "study": 11,
         "practice": 13
-      }
-    },
-    {
-      "id": "go-strict-stream-contracts",
-      "title": "Read bounded streams and validate serialized records",
-      "summary": "Trace Go's Reader and Scanner contracts, decode one JSON value and design database and CLI failure boundaries.",
-      "skill": "Go",
-      "level": "intermediate",
-      "minutes": 22,
-      "revision": 1,
-      "prerequisites": [
-        "go-functions-and-errors",
-        "go-slices-and-maps"
-      ],
-      "objectives": [
-        "Make parsers work with memory inputs and files through io.Reader.",
-        "Distinguish EOF, a token-size failure and invalid serialized data.",
-        "Define which outputs and transactions succeed after a malformed input."
-      ],
-      "flow": {
-        "title": "Work through the example",
-        "steps": [
-          {
-            "label": "Set a contract",
-            "detail": "Choose record limits and a serialized shape before decoding."
-          },
-          {
-            "label": "Read",
-            "detail": "Inject a reader and distinguish data from read status."
-          },
-          {
-            "label": "Verify",
-            "detail": "Reject malformed or excess data without reporting success."
-          }
-        ]
       },
-      "body": [
+      "challenges": [
         {
-          "title": "Program to behavior instead of a file path",
-          "text": "Reader exposes sequential bytes even when the source is a file, string, connection or test double. Writer provides a matching output seam. Open a path in the outer command, check the open error and defer Close only after success. If you implement a low-level Read loop, consume n > 0 bytes even when the same call reports an error or EOF. The bytes and status can arrive together. Pass path context with fmt.Errorf using %w so a caller can still use errors.Is or errors.As."
+          "level": "beginner",
+          "title": "Read the response commitment",
+          "prompt": "When should a handler set Content-Type if it will explicitly send a status and then bytes?",
+          "solution": "Set the header before WriteHeader. A first Write can implicitly commit an HTTP 200, so choose an intended status before output."
         },
         {
-          "title": "Give the decoder one value and a domain model",
-          "text": "Decode asks for one JSON value and allows subsequent values in a stream. This command expects one value. Decode a second time and require EOF, allowing trailing whitespace only. DisallowUnknownFields catches unexpected names, but the implementation can still allow case-insensitive matches and duplicate keys; it is not a canonical-format or security validator. Separate parsing types from invariants such as positive sample counts. For a size limit at a higher trust boundary, reject excess bytes explicitly rather than silently truncating them.",
-          "code": "package main\n\nimport (\n    \"encoding/json\"\n    \"errors\"\n    \"fmt\"\n    \"io\"\n    \"strings\"\n)\n\ntype reading struct {\n    Name string `json:\"name\"`\n    Samples int `json:\"samples\"`\n}\n\nfunc decode(source io.Reader) (reading, error) {\n    var sample reading\n    parser := json.NewDecoder(source)\n    parser.DisallowUnknownFields()\n    if err := parser.Decode(&sample); err != nil {\n        return reading{}, fmt.Errorf(\"reading: %w\", err)\n    }\n    if err := parser.Decode(new(any)); !errors.Is(err, io.EOF) {\n        return reading{}, errors.New(\"expected one JSON value\")\n    }\n    if sample.Name == \"\" || sample.Samples < 1 || sample.Samples > 200 {\n        return reading{}, errors.New(\"reading fields out of range\")\n    }\n    return sample, nil\n}\n\nfunc main() {\n    normal, err := decode(strings.NewReader(`{\"name\":\"fiber\",\"samples\":12}`))\n    if err != nil {\n        panic(err)\n    }\n    fmt.Printf(\"%s %d\\n\", normal.Name, normal.Samples)\n    _, err = decode(strings.NewReader(`{\"name\":\"fiber\",\"samples\":12} {}`))\n    fmt.Println(err)\n}",
-          "example": {
-            "runtime": "go",
-            "filename": "decode_reading.go",
-            "expected": "fiber 12\nexpected one JSON value"
-          }
+          "level": "intermediate",
+          "title": "Separate URL and domain validation",
+          "prompt": "The query parser yields a partial map and an error for an invalid escape. Can the handler accept the partial page size?",
+          "solution": "Reject malformed query syntax first, then interpret values only after successful parsing. Returning a partial success would make malformed URLs appear accepted."
         },
         {
-          "title": "Choose what happens when a line is too large",
-          "text": "Scanner breaks input into tokens with a resource limit. For short records, pick and document a maximum and check Scanner.Err after the loop; Scan returning false alone is also what clean EOF looks like. With Buffer, the actual largest accepted token can be smaller than the configured bound because the split function may need space for a delimiter. The fixture sets a small capacity intentionally and uses an oversized line well beyond the limit. Use bufio.Reader for precise framing and size accounting when the protocol needs more control.",
-          "code": "package main\n\nimport (\n    \"bufio\"\n    \"fmt\"\n    \"io\"\n    \"strings\"\n)\n\nfunc count(input io.Reader) (int, error) {\n    reader := bufio.NewScanner(input)\n    reader.Buffer(make([]byte, 4), 16)\n    count := 0\n    for reader.Scan() {\n        count++\n    }\n    if err := reader.Err(); err != nil {\n        return 0, fmt.Errorf(\"read records: %w\", err)\n    }\n    return count, nil\n}\n\nfunc main() {\n    valid, err := count(strings.NewReader(\"red\\nblue\\n\"))\n    fmt.Printf(\"records=%d failed=%t\\n\", valid, err != nil)\n    invalid, err := count(strings.NewReader(\"red\\n\" + strings.Repeat(\"x\", 20)))\n    fmt.Printf(\"records=%d failed=%t\\n\", invalid, err != nil)\n}",
-          "example": {
-            "runtime": "go",
-            "filename": "scan_limit.go",
-            "expected": "records=2 failed=false\nrecords=0 failed=true"
-          }
+          "level": "advanced",
+          "title": "Build a handler matrix",
+          "prompt": "Write test cases for a numeric query accepting integers 1 through 10.",
+          "solution": "Use a request recorder for missing, malformed, 0, 1, 10, 11, and many-valued queries according to policy. Assert status, content type and response payload for each."
         },
         {
-          "title": "Extend the same boundary to CSV and SQL",
-          "text": "CSV may contain delimiters inside quoted fields. Use encoding/csv rather than splitting every line at commas, then check required columns and whether the reader should allow uneven rows. A write adapter can use DB.BeginTx with a context. Check the BeginTx error, defer rollback immediately, run all reads and writes intended for the unit through Tx methods, and return the Commit error if commit fails. Bind values through the driver's prepared statement or ExecContext parameter mechanism. This design permits a rollback before a CLI reports success."
-        },
-        {
-          "title": "Decide error presentation and measure at the right scope",
-          "text": "Keep log messages and data output separate: valid report on stdout, failure details on stderr and a nonzero status. Avoid os.Exit in any scope with cleanup that still needs to run because it does not run delayed calls. A command main can call run, which owns its deferred cleanup, then translate its returned error to status. For performance, measure realistic token sizes and consider memory costs of buffering, decoded string allocations and unique keys together."
+          "level": "interview",
+          "title": "Choose a verification boundary",
+          "prompt": "Does a ResponseRecorder test establish that a client deadline or socket timeout works?",
+          "solution": "A recorder verifies status, response headers and handler output in process. A loopback integration test with an explicit client and server is needed to test socket and real cancellation behavior."
         }
-      ],
-      "exercise": "Core practice. Run both exact fixtures. Test a single valid object with trailing spaces, a second JSON value, and a scanner token beyond the configured limit. Explain which check produces each failure.\n\nOptional extension. Add a test that rejects an unknown field. Replace strings.NewReader with os.Open at the command boundary and verify error context with a missing path. Describe when deferred SQL rollback runs after an error versus after a successful commit.",
-      "references": [
-        {
-          "title": "Go standard library — encoding/json Decoder",
-          "url": "https://pkg.go.dev/encoding/json",
-          "organization": "Go Project",
-          "authority": "Official stream-decoder API and JSON mapping rules.",
-          "accessed": "2026-12-26"
-        },
-        {
-          "title": "Go standard library — bufio.Scanner",
-          "url": "https://pkg.go.dev/bufio",
-          "organization": "Go Project",
-          "authority": "Official documentation for token boundaries, buffer ceilings and errors.",
-          "accessed": "2026-12-26"
-        },
-        {
-          "title": "Go standard library — database/sql BeginTx and Tx",
-          "url": "https://pkg.go.dev/database/sql#DB.BeginTx",
-          "organization": "Go Project",
-          "authority": "Primary database boundary and transaction API with context.",
-          "accessed": "2026-12-26"
-        }
-      ],
-      "revisionNotes": "First publication. Includes a reproducible example and practice cases.",
-      "questions": [
-        {
-          "id": "go-strict-stream-contracts-q1",
-          "difficulty": "beginner",
-          "prompt": "Why accept io.Reader instead of a filename in decode?",
-          "options": [
-            "It gives the decoder a database transaction automatically.",
-            "It always reads the entire input into a slice first.",
-            "The same parser can consume a file or an in-memory fixture.",
-            "It guarantees that every token will fit in memory."
-          ],
-          "answer": 2,
-          "explanation": "Reader establishes a narrow stream interface independent of origin."
-        },
-        {
-          "id": "go-strict-stream-contracts-q2",
-          "difficulty": "beginner",
-          "prompt": "What must be inspected when Scanner.Scan stops?",
-          "options": [
-            "The parity of the last token number.",
-            "Scanner.Err distinguishes reported failure from clean completion.",
-            "Whether the file extension is .txt.",
-            "The address of the input variable."
-          ],
-          "answer": 1,
-          "explanation": "Scan returns false in several cases. Err supplies the read or tokenization error."
-        },
-        {
-          "id": "go-strict-stream-contracts-q3",
-          "difficulty": "advanced",
-          "prompt": "What does the second JSON Decode enforce?",
-          "options": [
-            "Only whitespace can follow the intended single value.",
-            "All floating point values become strings.",
-            "A mandatory second object is decoded into the record.",
-            "The parser begins streaming database rows."
-          ],
-          "answer": 0,
-          "explanation": "EOF after the first parsed value excludes extra valid or invalid non-whitespace input."
-        },
-        {
-          "id": "go-strict-stream-contracts-q4",
-          "difficulty": "advanced",
-          "prompt": "Why wrap a read failure with %w?",
-          "options": [
-            "It makes the file reopen itself.",
-            "It strips the inner error out of the result.",
-            "It compares all errors using only the message.",
-            "Callers retain structured error matching while receiving useful context."
-          ],
-          "answer": 3,
-          "explanation": "Wrapping preserves the underlying error in the chain."
-        },
-        {
-          "id": "go-strict-stream-contracts-q5",
-          "difficulty": "interview",
-          "prompt": "How should an import persist records if the last one may fail?",
-          "options": [
-            "Split each row into unrelated committed transactions to simplify rollback.",
-            "Print each accepted row before associating a transaction.",
-            "Keep intended operations in one transaction and report after a successful commit.",
-            "Close the transaction after the first successful row."
-          ],
-          "answer": 2,
-          "explanation": "The transaction boundary should match the promised all-or-nothing unit."
-        },
-        {
-          "id": "go-strict-stream-contracts-q6",
-          "difficulty": "interview",
-          "prompt": "A larger line scan silently produced a short valid-looking report. What test exposes the bug?",
-          "options": [
-            "Only test an empty input and assert zero rows.",
-            "Pass a valid prefix then an oversized token and assert nonzero status with no success report.",
-            "Replace all fixtures with lines just below the limit.",
-            "Ignore scanner status and benchmark the parser."
-          ],
-          "answer": 1,
-          "explanation": "A prefix followed by read failure exercises the partial report path."
-        }
-      ],
-      "timing": {
-        "study": 10,
-        "practice": 12
-      }
+      ]
     },
     {
-      "id": "go-tests-benchmarks-observability",
-      "title": "Test boundaries and measure Go performance",
-      "summary": "Build named cases, fuzz a parser invariant, inspect allocations, and reproduce your module and toolchain.",
-      "skill": "Go",
+      "id": "go-http-client-deadlines-and-streams",
+      "title": "Verify a Go HTTP client on a real loopback connection",
+      "summary": "Distinguish a test request from TCP behavior, bound a response and propagate cancellation through the client.",
+      "minutes": 38,
+      "timing": {
+        "study": 16,
+        "practice": 22
+      },
       "level": "advanced",
-      "minutes": 26,
       "revision": 1,
-      "prerequisites": [
-        "go-strict-stream-contracts"
-      ],
+      "revisionNotes": "First publication with runnable Go examples, a traced walkthrough and worked challenges.",
+      "skill": "Go",
       "objectives": [
-        "Promote input cases to table-driven subtests and fuzz an invariant.",
-        "Measure allocation and CPU with representative fixtures.",
-        "State the toolchain, dependencies and profiling settings needed for reproducibility."
+        "Use an HTTP client deadline and a request context for a bounded exchange.",
+        "Reject an unexpected status and excess response body without reporting success.",
+        "Test a real loopback connection in addition to a handler fixture."
+      ],
+      "prerequisites": [
+        "go-http-handler-contracts",
+        "go-strict-stream-contracts",
+        "go-channel-handoff-visual"
       ],
       "flow": {
-        "title": "Work through the example",
+        "title": "Follow the example from input to observation",
         "steps": [
           {
-            "label": "Protect",
-            "detail": "Add tests for valid, invalid, boundary and overflow inputs."
+            "label": "Start the loopback listener",
+            "detail": "The test process owns both endpoints and no remote service is involved."
           },
           {
-            "label": "Measure",
-            "detail": "Select a benchmark and record its unit and allocations."
+            "label": "Bound the output",
+            "detail": "An extra byte detects a body beyond the accepted maximum."
           },
           {
-            "label": "Explain",
-            "detail": "Locate a hot path with a profile and verify any rewrite using the same workload."
+            "label": "Act only after entry",
+            "detail": "The test cancels through the caller and verifies the server context observes it."
           }
         ]
       },
       "body": [
         {
-          "title": "Keep unit expectations independent of the clock",
-          "text": "Build a table with input, expected output and error expectation. For parser boundaries, include zero, trailing text, signs and overflow rather than only an expected happy case. The runnable example is a simple command fixture. In a maintained Go package move those same cases into TestPositive in a *_test.go file and use t.Run with a readable name for each subtest. Fatal stops the current subtest and reports a failing case without losing the rest of the table.",
-          "code": "package main\n\nimport (\n    \"fmt\"\n    \"strconv\"\n    \"strings\"\n)\n\nfunc positive(text string) (int, error) {\n    value, err := strconv.Atoi(text)\n    if err != nil || value <= 0 {\n        return 0, fmt.Errorf(\"expected positive decimal\")\n    }\n    return value, nil\n}\n\nfunc main() {\n    fixtures := []struct {\n        input string\n        want int\n        invalid bool\n    }{\n        {\"17\", 17, false},\n        {\"0\", 0, true},\n        {\"3x\", 0, true},\n        {strings.Repeat(\"9\", 80), 0, true},\n    }\n    for _, tc := range fixtures {\n        got, err := positive(tc.input)\n        if got != tc.want || (err != nil) != tc.invalid {\n            panic(\"fixture mismatch for \" + tc.input)\n        }\n    }\n    fmt.Printf(\"validated %d cases\\n\", len(fixtures))\n}",
+          "title": "Budget time for the exchange",
+          "text": "An http.Handler can be tested directly with httptest.NewRecorder, which captures its writes in process and needs no socket. httptest.NewServer instead starts a real loopback listener, so its client can exercise connection behavior, response reading and cancellation. Reuse an HTTP client across requests to reuse its transport’s connection pool. The request context carries cancellation from the caller and governs the outgoing request through obtaining a connection, sending the request and reading headers and body. Client.Timeout is an overall limit for that client’s request including network exchange and reading the response body. For a production service, choose deadlines based on actual dependency and end-to-end budgets. Socket read and header deadlines on the server are separately configurable."
+        },
+        {
+          "title": "Check status and body size before decoding",
+          "text": "http.Client.Do returns an error for transport policy or connection failures. A received HTTP 503 normally arrives as a response with nil transport error. Inspect the status and verify the media type required by your endpoint contract before parsing. The fixture reads a tiny text response capped at eight bytes. It reads up to one extra byte so it can detect the difference between an exact limit and a truncated oversized response. Close every received body on both success and failure. Fully draining a small successful body also lets the transport reuse connections when possible. Avoid draining arbitrary rejected payloads without a bound.",
+          "code": "package main\n\nimport (\n\t\"context\"\n\t\"fmt\"\n\t\"io\"\n\t\"mime\"\n\t\"net/http\"\n\t\"net/http/httptest\"\n\t\"time\"\n)\n\nfunc summary(ctx context.Context, client *http.Client, address string) (string, error) {\n\trequest, err := http.NewRequestWithContext(ctx, \"GET\", address, nil)\n\tif err != nil {\n\t\treturn \"\", err\n\t}\n\tresponse, err := client.Do(request)\n\tif err != nil {\n\t\treturn \"\", fmt.Errorf(\"request failed: %w\", err)\n\t}\n\tdefer response.Body.Close()\n\tif response.StatusCode != http.StatusOK {\n\t\treturn \"\", fmt.Errorf(\"unexpected status %d\", response.StatusCode)\n\t}\n\tkind, _, err := mime.ParseMediaType(response.Header.Get(\"Content-Type\"))\n\tif err != nil || kind != \"text/plain\" {\n\t\treturn \"\", fmt.Errorf(\"unexpected media type\")\n\t}\n\tconst maximum = 8\n\tdata, err := io.ReadAll(io.LimitReader(response.Body, maximum+1))\n\tif err != nil {\n\t\treturn \"\", fmt.Errorf(\"read response: %w\", err)\n\t}\n\tif len(data) > maximum {\n\t\treturn \"\", fmt.Errorf(\"response exceeds %d bytes\", maximum)\n\t}\n\treturn string(data), nil\n}\n\nfunc main() {\n\troutes := http.NewServeMux()\n\troutes.HandleFunc(\"/healthy\", func(w http.ResponseWriter, r *http.Request) {\n\t\tw.Header().Set(\"Content-Type\", \"text/plain; charset=utf-8\")\n\t\tfmt.Fprint(w, \"ready\")\n\t})\n\troutes.HandleFunc(\"/over\", func(w http.ResponseWriter, r *http.Request) {\n\t\tw.Header().Set(\"Content-Type\", \"text/plain\")\n\t\tfmt.Fprint(w, \"123456789\")\n\t})\n\troutes.HandleFunc(\"/busy\", func(w http.ResponseWriter, r *http.Request) {\n\t\thttp.Error(w, \"busy\", http.StatusServiceUnavailable)\n\t})\n\tserver := httptest.NewServer(routes)\n\tdefer server.Close()\n\tclient := server.Client()\n\tclient.Timeout = 4 * time.Second\n\tfor _, path := range []string{\"/healthy\", \"/over\", \"/busy\"} {\n\t\tbody, err := summary(context.Background(), client, server.URL+path)\n\t\tif err != nil {\n\t\t\tfmt.Println(path, err)\n\t\t} else {\n\t\t\tfmt.Println(path, body)\n\t\t}\n\t}\n}",
           "example": {
             "runtime": "go",
-            "filename": "positive_cases.go",
-            "expected": "validated 4 cases"
+            "filename": "loopback_summary.go",
+            "expected": "/healthy ready\n/over response exceeds 8 bytes\n/busy unexpected status 503"
           }
         },
         {
-          "title": "Use different tests to ask different questions",
-          "text": "Go's fuzz runner mutates seed values to find counterexamples to an invariant. Supply a property true for every accepted result, then keep regression seed cases for defects. The small example tests positivity and no panic; extend it with a stronger round-trip property and an explicit sign policy. The race detector finds races on executed paths only. Cover concurrency with intentionally parallel calls and run go test -race where the target supports it. Code coverage shows which statements ran. It does not prove cases were checked correctly.",
-          "code": "package main\n\nimport \"testing\"\n\nfunc FuzzPositive(f *testing.F) {\n    for _, value := range []string{\"29\", \"0\", \"-1\", \"2x\"} {\n        f.Add(value)\n    }\n    f.Fuzz(func(t *testing.T, input string) {\n        value, err := positive(input)\n        if err == nil && value <= 0 {\n            t.Fatalf(\"successful conversion of %q is not positive\", input)\n        }\n    })\n}\n\nfunc BenchmarkPositive(b *testing.B) {\n    b.ReportAllocs()\n    for i := 0; i < b.N; i++ {\n        if _, err := positive(\"29\"); err != nil {\n            b.Fatal(err)\n        }\n    }\n}",
-          "filename": "positive_cases_test.go"
+          "title": "Cancel after observing the request enter",
+          "text": "A canceled dependency should release its resources as soon as practical. Test without guessing elapsed wall time. This companion server closes entered when the handler starts, then waits for either its request context to become done or a test-only stop signal. The client-side test receives entered before calling cancel so it proves the exchange was active. The operation reports context.Canceled through the client error chain. Receiving stopped additionally demonstrates that the fixture’s handler observed cancellation. Timeout channels are test watchdogs, not evidence that the call ended in an exact duration. Every branch that leaves the test releases its stop signal before closing the test server.",
+          "code": "package main\n\nimport (\n\t\"context\"\n\t\"errors\"\n\t\"fmt\"\n\t\"net/http\"\n\t\"net/http/httptest\"\n\t\"time\"\n)\n\nfunc main() {\n\tentered := make(chan struct{})\n\tstopped := make(chan bool, 1)\n\tstop := make(chan struct{})\n\tserver := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {\n\t\tclose(entered)\n\t\tselect {\n\t\tcase <-r.Context().Done():\n\t\t\tstopped <- true\n\t\tcase <-stop:\n\t\t\tstopped <- false\n\t\t}\n\t}))\n\tdefer server.Close()\n\tdefer close(stop)\n\tctx, cancel := context.WithCancel(context.Background())\n\tdefer cancel()\n\trequest, err := http.NewRequestWithContext(ctx, \"GET\", server.URL, nil)\n\tif err != nil {\n\t\tpanic(err)\n\t}\n\tclient := server.Client()\n\tclient.Timeout = 4 * time.Second\n\tresult := make(chan error, 1)\n\tgo func() {\n\t\tresponse, err := client.Do(request)\n\t\tif response != nil {\n\t\t\tresponse.Body.Close()\n\t\t}\n\t\tresult <- err\n\t}()\n\tselect {\n\tcase <-entered:\n\t\tcancel()\n\tcase <-time.After(4 * time.Second):\n\t\tpanic(\"handler did not start\")\n\t}\n\tselect {\n\tcase err := <-result:\n\t\tfmt.Println(\"client canceled:\", errors.Is(err, context.Canceled))\n\tcase <-time.After(4 * time.Second):\n\t\tpanic(\"client did not return\")\n\t}\n\tselect {\n\tcase value := <-stopped:\n\t\tfmt.Println(\"handler canceled:\", value)\n\tcase <-time.After(4 * time.Second):\n\t\tpanic(\"handler did not stop\")\n\t}\n}",
+          "example": {
+            "runtime": "go",
+            "filename": "loopback_cancel.go",
+            "expected": "client canceled: true\nhandler canceled: true"
+          }
         },
         {
-          "title": "Benchmark the operation that users actually need",
-          "text": "Save the fuzz and benchmark code in positive_test.go next to positive_cases.go. Initialize a module and run go test, go test -fuzz=FuzzPositive -fuzztime=10s, then go test -run '^$' -bench=Positive -benchmem -count=5. Keep setup separate when measuring a parser call and keep documented setup included when measuring an end-to-end command. Report ns/op, bytes/op and allocs/op with the input, machine, versions and warmup."
-        },
-        {
-          "title": "Use profiles to diagnose rather than guess",
-          "text": "Collect a repeatable workload and run go test -run '^$' -bench=Positive -cpuprofile cpu.out -memprofile mem.out. For trivial parsers this profile may have insufficient samples, so scale or profile a larger workload that includes all real steps. Use go tool pprof -top cpu.out to locate CPU hotspots. Memory views such as alloc_space describe cumulative allocated bytes and can differ from currently live bytes. A blocking or mutex profile answers separate questions and has its own collection overhead."
-        },
-        {
-          "title": "Ship tooling information with the code",
-          "text": "go.mod defines the module identity and requested versions. go.sum authenticates downloaded module content with checksums; it does not by itself fully reproduce machines, private modules or local replacements. Keep source formatting with gofmt, vet supported code paths and record go version and target settings. For a private module configure the necessary private module prefixes and registry access through the organization's approved mechanisms rather than committing credentials. If a diagnostic is optimized away, a debug build with reduced optimization and inlining may aid debugging; measure production performance with normal optimized settings."
+          "title": "Carry the deadline across a service boundary",
+          "text": "For an incoming request, a handler can derive a shorter dependency limit with context.WithTimeout and pass it along to an HTTP request or a store interface that accepts context.Context. The outer caller's earlier cancellation still wins. Middleware can attach request-scoped metadata, but it should preserve the request cancellation chain when deriving a context. Server.Shutdown stops accepting new connections and waits for active connections to finish within the supplied deadline; it does not make every handler finish or automatically manage hijacked connections. Test graceful completion separately from client cancellation by leaving one handler in flight, initiating shutdown, releasing the handler and checking request success."
         }
       ],
-      "exercise": "Core practice. Run positive_cases.go, then save the test example beside it and use the shown go test command. Add two targeted cases and perform one benchmark baseline with -benchmem. Record the exact environment and one output line before benchmarking a change.\n\nOptional extension. Create the tests file and a named TestPositive table. Add tests for +17 and -17 and document whether each is supported. Run the standard, fuzz and benchmark commands and record timings. Introduce a deliberately inefficient string allocation, compare five baseline and modified runs and confirm the same tests pass. Save commands, Go version, GOOS/GOARCH, input shape and whether profiles collected useful CPU samples.",
+      "exercise": "Run both sources. Add a 200 response with exactly eight bytes, and a 200 application/json response. Confirm acceptance followed by rejection. Adjust the cancellation fixture to simulate a dependency with a deadline and check errors.Is without asserting milliseconds.",
       "references": [
         {
-          "title": "Go standard library — testing",
-          "url": "https://pkg.go.dev/testing",
+          "title": "Go net/http package · Client, request context and server",
+          "url": "https://pkg.go.dev/net/http",
           "organization": "Go Project",
-          "authority": "Maintainer guide for table subtests, fuzz targets and benchmark commands.",
-          "accessed": "2026-12-26"
+          "accessed": "2026-12-27",
+          "authority": "Defines request lifetime, timeout, body closing and shutdown behavior."
         },
         {
-          "title": "Go user manual — Managing dependencies",
-          "url": "https://go.dev/doc/modules/managing-dependencies",
+          "title": "Go httptest package · NewServer",
+          "url": "https://pkg.go.dev/net/http/httptest#NewServer",
           "organization": "Go Project",
-          "authority": "Primary documentation for modules, requirements and dependency tooling.",
-          "accessed": "2026-12-26"
+          "accessed": "2026-12-27",
+          "authority": "Defines the loopback server used by the fixtures."
         },
         {
-          "title": "Go user manual — Diagnostics",
-          "url": "https://go.dev/doc/diagnostics",
+          "title": "Go context package · Cancellation and deadlines",
+          "url": "https://pkg.go.dev/context",
           "organization": "Go Project",
-          "authority": "Maintainer guidance for profiling, tracing and debugging.",
-          "accessed": "2026-12-26"
+          "accessed": "2026-12-27",
+          "authority": "Defines propagation, Done and cancellation errors."
+        },
+        {
+          "title": "Go io package · LimitReader",
+          "url": "https://pkg.go.dev/io#LimitReader",
+          "organization": "Go Project",
+          "accessed": "2026-12-27",
+          "authority": "Defines read ceilings and the EOF behavior used by the size check."
         }
       ],
-      "revisionNotes": "First publication. Includes a reproducible example and practice cases.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Identify the failure layer",
+          "prompt": "Which check rejects /busy and does it imply a transport error?",
+          "solution": "The status check rejects received HTTP 503. The TCP and HTTP exchange can be successful at the transport layer."
+        },
+        {
+          "level": "intermediate",
+          "title": "Diagnose off-by-one body caps",
+          "prompt": "Why read nine bytes when the accepted maximum is eight?",
+          "solution": "Eight bytes alone cannot distinguish exactly eight from a longer body cut at the read limit. One extra byte shows oversize before accepting the bounded data."
+        },
+        {
+          "level": "advanced",
+          "title": "Prove cancellation without sleeping",
+          "prompt": "Describe the two signals that make the cancellation test informative.",
+          "solution": "entered confirms the handler is running before the caller cancels. stopped confirms the handler saw the request context close. The error identity on the client checks the correct outcome."
+        },
+        {
+          "level": "interview",
+          "title": "Design failure accounting",
+          "prompt": "An upstream responds sometimes with 503 and sometimes with malformed successful data. Which outcomes should operations distinguish?",
+          "solution": "Record transport and cancellation, received HTTP status, unsupported media, oversized payload and decode/validation separately. Include context and bounded dimensions, then decide retry behavior per operation rather than retrying every failure."
+        }
+      ],
       "questions": [
         {
-          "id": "go-tests-benchmarks-observability-q1",
+          "id": "go-http-client-deadlines-and-streams-q1",
           "difficulty": "beginner",
-          "prompt": "What does a table-driven subtest name help identify?",
+          "prompt": "Which fixture opens a real loopback listener?",
           "options": [
-            "The currently pinned database connection.",
-            "A heap address encoded as a source filename.",
-            "The exact fixture that failed without reading all values from a combined output.",
-            "Which dynamic linker is always selected."
-          ],
-          "answer": 2,
-          "explanation": "Names connect errors to cases and allow targeted runs."
-        },
-        {
-          "id": "go-tests-benchmarks-observability-q2",
-          "difficulty": "beginner",
-          "prompt": "What does b.ReportAllocs add to reported benchmark metrics?",
-          "options": [
-            "Runtime packet-capture times.",
-            "Allocation counts and bytes per operation.",
-            "SQL transaction usage.",
-            "All goroutine stacks by default."
+            "httptest.NewRecorder",
+            "httptest.NewServer",
+            "mime.ParseMediaType",
+            "context.Background"
           ],
           "answer": 1,
-          "explanation": "Go benchmarks can report memory allocation metrics alongside time."
+          "explanation": "NewServer lets the client make real local requests."
         },
         {
-          "id": "go-tests-benchmarks-observability-q3",
-          "difficulty": "advanced",
-          "prompt": "What does a clean go test -race result prove?",
+          "id": "go-http-client-deadlines-and-streams-q2",
+          "difficulty": "beginner",
+          "prompt": "What happens for /over?",
           "options": [
-            "No detected race occurred in the executed workload on that run.",
-            "There are no races in any possible scheduling path.",
-            "All future code changes preserve the locking strategy.",
-            "The test achieved full statement coverage."
+            "It returns the first eight bytes as success",
+            "It waits until there is an HTTP 503",
+            "It reports response exceeds 8 bytes",
+            "The compiler rejects the request"
+          ],
+          "answer": 2,
+          "explanation": "The ninth byte proves the payload exceeds the limit."
+        },
+        {
+          "id": "go-http-client-deadlines-and-streams-q3",
+          "difficulty": "advanced",
+          "prompt": "What fires before cancel in the second example?",
+          "options": [
+            "The handler’s entered channel closes",
+            "Delivery of a success response",
+            "The four-second timeout always",
+            "The client closes the transport"
           ],
           "answer": 0,
-          "explanation": "Dynamic detection requires the conflicting access to occur on a checked execution."
+          "explanation": "The test observes the handler starting before it cancels."
         },
         {
-          "id": "go-tests-benchmarks-observability-q4",
+          "id": "go-http-client-deadlines-and-streams-q4",
           "difficulty": "advanced",
-          "prompt": "Why add a stronger property to the positivity fuzz target?",
+          "prompt": "After receiving a response, what resource should be closed?",
           "options": [
-            "Fuzz execution can only pass string literals.",
-            "Benchmarks run properties automatically.",
-            "A Go parser cannot report errors to tests.",
-            "A parser that rejects every string satisfies the initial conditional property vacuously."
+            "The client’s shared transport for every request",
+            "The Go context before inspecting headers",
+            "The request URL",
+            "The response body"
           ],
           "answer": 3,
-          "explanation": "Include required acceptance behavior or round-trip properties to catch else-path regressions."
+          "explanation": "The body itself owns the response reading lifetime."
         },
         {
-          "id": "go-tests-benchmarks-observability-q5",
+          "id": "go-http-client-deadlines-and-streams-q5",
           "difficulty": "interview",
-          "prompt": "What evidence supports attributing slowdown to allocations?",
+          "prompt": "How is cancellation distinguished from a status rejection?",
           "options": [
-            "A single cold measurement with different test inputs.",
-            "The directory name of a slow package.",
-            "An allocation profile and repeated comparable benchmark results for the same workload.",
-            "The presence of go.sum in the workspace."
-          ],
-          "answer": 2,
-          "explanation": "A measured profile and controlled workload help isolate cause."
-        },
-        {
-          "id": "go-tests-benchmarks-observability-q6",
-          "difficulty": "interview",
-          "prompt": "Which files or facts should accompany a reproducible comparison?",
-          "options": [
-            "Only a screenshot of the fastest run.",
-            "Toolchain and target, module selection, test command, input and multiple timings.",
-            "An unrecorded local module replacement.",
-            "The full personal shell environment including credentials."
+            "Both are always HTTP 502",
+            "The received status is an HTTP response, while the client cancellation is checked via the error chain",
+            "The server prints two lines",
+            "The context can only be compared by error text"
           ],
           "answer": 1,
-          "explanation": "Reproducibility requires explicit build and workload inputs while secrets stay external."
+          "explanation": "These occur at different layers of the exchange."
+        },
+        {
+          "id": "go-http-client-deadlines-and-streams-q6",
+          "difficulty": "interview",
+          "prompt": "What does Server.Shutdown provide for an active request?",
+          "options": [
+            "Forced cancellation of all handlers regardless of behavior",
+            "An automatic rollback of business transactions",
+            "A bounded wait for active connections to close after it stops accepting new work",
+            "An indefinitely long retry for every client"
+          ],
+          "answer": 2,
+          "explanation": "A supplied context limits how long Shutdown waits."
         }
-      ],
-      "timing": {
-        "study": 11,
-        "practice": 15
-      }
+      ]
     },
     {
       "id": "go-reflection-abi-boundaries",
@@ -1305,7 +3402,33 @@
       "timing": {
         "study": 10,
         "practice": 12
-      }
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Check an absent field",
+          "prompt": "What should a reflect.Value consumer verify before using an unexpected field lookup result?",
+          "solution": "Call IsValid for a possibly absent value and check Kind and accessibility before operations that require a valid or interfaceable value."
+        },
+        {
+          "level": "intermediate",
+          "title": "Interpret a tag",
+          "prompt": "Does a json field tag itself change a struct member in the Go runtime?",
+          "solution": "The tag is metadata. A particular library reads it and decides how to serialize the field. Ordinary Go field access follows the type declaration."
+        },
+        {
+          "level": "advanced",
+          "title": "Design a fixed-width boundary",
+          "prompt": "Which explicit types and checks belong in a wrapper for a C adapter consuming a 32-bit unsigned count?",
+          "solution": "Use a documented fixed-width C type and a matching Go representation, validate the integer range before narrowing, and specify both error codes and which side owns each pointer."
+        },
+        {
+          "level": "interview",
+          "title": "Describe cgo support in CI",
+          "prompt": "A CLI needs a pure Go Linux build and a separate C integration build. What do you verify?",
+          "solution": "Build and exercise the pure Go variant with CGO_ENABLED=0. Test the cgo variant on the intended platform with a matching C toolchain and a native client or integration fixture that exercises the boundary."
+        }
+      ]
     },
     {
       "id": "go-bounded-http-capstone",
@@ -1489,197 +3612,33 @@
       "timing": {
         "study": 12,
         "practice": 15
-      }
-    },
-    {
-      "id": "go-channel-handoff-visual",
-      "revision": 1,
-      "title": "Trace channel handoff, buffering, and sender shutdown",
-      "summary": "Observe a blocking rendezvous, publish data through a channel, and end a producer without leaving blocked sends.",
-      "skill": "Go concurrency",
-      "level": "intermediate",
-      "minutes": 24,
-      "prerequisites": [
-        "go-functions-and-errors",
-        "go-cancellable-channel"
-      ],
-      "objectives": [
-        "Explain what a send or receive waits for with zero and nonzero capacity.",
-        "Use directional channels and a single close owner.",
-        "Wait for producer termination after cancellation instead of assuming it exited."
-      ],
-      "flow": {
-        "title": "Follow one value across a channel",
-        "steps": [
-          {
-            "label": "Wait",
-            "detail": "An unbuffered send needs a receiving operation."
-          },
-          {
-            "label": "Transfer",
-            "detail": "The matching operations complete a handoff."
-          },
-          {
-            "label": "Signal",
-            "detail": "A consumer closes a separate stop channel."
-          },
-          {
-            "label": "Join",
-            "detail": "The consumer waits until the producer confirms exit."
-          }
-        ]
       },
-      "body": [
+      "challenges": [
         {
-          "title": "Draw goroutines as independent progress paths",
-          "text": "A goroutine is a function execution managed by the Go runtime. Its lifetime continues until that function returns; starting it does not give it automatic cleanup when the caller stops caring. A channel connects send and receive operations, while a buffer is a bounded queue of values. The diagram uses separate lanes for main and producer. An unbuffered channel has no queued slot, so a send cannot complete without a matching receive. A buffer allows some sends to complete before a receiver runs. A blocked goroutine can retain its locals and everything reachable through them."
+          "level": "beginner",
+          "title": "Select the right input boundary",
+          "prompt": "Why can a syntactically valid empty measurement still be rejected?",
+          "solution": "JSON syntax alone does not prove domain rules. After decoding, reject missing or out-of-range fields according to the service contract."
         },
         {
-          "title": "Make the rendezvous order observable",
-          "text": "Save channel_handoff.go and run go run channel_handoff.go. The producer sends one integer and waits for an acknowledgment on a different channel before printing. The acknowledgment deliberately orders the two diagnostic messages. The transfer channel carries values; the done channel only records worker completion. Using separate purposes keeps the ownership contract visible.",
-          "code": "package main\n\nimport \"fmt\"\n\nfunc main() {\n    values := make(chan int)\n    acknowledge := make(chan struct{})\n    done := make(chan struct{})\n    go func() {\n        defer close(done)\n        values <- 14\n        <-acknowledge\n        fmt.Println(\"producer complete\")\n    }()\n    value := <-values\n    fmt.Printf(\"consumer=%d\\n\", value)\n    close(acknowledge)\n    <-done\n    fmt.Println(\"joined\")\n}\n",
-          "example": {
-            "runtime": "go",
-            "filename": "channel_handoff.go",
-            "expected": "consumer=14\nproducer complete\njoined"
-          }
+          "level": "intermediate",
+          "title": "Diagnose one-layer validation",
+          "prompt": "A body fits within the byte cap but includes a second measurement object. What check catches it?",
+          "solution": "After the intended value, attempt another decode and require EOF. Size limits and single-value framing are separate defenses."
         },
         {
-          "title": "Read each synchronization point",
-          "text": "make(chan int) creates a channel with capacity zero. The two struct{} channels carry no data payload. go starts the anonymous producer function. defer close(done) makes termination observable when that function returns. values <- 14 pairs with the main receive and transfers the integer. The producer’s next receive waits until main closes acknowledge. main can therefore print consumer=14 first, then release the producer to print its message. Reading done waits for deferred close. There is no sleep, scheduling guess, or requirement that the producer run first. The channel operations provide the intended synchronization relationships."
+          "level": "advanced",
+          "title": "Verify realistic failure cases",
+          "prompt": "Choose four requests for the API contract matrix.",
+          "solution": "Include a valid record, exactly-at-limit and over-limit bodies as distinct cases, and a malformed or second JSON value. Assert status and expected result or diagnostics."
         },
         {
-          "title": "Cancel an otherwise unbounded producer",
-          "text": "A consumer that receives only one item must provide an exit route for later sends. Select between sending and a stop signal. Closing stop asks the producer to return; reading done proves it did return. Cancellation can race a ready send, so a specification should allow work already in flight. Here values is unbuffered and main does not receive again after its first item. That makes the stop case the only ready branch once main closes stop.",
-          "code": "package main\n\nimport \"fmt\"\n\nfunc produce(stop <-chan struct{}, values chan<- int, done chan<- struct{}) {\n    defer close(done)\n    defer close(values)\n    for value := 0; ; value++ {\n        select {\n        case values <- value:\n        case <-stop:\n            return\n        }\n    }\n}\n\nfunc main() {\n    stop := make(chan struct{})\n    values := make(chan int)\n    done := make(chan struct{})\n    go produce(stop, values, done)\n    fmt.Printf(\"first=%d\\n\", <-values)\n    close(stop)\n    <-done\n    _, open := <-values\n    fmt.Printf(\"producer stopped; values open=%t\\n\", open)\n}\n",
-          "example": {
-            "runtime": "go",
-            "filename": "channel_shutdown.go",
-            "expected": "first=0\nproducer stopped; values open=false"
-          }
-        },
-        {
-          "title": "Use capacity as an explicit bound",
-          "text": "Changing values to make(chan int, 2) creates room for two queued values. A successful send then means the channel accepted a value, rather than the consumer processed it. A producer may enqueue items before it observes stop. Receiving from a closed buffered channel drains queued values first; only an empty closed channel returns the element’s zero value with ok false. The second fixture’s empty-and-closed assertion depends on its unbuffered channel. Write a separate buffered contract that tolerates bounded leftovers or explicitly drains them. Capacity is a resource bound, not a complete cancellation policy."
-        },
-        {
-          "title": "Close ownership and channel corner cases",
-          "text": "The producer is the only sender of values and therefore closes it after sending stops. The consumer closes the separate stop channel. Closing the same channel twice or sending after it is closed panics. A nil channel blocks both sends and receives; inside select, its case cannot proceed. An empty, open channel is different from a closed channel. Keep those states labeled in a diagram when diagnosing a hang. With several producers, use a coordinator that waits for all senders before closing the shared output."
-        },
-        {
-          "title": "Check liveness and shared object access",
-          "text": "Channel communication can publish data safely, while sending a pointer does not make all later mutations safe. Once a pointer is handed to a consumer, decide who may mutate the object or protect shared access separately. Run go test -race on real tests to detect executed data races. Race detection does not prove all goroutines terminate. Add a bounded fixture deadline and wait for every launched worker, including error paths. During a hang, a goroutine profile can reveal a producer stuck on chan send after its consumer returned. First inspect the shutdown contract before increasing channel capacity."
+          "level": "interview",
+          "title": "Explain graceful termination",
+          "prompt": "How can a test distinguish server shutdown returning and every handler actually completing?",
+          "solution": "Arrange an in-flight handler with explicit start, release and completion signals. Start shutdown, release the handler, verify the client response and join the operation within a deadline."
         }
-      ],
-      "exercise": "Core practice. Run both traces. Label the synchronized send/receive and completion edges. Add a buffered variant of capacity two and test that any in-flight result stays within the selected capacity and worker shutdown is observed before the test exits.\n\nOptional extension. Add two producers and a WaitGroup coordinator, then prove the output channel closes only after both return. Include a context cancellation path for a private fake I/O function and wait for all workers under a test deadline. Compare channel capacity with the maximum number of active workers in your design.",
-      "references": [
-        {
-          "title": "Go specification · Channel types, send, receive and close",
-          "url": "https://go.dev/ref/spec#Channel_types",
-          "organization": "Go Project",
-          "authority": "Defines channel capacity and channel operation semantics.",
-          "accessed": "2026-12-26"
-        },
-        {
-          "title": "The Go memory model · Channel synchronization",
-          "url": "https://go.dev/ref/mem",
-          "organization": "Go Project",
-          "authority": "Defines ordering relationships established by sends, receives and close.",
-          "accessed": "2026-12-26"
-        },
-        {
-          "title": "Go concurrency patterns · Pipelines and cancellation",
-          "url": "https://go.dev/blog/pipelines",
-          "organization": "Go Project",
-          "authority": "Explains producer shutdown and signaling in streaming pipelines.",
-          "accessed": "2026-12-26"
-        }
-      ],
-      "revisionNotes": "First publication with two deterministic channel and shutdown traces.",
-      "questions": [
-        {
-          "id": "go-unbuffered",
-          "difficulty": "beginner",
-          "prompt": "When can an unbuffered send complete?",
-          "options": [
-            "Whenever the goroutine starts",
-            "After an implicit queue allocates",
-            "Only after close",
-            "When a matching receive participates in the handoff"
-          ],
-          "answer": 3,
-          "explanation": "There is no queued capacity for an unbuffered channel."
-        },
-        {
-          "id": "go-values-close",
-          "difficulty": "beginner",
-          "prompt": "Who closes values in the second program?",
-          "options": [
-            "Every receiver",
-            "The garbage collector",
-            "The producer after it stops sending",
-            "The consumer before cancellation"
-          ],
-          "answer": 2,
-          "explanation": "A single sender-side owner closes its output after all sends finish."
-        },
-        {
-          "id": "go-ordered-print",
-          "difficulty": "advanced",
-          "prompt": "What forces producer complete to print after consumer=14?",
-          "options": [
-            "The first send prints its value",
-            "fmt serializes whole goroutines",
-            "The producer waits for main to close acknowledge",
-            "Goroutines run in lexical order"
-          ],
-          "answer": 2,
-          "explanation": "The acknowledgment is an explicit ordering step after the consumer print."
-        },
-        {
-          "id": "go-buffer-close",
-          "difficulty": "advanced",
-          "prompt": "What does receiving from a closed, nonempty buffered channel do?",
-          "options": [
-            "It returns queued values before reporting the empty closed state",
-            "It discards every queued value",
-            "It always panics",
-            "It yields only the zero value immediately"
-          ],
-          "answer": 0,
-          "explanation": "Closing prevents new sends while existing buffered values remain readable."
-        },
-        {
-          "id": "go-stop-join",
-          "difficulty": "interview",
-          "prompt": "Why does main receive from done after closing stop?",
-          "options": [
-            "To stop garbage collection",
-            "To acknowledge each item twice",
-            "To prove the producer returned and completed its deferred cleanup",
-            "To allocate the channel buffer"
-          ],
-          "answer": 2,
-          "explanation": "A cancellation request by itself is not a completion confirmation."
-        },
-        {
-          "id": "go-pointer-race",
-          "difficulty": "interview",
-          "prompt": "A pointer is sent through a channel, then both goroutines mutate its object. What is still required?",
-          "options": [
-            "An ownership or synchronization rule for those later mutations",
-            "Nothing, because pointers sent through channels become immutable",
-            "Only a larger buffer",
-            "Only a nil check"
-          ],
-          "answer": 0,
-          "explanation": "The handoff orders specified actions but does not serialize arbitrary later shared mutations."
-        }
-      ],
-      "timing": {
-        "study": 11,
-        "practice": 13
-      }
+      ]
     }
   ]
 }

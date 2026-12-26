@@ -7,8 +7,8 @@ The baseline [programming expansion audit](PROGRAMMING_EXPANSION_AUDIT.md) recor
 | 1. Audit all 12 courses | Complete | 141 programming lessons, 105 modules and 1,090 tracked concepts inspected. The audit records direct coverage, partial treatment and gaps. Account flows and representative responsive pages passed before content changes. |
 | 2. Expand and validate C | Passed and deployed | 43 chapters and 107 tracked concepts linked to instruction. Native examples, build bundles, responsive lesson controls and account tests passed locally and in CI. Production served all lesson routes. [CI run](https://github.com/Bharath-1157/ITVerse/actions/runs/51992797935) |
 | 3. Expand C++, Python and Java | Passed and deployed | 28 new chapters. All 119 group CLI fixtures, CMake/CTest, account tests and Linux CI passed. Production checks reached 225 lessons and walkthroughs. [CI run](https://github.com/Bharath-1157/ITVerse/actions/runs/51994390862) |
-| 4. Expand JavaScript, TypeScript, HTML and CSS | Local gate passed | 27 new chapters, four worked challenges per lesson, 54 JavaScript and TypeScript CLI fixtures, Chromium interactions and layout checks. Linux CI provides the release gate. |
-| 5. Expand SQL, Bash, Go and Rust | Pending | Verify the actual database, shell, Go and Rust runtime behavior. |
+| 4. Expand JavaScript, TypeScript, HTML and CSS | Passed and deployed | 27 new chapters, four worked challenges per lesson, 54 JavaScript and TypeScript CLI fixtures, Chromium interactions and layout checks. Production served 252 lessons and walkthroughs. [CI run](https://github.com/Bharath-1157/ITVerse/actions/runs/51995867000) |
+| 5. Expand SQL, Bash, Go and Rust | Local gate passed | 27 new chapters, four worked challenges per lesson, 106 native group fixtures and four new guided projects. Linux CI provides the release gate. |
 | 6. Cross-course audit | Pending | Compare the revised course coverage, practical work, navigation, assessments and responsive behavior with the baseline. |
 
 ## C checkpoint
@@ -46,3 +46,16 @@ The group adds 112 worked challenges in the new chapters and four challenges in 
 New examples cover ECMAScript value and binding behavior, browser event and worker boundaries, strict inference and JavaScript emit, HTML media and parser behavior, and CSS cascade layers, grid, positioning, and user preferences. The 54 JavaScript and TypeScript CLI fixtures passed, and all 135 course reference endpoints returned HTTPS 2xx. Chromium exercised storage reload, transferred buffers, rendered interactions, forced colors, reduced motion, responsive rules and the isolated lesson editor. The two new projects check keyboard-driven filters and category totals with empty, invalid and out-of-range data.
 
 The editor runs selected JavaScript examples in an isolated browser worker. The HTML and CSS editor previews static layout. Download a source file to run browser scripts, access developer tools, or use another runtime. The displayed output comparison is formative practice.
+
+## Data and systems checkpoint
+
+| Course | New chapters and diagrams | Revised existing lessons | Concepts linked / inventoried | Remaining gaps |
+| --- | ---: | ---: | ---: | --- |
+| SQL | 7 | 11 | 86 / 109 | More vendor-specific features, partitioning, prepared-query plan comparisons, database operations and performance under sustained load. |
+| Bash | 6 | 9 | 68 / 83 | Interactive job control across shells, longer systemd and scheduler workflows, shell lint integration and different operating systems. |
+| Go | 8 | 10 | 67 / 91 | Longer service deployment and observability labs, CLI flags, database integration, broader cgo and platform-handling practice. |
+| Rust | 6 | 12 | 68 / 92 | More foreign-resource ownership, procedural macros, production async runtimes and profiling on additional hosts. |
+
+The local gate verified 28 SQL, 24 Bash, 28 Go and 26 Rust CLI fixtures. It used SQLite and native PostgreSQL 16, two Bash versions on macOS, and native Go and Rust toolchains. The PostgreSQL row-lock exercise used two simultaneous sessions and observed NOWAIT rejection, a savepoint rollback, a failed second reservation and a deadlock victim. The Bash variants passed both 3.2.57 and 5.2.37. The Go checks included a tested multi-package binary, a race run, real loopback HTTP cancellation and real CPU and heap profiles. The Rust workspace checks used actual Cargo features, integration tests and a doctest. The Rust FFI exercise compiled and linked the C client on arm64 macOS. The four new guided projects added 23 green CLI fixture cases across the group.
+
+Go, Rust, Bash, SQLite and PostgreSQL examples expose runtime-specific local commands and expected output. PostgreSQL commands take a disposable database connection supplied by the learner.
