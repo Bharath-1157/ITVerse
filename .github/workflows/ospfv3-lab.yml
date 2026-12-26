@@ -1,0 +1,38 @@
+name: OSPFv3 lab
+
+'on':
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install TShark and Linux networking tools
+        run: |
+          sudo apt-get update -qq
+          sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends tshark iproute2 iputils-ping
+      - name: Install verified Containerlab 0.83.0
+        shell: bash
+        run: |
+          asset=containerlab_0.83.0_linux_amd64.tar.gz
+          archive="$RUNNER_TEMP/$asset"
+          curl --fail --location --retry 3 --max-time 120 --output "$archive" \
+            "https://github.com/srl-labs/containerlab/releases/download/v0.83.0/$asset"
+          printf '%s  %s\n' '1ee43b8fd5979d8baa205e267480d69177f7461b2d1bf512df144800c08cfe2c' "$archive" | sha256sum --check
+          install_dir="$(mktemp -d)"
+          tar -xzf "$archive" -C "$install_dir" containerlab
+          sudo install -m 0755 "$install_dir/containerlab" /usr/local/bin/containerlab
+      - name: Verify IPv6 adjacency, loopback routes, and Hellos
+        run: sudo bash networking-labs/ospfv3-basics/validate.sh "$RUNNER_TEMP/itverse-ospfv3-evidence"
+      - name: Upload verified OSPF lab evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: itverse-ospfv3-real-capture
+          path: ${{ runner.temp }}/itverse-ospfv3-evidence/
+          if-no-files-found: error
+          retention-days: 14
