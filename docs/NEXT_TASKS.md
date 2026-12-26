@@ -11,7 +11,7 @@ ITVerse now has 174 lessons and 846 scored questions across 132 modules. The 12 
 
 ## Programming course backlog
 
-All programming modules now have lessons. Below are the next topics that need dedicated chapters or more practical depth. [Programming syllabus source](../curriculum/syllabi/programming.json)
+All programming modules now have lessons. The staged expansion starts with the baseline review and C validation. The audit maps the requested concepts to existing instruction and gaps for all 12 courses. [Expansion audit and stages](PROGRAMMING_EXPANSION_AUDIT.md) · [Programming syllabus source](../curriculum/syllabi/programming.json)
 
 | Course | Lessons | Next depth work |
 | --- | ---: | --- |
