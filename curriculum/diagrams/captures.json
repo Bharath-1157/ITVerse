@@ -132,6 +132,81 @@
     ]
   },
   {
+    "id": "vxlan-overlay",
+    "title": "Trace VXLAN encapsulation and a mismatched VNI",
+    "kind": "Captured from real lab traffic",
+    "file": "vxlan-overlay/vxlan-overlay.pcap",
+    "frames": 20,
+    "sha256": "50f0208b2331d0af847a3d4e875b535859f9a2868f70f41d1b96e3adbbae2228",
+    "summary": "Two Linux VTEPs bridge an Ethernet segment across an IPv4 underlay. Learn how both sets of addresses appear in the same packet, why a wrong VNI can isolate otherwise healthy peers, and when the outer MTU must grow.",
+    "environment": "Linux 7.0.0-1020-azure, iproute2 6.1.0, tcpdump 4.99.4, TShark 4.2.2. Static VXLAN tunnel captured on one VTEP underlay interface.",
+    "runUrl": "https://github.com/Bharath-1157/ITVerse/actions/runs/51984365699",
+    "lesson": "network-underlay-overlay-evpn",
+    "protocols": [
+      "ethernet",
+      "ipv4",
+      "icmp",
+      "vxlan"
+    ],
+    "cases": [
+      {
+        "frames": "4–7",
+        "title": "ARP and echo cross the overlay",
+        "filter": "frame.number >= 4 && frame.number <= 7 && vxlan.vni == 1000",
+        "observation": "Frames 4 and 5 contain inner ARP. Frames 6 and 7 carry Echo Request and Reply. The outer IPv4 endpoints are 192.0.2.1 and 192.0.2.2. Inner IPv4 uses 198.51.100.10 and 198.51.100.20. An 84-byte inner IPv4 packet makes a 134-byte outer IPv4 packet and a 148-byte captured frame."
+      },
+      {
+        "frames": "8–9",
+        "title": "A full-size inner IP packet needs headroom",
+        "filter": "frame.number >= 8 && frame.number <= 9 && udp.length == 1530",
+        "observation": "Add 14 bytes of inner Ethernet, 8 of VXLAN, 8 of UDP and 20 of outer IPv4 to the 1,500-byte inner IPv4 packet. The outer IP length is 1,550 and the captured Ethernet length is 1,564 without FCS."
+      },
+      {
+        "frames": "10–20",
+        "title": "An underlay ping succeeds while VXLAN VNIs disagree",
+        "filter": "frame.number >= 10 && (icmp || vxlan)",
+        "observation": "Frames 10–11 are direct underlay echoes. Frames 12, 14–15 show unanswered requests inside VNI 1000 and frames 16–18 show the reverse isolation in VNI 1001. Restore matching VNI 1000 and compare the request and reply in frames 19–20."
+      }
+    ]
+  },
+  {
+    "id": "bgp-prefix-policy",
+    "title": "Read eBGP policy, route refresh, and a withdrawal",
+    "kind": "Captured from real lab traffic",
+    "file": "bgp-prefix-policy/bgp-policy.pcap",
+    "frames": 52,
+    "sha256": "87a9788bf27d5f2f9bce467e6f127a0298577dd4d39601bc4c60102667c022c0",
+    "summary": "Two private ASes exchange loopback prefixes. A local inbound filter removes one route while the session remains Established. After restoring the filter, withdraw the route at its origin and watch the remote forwarding entry disappear.",
+    "environment": "Linux 7.0.0-1020-azure, Containerlab 0.83.0, FRRouting 10.7.1, TShark 4.2.2. A controlled restart and route policy changes are captured on r1 eth1.",
+    "runUrl": "https://github.com/Bharath-1157/ITVerse/actions/runs/51984365682",
+    "lesson": "network-bgp",
+    "protocols": [
+      "ipv4",
+      "tcp",
+      "bgp-4"
+    ],
+    "cases": [
+      {
+        "frames": "9, 11, 16, 20",
+        "title": "OPEN and KEEPALIVE on the recovered connection",
+        "filter": "tcp.stream == 1 && (bgp.type == 1 || bgp.type == 4)",
+        "observation": "The OPEN messages identify AS 64513 and AS 64512 and offer a 180-second Hold Time. The 99-byte OPEN includes 70 optional parameter octets; a KEEPALIVE is only the common 19-byte header."
+      },
+      {
+        "frames": "26, 29–43",
+        "title": "Advertisement and route refresh during a local policy change",
+        "filter": "tcp.stream == 1 && frame.number >= 26 && frame.number <= 43 && (bgp.type == 2 || bgp.type == 5)",
+        "observation": "Frame 26 advertises 198.51.100.2/32 from AS 64513 through 192.0.2.2. Frames 29 and 39 request IPv4 unicast refresh; the peer replays its route. The transcript shows r1 filtering and later installing the route while still Established."
+      },
+      {
+        "frames": "49–51",
+        "title": "On-wire withdrawal and restored route",
+        "filter": "tcp.stream == 1 && frame.number >= 49 && bgp.type == 2",
+        "observation": "Frame 49 carries a 28-byte withdrawal with five withdrawn-route bytes and zero path-attribute bytes. Frame 51 advertises the same prefix again with path and next hop. Compare the controlled origin-side commands with the earlier local inbound filter."
+      }
+    ]
+  },
+  {
     "id": "ospf-live-link",
     "title": "OSPFv2 Hellos and Link State Acknowledgments after recovery",
     "kind": "Captured from real lab traffic",

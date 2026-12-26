@@ -1,0 +1,393 @@
+[
+  {
+    "id": "c-developer-temperature-units",
+    "trackId": "c-developer",
+    "title": "Convert temperatures using integer units",
+    "summary": "Parse bounded signed measurements and convert Celsius hundredths to Fahrenheit hundredths without floating-point rounding.",
+    "level": "beginner",
+    "setup": "Use a C17 compiler. Each fixture contains three readings. Inputs are signed decimal integers between -10000 and 10000, with no spaces or suffix. Integer division truncates the scale term toward zero before adding 3200.",
+    "filename": "temperature_units.c",
+    "code": "#include <errno.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\nstatic int convert(const char *text, long *result)\n{\n    const char *digits = text + (text[0] == '+' || text[0] == '-');\n    if (digits[0] < '0' || digits[0] > '9') {\n        return 0;\n    }\n    char *end = NULL;\n    errno = 0;\n    const long centi_c = strtol(text, &end, 10);\n    if (errno == ERANGE || end == text || *end != '\\0' ||\n        centi_c < -10000 || centi_c > 10000) {\n        return 0;\n    }\n    // Multiply first so fractional Fahrenheit is retained in hundredths.\n    *result = centi_c * 9 / 5 + 3200;\n    return 1;\n}\n\nint main(int argc, char **argv)\n{\n    const char *sample[3] = {\"-4000\", \"0\", \"2000\"};\n    if (argc > 1 && strcmp(argv[1], \"--invalid\") == 0) {\n        sample[1] = \"0oops\";\n    }\n    long degrees[3];\n    for (size_t i = 0; i < 3; ++i) {\n        if (!convert(sample[i], &degrees[i])) {\n            fprintf(stderr, \"reading %zu is out of contract\\n\", i + 1);\n            return 1;\n        }\n    }\n    for (size_t i = 0; i < 3; ++i) {\n        printf(\"centiF=%ld\\n\", degrees[i]);\n    }\n    return 0;\n}\n",
+    "run": "cc -std=c17 -Wall -Wextra -Wconversion -Werror -pedantic temperature_units.c -o temperature_units\n./temperature_units\n./temperature_units --invalid",
+    "expected": "centiF=-4000\ncentiF=3200\ncentiF=6800",
+    "steps": [
+      {
+        "title": "Write down the units",
+        "text": "Write Celsius values in hundredths. -4000 means -40.00 degrees Celsius; 3200 in the result means 32.00 degrees Fahrenheit."
+      },
+      {
+        "title": "Check the full input",
+        "text": "Accept an optional sign and digits, check long conversion and check the chosen domain bounds before arithmetic."
+      },
+      {
+        "title": "Convert before printing",
+        "text": "Multiplication occurs before division, using input limits that keep the intermediate representable. Perform all validations before emitting the report."
+      }
+    ],
+    "checks": [
+      "The normal fixture maps -40°C, 0°C, and 20°C to -40°F, 32°F, and 68°F.",
+      "The invalid fixture stops at row two and writes no stdout.",
+      "Add single-hundredth negative and positive cases and explain truncation before the offset."
+    ],
+    "extensions": [
+      "Use a named constant for the units and teach rounding-to-nearest with an explicit tie rule.",
+      "Read arbitrary arrays from a text file while keeping the conversion pure."
+    ],
+    "references": [
+      {
+        "title": "WG14 N1570 §§6.5.5 and 7.22.1.4 — Integer division and strtol",
+        "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf",
+        "organization": "ISO C working group WG14",
+        "authority": "Defines signed division and long-integer conversion behavior used by the C17-compatible exercise.",
+        "accessed": "2026-12-26"
+      }
+    ],
+    "verification": {
+      "runtime": "c",
+      "cases": [
+        {
+          "name": "standard fixture",
+          "status": 0,
+          "stdout": "centiF=-4000\ncentiF=3200\ncentiF=6800",
+          "stderr": ""
+        },
+        {
+          "name": "invalid fixture",
+          "args": [
+            "--invalid"
+          ],
+          "status": 1,
+          "stdout": "",
+          "stderr": "reading 2 is out of contract"
+        }
+      ],
+      "standard": "c17"
+    }
+  },
+  {
+    "id": "cpp-developer-unique-host-labels",
+    "trackId": "cpp-developer",
+    "title": "Publish a sorted host-label list",
+    "summary": "Validate names and use an ordered set to remove duplicates while producing repeatable output.",
+    "level": "beginner",
+    "setup": "Use a C++17 compiler. The labels follow an exercise-specific grammar using lowercase ASCII, digits and hyphens. The exercise does not implement DNS label rules.",
+    "filename": "host_labels.cpp",
+    "code": "#include <algorithm>\n#include <iostream>\n#include <set>\n#include <string>\n#include <string_view>\n#include <vector>\n\nstatic bool valid_name(const std::string &name)\n{\n    return !name.empty() && std::all_of(name.begin(), name.end(), [](char symbol) {\n        return (symbol >= 'a' && symbol <= 'z') ||\n               (symbol >= '0' && symbol <= '9') || symbol == '-';\n    });\n}\n\nint main(int argc, char **argv)\n{\n    std::vector<std::string> entries{\"leaf\", \"edge-2\", \"leaf\", \"core\"};\n    if (argc > 1 && std::string_view{argv[1]} == \"--invalid\") {\n        entries[2] = \"bad name\";\n    }\n    std::set<std::string> names;\n    for (const auto& name : entries) {\n        if (!valid_name(name)) {\n            std::cerr << \"invalid host label\\n\";\n            return 1;\n        }\n        names.insert(name);\n    }\n    std::cout << \"unique=\" << names.size() << '\\n';\n    for (const auto& name : names) {\n        std::cout << name << '\\n';\n    }\n}\n",
+    "run": "c++ -std=c++17 -Wall -Wextra -Wconversion -Werror -pedantic host_labels.cpp -o host_labels\n./host_labels\n./host_labels --invalid",
+    "expected": "unique=3\ncore\nedge-2\nleaf",
+    "steps": [
+      {
+        "title": "Validate the alphabet",
+        "text": "Require a nonempty value and check each byte with all_of. Explicit ASCII checks avoid dependence on locale."
+      },
+      {
+        "title": "Own the distinct names",
+        "text": "Store names as strings and insert into std::set so repeated labels collapse into one and iteration is sorted."
+      },
+      {
+        "title": "Make output independent of history",
+        "text": "Produce the list only after all labels pass. Confirm repeated and reordered fixtures give the same final order."
+      }
+    ],
+    "checks": [
+      "Normal input includes one duplicate but prints three labels.",
+      "The invalid fixture exits 1 and emits no labels.",
+      "Test empty input, mixed case and reordered duplicates separately."
+    ],
+    "extensions": [
+      "Compare an unordered_set plus a final sort against ordered insertion.",
+      "Extend to DNS label rules and demonstrate the distinct edge cases for leading or trailing hyphens."
+    ],
+    "references": [
+      {
+        "title": "C++ working draft [set.overview] — Unique keys",
+        "url": "https://eel.is/c++draft/set.overview",
+        "organization": "ISO C++ working group WG21 draft",
+        "authority": "Documents set ordering domain and uniqueness.",
+        "accessed": "2026-12-26"
+      }
+    ],
+    "verification": {
+      "runtime": "cpp",
+      "cases": [
+        {
+          "name": "standard fixture",
+          "status": 0,
+          "stdout": "unique=3\ncore\nedge-2\nleaf",
+          "stderr": ""
+        },
+        {
+          "name": "invalid fixture",
+          "args": [
+            "--invalid"
+          ],
+          "status": 1,
+          "stdout": "",
+          "stderr": "invalid host label"
+        }
+      ],
+      "standard": "c++17"
+    }
+  },
+  {
+    "id": "python-developer-checklist-rollup",
+    "trackId": "python-developer",
+    "title": "Summarize an operations checklist",
+    "summary": "Turn named checklist entries into counts and reject duplicate tasks without printing a partial summary.",
+    "level": "beginner",
+    "setup": "Use Python 3.11 or later. The examples use a built-in list and an exercise-specific name:state input format.",
+    "filename": "checklist_rollup.py",
+    "code": "from collections import Counter\nimport sys\n\n\ndef count_states(entries):\n    states = Counter()\n    seen = set()\n    for line, entry in enumerate(entries, 1):\n        name, separator, state = entry.partition(\":\")\n        if not separator or not name or name in seen or state not in {\"done\", \"open\"}:\n            raise ValueError(f\"checklist row {line} is invalid\")\n        seen.add(name)\n        states[state] += 1\n    return states\n\n\ndef main():\n    entries = [\"dns:done\", \"wifi:open\", \"inventory:done\"]\n    if \"--invalid\" in sys.argv[1:]:\n        entries[2] = \"dns:open\"\n    try:\n        states = count_states(entries)\n    except ValueError as error:\n        print(error, file=sys.stderr)\n        return 1\n    print(f\"done={states['done']} open={states['open']}\")\n    return 0\n\n\nif __name__ == \"__main__\":\n    raise SystemExit(main())\n",
+    "run": "python3 -B checklist_rollup.py\npython3 -B checklist_rollup.py --invalid",
+    "expected": "done=2 open=1",
+    "steps": [
+      {
+        "title": "Split each entry once",
+        "text": "partition returns three strings. Check that the separator appeared and that the task name is nonempty."
+      },
+      {
+        "title": "Give two containers separate roles",
+        "text": "Use a set for task uniqueness and a Counter for totals. A missing state count can be displayed as zero."
+      },
+      {
+        "title": "Expose a testable transformation",
+        "text": "Pass an iterable into count_states. Keep diagnostics and CLI exit in main, so a test can exercise the pure transformation."
+      }
+    ],
+    "checks": [
+      "Normal input reports done=2 and open=1.",
+      "The repeated dns task in row 3 causes exit 1 and no report.",
+      "Add an empty checklist and one involving an unknown state."
+    ],
+    "extensions": [
+      "Support explicit task normalization while testing case-sensitive collisions.",
+      "Change the storage policy to accept repeat updates and compare final-state counts to event counts."
+    ],
+    "references": [
+      {
+        "title": "Python 3.11 collections — Counter",
+        "url": "https://docs.python.org/3.11/library/collections.html#collections.Counter",
+        "organization": "Python Software Foundation",
+        "authority": "Standard library interface for counting hashable values.",
+        "accessed": "2026-12-26"
+      }
+    ],
+    "verification": {
+      "runtime": "python",
+      "cases": [
+        {
+          "name": "standard fixture",
+          "status": 0,
+          "stdout": "done=2 open=1",
+          "stderr": ""
+        },
+        {
+          "name": "invalid fixture",
+          "args": [
+            "--invalid"
+          ],
+          "status": 1,
+          "stdout": "",
+          "stderr": "checklist row 3 is invalid"
+        }
+      ]
+    }
+  },
+  {
+    "id": "java-developer-maintenance-slot-audit",
+    "trackId": "java-developer",
+    "title": "Detect overlaps in a maintenance calendar",
+    "summary": "Sort half-open intervals and verify adjacent slots, collision detection and copied input.",
+    "level": "interview",
+    "setup": "Use JDK 17. Slots use minutes after midnight. Each interval includes its start and excludes its end.",
+    "filename": "SlotAudit.java",
+    "code": "import java.util.ArrayList;\nimport java.util.Comparator;\nimport java.util.List;\n\npublic final class SlotAudit {\n    record Slot(String name, int start, int end) {\n        Slot {\n            if (name.isBlank() || start < 0 || end > 1440 || end <= start) {\n                throw new IllegalArgumentException(\"invalid slot\");\n            }\n        }\n    }\n\n    static int occupied(List<Slot> slots) {\n        List<Slot> ordered = new ArrayList<>(slots);\n        ordered.sort(Comparator.comparingInt(Slot::start).thenComparing(Slot::name));\n        int bound = 0;\n        int total = 0;\n        for (Slot slot : ordered) {\n            if (slot.start() < bound) {\n                throw new IllegalArgumentException(\"slot overlap at \" + slot.name());\n            }\n            total += slot.end() - slot.start();\n            bound = slot.end();\n        }\n        return total;\n    }\n\n    public static void main(String[] args) {\n        boolean invalid = args.length > 0 && \"--invalid\".equals(args[0]);\n        List<Slot> slots = List.of(\n            new Slot(\"patch\", 60, 90),\n            new Slot(\"audit\", 0, 60),\n            new Slot(\"upgrade\", invalid ? 80 : 120, 150)\n        );\n        try {\n            System.out.printf(\"occupied=%dm%n\", occupied(slots));\n        } catch (IllegalArgumentException error) {\n            System.err.println(error.getMessage());\n            System.exit(1);\n        }\n    }\n}\n",
+    "run": "javac --release 17 -Xlint:all -Werror SlotAudit.java\njava SlotAudit\njava SlotAudit --invalid",
+    "expected": "occupied=120m",
+    "steps": [
+      {
+        "title": "Represent a valid interval",
+        "text": "Reject empty or descending intervals and values outside a single day. Use a record for named immutable values."
+      },
+      {
+        "title": "Sort a copy",
+        "text": "Do not mutate the caller's order. Order by ascending start, with a deterministic name tie breaker."
+      },
+      {
+        "title": "Maintain one boundary",
+        "text": "After accepting a slot, keep its end. Reject a later start strictly less than that end. The accepted non-overlapping duration fits the day's capacity."
+      },
+      {
+        "title": "Explain time and space",
+        "text": "Sorting costs O(n log n). Scanning costs O(n), and copying keeps the input immutable at the cost of another list."
+      }
+    ],
+    "checks": [
+      "The first two normal slots touch at 60 and are both accepted.",
+      "A late input beginning at 80 overlaps patch and causes failure before printing a schedule.",
+      "Add nested, equal-start and empty cases and assert original input order is observed afterward."
+    ],
+    "extensions": [
+      "Return the conflicting pair and test a chain of nested intervals.",
+      "Implement a second version that merges overlaps when the product requirement asks for occupied time rather than validating a conflict-free plan."
+    ],
+    "references": [
+      {
+        "title": "Java SE 17 Comparator — comparingInt and thenComparing",
+        "url": "https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Comparator.html",
+        "organization": "Oracle / Java SE",
+        "authority": "Official composition and ordering contracts.",
+        "accessed": "2026-12-26"
+      }
+    ],
+    "verification": {
+      "runtime": "java",
+      "cases": [
+        {
+          "name": "standard fixture",
+          "status": 0,
+          "stdout": "occupied=120m",
+          "stderr": ""
+        },
+        {
+          "name": "invalid fixture",
+          "args": [
+            "--invalid"
+          ],
+          "status": 1,
+          "stdout": "",
+          "stderr": "slot overlap at upgrade"
+        }
+      ]
+    }
+  },
+  {
+    "id": "go-developer-shelf-reorder",
+    "trackId": "go-developer",
+    "title": "Count shelves that need reordering",
+    "summary": "Iterate a typed inventory, distinguish equality from shortage, and return useful errors for malformed shelf entries.",
+    "level": "beginner",
+    "setup": "Use a stable Go toolchain. The fixture runs without external input or a service.",
+    "filename": "shelf_reorder.go",
+    "code": "package main\n\nimport (\n    \"fmt\"\n    \"os\"\n)\n\ntype shelf struct {\n    label string\n    available int\n    minimum int\n}\n\nfunc toOrder(shelves []shelf) (int, error) {\n    count := 0\n    for _, current := range shelves {\n        if current.label == \"\" || current.available < 0 || current.minimum < 0 {\n            return 0, fmt.Errorf(\"invalid shelf %q\", current.label)\n        }\n        if current.available < current.minimum {\n            count++\n        }\n    }\n    return count, nil\n}\n\nfunc main() {\n    items := []shelf{{\"power\", 2, 4}, {\"patch\", 6, 6}, {\"fiber\", 1, 3}}\n    if len(os.Args) > 1 && os.Args[1] == \"--invalid\" {\n        items[2].available = -1\n    }\n    count, err := toOrder(items)\n    if err != nil {\n        fmt.Fprintln(os.Stderr, err)\n        os.Exit(1)\n    }\n    fmt.Printf(\"reorder=%d/%d\\n\", count, len(items))\n}\n",
+    "run": "go build -o shelf_reorder shelf_reorder.go\n./shelf_reorder\n./shelf_reorder --invalid",
+    "expected": "reorder=2/3",
+    "steps": [
+      {
+        "title": "Choose a structure",
+        "text": "Separate available inventory from the threshold. Use named fields when creating longer fixtures to prevent positional mistakes."
+      },
+      {
+        "title": "Loop over records",
+        "text": "range provides the current shelf and index. Ignore the index here. Test availability strictly less than threshold."
+      },
+      {
+        "title": "Return results and errors",
+        "text": "Return an error for a malformed shelf and avoid writing a report until main receives successful validation."
+      }
+    ],
+    "checks": [
+      "Two of the three shelves need reorder, with equality at patch accepted.",
+      "Negative available count for fiber exits 1 and writes no stdout.",
+      "Add a fixture where all shelves meet the minimum and one with an empty list."
+    ],
+    "extensions": [
+      "Report sorted names of shelves needing reorder.",
+      "Detect duplicate shelf labels separately from invalid quantities."
+    ],
+    "references": [
+      {
+        "title": "The Go Language Specification — For statements",
+        "url": "https://go.dev/ref/spec#For_statements",
+        "organization": "Go Project",
+        "authority": "Authoritative Go range and loop semantics.",
+        "accessed": "2026-12-26"
+      }
+    ],
+    "verification": {
+      "runtime": "go",
+      "cases": [
+        {
+          "name": "standard fixture",
+          "status": 0,
+          "stdout": "reorder=2/3",
+          "stderr": ""
+        },
+        {
+          "name": "invalid fixture",
+          "args": [
+            "--invalid"
+          ],
+          "status": 1,
+          "stdout": "",
+          "stderr": "invalid shelf \"fiber\""
+        }
+      ]
+    }
+  },
+  {
+    "id": "rust-developer-interface-modes",
+    "trackId": "rust-developer",
+    "title": "Parse interface labels into typed modes",
+    "summary": "Use patterns and Result to reject unknown configuration terms and report valid modes.",
+    "level": "beginner",
+    "setup": "Use a stable Rust compiler. The exercise uses an original two-field text representation, separate from device-specific configuration syntax.",
+    "filename": "interface_modes.rs",
+    "code": "use std::process::ExitCode;\n\n#[derive(Debug, PartialEq, Eq)]\nenum Mode {\n    Access,\n    Trunk,\n}\n\nfn parse(record: &str) -> Result<(&str, Mode), &'static str> {\n    let (name, mode) = record.split_once(':').ok_or(\"missing separator\")?;\n    if name.is_empty() {\n        return Err(\"missing interface\");\n    }\n    let mode = match mode {\n        \"access\" => Mode::Access,\n        \"trunk\" => Mode::Trunk,\n        _ => return Err(\"unknown interface mode\"),\n    };\n    Ok((name, mode))\n}\n\nfn main() -> ExitCode {\n    let invalid = std::env::args().any(|value| value == \"--invalid\");\n    let first = \"eth1:access\";\n    let last = if invalid { \"eth2:dynamic\" } else { \"eth2:trunk\" };\n    match [first, last].into_iter().map(parse).collect::<Result<Vec<_>, _>>() {\n        Ok(records) => {\n            for (name, mode) in records {\n                println!(\"{name} {mode:?}\");\n            }\n            ExitCode::SUCCESS\n        }\n        Err(error) => {\n            eprintln!(\"{error}\");\n            ExitCode::FAILURE\n        }\n    }\n}\n",
+    "run": "rustc --edition=2021 -D warnings interface_modes.rs -o interface_modes\n./interface_modes\n./interface_modes --invalid",
+    "expected": "eth1 Access\neth2 Trunk",
+    "steps": [
+      {
+        "title": "Split without copying",
+        "text": "Use split_once to borrow the label and mode from the input text. Return an error when the separator is absent."
+      },
+      {
+        "title": "Give supported modes a finite type",
+        "text": "Match allowed literals into enum variants. Reject unknown text explicitly."
+      },
+      {
+        "title": "Collect a complete batch",
+        "text": "Collect into Result<Vec<_>, _>. Any error stops collection and sends the CLI down the error branch before output."
+      }
+    ],
+    "checks": [
+      "Normal case prints the access then trunk interface.",
+      "Unsupported mode in the second record yields exit 1 and no stdout.",
+      "Test empty interface name, missing separator and mixed-case mode."
+    ],
+    "extensions": [
+      "Keep the input position with each error.",
+      "Add an optional agreed mode and explicitly compare strict and normalized inputs."
+    ],
+    "references": [
+      {
+        "title": "Rust standard library — str::split_once",
+        "url": "https://doc.rust-lang.org/std/primitive.str.html#method.split_once",
+        "organization": "Rust Project",
+        "authority": "Standard-library borrowed delimiter split semantics.",
+        "accessed": "2026-12-26"
+      }
+    ],
+    "verification": {
+      "runtime": "rust",
+      "cases": [
+        {
+          "name": "standard fixture",
+          "status": 0,
+          "stdout": "eth1 Access\neth2 Trunk",
+          "stderr": ""
+        },
+        {
+          "name": "invalid fixture",
+          "args": [
+            "--invalid"
+          ],
+          "status": 1,
+          "stdout": "",
+          "stderr": "unknown interface mode"
+        }
+      ],
+      "standard": "2021"
+    }
+  }
+]

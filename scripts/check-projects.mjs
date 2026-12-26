@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getProject, projects } from '../src/field-guides.mjs';
+import { getLesson } from '../src/curriculum.mjs';
 import { executeFixture, fixtureRuntimeAvailable, prepareFixture } from './fixture-runtime.mjs';
 
 const requireAll = process.argv.includes('--require-all');
@@ -35,20 +36,20 @@ function normalize(output) {
   return output.replaceAll('\r\n', '\n').trimEnd();
 }
 
-async function checkBrowserProjects(browserProjects) {
-  if (!browserProjects.length) return;
+async function checkBrowserExamples(examples) {
+  if (!examples.length) return;
   let browser;
   try {
     const { chromium } = await import('playwright');
     browser = await chromium.launch();
   } catch (error) {
     if (requireAll) throw error;
-    console.log('SKIP ' + browserProjects.length + ' browser projects (Playwright or Chromium unavailable)');
+    console.log('SKIP ' + examples.length + ' browser examples (Playwright or Chromium unavailable)');
     return;
   }
   try {
-    for (const project of browserProjects) {
-      const context = await browser.newContext({ viewport: project.verification.viewport, serviceWorkers: 'block' });
+    for (const example of examples) {
+      const context = await browser.newContext({ viewport: example.verification.viewport, serviceWorkers: 'block' });
       try {
         // Project files are standalone and may not load remote assets.
         await context.route('**/*', route => route.abort());
@@ -56,9 +57,9 @@ async function checkBrowserProjects(browserProjects) {
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
         page.setDefaultTimeout(5_000);
-        await page.setContent(project.code);
-        for (const check of project.verification.checks) {
-          const label = project.id + ' / ' + check.name;
+        await page.setContent(example.code);
+        for (const check of example.verification.checks) {
+          const label = example.id + ' / ' + check.name;
           const action = check.action;
           if (action?.kind === 'click') await page.locator(action.selector).click();
           if (action?.kind === 'fill') await page.locator(action.selector).fill(action.value);
@@ -74,8 +75,8 @@ async function checkBrowserProjects(browserProjects) {
             assert.deepEqual(actual, check.style, label);
           }
         }
-        assert.deepEqual(errors, [], project.id + ' unhandled browser errors');
-        console.log('PASS ' + project.id + ' (Chromium)');
+        assert.deepEqual(errors, [], example.id + ' unhandled browser errors');
+        console.log('PASS ' + example.id + ' (Chromium, ' + example.verification.checks.length + ' assertions)');
       } finally {
         await context.close();
       }
@@ -144,7 +145,18 @@ try {
     console.log('PASS ' + project.id + ' (' + cases.length + ' fixtures)');
   }
 
-  await checkBrowserProjects(projects.filter(project => project.verification?.runtime === 'browser'));
+  const browserLessons = JSON.parse(readFileSync(new URL('../curriculum/verification/browser-lessons.json', import.meta.url), 'utf8'))
+    .map(fixture => {
+      const { lessonId, title, ...verification } = fixture;
+      const section = getLesson(lessonId)?.body.find(entry => entry.title === title);
+      assert.ok(section?.code, lessonId + ' / ' + title + ' is missing its HTML source');
+      assert.ok(verification.checks.length > 0, lessonId + ' needs browser assertions');
+      return { id: lessonId, code: section.code, verification };
+    });
+  await checkBrowserExamples([
+    ...projects.filter(project => project.verification?.runtime === 'browser'),
+    ...browserLessons,
+  ]);
 } finally {
   rmSync(directory, { recursive: true, force: true });
 }

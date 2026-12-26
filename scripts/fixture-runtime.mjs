@@ -34,7 +34,7 @@ export function executeFixture([command, ...args], cwd, input) {
 
 function build(argv, cwd) {
   const result = executeFixture(argv, cwd);
-  assert.equal(result.status, 0, argv[0] + ' failed: ' + result.stderr);
+  assert.equal(result.status, 0, argv[0] + ' failed:\n' + result.stdout + result.stderr);
   return result.stdout;
 }
 

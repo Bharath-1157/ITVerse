@@ -1,6 +1,7 @@
 """Compare the byte-exact decoder examples with their published source frames."""
 
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -20,11 +21,13 @@ for layout in layouts:
     capture = captures[source["id"]]
     path = root / "networking-labs" / capture["file"]
     result = subprocess.run(
-        ["tshark", "-r", str(path), "-Y", f"frame.number == {source['frame']}", "-T", "jsonraw", "-j", "frame"],
-        text=True, check=True, capture_output=True,
+        ["tshark", "-r", str(path), "-Y", f"frame.number == {source['frame']}", "-x"],
+        text=True, capture_output=True,
     )
-    packet, = json.loads(result.stdout)
-    frame = bytes.fromhex(packet["_source"]["layers"]["frame_raw"][0])
+    assert result.returncode == 0, result.stderr
+    # The packet hex dump uses a four-digit offset and a maximum of 16 octets per row.
+    rows = re.findall(r"(?m)^[0-9a-f]{4}  ((?:[0-9a-f]{2}(?: |$)){1,16})", result.stdout)
+    frame = bytes.fromhex(" ".join(rows))
     expected = bytes.fromhex(layout["hex"])
     offset = source["offset"]
     assert frame[offset:offset + len(expected)] == expected, layout["id"]

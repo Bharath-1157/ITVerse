@@ -7,6 +7,197 @@
   "description": "Trace a packet from the physical link through Ethernet, VLANs, spanning tree, and routing. Build evidence from frame and protocol examples.",
   "lessons": [
     {
+      "id": "network-first-offline-diagnosis",
+      "title": "Your first network diagnosis, from computer to service",
+      "summary": "Start with endpoints, links, interfaces, addresses and ports. Then prove what works from an offline packet trace.",
+      "skill": "Network fundamentals",
+      "level": "beginner",
+      "minutes": 42,
+      "revision": 1,
+      "prerequisites": [],
+      "objectives": [
+        "Label a computer, interface, link, switch, gateway, service and application connection on a drawing.",
+        "Read an IPv4 address, a local prefix, a MAC address and a TCP port without confusing their scope.",
+        "Use one offline capture to explain the difference between a healthy path and a refused connection."
+      ],
+      "flow": {
+        "title": "Work through the example",
+        "steps": [
+          {
+            "label": "Draw",
+            "detail": "Describe who asks for service, who answers and what connects them."
+          },
+          {
+            "label": "Label",
+            "detail": "Identify local interface, next hop, server IP address and server port."
+          },
+          {
+            "label": "Inspect",
+            "detail": "Follow observed frames from local discovery to application success."
+          },
+          {
+            "label": "Diagnose",
+            "detail": "Find the first result that changed and name one thing the capture cannot prove."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Start with two computers and one link",
+          "text": "A computer runs programs and stores data. Its network interface is where its network stack sends and receives information. A laptop may have Wi-Fi, Ethernet, and loopback interfaces at the same time. A virtual machine or namespace can have a software interface that behaves like a local Ethernet connection. A link connects interfaces. A direct pair forms a point-to-point topology. Many wired hosts connected to one switch form a star. A home gateway often combines a switch, Wi-Fi access point and router in one enclosure; those functions still have different jobs.",
+          "code": "Host A     interface eth1 ─── virtual Ethernet link ─── interface eth1     Host B\nClient     192.0.2.10/24                                         192.0.2.11/24     HTTP server\n           MAC 02:00:00:00:00:0a                             MAC 02:00:00:00:00:0b\n                                                                TCP port 8080"
+        },
+        {
+          "title": "Which thing do the numbers describe?",
+          "text": "IPv4 addresses have four decimal octets. One octet is eight bits, with decimal values 0 through 255. A MAC address is usually shown as six hexadecimal octets, with two digits per octet from 00 through ff. MAC 02:00:00:00:00:0a ends in hexadecimal 0a, which is decimal 10. It labels the interface for this Ethernet exchange; the coincidentally matching last decimal octet of the IP address is a lab choice. Both IPv4 addresses have /24, which means their first 24 bits are the network prefix. They share the connected 192.0.2.0/24. If the destination were outside that prefix and no better route existed, a configured default gateway could furnish a path; this lab has none."
+        },
+        {
+          "title": "A service is a program reachable through a protocol",
+          "text": "In a client/server exchange, the client initiates a request and the server has a listening socket. The roles describe one exchange. One machine can host many services and itself be a client elsewhere. Peers can perform both roles for each other. In this example, the client chooses an ephemeral source port, and the known server endpoint is 192.0.2.11 port 8080 over TCP. An HTTP request adds its own method and resource path, such as GET /status. A DNS lookup can translate a name to an address. This exercise can use IP fields directly, without making any lookup or contacting a real device."
+        },
+        {
+          "title": "Read a known-good exchange offline",
+          "text": "Download the packet foundations file from the capture library using the associated evidence link below. Open it in Wireshark or save it as foundations.pcap for TShark. Packet inspection is offline: it reads bytes from the file and the -n option prevents name resolution. Frames 1 and 2 show the client asking for the server's local link address and receiving a reply. Frames 9, 10, and 11 show TCP SYN, SYN+ACK and ACK. Compare the reversed source and destination addresses and ports. In frames 12 and 16, expand Hypertext Transfer Protocol to read the /status request and matching response 200. A 200 verifies this request, not every service on the host.",
+          "code": "tshark -n -r foundations.pcap -Y 'frame.number <= 4 || http || (frame.number >= 9 && frame.number <= 11)'              -T fields -e frame.number -e ip.src -e ip.dst -e arp.src.proto_ipv4              -e tcp.srcport -e tcp.dstport -e tcp.flags -e http.request.uri -e http.response.code"
+        },
+        {
+          "title": "Compare the failed path before assigning blame",
+          "text": "In this controlled run Host B was left on the virtual network and the HTTP listener was stopped. Frame 24 tries a new TCP connection; frame 25 from 192.0.2.11:8080 has RST+ACK. Frames 26 and 27 still carry IPv4 echo request and reply, so the link and IPv4 reachability needed for that echo remained. The transcript supplies the actual cause in this lab. On a different network a reset could be caused by an intermediary, and a missing echo reply could reflect ICMP policy. Even on a local network avoid changing address or routing configuration until the observed evidence points to that layer.",
+          "code": "tshark -n -r foundations.pcap -Y 'frame.number >= 24'              -T fields -e frame.number -e ip.src -e ip.dst -e tcp.flags -e icmp.type"
+        },
+        {
+          "title": "Write a repeatable first troubleshooting note",
+          "text": "Record source, requested service, time, expected result and the actual observation at the first differing boundary. On Linux, read ip -br link and ip -br address to see interface status and assigned addresses. ip route get followed by a reserved example address asks the kernel for its lookup decision and does not send traffic. These real local outputs depend on your machine; use the downloaded trace for the exercise, not a live ping or HTTP request to a public address. Separate observation, hypothesis and a next safe test. A recommendation to inspect the server listener is more precise than declaring the network broken."
+        }
+      ],
+      "exercise": "On paper draw the two endpoint interfaces and label each IP address, prefix and MAC. Using foundations.pcap, fill a four-line evidence table with frame 2 (ARP), 9–11 (TCP opening), 12 and 16 (HTTP), and 25 plus 27 (refusal with IPv4 reachability). Include both laptop roles, convert hex 0a to decimal, and state which test would verify a listener on the server. For a second topology add a switch plus a gateway and draw the next-hop MAC separately from the remote destination IP.",
+      "references": [
+        {
+          "title": "ITVerse packet foundations — 27-frame isolated Linux capture",
+          "url": "https://github.com/Bharath-1157/ITVerse/actions/runs/51976747679",
+          "organization": "ITVerse / GitHub Actions",
+          "authority": "Verified client/server lab with IPv4, IPv6, HTTP, DNS and a closed HTTP listener.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "RFC 1122 §§1–3 — Internet hosts, layers, and gateway selection",
+          "url": "https://www.rfc-editor.org/rfc/rfc1122.html",
+          "organization": "IETF / RFC Editor",
+          "authority": "Internet host requirements and the foundational distinction between local links and remote destinations.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "RFC 9293 §§3.1, 3.5 — TCP headers and connection establishment",
+          "url": "https://www.rfc-editor.org/rfc/rfc9293.html",
+          "organization": "IETF / RFC Editor",
+          "authority": "TCP port numbers, opening handshakes and reset behavior.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "RFC 9110 §§9, 15 — HTTP methods and status codes",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html",
+          "organization": "IETF / RFC Editor",
+          "authority": "Current HTTP semantics for requests, responses and status codes.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "TShark manual — Reading a capture and applying display filters",
+          "url": "https://www.wireshark.org/docs/man-pages/tshark.html",
+          "organization": "Wireshark Project",
+          "authority": "Maintainer reference for offline packet inspection and field output.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "ip-route(8) — IPv4 route inspection",
+          "url": "https://man7.org/linux/man-pages/man8/ip-route.8.html",
+          "organization": "Linux man-pages / iproute2",
+          "authority": "Documents ip route show and ip route get for Linux routing observations.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication. Includes a reproducible example and practice cases.",
+      "questions": [
+        {
+          "id": "network-first-offline-diagnosis-q1",
+          "difficulty": "beginner",
+          "prompt": "What makes two interfaces part of the same connected IPv4 network in this example?",
+          "options": [
+            "Both IP addresses have four decimal octets.",
+            "The MAC address has six octets.",
+            "192.0.2.10/24 and 192.0.2.11/24 have the same first 24 address bits.",
+            "The server is listening on TCP 8080."
+          ],
+          "answer": 2,
+          "explanation": "The /24 prefix defines the connected network value 192.0.2.0 for both hosts."
+        },
+        {
+          "id": "network-first-offline-diagnosis-q2",
+          "difficulty": "beginner",
+          "prompt": "What is the address and transport port for the illustrated web service?",
+          "options": [
+            "192.0.2.10 and the server's MAC",
+            "192.0.2.11 and TCP port 8080",
+            "192.0.2.0 and TCP port 0",
+            "The client's temporary port and a default gateway"
+          ],
+          "answer": 1,
+          "explanation": "The server's IP identifies the endpoint for routing and TCP 8080 identifies the listening transport endpoint."
+        },
+        {
+          "id": "network-first-offline-diagnosis-q3",
+          "difficulty": "advanced",
+          "prompt": "Which exact evidence marks usable HTTP in the baseline?",
+          "options": [
+            "A /status HTTP request and status 200 response in frames 12 and 16.",
+            "Only a network-interface address displayed on a host.",
+            "An ARP request missing all responses.",
+            "A TCP reset without a later request."
+          ],
+          "answer": 0,
+          "explanation": "The application answer proves that specific request reached and was answered by the service."
+        },
+        {
+          "id": "network-first-offline-diagnosis-q4",
+          "difficulty": "advanced",
+          "prompt": "What is the first observable difference after the listener stops?",
+          "options": [
+            "The client immediately loses its configured IP address.",
+            "The frame rate falls to zero across all protocols.",
+            "The old HTTP transaction changes its status to 404.",
+            "A later opening attempt receives RST+ACK while IPv4 echo still replies."
+          ],
+          "answer": 3,
+          "explanation": "The capture separates new TCP acceptance from basic IPv4 echo in this isolated topology."
+        },
+        {
+          "id": "network-first-offline-diagnosis-q5",
+          "difficulty": "interview",
+          "prompt": "Off-subnet HTTP fails and evidence is missing. Which investigation starts safely?",
+          "options": [
+            "Replace the default gateway immediately on every switch.",
+            "Assume the remote service is down because someone else's echo failed.",
+            "Record the planned destination and inspect the source interface and route decision before modifying settings.",
+            "Send unrelated live traffic until a response appears."
+          ],
+          "answer": 2,
+          "explanation": "A small read-only observation narrows the failing boundary without creating another change."
+        },
+        {
+          "id": "network-first-offline-diagnosis-q6",
+          "difficulty": "interview",
+          "prompt": "Can the reset in isolation prove the same cause on another network?",
+          "options": [
+            "Yes. Only the destination application can emit any reset.",
+            "No. It establishes an observed reset and listener or intermediary evidence is needed for causation.",
+            "Yes. It establishes that DNS answered the wrong address.",
+            "Yes. It proves the cable is physically disconnected."
+          ],
+          "answer": 1,
+          "explanation": "In ITVerse the lab controls and logs listener shutdown. Another topology may generate the same observed symptom for a different reason."
+        }
+      ]
+    },
+    {
       "id": "network-packet-journey",
       "revision": 1,
       "title": "Follow a packet across the network",
@@ -4053,6 +4244,225 @@
           ],
           "explanation": "Run the same evidence checks after rollback to confirm that forwarding, policy and user-visible health recovered.",
           "answer": 2
+        }
+      ]
+    },
+    {
+      "id": "network-multisite-evidence-design",
+      "title": "Defend a multi-site design with routing and overlay evidence",
+      "summary": "Build a capstone dossier from independent live ITVerse experiments and turn it into an explicit change, measurement and rollback plan.",
+      "skill": "Network engineering",
+      "level": "advanced",
+      "minutes": 85,
+      "revision": 1,
+      "prerequisites": [
+        "network-vlan-routing-fib",
+        "network-ospf",
+        "network-bgp",
+        "network-underlay-overlay-evpn",
+        "network-change-evidence-capstone"
+      ],
+      "objectives": [
+        "Design a two-site underlay and tenant overlay with bounded failure domains, route policy and packet-size arithmetic.",
+        "Link claims to capture frames, control-plane state, Linux forwarding evidence and observed recovery.",
+        "Define rollback triggers, test gates and missing proof for an integrated or production topology."
+      ],
+      "flow": {
+        "title": "Work through the example",
+        "steps": [
+          {
+            "label": "Plan",
+            "detail": "Write addressing, traffic invariants and a staged topology design."
+          },
+          {
+            "label": "Reproduce",
+            "detail": "Use the isolated trace, routing daemon and kernel evidence for each observed behavior."
+          },
+          {
+            "label": "Challenge",
+            "detail": "Inject one scoped failure per lab, then verify the original contract after undo."
+          },
+          {
+            "label": "Defend",
+            "detail": "Present the evidence and distinguish measurements from hypothetical design choices."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Design a system with explicit boundaries",
+          "text": "Suppose two sites host one approved tenant each and require routed service connectivity. Draft access ports/VLANs, leaf and border roles, two distinct failure domains, an underlay addressing plan and remote reachability for tunnel endpoints. Pick where the IP gateways and policy boundaries live. Reserve non-overlapping tenant subnets and distinct VNI/VRF ownership where separation is required. Keep a table of exact permitted prefixes and direction at each boundary. Draw routes for both request and response, and one dependency that could fail in both redundant legs. Use the documented addresses in each lab independently; the separate address plans intentionally reuse ranges.",
+          "code": "Design proposal — not an integrated lab topology:\ntenant A → local gateway A → site A border === resilient underlay === site B border → gateway B → tenant B\n                                    │                                            │\n                                    └────────── overlay/VTEP relation ───────────┘\nIn each direction record: tenant VRF, route eligibility, selected next hop, capture point, application result."
+        },
+        {
+          "title": "Evidence A · A route selection and forwarding test",
+          "text": "In the actual inter-VLAN lab, the packet for 198.51.100.20 enters the router with VLAN 10 and TTL 64, then leaves with VLAN 20 and TTL 63. Frames 3 and 6 show the preserved IP destination and different Ethernet link addresses. A /24 static route to the server's loopback works. A temporary /32 blackhole wins longest-prefix selection, which explains why frame 13 enters without a corresponding forwarded frame and the connected server still responds. Compare exact routes, live lookup behavior and the observed across-trunk packet pair before and after removal. A separate dropped VLAN membership demonstrates a different fault at the adjacent layer.",
+          "code": "# Substitute the namespaces named by your isolated lab log; these are read-only checks.\nsudo bridge -n \"$switch\" vlan show\nsudo ip -n \"$router\" -4 route show match 203.0.113.77\nsudo ip -n \"$router\" -4 route get 203.0.113.77\ntshark -n -r inter-vlan.pcap -Y 'frame.number == 3 || frame.number == 6 || frame.number == 13'              -T fields -e frame.number -e vlan.id -e ip.dst -e ip.ttl -e eth.dst"
+        },
+        {
+          "title": "Evidence B · Separate adjacency, policy and the installed path",
+          "text": "In the OSPF run, the peer reached Full and both peer loopbacks became usable routes. Link failure removed the routes; restoration returned both adjacency and routes. The short trace starts after recovery, so its Hellos and LS Acknowledgments are packet evidence of the restored exchange, while the failure timeline is in the transcript. In the eBGP run, r1 stayed Established to 192.0.2.2 while an inbound prefix rule denied 198.51.100.2/32 and removed the route from both FRR's selected routing view and Linux. Restoring the filter restored forwarding state. A later explicit withdrawal from r2 is a separate protocol event observable in the capture. Same symptom does not mean same mechanism.",
+          "code": "# In the OSPF or eBGP container, use its applicable commands, not both sets as one topology.\nvtysh -c 'show ip ospf neighbor' -c 'show ip route ospf'\nvtysh -c 'show bgp neighbors 192.0.2.2' -c 'show ip route bgp'\nip -4 route show exact 198.51.100.2/32\ntshark -n -r bgp-policy.pcap -Y 'bgp.type == 2 && bgp.withdrawn_prefix == 198.51.100.2'"
+        },
+        {
+          "title": "Evidence C · Tunnel endpoint reachability is only an underlay check",
+          "text": "The VXLAN trace has static VTEPs on 192.0.2.1 and 192.0.2.2 and tenant addresses 198.51.100.10 and .20. A full-size echo with 1,472 bytes of ICMP data fills a 1,500-byte inner IPv4 packet. Include the 14-byte inner Ethernet header, 8-byte VXLAN header, 8-byte UDP header and 20-byte outer IPv4 header to get 1,550 bytes in the outer IPv4 packet. On the lab's 1,600-byte underlay this fits. Add 14 bytes for the captured outer Ethernet header to obtain 1,564 captured bytes without FCS. Extra tags, IP options and IPv6 can change the length. During VNI mismatch underlay echo works while tenant echo fails. Inspect both inner directions and the restored VNI 1000. This test exercises static encapsulation and forwarding. Bring-up of EVPN type 2/5 exchange, tenant route targets and multihoming needs its own verified exercise.",
+          "code": "sudo ip -n \"$vtep\" -d link show type vxlan\nsudo bridge -n \"$vtep\" fdb show\ntshark -n -r vxlan-overlay.pcap -Y 'vxlan && icmp'              -T fields -e frame.number -e vxlan.vni -e ip.len -e frame.len -e icmp.type"
+        },
+        {
+          "title": "Set the acceptance and rollback rubric before applying a change",
+          "text": "Prepare a change matrix with five independent checkpoints: (1) both underlay next hops exist and their permitted reachability meets predeclared latency and loss budgets, (2) the intended control-plane sessions are up with the expected per-neighbor route counts, (3) authorized prefixes are installed with the expected next hops and forbidden prefixes remain absent, (4) both tenant paths carry the declared maximum payload and separation tests remain negative, and (5) repeated application transactions meet the chosen tail-latency and error budget. Choose realistic thresholds before testing and record time windows, clock sources and exact traffic samples. A route leak, repeated gate failure or convergence timeout stops the rollout; remove the exact temporary change, restore saved policy/VNI/MTU state, recheck all five gates and capture rollback duration. Never treat a restored session light as a restored service."
+        },
+        {
+          "title": "Own the distinction between measurement and projection",
+          "text": "An evidence row should include claimed behavior, test fixture and version, capture point or CLI scope, baseline, change, recovery, largest observed interval and limits. Section A tests a one-router routed path, B uses two independent two-router stacks and C tests static tunnels with a direct virtual underlay. A combined lab still needs non-overlapping addressing, multiple hops, redundancy failure combinations, authorization checks, realistic queue and load tests, platform feature verification, security review and operational approval. Treat hardware throughput, convergence SLA and multi-vendor feature equivalence as unvalidated until measured on an appropriate deployment."
+        }
+      ],
+      "exercise": "Submit a four-part design review. Award 25 points for an address/VRF/VNI/route-policy table and forward/return drawings, 30 for four cited lab claims with packets and control/data evidence, 25 for acceptance thresholds and exact rollback/reverification per change, and 20 for a reasoned lab-to-production delta. Demonstrate one route-loss, one rejected BGP route and one VNI mismatch with supplied capture/transcript evidence or fresh runs. For VXLAN calculate the new minimum underlay IPv4 MTU if a four-byte inner VLAN tag is added. In an interview, explain which single piece of new evidence would distinguish a still-Established but missing prefix from a healthy underlay with the wrong VNI.",
+      "references": [
+        {
+          "title": "ITVerse inter-VLAN and static routing evidence",
+          "url": "https://github.com/Bharath-1157/ITVerse/actions/runs/51983443292",
+          "organization": "ITVerse / GitHub Actions",
+          "authority": "Live checks for tagged forwarding, a more-specific blackhole, a missing VLAN and router MTU.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "ITVerse FRRouting OSPFv2 evidence",
+          "url": "https://github.com/Bharath-1157/ITVerse/actions/runs/51977753613",
+          "organization": "ITVerse / GitHub Actions",
+          "authority": "Live adjacency, route installation, failure, rollback and post-recovery capture.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "ITVerse FRRouting BGP policy evidence",
+          "url": "https://github.com/Bharath-1157/ITVerse/actions/runs/51984365682",
+          "organization": "ITVerse / GitHub Actions",
+          "authority": "Live routing policy changes and origin withdrawal while the session stays Established.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "ITVerse static VXLAN evidence",
+          "url": "https://github.com/Bharath-1157/ITVerse/actions/runs/51984365699",
+          "organization": "ITVerse / GitHub Actions",
+          "authority": "Live two-VTEP encapsulation, size, wrong-VNI and recovery checks.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "RFC 1812 §5.2.4.3 — IPv4 next-hop selection",
+          "url": "https://www.rfc-editor.org/rfc/rfc1812.html#section-5.2.4.3",
+          "organization": "IETF / RFC Editor",
+          "authority": "Standards-track rules for route lookup and selection.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "RFC 2328 §§10, 16 — Neighbor state and routing table calculation",
+          "url": "https://www.rfc-editor.org/rfc/rfc2328.html",
+          "organization": "IETF / RFC Editor",
+          "authority": "OSPFv2 neighbor state machine and route computation.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "RFC 4271 §§4.3, 9 — UPDATE and decision process",
+          "url": "https://www.rfc-editor.org/rfc/rfc4271.html#section-9",
+          "organization": "IETF / RFC Editor",
+          "authority": "Base BGP protocol semantics and route processing.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "RFC 7348 §5 — VXLAN frame format",
+          "url": "https://www.rfc-editor.org/rfc/rfc7348.html#section-5",
+          "organization": "RFC Editor / Independent Submission",
+          "authority": "Protocol designers' wire format for VXLAN encapsulation and VNI.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "FRRouting 10.7 — BGP CLI and prefix policy",
+          "url": "https://docs.frrouting.org/en/stable-10.7/bgp.html",
+          "organization": "FRRouting Project",
+          "authority": "Version-pinned operational documentation for BGP session and route behavior.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication. Includes a reproducible example and practice cases.",
+      "questions": [
+        {
+          "id": "network-multisite-evidence-design-q1",
+          "difficulty": "beginner",
+          "prompt": "What shows that the inter-VLAN router forwarded the same IPv4 destination to another link?",
+          "options": [
+            "The switch and both hosts have the same MAC.",
+            "The TCP port changed from 179 to 4789.",
+            "Frames 3 and 6 preserve destination IP while VLAN changes and TTL decrements by one.",
+            "There is a reachable HTTP page in an unrelated capture."
+          ],
+          "answer": 2,
+          "explanation": "The observed tag, TTL and link-layer changes identify routing across the trunk without changing end-to-end IP destination."
+        },
+        {
+          "id": "network-multisite-evidence-design-q2",
+          "difficulty": "beginner",
+          "prompt": "What exactly did the tested BGP filtering failure establish?",
+          "options": [
+            "Every route learned from the neighbor was removed because TCP failed.",
+            "The session stayed Established while the filtered prefix disappeared from FRR selection and the Linux table.",
+            "The neighboring router had to be shut down.",
+            "An OSPF LSA was rerouted to the BGP peer."
+          ],
+          "answer": 1,
+          "explanation": "The experiment deliberately changes import acceptance and verifies that the transport/control session remains available."
+        },
+        {
+          "id": "network-multisite-evidence-design-q3",
+          "difficulty": "advanced",
+          "prompt": "How large is the baseline outer IPv4 packet for the 1,500-byte inner IPv4 probe?",
+          "options": [
+            "1,550 bytes before outer Ethernet framing.",
+            "1,500 bytes including all encapsulation.",
+            "1,564 bytes before outer Ethernet framing.",
+            "1,478 bytes with an Ethernet FCS."
+          ],
+          "answer": 0,
+          "explanation": "Add 14 bytes inner Ethernet, 8 VXLAN, 8 UDP and 20 outer IPv4; outer Ethernet adds another 14 bytes in this capture."
+        },
+        {
+          "id": "network-multisite-evidence-design-q4",
+          "difficulty": "advanced",
+          "prompt": "Underlay ping works but the tunnel tenant cannot reach its corresponding endpoint. Which evidence is most direct?",
+          "options": [
+            "Only the operating system version of the route examiner.",
+            "Only the last unrelated HTTP response status.",
+            "A default gateway address printed before the overlay existed.",
+            "The outer UDP/VNI and inner endpoints before and after the receiving VTEP, plus the relevant FDB state."
+          ],
+          "answer": 3,
+          "explanation": "Reachability to the VTEP is an outer-network check; relevant encapsulation and decapsulation evidence can isolate the overlay fault."
+        },
+        {
+          "id": "network-multisite-evidence-design-q5",
+          "difficulty": "interview",
+          "prompt": "The BGP peer stays Established but an expected prefix vanishes. How do you distinguish local rejection from remote withdrawal?",
+          "options": [
+            "Restart all routers until a prefix comes back and then assign a cause.",
+            "Infer a remote withdrawal solely because an entry disappeared.",
+            "Compare policy/direction and local route states with the neighbor transcript and corresponding UPDATE or withdrawal capture.",
+            "Check only the neighbor session timer."
+          ],
+          "answer": 2,
+          "explanation": "Local rejection changes the accepted table without requiring a peer withdrawal; the wire event and policy change distinguish causes."
+        },
+        {
+          "id": "network-multisite-evidence-design-q6",
+          "difficulty": "interview",
+          "prompt": "What is the correct rollback completion criterion?",
+          "options": [
+            "Stop as soon as a single peer becomes Established.",
+            "Restore exact intended state and repeat control-plane, forwarding, isolation and application checks against the baseline thresholds.",
+            "Declare recovery when a different lab's capture still opens.",
+            "Change the success thresholds after observing the outcome."
+          ],
+          "answer": 1,
+          "explanation": "Rollback restores the service contract, not just a convenient indicator, and independent experiments cannot prove a combined environment."
         }
       ]
     }

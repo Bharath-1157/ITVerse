@@ -1,0 +1,631 @@
+[
+  {
+    "id": "javascript-developer-burst-window",
+    "trackId": "javascript-developer",
+    "level": "interview",
+    "title": "Find the densest alert window",
+    "summary": "Implement a linear sliding window with inclusive limits, repeat timestamps and stable ties.",
+    "setup": "Use Node 24. Save alert-window.mjs and read the input contract. Times are sorted seconds and the width is inclusive.",
+    "filename": "alert-window.mjs",
+    "code": "function densest(times, width) {\n  if (!Number.isSafeInteger(width) || width < 0 || width > 86400) {\n    throw new Error('width must be an integer from 0 to 86400');\n  }\n  if (!Array.isArray(times) || times.length > 1000 ||\n      times.some((time, i) => !Number.isSafeInteger(time) || time < 0 ||\n        (i > 0 && time < times[i - 1]))) {\n    throw new Error('times must be sorted nonnegative integers, up to 1000');\n  }\n  if (times.length === 0) return { count: 0, start: null };\n  let left = 0;\n  let bestLeft = 0;\n  let bestCount = 0;\n  for (let right = 0; right < times.length; right++) {\n    while (times[right] - times[left] > width) left++;\n    const count = right - left + 1;\n    if (count > bestCount) {\n      bestLeft = left;\n      bestCount = count;\n    }\n  }\n  return { count: bestCount, start: times[bestLeft] };\n}\n\ntry {\n  let payload;\n  try { payload = JSON.parse(process.argv[2] ?? 'null'); }\n  catch { throw new Error('expected JSON'); }\n  console.log(JSON.stringify(densest(payload?.times, payload?.width)));\n} catch (error) {\n  console.error(error.message);\n  process.exitCode = 2;\n}\n",
+    "run": "node alert-window.mjs '{\"times\":[0,3,4,9,10,10],\"width\":2}'",
+    "expected": "{\"count\":3,\"start\":9}",
+    "steps": [
+      {
+        "title": "Define boundaries and ordering",
+        "text": "Validate sorted nonnegative safe integers. A window contains the endpoints if their difference does not exceed width."
+      },
+      {
+        "title": "Keep an invariant while sliding",
+        "text": "The right bound adds one reading each iteration. Move left until the range is narrow enough. Neither cursor moves backward, yielding linear time."
+      },
+      {
+        "title": "Handle ties and duplicates",
+        "text": "Update the best count only on a strict increase. Earlier maximal ranges retain priority. Zero width still counts repeated timestamps."
+      },
+      {
+        "title": "Design an invalid-input test",
+        "text": "Unsorted times invalidate the monotonic proof, so fail explicitly instead of producing a misleading count."
+      }
+    ],
+    "checks": [
+      "Check duplicate timestamp windows at zero width.",
+      "Show a tie retains the earliest start.",
+      "Verify unsorted input returns status 2 and no result."
+    ],
+    "extensions": [
+      "Build a quadratic oracle for 50 tiny seeded inputs.",
+      "Report differences when half-open rather than inclusive intervals are required."
+    ],
+    "references": [
+      {
+        "title": "Node.js assertion testing",
+        "url": "https://nodejs.org/api/assert.html",
+        "organization": "Node.js",
+        "accessed": "2026-12-26",
+        "authority": "Maintainer contract for strict deep equality and exceptions."
+      },
+      {
+        "title": "Node.js test runner",
+        "url": "https://nodejs.org/api/test.html",
+        "organization": "Node.js",
+        "accessed": "2026-12-26",
+        "authority": "Maintainer guidance for executable tests and controlled fixtures."
+      }
+    ],
+    "verification": {
+      "runtime": "javascript",
+      "cases": [
+        {
+          "name": "bounded dense burst",
+          "stdout": "{\"count\":3,\"start\":9}",
+          "stderr": "",
+          "status": 0,
+          "args": [
+            "{\"times\":[0,3,4,9,10,10],\"width\":2}"
+          ]
+        },
+        {
+          "name": "earliest tie",
+          "stdout": "{\"count\":2,\"start\":2}",
+          "stderr": "",
+          "status": 0,
+          "args": [
+            "{\"times\":[2,3,8,9],\"width\":1}"
+          ]
+        },
+        {
+          "name": "zero width duplicates",
+          "stdout": "{\"count\":2,\"start\":3}",
+          "stderr": "",
+          "status": 0,
+          "args": [
+            "{\"times\":[3,3,4],\"width\":0}"
+          ]
+        },
+        {
+          "name": "empty input",
+          "stdout": "{\"count\":0,\"start\":null}",
+          "stderr": "",
+          "status": 0,
+          "args": [
+            "{\"times\":[],\"width\":0}"
+          ]
+        },
+        {
+          "name": "unsorted input",
+          "stdout": "",
+          "stderr": "times must be sorted nonnegative integers, up to 1000",
+          "status": 2,
+          "args": [
+            "{\"times\":[2,1],\"width\":1}"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "typescript-developer-job-state-machine",
+    "trackId": "typescript-developer",
+    "level": "intermediate",
+    "title": "Model a bounded job state machine",
+    "summary": "Use a discriminated state union to enforce phase-specific data and reject impossible transitions.",
+    "setup": "Use TypeScript 5.9 and Node 24. Save job-state.ts. The runner accepts only the explicit commands start, retry and finish.",
+    "filename": "job-state.ts",
+    "code": "type State = { kind:'queued' } | { kind:'running'; attempt:number } |\n  { kind:'finished'; attempt:number };\ntype Command = 'start' | 'retry' | 'finish';\nfunction isCommand(value: unknown): value is Command {\n  return value === 'start' || value === 'retry' || value === 'finish';\n}\nfunction advance(state: State, command: Command): State {\n  switch (state.kind) {\n    case 'queued':\n      if (command === 'start') return {kind:'running',attempt:1};\n      break;\n    case 'running':\n      if (command === 'retry' && state.attempt < 3) return {kind:'running',attempt:state.attempt+1};\n      if (command === 'finish') return {kind:'finished',attempt:state.attempt};\n      break;\n    case 'finished':\n      break;\n    default: { const unreachable: never = state; throw new Error(String(unreachable)); }\n  }\n  throw new Error('cannot ' + command + ' from ' + state.kind);\n}\nfunction run(raw: unknown[]): State {\n  let state: State = {kind:'queued'};\n  for (const value of raw) {\n    if (!isCommand(value)) throw new Error('unknown command: ' + String(value));\n    state = advance(state,value);\n  }\n  return state;\n}\ndeclare const process: {argv:string[];exitCode?:number};\ntry {\n  console.log(JSON.stringify(run(process.argv.slice(2))));\n} catch (error) {\n  console.error(error instanceof Error ? error.message : 'invalid transition');\n  process.exitCode = 2;\n}\n",
+    "run": "tsc --strict --noEmit --target ES2022 job-state.ts\nnode job-state.ts start retry finish",
+    "expected": "{\"kind\":\"finished\",\"attempt\":2}",
+    "steps": [
+      {
+        "title": "Model valid states",
+        "text": "Only running and finished records carry attempt counts; queued has no attempt to accidentally reuse."
+      },
+      {
+        "title": "Separate command checks",
+        "text": "Command-line tokens begin as untrusted strings; isCommand establishes the finite union before transitions."
+      },
+      {
+        "title": "Enforce a retry budget",
+        "text": "Start at one and permit up to three attempts. A fourth attempt rejects without emitting a misleading final job."
+      },
+      {
+        "title": "Prove exhaustiveness",
+        "text": "Add a new state type and confirm strict compilation forces a decision in the switch."
+      }
+    ],
+    "checks": [
+      "Start, retry and finish produces attempt 2.",
+      "No commands leaves the queued state.",
+      "Finish before start and a fourth attempt both fail."
+    ],
+    "extensions": [
+      "Add an explicit cancellation state and preserve the failure history.",
+      "Split reusable state transitions into an exported package module and smoke-test its declaration consumer."
+    ],
+    "references": [
+      {
+        "title": "TypeScript narrowing",
+        "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+        "organization": "Microsoft TypeScript",
+        "accessed": "2026-12-26",
+        "authority": "Authoritative discriminant and exhaustiveness checks."
+      },
+      {
+        "title": "TypeScript module reference",
+        "url": "https://www.typescriptlang.org/docs/handbook/modules/reference.html",
+        "organization": "Microsoft TypeScript",
+        "accessed": "2026-12-26",
+        "authority": "Authoritative erased imports and runtime module boundaries."
+      }
+    ],
+    "verification": {
+      "runtime": "typescript",
+      "cases": [
+        {
+          "name": "complete on second attempt",
+          "stdout": "{\"kind\":\"finished\",\"attempt\":2}",
+          "stderr": "",
+          "status": 0,
+          "args": [
+            "start",
+            "retry",
+            "finish"
+          ]
+        },
+        {
+          "name": "queued state",
+          "stdout": "{\"kind\":\"queued\"}",
+          "stderr": "",
+          "status": 0,
+          "args": []
+        },
+        {
+          "name": "invalid finish",
+          "stdout": "",
+          "stderr": "cannot finish from queued",
+          "status": 2,
+          "args": [
+            "finish"
+          ]
+        },
+        {
+          "name": "retry budget",
+          "stdout": "",
+          "stderr": "cannot retry from running",
+          "status": 2,
+          "args": [
+            "start",
+            "retry",
+            "retry",
+            "retry"
+          ]
+        },
+        {
+          "name": "unknown command",
+          "stdout": "",
+          "stderr": "unknown command: cancel",
+          "status": 2,
+          "args": [
+            "cancel"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "html-developer-maintenance-timeline",
+    "trackId": "html-developer",
+    "level": "intermediate",
+    "title": "Publish a keyboard-friendly maintenance timeline",
+    "summary": "Use ordered events, UTC timestamps and native disclosures without JavaScript.",
+    "setup": "Save timeline.html and open it as a local document. No CSS, JS, or media fetches are required.",
+    "filename": "timeline.html",
+    "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Maintenance timeline</title>\n<style>\nbody { max-width:40rem; margin:1rem auto; padding-inline:1rem; font:1rem/1.6 system-ui; }\nsummary { cursor:pointer; }\n:focus-visible { outline:3px solid #245288; outline-offset:3px; }\n</style>\n</head>\n<body>\n<a href=\"#timeline\">Skip to timeline</a>\n<header><h1>Maintenance timeline</h1><p>All displayed times are UTC.</p></header>\n<main id=\"timeline\" tabindex=\"-1\">\n <ol>\n  <li><h2>Preparation</h2><p><time datetime=\"2030-02-04T12:00:00Z\">12:00 UTC</time> – Change window opens.</p>\n   <details id=\"prep\"><summary>Review preparation</summary><p>Save the current route table.</p></details>\n  </li>\n  <li><h2>Verification</h2><p><time datetime=\"2030-02-04T12:15:00Z\">12:15 UTC</time> – Verify the service.</p>\n   <details id=\"confirm\"><summary>Review verification</summary><p>Compare next hops before closing the change.</p>\n    <p>Shift contact: <bdi>ليلى</bdi></p></details>\n  </li>\n </ol>\n <p><a href=\"mailto:ops@example.test\">Contact the training team</a></p>\n</main>\n</body>\n</html>\n",
+    "run": "Open timeline.html. Press Tab to the disclosures and Enter to open each note.",
+    "expected": "Compare next hops before closing the change.",
+    "steps": [
+      {
+        "title": "Write the unchanged reading path",
+        "text": "An ordered list conveys time order and each phase has a descriptive heading."
+      },
+      {
+        "title": "Record exact times",
+        "text": "Visible UTC and a datetime in ISO format describe the same instant."
+      },
+      {
+        "title": "Use native disclosure",
+        "text": "Give the real summary an action name and let details handle state without a click script."
+      },
+      {
+        "title": "Preserve mixed text",
+        "text": "Isolate the contact display name while keeping adjacent prose and navigation readable."
+      }
+    ],
+    "checks": [
+      "Two phase times exist and use UTC machine timestamps.",
+      "Enter opens each detail independently.",
+      "A second Enter closes verification without losing the visible phase heading."
+    ],
+    "extensions": [
+      "Add a linked rollback document and verify a plain HTML route.",
+      "Check the timeline with a screen reader and at 200% zoom."
+    ],
+    "references": [
+      {
+        "title": "HTML details and summary",
+        "url": "https://html.spec.whatwg.org/multipage/interactive-elements.html",
+        "organization": "WHATWG",
+        "accessed": "2026-12-26",
+        "authority": "Normative disclosure semantics and content relationships."
+      },
+      {
+        "title": "HTML time and bidi isolation",
+        "url": "https://html.spec.whatwg.org/multipage/text-level-semantics.html",
+        "organization": "WHATWG",
+        "accessed": "2026-12-26",
+        "authority": "Normative meanings of time and bdi."
+      },
+      {
+        "title": "WCAG 2.2",
+        "url": "https://www.w3.org/TR/WCAG22/",
+        "organization": "W3C",
+        "accessed": "2026-12-26",
+        "authority": "Recommendation for focus, text alternatives and reflow."
+      }
+    ],
+    "verification": {
+      "runtime": "browser",
+      "viewport": {
+        "width": 375,
+        "height": 790
+      },
+      "checks": [
+        {
+          "name": "timeline includes two explicit dates",
+          "selector": "main time[datetime]",
+          "count": 2
+        },
+        {
+          "name": "verification starts closed",
+          "selector": "#confirm[open]",
+          "count": 0
+        },
+        {
+          "name": "read verification with keyboard",
+          "selector": "#confirm[open] > p:first-of-type",
+          "text": "Compare next hops before closing the change.",
+          "action": {
+            "kind": "press",
+            "selector": "#confirm summary",
+            "value": "Enter"
+          }
+        },
+        {
+          "name": "contact name direction isolation",
+          "selector": "#confirm[open] bdi",
+          "text": "ليلى"
+        },
+        {
+          "name": "close verification with keyboard",
+          "selector": "#confirm[open]",
+          "count": 0,
+          "action": {
+            "kind": "press",
+            "selector": "#confirm summary",
+            "value": "Enter"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "css-developer-adaptive-capacity-card",
+    "trackId": "css-developer",
+    "level": "advanced",
+    "title": "Build a component that adapts to its own width",
+    "summary": "Use a named size container, resilient text and a stacked fallback to reuse one capacity card.",
+    "setup": "Save capacity-card.html and open a wide browser viewport. The toggle changes only the container width.",
+    "filename": "capacity-card.html",
+    "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Adaptive capacity card</title>\n<style>\nbody { font:1rem/1.55 system-ui; margin:1rem; color:#1b2d41; background:#f4f7fb; }\nbutton { font:inherit; }\n:focus-visible { outline:3px solid #134b88; outline-offset:3px; }\n.bounds { inline-size: min(42rem,100%); container: card / inline-size; }\n.bounds.compact { inline-size:min(18rem,100%); }\n.card { border:1px solid #526578; padding:1rem; overflow-wrap: anywhere; }\n.metrics { display:block; gap:1rem; }\n.metrics div { min-inline-size:0; }\ndt { font-weight:700; } dd { margin-inline-start:0; }\n@container card (min-width: 32rem) {\n  .metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }\n}\n</style>\n</head>\n<body>\n<main>\n<h1>Adaptive capacity card</h1>\n<button id=\"size\" type=\"button\" aria-pressed=\"false\">Compact sample</button>\n<div class=\"bounds\" id=\"bounds\">\n <section class=\"card\" aria-labelledby=\"heading\"><h2 id=\"heading\">Interface capacity</h2>\n <dl class=\"metrics\">\n  <div><dt>Source</dt><dd>edge-west-observation-service-012345678901234567890123456789</dd></div>\n  <div><dt>Capacity</dt><dd>10 Gbit/s</dd></div>\n </dl>\n </section>\n</div>\n</main>\n<script>\nconst button = document.querySelector('#size');\nconst bounds = document.querySelector('#bounds');\nbutton.addEventListener('click', () => {\n  button.setAttribute('aria-pressed', String(bounds.classList.toggle('compact')));\n});\n</script>\n</body>\n</html>\n",
+    "run": "Open capacity-card.html at about 900 CSS pixels. Toggle Compact sample and inspect the card layout.",
+    "expected": "The metrics display as grid when wide and flow as blocks when compact.",
+    "steps": [
+      {
+        "title": "Separate viewport from container",
+        "text": "This component can be placed in a full-width panel or inside a compact sidebar at the same viewport."
+      },
+      {
+        "title": "Define a fallback first",
+        "text": "Metrics follow block flow unless the named container supplies enough inline space for two tracks."
+      },
+      {
+        "title": "Handle expensive content",
+        "text": "Allow long interface IDs to wrap and permit grid tracks and children to shrink without clipping."
+      },
+      {
+        "title": "Measure the same component at two sizes",
+        "text": "Toggle only the parent width while keeping the page constant, then inspect computed display and semantic labels."
+      }
+    ],
+    "checks": [
+      "At 900 CSS pixels, the wide container gives the metrics display:grid.",
+      "Toggle Compact sample and verify display:block.",
+      "Toggle back and verify both labels and full link capacity remain present."
+    ],
+    "extensions": [
+      "Place two copies side by side with different widths but identical HTML structure.",
+      "Check the fallback in a browser with container query features disabled."
+    ],
+    "references": [
+      {
+        "title": "CSS container queries",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Containment/Container_queries",
+        "organization": "MDN",
+        "accessed": "2026-12-26",
+        "authority": "Describes current container size queries and fallback layout."
+      },
+      {
+        "title": "CSS Grid Layout Level 2",
+        "url": "https://www.w3.org/TR/css-grid-2/",
+        "organization": "W3C",
+        "accessed": "2026-12-26",
+        "authority": "CSS Working Group definitions for grid sizing and content tracks."
+      },
+      {
+        "title": "WCAG 2.2",
+        "url": "https://www.w3.org/TR/WCAG22/",
+        "organization": "W3C",
+        "accessed": "2026-12-26",
+        "authority": "Recommendation for focus, text alternatives and reflow."
+      }
+    ],
+    "verification": {
+      "runtime": "browser",
+      "viewport": {
+        "width": 900,
+        "height": 760
+      },
+      "checks": [
+        {
+          "name": "wide source uses grid",
+          "selector": ".metrics",
+          "style": {
+            "display": "grid"
+          }
+        },
+        {
+          "name": "compact source falls back to normal flow",
+          "selector": ".metrics",
+          "style": {
+            "display": "block"
+          },
+          "action": {
+            "kind": "click",
+            "selector": "#size"
+          }
+        },
+        {
+          "name": "compact semantic toggle",
+          "selector": "#size[aria-pressed=\"true\"]",
+          "count": 1
+        },
+        {
+          "name": "content remains visible at compact width",
+          "selector": ".metrics div:last-child dd",
+          "text": "10 Gbit/s"
+        },
+        {
+          "name": "wide grid returns",
+          "selector": ".metrics",
+          "style": {
+            "display": "grid"
+          },
+          "action": {
+            "kind": "click",
+            "selector": "#size"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "sql-developer-bay-booking",
+    "trackId": "sql-developer",
+    "level": "advanced",
+    "title": "Guard a scarce bay reservation",
+    "summary": "Make capacity decrement and booking insertion a conditional statement and prove the sold-out path is safe.",
+    "setup": "Use PostgreSQL 16 and psql in an isolated database. All relations in bay_booking.sql are temporary and rolled back.",
+    "filename": "bay_booking.sql",
+    "code": "BEGIN;\nCREATE TEMP TABLE bay (code text PRIMARY KEY, free integer NOT NULL CHECK (free >= 0));\nCREATE TEMP TABLE booking (booking_id bigint PRIMARY KEY, bay_code text NOT NULL REFERENCES bay);\nINSERT INTO bay VALUES ('A',1), ('B',2);\n\nWITH taken AS (\n  UPDATE bay SET free = free - 1\n  WHERE code = 'A' AND free > 0\n  RETURNING code\n), committed AS (\n  INSERT INTO booking SELECT 1, code FROM taken\n  RETURNING bay_code\n)\nSELECT 'booked', count(*) FROM committed;\nSELECT code, free FROM bay ORDER BY code;\n\n\\if :{?recovery}\nWITH taken AS (\n  UPDATE bay SET free = free - 1\n  WHERE code = 'A' AND free > 0\n  RETURNING code\n), committed AS (\n  INSERT INTO booking SELECT 2, code FROM taken\n  RETURNING bay_code\n)\nSELECT 'blocked', count(*) FROM committed;\nDO $$\nBEGIN\n  IF (SELECT free FROM bay WHERE code='A') <> 0\n     OR (SELECT count(*) FROM booking) <> 1 THEN\n    RAISE EXCEPTION 'capacity invariant failed';\n  END IF;\nEND\n$$;\n\\endif\nROLLBACK;\n",
+    "run": "psql -X -qAt -v ON_ERROR_STOP=1 -f bay_booking.sql\npsql -X -qAt -v ON_ERROR_STOP=1 -v recovery=on -f bay_booking.sql",
+    "expected": "booked|1\nA|0\nB|2",
+    "steps": [
+      {
+        "title": "Model the invariant",
+        "text": "A parent bay stores nonnegative free capacity; a booking references an existing bay."
+      },
+      {
+        "title": "Update with one guarded statement",
+        "text": "The WHERE condition includes the capacity check. UPDATE RETURNING passes accepted bay identity to the booking insert."
+      },
+      {
+        "title": "Validate the rejecting path",
+        "text": "Recovery mode attempts a second booking, expects zero successes and tests that capacity and booking count stay valid."
+      },
+      {
+        "title": "Plan concurrency independently",
+        "text": "The fixture demonstrates statement behavior in a single transaction. Rehearse two concurrent connections in a shared disposable schema and observe row locks and predicate rechecking at Read Committed."
+      }
+    ],
+    "checks": [
+      "The first reservation leaves A at zero and B at two.",
+      "The second attempted reservation returns no booking and cannot turn capacity negative.",
+      "Rollback leaves no fixture relations."
+    ],
+    "extensions": [
+      "Add idempotency for duplicate booking requests and prove a retry cannot consume extra capacity.",
+      "Exercise interleaving in two sessions using a disposable non-temporary bay table."
+    ],
+    "references": [
+      {
+        "title": "PostgreSQL 16 UPDATE",
+        "url": "https://www.postgresql.org/docs/16/sql-update.html",
+        "organization": "PostgreSQL Global Development Group",
+        "accessed": "2026-12-26",
+        "authority": "Version-specific UPDATE predicates and RETURNING."
+      },
+      {
+        "title": "PostgreSQL 16 transaction isolation",
+        "url": "https://www.postgresql.org/docs/16/transaction-iso.html",
+        "organization": "PostgreSQL Global Development Group",
+        "accessed": "2026-12-26",
+        "authority": "Maintainer explanation of concurrent updates and predicate rechecking."
+      },
+      {
+        "title": "PostgreSQL 16 constraints",
+        "url": "https://www.postgresql.org/docs/16/ddl-constraints.html",
+        "organization": "PostgreSQL Global Development Group",
+        "accessed": "2026-12-26",
+        "authority": "Primary and foreign key, checks and uniqueness behavior."
+      }
+    ],
+    "verification": {
+      "runtime": "postgres",
+      "cases": [
+        {
+          "name": "accepted capacity update and booking",
+          "stdout": "booked|1\nA|0\nB|2",
+          "stderr": "",
+          "status": 0
+        },
+        {
+          "name": "capacity exhaustion leaves invariant",
+          "stdout": "booked|1\nA|0\nB|2\nblocked|0",
+          "stderr": "",
+          "status": 0,
+          "args": [
+            "-v",
+            "recovery=on"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "bash-scripting-release-gate-audit",
+    "trackId": "bash-scripting",
+    "level": "intermediate",
+    "title": "Evaluate a release checklist gate",
+    "summary": "Separate report data, actionable diagnostics and status codes in a portable Bash filter.",
+    "setup": "Use Bash 3.2 or newer. Save release-gate.sh. Feed records from standard input, one READY or BLOCKED label per non-comment line.",
+    "filename": "release-gate.sh",
+    "code": "#!/usr/bin/env bash\nset -u\nmode=${1-summary}\nif [[ $mode != summary && $mode != require-ready ]]; then\n  printf 'mode must be summary or require-ready\\n' >&2\n  exit 2\nfi\nline_number=0\nready=0\nblocked=0\nwhile IFS= read -r line || [[ -n $line ]]; do\n  line_number=$((line_number + 1))\n  case \"$line\" in ''|\\#*) continue ;; esac\n  case \"$line\" in\n    'READY '*) state=ready; label=${line#READY } ;;\n    'BLOCKED '*) state=blocked; label=${line#BLOCKED } ;;\n    *) printf 'unrecognized status on line %s\\n' \"$line_number\" >&2; exit 2 ;;\n  esac\n  if [[ $label != *[![:space:]]* ]]; then\n    printf 'missing check label on line %s\\n' \"$line_number\" >&2\n    exit 2\n  fi\n  if [[ $state == ready ]]; then\n    ready=$((ready + 1))\n  else\n    blocked=$((blocked + 1))\n  fi\ndone\nif (( ready + blocked == 0 )); then\n  printf 'no release checks found\\n' >&2\n  exit 2\nfi\nprintf 'ready=%s blocked=%s\\n' \"$ready\" \"$blocked\"\nif [[ $mode == require-ready ]] && (( blocked > 0 )); then\n  printf 'release gate blocked\\n' >&2\n  exit 1\nfi\n",
+    "run": "printf '%s\\n' 'READY DNS lookup' 'BLOCKED verify route' | bash release-gate.sh summary",
+    "expected": "ready=1 blocked=1",
+    "steps": [
+      {
+        "title": "Describe stdout and exit codes",
+        "text": "The summary mode returns zero for valid data, regardless of counts. In require-ready mode, blocked work produces status 1; malformed data is always 2."
+      },
+      {
+        "title": "Parse records without losing line data",
+        "text": "Read with no IFS splitting and do not interpret backslashes. Validate the expected prefix and that a meaningful label remains."
+      },
+      {
+        "title": "Hold the report until parsing completes",
+        "text": "Finish all input checks first, so a garbage row after a valid record cannot produce a believable partial summary."
+      },
+      {
+        "title": "Make the gate useful in automation",
+        "text": "Give downstream jobs predictable status codes and keep explanatory text on stderr."
+      }
+    ],
+    "checks": [
+      "Valid READY and BLOCKED rows are counted even without a final newline.",
+      "Blocked gate prints a report and diagnostic, returning 1.",
+      "Invalid input returns 2 with no stdout."
+    ],
+    "extensions": [
+      "Feed the result through a pipeline with pipefail and verify actual command status.",
+      "Add a documented BASH_VERIFICATION mode and test with a minimum clean environment."
+    ],
+    "references": [
+      {
+        "title": "GNU Bash parameter expansion",
+        "url": "https://www.gnu.org/software/bash/manual/bash.pdf#page=31",
+        "organization": "GNU Project",
+        "accessed": "2026-12-26",
+        "authority": "Maintainer definitions of quoting and parameter expansion."
+      },
+      {
+        "title": "GNU Bash arrays and functions",
+        "url": "https://www.gnu.org/software/bash/manual/bash.pdf#page=106",
+        "organization": "GNU Project",
+        "accessed": "2026-12-26",
+        "authority": "Maintainer definitions of arrays and shell functions."
+      },
+      {
+        "title": "ShellCheck",
+        "url": "https://www.shellcheck.net/",
+        "organization": "ShellCheck project",
+        "accessed": "2026-12-26",
+        "authority": "Shell portability and syntax validation tooling."
+      }
+    ],
+    "verification": {
+      "runtime": "bash",
+      "cases": [
+        {
+          "name": "summary with blocked check",
+          "stdout": "ready=1 blocked=1",
+          "stderr": "",
+          "status": 0,
+          "args": [
+            "summary"
+          ],
+          "stdin": "READY DNS lookup\nBLOCKED verify route"
+        },
+        {
+          "name": "release gate blocks",
+          "stdout": "ready=1 blocked=1",
+          "stderr": "release gate blocked",
+          "status": 1,
+          "args": [
+            "require-ready"
+          ],
+          "stdin": "READY DNS lookup\nBLOCKED verify route\n"
+        },
+        {
+          "name": "release gate passes",
+          "stdout": "ready=2 blocked=0",
+          "stderr": "",
+          "status": 0,
+          "args": [
+            "require-ready"
+          ],
+          "stdin": "READY one\nREADY two\n"
+        },
+        {
+          "name": "reject late invalid input",
+          "stdout": "",
+          "stderr": "unrecognized status on line 2",
+          "status": 2,
+          "args": [
+            "summary"
+          ],
+          "stdin": "READY DNS\nPENDING second\n"
+        },
+        {
+          "name": "reject blank label",
+          "stdout": "",
+          "stderr": "missing check label on line 1",
+          "status": 2,
+          "args": [
+            "summary"
+          ],
+          "stdin": "READY   \n"
+        }
+      ]
+    }
+  }
+]

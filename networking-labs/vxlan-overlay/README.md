@@ -50,4 +50,12 @@ vxlan.vni == 1001 && icmp.type == 8
 
 The tested topology uses untagged inner Ethernet and IPv4 outer packets without options. Additional tags, extended IP headers or other capture link types change the overhead.
 
+## Reference run
+
+The [Linux validation run](https://github.com/Bharath-1157/ITVerse/actions/runs/51984365699) passed both forwarding phases and the mismatched-VNI checks. It used Linux 7.0.0-1020-azure, iproute2 6.1.0, tcpdump 4.99.4, and TShark 4.2.2. The 20-frame reference artifact has SHA-256 `50f0208b2331d0af847a3d4e875b535859f9a2868f70f41d1b96e3adbbae2228`.
+
+- Frames 4–5 contain tenant ARP inside VNI 1000. Frames 6–9 contain successful baseline and full-size echo pairs.
+- Frames 10–11 are the non-encapsulated underlay echo exchange during the mismatch. Frames 12 and 14–15 carry VNI 1000 echo requests. Frames 16–18 carry the reverse-direction VNI 1001 requests. Neither direction receives a tenant echo reply in this phase.
+- Frames 19–20 are the recovered VNI 1000 echo pair. Frames 1 and 13 contain incidental IGMP traffic.
+
 Read the encapsulation layout in [RFC 7348 §5](https://www.rfc-editor.org/rfc/rfc7348.html#section-5), the abbreviated flags and VNI field names in the [Wireshark VXLAN field reference](https://www.wireshark.org/docs/dfref/v/vxlan.html), and the forwarding behavior and CLI options in the [Linux VXLAN documentation](https://docs.kernel.org/networking/vxlan.html) and [ip-link(8)](https://man7.org/linux/man-pages/man8/ip-link.8.html).

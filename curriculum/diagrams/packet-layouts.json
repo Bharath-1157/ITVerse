@@ -357,7 +357,7 @@
     "id": "vxlan",
     "title": "VXLAN header for VNI 1000",
     "hex": "08 00 00 00 00 03 e8 00",
-    "context": "Illustrative base 8-byte VXLAN header. Outer Ethernet, IPv4 or IPv6 and UDP are ahead of this byte range; an inner Ethernet frame follows it.",
+    "context": "The 8-byte VXLAN header starts after Ethernet, IPv4 and UDP in frame 6 of the lab. The inner Ethernet frame follows it. The outer IPv4 packet measures 134 bytes.",
     "source": {
       "title": "RFC 7348 §5 VXLAN frame format",
       "url": "https://www.rfc-editor.org/rfc/rfc7348.html#section-5"
@@ -393,13 +393,18 @@
         "meaning": "Zero in this baseline header.",
         "wireshark": "vxlan.reserved8"
       }
-    ]
+    ],
+    "capture": {
+      "id": "vxlan-overlay",
+      "frame": 6,
+      "offset": 42
+    }
   },
   {
     "id": "bgp-4",
     "title": "BGP KEEPALIVE header",
     "hex": "ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 00 13 04",
-    "context": "Illustrative BGP message only. A KEEPALIVE has no body and travels in an established TCP connection, whose header is outside this byte range.",
+    "context": "The 19-byte KEEPALIVE from frame 16. The BGP message length excludes Ethernet, IPv4 and TCP. The entire captured frame is 85 bytes.",
     "source": {
       "title": "RFC 4271 §4.1 and §4.4 BGP message header and KEEPALIVE",
       "url": "https://www.rfc-editor.org/rfc/rfc4271.html#section-4.1"
@@ -423,7 +428,12 @@
         "meaning": "4 identifies a KEEPALIVE message.",
         "wireshark": "bgp.type"
       }
-    ]
+    ],
+    "capture": {
+      "id": "bgp-prefix-policy",
+      "frame": 16,
+      "offset": 66
+    }
   },
   {
     "id": "arp",
@@ -775,6 +785,138 @@
         "bits": 64,
         "meaning": "All zeroes here. The requested layout shows only the null-authentication case.",
         "wireshark": "ospf.auth.none"
+      }
+    ]
+  },
+  {
+    "id": "bgp-open",
+    "protocol": "bgp-4",
+    "title": "BGP OPEN fixed fields",
+    "hex": "ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 00 63 01 04 fc 01 00 b4 c6 33 64 02 46",
+    "context": "The first 29 bytes of the 99-byte OPEN in frame 9. The remaining 70 octets contain optional parameters, including capabilities. TCP and IP headers are outside this example.",
+    "source": {
+      "title": "RFC 4271 §4.2 · BGP message format",
+      "url": "https://www.rfc-editor.org/rfc/rfc4271.html#section-4.2",
+      "organization": "RFC Editor",
+      "accessed": "2026-12-26",
+      "authority": "Defines the interoperable BGP message and path elements."
+    },
+    "capture": {
+      "id": "bgp-prefix-policy",
+      "frame": 9,
+      "offset": 66
+    },
+    "fields": [
+      {
+        "name": "Marker",
+        "bits": 128,
+        "meaning": "The transmitted BGP header marker is 16 octets of 0xff.",
+        "wireshark": "bgp.marker"
+      },
+      {
+        "name": "Message length",
+        "bits": 16,
+        "meaning": "0x0063 is 99 BGP bytes, including the common header.",
+        "wireshark": "bgp.length"
+      },
+      {
+        "name": "Message type",
+        "bits": 8,
+        "meaning": "1 is OPEN.",
+        "wireshark": "bgp.type"
+      },
+      {
+        "name": "BGP version",
+        "bits": 8,
+        "meaning": "Version 4.",
+        "wireshark": "bgp.open.version"
+      },
+      {
+        "name": "My Autonomous System",
+        "bits": 16,
+        "meaning": "0xfc01 is the private AS 64513. The four-octet capability also carries this AS in this trace.",
+        "wireshark": "bgp.open.myas"
+      },
+      {
+        "name": "Hold Time",
+        "bits": 16,
+        "meaning": "0x00b4 offers 180 seconds in this OPEN.",
+        "wireshark": "bgp.open.holdtime"
+      },
+      {
+        "name": "BGP Identifier",
+        "bits": 32,
+        "meaning": "198.51.100.2 identifies the speaker. Its link source is 192.0.2.2.",
+        "wireshark": "bgp.open.identifier"
+      },
+      {
+        "name": "Optional parameters length",
+        "bits": 8,
+        "meaning": "0x46 is 70 octets. The optional parameters start at the next byte.",
+        "wireshark": "bgp.open.opt.len"
+      }
+    ]
+  },
+  {
+    "id": "bgp-withdrawal",
+    "protocol": "bgp-4",
+    "title": "BGP UPDATE that withdraws one IPv4 prefix",
+    "hex": "ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 00 1c 02 00 05 20 c6 33 64 02 00 00",
+    "context": "The complete 28-byte BGP UPDATE in frame 49. This baseline IPv4 unicast UPDATE withdraws one prefix and carries no replacement advertisements.",
+    "source": {
+      "title": "RFC 4271 §4.3 · BGP message format",
+      "url": "https://www.rfc-editor.org/rfc/rfc4271.html#section-4.3",
+      "organization": "RFC Editor",
+      "accessed": "2026-12-26",
+      "authority": "Defines the interoperable BGP message and path elements."
+    },
+    "capture": {
+      "id": "bgp-prefix-policy",
+      "frame": 49,
+      "offset": 66
+    },
+    "fields": [
+      {
+        "name": "Marker",
+        "bits": 128,
+        "meaning": "The transmitted BGP header marker is 16 octets of 0xff.",
+        "wireshark": "bgp.marker"
+      },
+      {
+        "name": "Message length",
+        "bits": 16,
+        "meaning": "28 BGP bytes including the header.",
+        "wireshark": "bgp.length"
+      },
+      {
+        "name": "Message type",
+        "bits": 8,
+        "meaning": "2 selects UPDATE.",
+        "wireshark": "bgp.type"
+      },
+      {
+        "name": "Withdrawn routes length",
+        "bits": 16,
+        "meaning": "Five octets follow: the prefix length byte and four significant prefix octets.",
+        "wireshark": "bgp.update.withdrawn_routes.length"
+      },
+      {
+        "name": "Prefix length",
+        "bits": 8,
+        "meaning": "0x20 gives a /32.",
+        "wireshark": "bgp.prefix_length"
+      },
+      {
+        "name": "Withdrawn prefix",
+        "bits": 32,
+        "meaning": "198.51.100.2 is removed from this peer’s advertised paths.",
+        "wireshark": "bgp.withdrawn_prefix"
+      },
+      {
+        "name": "Total path attributes length",
+        "bits": 16,
+        "meaning": "Zero in this withdrawal. There are no bytes left for newly advertised NLRI.",
+        "wireshark": "bgp.update.path_attributes.length"
       }
     ]
   }

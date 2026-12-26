@@ -118,118 +118,6 @@
     }
   },
   {
-    "id": "typescript-developer-event-boundary",
-    "trackId": "typescript-developer",
-    "level": "advanced",
-    "title": "Deliver a typed event decoder",
-    "summary": "Verify event payloads and prove exhaustive rendering with a tested CLI.",
-    "setup": "Use Node 24 and TypeScript 5.9. Save typed-events.ts and run strict checking before executing it.",
-    "filename": "typed-events.ts",
-    "code": "type Event = { kind:'link'; node:string; up:boolean } |\n  { kind:'latency'; node:string; milliseconds:number };\ntype Result<T> = { ok:true; value:T } | { ok:false; error:string };\nconst bad = (error: string): Result<never> => ({ ok:false, error });\nfunction decode(input: unknown): Result<Event> {\n  if (typeof input !== 'object' || input === null || !('node' in input) ||\n      typeof input.node !== 'string' || !/^[a-z][a-z0-9-]{0,19}$/.test(input.node)) {\n    return bad('invalid node');\n  }\n  if ('kind' in input && input.kind === 'link' && 'up' in input && typeof input.up === 'boolean') {\n    return { ok:true, value:{kind:'link',node:input.node,up:input.up} };\n  }\n  if ('kind' in input && input.kind === 'latency' && 'milliseconds' in input &&\n      typeof input.milliseconds === 'number' && Number.isFinite(input.milliseconds) &&\n      input.milliseconds >= 0 && input.milliseconds <= 60000) {\n    return { ok:true, value:{kind:'latency',node:input.node,milliseconds:input.milliseconds} };\n  }\n  return bad('invalid event');\n}\nfunction render(event: Event): string {\n  switch (event.kind) {\n    case 'link': return event.node + ' ' + (event.up ? 'up' : 'down');\n    case 'latency': return event.node + ' ' + event.milliseconds + ' ms';\n    default: { const unreachable: never = event; throw new Error(String(unreachable)); }\n  }\n}\nfunction inspect(input: unknown): string {\n  const checked = decode(input);\n  return checked.ok ? render(checked.value) : 'error: ' + checked.error;\n}\n\ndeclare const process: { argv:string[]; exitCode?:number };\nlet payload: unknown;\ntry { payload = JSON.parse(process.argv[2] ?? 'null'); }\ncatch { console.error('input must be JSON'); process.exitCode = 2; }\nif (process.exitCode !== 2) {\n  const checked = decode(payload);\n  if (checked.ok) console.log(render(checked.value));\n  else { console.error(checked.error); process.exitCode = 2; }\n}\n",
-    "run": "tsc --strict --noEmit --target ES2022 typed-events.ts\nnode typed-events.ts '{\"kind\":\"link\",\"node\":\"edge-1\",\"up\":false}'",
-    "expected": "edge-1 down",
-    "steps": [
-      {
-        "title": "Define two domain variants",
-        "text": "Link states require booleans, and latency accepts only finite nonnegative values in a documented range."
-      },
-      {
-        "title": "Parse values as unknown",
-        "text": "Guard before accessing properties and return a stable error shape."
-      },
-      {
-        "title": "Keep the adapter small",
-        "text": "The CLI owns parsing, output channels and status."
-      },
-      {
-        "title": "Verify exhaustiveness",
-        "text": "Add a variant and observe the compile-time check before implementing rendering."
-      }
-    ],
-    "checks": [
-      "Run an up event and a latency of 18.",
-      "Use a nonnumeric latency and verify status 2 and no stdout.",
-      "Test malformed JSON independently from a correctly formed unknown event."
-    ],
-    "extensions": [
-      "Add distinct errors for missing and unsupported variants.",
-      "Generate declarations and test a strict consumer."
-    ],
-    "references": [
-      {
-        "title": "TypeScript narrowing and discriminated unions",
-        "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
-        "organization": "Microsoft TypeScript",
-        "accessed": "2026-12-26",
-        "authority": "Official type guard, discriminant and never examples."
-      },
-      {
-        "title": "TypeScript module reference",
-        "url": "https://www.typescriptlang.org/docs/handbook/modules/reference.html",
-        "organization": "Microsoft TypeScript",
-        "accessed": "2026-12-26",
-        "authority": "Official rules for resolution, declaration files, import types and interop."
-      },
-      {
-        "title": "Node 24 TypeScript type stripping",
-        "url": "https://nodejs.org/docs/latest-v24.x/api/typescript.html",
-        "organization": "Node.js",
-        "accessed": "2026-12-26",
-        "authority": "Maintainer documentation for erasable syntax and the distinct runtime and type-checking responsibilities."
-      }
-    ],
-    "verification": {
-      "runtime": "typescript",
-      "cases": [
-        {
-          "name": "accepted link",
-          "stdout": "edge-1 down",
-          "stderr": "",
-          "status": 0,
-          "args": [
-            "{\"kind\":\"link\",\"node\":\"edge-1\",\"up\":false}"
-          ]
-        },
-        {
-          "name": "accepted latency",
-          "stdout": "edge-1 18 ms",
-          "stderr": "",
-          "status": 0,
-          "args": [
-            "{\"kind\":\"latency\",\"node\":\"edge-1\",\"milliseconds\":18}"
-          ]
-        },
-        {
-          "name": "invalid latency",
-          "stdout": "",
-          "stderr": "invalid event",
-          "status": 2,
-          "args": [
-            "{\"kind\":\"latency\",\"node\":\"edge-1\",\"milliseconds\":\"18\"}"
-          ]
-        },
-        {
-          "name": "unsupported kind",
-          "stdout": "",
-          "stderr": "invalid event",
-          "status": 2,
-          "args": [
-            "{\"kind\":\"other\",\"node\":\"edge-1\"}"
-          ]
-        },
-        {
-          "name": "malformed JSON",
-          "stdout": "",
-          "stderr": "input must be JSON",
-          "status": 2,
-          "args": [
-            "{"
-          ]
-        }
-      ]
-    }
-  },
-  {
     "id": "html-developer-service-handoff",
     "trackId": "html-developer",
     "level": "advanced",
@@ -665,6 +553,118 @@
             "handoff.txt"
           ],
           "stdin": "edge|ready\n"
+        }
+      ]
+    }
+  },
+  {
+    "id": "typescript-developer-event-boundary",
+    "trackId": "typescript-developer",
+    "level": "advanced",
+    "title": "Deliver a typed event decoder",
+    "summary": "Verify event payloads and prove exhaustive rendering with a tested CLI.",
+    "setup": "Use Node 24 and TypeScript 5.9. Save typed-events.ts and run strict checking before executing it.",
+    "filename": "typed-events.ts",
+    "code": "type DeviceEvent = { kind:'link'; node:string; up:boolean } |\n  { kind:'latency'; node:string; milliseconds:number };\ntype Result<T> = { ok:true; value:T } | { ok:false; error:string };\nconst bad = (error: string): Result<never> => ({ ok:false, error });\nfunction decode(input: unknown): Result<DeviceEvent> {\n  if (typeof input !== 'object' || input === null || !('node' in input) ||\n      typeof input.node !== 'string' || !/^[a-z][a-z0-9-]{0,19}$/.test(input.node)) {\n    return bad('invalid node');\n  }\n  if ('kind' in input && input.kind === 'link' && 'up' in input && typeof input.up === 'boolean') {\n    return { ok:true, value:{kind:'link',node:input.node,up:input.up} };\n  }\n  if ('kind' in input && input.kind === 'latency' && 'milliseconds' in input &&\n      typeof input.milliseconds === 'number' && Number.isFinite(input.milliseconds) &&\n      input.milliseconds >= 0 && input.milliseconds <= 60000) {\n    return { ok:true, value:{kind:'latency',node:input.node,milliseconds:input.milliseconds} };\n  }\n  return bad('invalid event');\n}\nfunction render(event: DeviceEvent): string {\n  switch (event.kind) {\n    case 'link': return event.node + ' ' + (event.up ? 'up' : 'down');\n    case 'latency': return event.node + ' ' + event.milliseconds + ' ms';\n    default: { const unreachable: never = event; throw new Error(String(unreachable)); }\n  }\n}\nfunction inspect(input: unknown): string {\n  const checked = decode(input);\n  return checked.ok ? render(checked.value) : 'error: ' + checked.error;\n}\n\ndeclare const process: { argv:string[]; exitCode?:number };\nlet payload: unknown;\ntry { payload = JSON.parse(process.argv[2] ?? 'null'); }\ncatch { console.error('input must be JSON'); process.exitCode = 2; }\nif (process.exitCode !== 2) {\n  const checked = decode(payload);\n  if (checked.ok) console.log(render(checked.value));\n  else { console.error(checked.error); process.exitCode = 2; }\n}\n",
+    "run": "tsc --strict --noEmit --target ES2022 typed-events.ts\nnode typed-events.ts '{\"kind\":\"link\",\"node\":\"edge-1\",\"up\":false}'",
+    "expected": "edge-1 down",
+    "steps": [
+      {
+        "title": "Define two domain variants",
+        "text": "Link states require booleans, and latency accepts only finite nonnegative values in a documented range."
+      },
+      {
+        "title": "Parse values as unknown",
+        "text": "Guard before accessing properties and return a stable error shape."
+      },
+      {
+        "title": "Keep the adapter small",
+        "text": "The CLI owns parsing, output channels and status."
+      },
+      {
+        "title": "Verify exhaustiveness",
+        "text": "Add a variant and observe the compile-time check before implementing rendering."
+      }
+    ],
+    "checks": [
+      "Run an up event and a latency of 18.",
+      "Use a nonnumeric latency and verify status 2 and no stdout.",
+      "Test malformed JSON independently from a correctly formed unknown event."
+    ],
+    "extensions": [
+      "Add distinct errors for missing and unsupported variants.",
+      "Generate declarations and test a strict consumer."
+    ],
+    "references": [
+      {
+        "title": "TypeScript narrowing and discriminated unions",
+        "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+        "organization": "Microsoft TypeScript",
+        "accessed": "2026-12-26",
+        "authority": "Official type guard, discriminant and never examples."
+      },
+      {
+        "title": "TypeScript module reference",
+        "url": "https://www.typescriptlang.org/docs/handbook/modules/reference.html",
+        "organization": "Microsoft TypeScript",
+        "accessed": "2026-12-26",
+        "authority": "Official rules for resolution, declaration files, import types and interop."
+      },
+      {
+        "title": "Node 24 TypeScript type stripping",
+        "url": "https://nodejs.org/docs/latest-v24.x/api/typescript.html",
+        "organization": "Node.js",
+        "accessed": "2026-12-26",
+        "authority": "Maintainer documentation for erasable syntax and the distinct runtime and type-checking responsibilities."
+      }
+    ],
+    "verification": {
+      "runtime": "typescript",
+      "cases": [
+        {
+          "name": "accepted link",
+          "stdout": "edge-1 down",
+          "stderr": "",
+          "status": 0,
+          "args": [
+            "{\"kind\":\"link\",\"node\":\"edge-1\",\"up\":false}"
+          ]
+        },
+        {
+          "name": "accepted latency",
+          "stdout": "edge-1 18 ms",
+          "stderr": "",
+          "status": 0,
+          "args": [
+            "{\"kind\":\"latency\",\"node\":\"edge-1\",\"milliseconds\":18}"
+          ]
+        },
+        {
+          "name": "invalid latency",
+          "stdout": "",
+          "stderr": "invalid event",
+          "status": 2,
+          "args": [
+            "{\"kind\":\"latency\",\"node\":\"edge-1\",\"milliseconds\":\"18\"}"
+          ]
+        },
+        {
+          "name": "unsupported kind",
+          "stdout": "",
+          "stderr": "invalid event",
+          "status": 2,
+          "args": [
+            "{\"kind\":\"other\",\"node\":\"edge-1\"}"
+          ]
+        },
+        {
+          "name": "malformed JSON",
+          "stdout": "",
+          "stderr": "input must be JSON",
+          "status": 2,
+          "args": [
+            "{"
+          ]
         }
       ]
     }

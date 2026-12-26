@@ -932,6 +932,8 @@ function configurationIndex({ search, platformFilter }) {
       <div class="path-links">
         <a href="/captures#inter-vlan-routing">Static routes, VLAN trunk and path MTU</a>
         <a href="/captures#tcp-retransmission">TCP loss and recovery</a>
+        <a href="/captures#vxlan-overlay">VXLAN forwarding and VNI mismatch</a>
+        <a href="/captures#bgp-prefix-policy">eBGP prefix policy and withdrawal</a>
         <a href="/captures#ospf-live-link">OSPFv2 adjacency and recovery</a>
         <a href="/captures#packet-foundations">Ethernet, TCP and DNS troubleshooting</a>
       </div>

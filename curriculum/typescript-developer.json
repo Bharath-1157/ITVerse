@@ -940,12 +940,12 @@
       "body": [
         {
           "title": "Write separate external and internal contracts",
-          "text": "Untrusted JSON starts as unknown. A discriminant is meaningful only after checking the key and compatible fields. The trusted Event union gives the renderer precise link and latency cases. Define exactly which node identifiers, numbers and payload variants are legal. A generic Result makes validation failures explicit without conflating missing data with an unexpected exception."
+          "text": "Untrusted JSON starts as unknown. A discriminant is meaningful only after checking the key and compatible fields. The trusted DeviceEvent union gives the renderer precise link and latency cases. Define exactly which node identifiers, numbers and payload variants are legal. A generic Result makes validation failures explicit without conflating missing data with an unexpected exception."
         },
         {
           "title": "Follow the guarded data into the renderer",
-          "text": "First the decoder validates object and node identifier. Each branch then proves its discriminant and payload shape at runtime. The never binding checks that a future Event variant needs a rendering branch. It cannot validate raw input because unknown data has not earned a place in the union yet.",
-          "code": "type Event = { kind:'link'; node:string; up:boolean } |\n  { kind:'latency'; node:string; milliseconds:number };\ntype Result<T> = { ok:true; value:T } | { ok:false; error:string };\nconst bad = (error: string): Result<never> => ({ ok:false, error });\nfunction decode(input: unknown): Result<Event> {\n  if (typeof input !== 'object' || input === null || !('node' in input) ||\n      typeof input.node !== 'string' || !/^[a-z][a-z0-9-]{0,19}$/.test(input.node)) {\n    return bad('invalid node');\n  }\n  if ('kind' in input && input.kind === 'link' && 'up' in input && typeof input.up === 'boolean') {\n    return { ok:true, value:{kind:'link',node:input.node,up:input.up} };\n  }\n  if ('kind' in input && input.kind === 'latency' && 'milliseconds' in input &&\n      typeof input.milliseconds === 'number' && Number.isFinite(input.milliseconds) &&\n      input.milliseconds >= 0 && input.milliseconds <= 60000) {\n    return { ok:true, value:{kind:'latency',node:input.node,milliseconds:input.milliseconds} };\n  }\n  return bad('invalid event');\n}\nfunction render(event: Event): string {\n  switch (event.kind) {\n    case 'link': return event.node + ' ' + (event.up ? 'up' : 'down');\n    case 'latency': return event.node + ' ' + event.milliseconds + ' ms';\n    default: { const unreachable: never = event; throw new Error(String(unreachable)); }\n  }\n}\nfunction inspect(input: unknown): string {\n  const checked = decode(input);\n  return checked.ok ? render(checked.value) : 'error: ' + checked.error;\n}\n\nconsole.log(inspect({kind:'link',node:'edge-1',up:false}));\nconsole.log(inspect({kind:'latency',node:'edge-1',milliseconds:18}));\nconsole.log(inspect({kind:'latency',node:'edge-1',milliseconds:Infinity}));",
+          "text": "First the decoder validates object and node identifier. Each branch then proves its discriminant and payload shape at runtime. The never binding checks that a future DeviceEvent variant needs a rendering branch. It cannot validate raw input because unknown data has not earned a place in the union yet.",
+          "code": "type DeviceEvent = { kind:'link'; node:string; up:boolean } |\n  { kind:'latency'; node:string; milliseconds:number };\ntype Result<T> = { ok:true; value:T } | { ok:false; error:string };\nconst bad = (error: string): Result<never> => ({ ok:false, error });\nfunction decode(input: unknown): Result<DeviceEvent> {\n  if (typeof input !== 'object' || input === null || !('node' in input) ||\n      typeof input.node !== 'string' || !/^[a-z][a-z0-9-]{0,19}$/.test(input.node)) {\n    return bad('invalid node');\n  }\n  if ('kind' in input && input.kind === 'link' && 'up' in input && typeof input.up === 'boolean') {\n    return { ok:true, value:{kind:'link',node:input.node,up:input.up} };\n  }\n  if ('kind' in input && input.kind === 'latency' && 'milliseconds' in input &&\n      typeof input.milliseconds === 'number' && Number.isFinite(input.milliseconds) &&\n      input.milliseconds >= 0 && input.milliseconds <= 60000) {\n    return { ok:true, value:{kind:'latency',node:input.node,milliseconds:input.milliseconds} };\n  }\n  return bad('invalid event');\n}\nfunction render(event: DeviceEvent): string {\n  switch (event.kind) {\n    case 'link': return event.node + ' ' + (event.up ? 'up' : 'down');\n    case 'latency': return event.node + ' ' + event.milliseconds + ' ms';\n    default: { const unreachable: never = event; throw new Error(String(unreachable)); }\n  }\n}\nfunction inspect(input: unknown): string {\n  const checked = decode(input);\n  return checked.ok ? render(checked.value) : 'error: ' + checked.error;\n}\n\nconsole.log(inspect({kind:'link',node:'edge-1',up:false}));\nconsole.log(inspect({kind:'latency',node:'edge-1',milliseconds:18}));\nconsole.log(inspect({kind:'latency',node:'edge-1',milliseconds:Infinity}));",
           "example": {
             "runtime": "typescript",
             "filename": "typed-events.ts",
@@ -1021,7 +1021,7 @@
           "options": [
             "boolean",
             "unknown",
-            "Event by assertion",
+            "DeviceEvent by assertion",
             "never"
           ],
           "answer": 1,
@@ -1061,7 +1061,7 @@
             "Number.isFinite",
             "typeof value equals number alone",
             "Array.isArray",
-            "The Event interface"
+            "The DeviceEvent interface"
           ],
           "answer": 0,
           "difficulty": "advanced",
@@ -1082,7 +1082,7 @@
         },
         {
           "id": "ts-validated-events-q6",
-          "prompt": "Can a latency-only consumer replace one required to handle all Event variants?",
+          "prompt": "Can a latency-only consumer replace one required to handle all DeviceEvent variants?",
           "options": [
             "Yes, generic types execute in Node",
             "Only if no test checks the type",
