@@ -1,0 +1,824 @@
+{
+  "id": "networking-engineer",
+  "position": 20,
+  "title": "Networking Engineer",
+  "shortTitle": "Networking",
+  "icon": "network",
+  "description": "Follow packets through a network, troubleshoot forwarding, and build a foundation in OSPF, BGP, and SONiC.",
+  "lessons": [
+    {
+      "id": "network-packet-journey",
+      "revision": 1,
+      "title": "Follow a packet across the network",
+      "summary": "Trace encapsulation across network layers and identify what changes at a router.",
+      "minutes": 16,
+      "skill": "Network fundamentals",
+      "body": [
+        {
+          "title": "Use layers to ask smaller questions",
+          "text": "The OSI model names seven layers: Physical, Data Link, Network, Transport, Session, Presentation, and Application. Physical concerns include cable and signaling. Data Link covers delivery across a link. Network covers forwarding between networks, and Transport describes communication between endpoints. The upper OSI layers describe conversations, representation, and applications. Internet protocols often group those upper functions under Application, so the two models are helpful lenses with different boundaries."
+        },
+        {
+          "title": "Separate the next hop from the destination",
+          "text": "A host puts application data into a transport message, which it places inside an IP packet. Moving over Ethernet adds link headers and a trailer. If the server is elsewhere, the first frame targets the local gateway's MAC address. The IP destination is the server. A router takes off the incoming link layer framing, decrements IPv4 TTL, and forwards in a new frame when its route uses Ethernet. In this example, there's no address translation or tunnel."
+        },
+        {
+          "title": "Trace one hop at a time",
+          "text": "For a client at 192.0.2.10 reaching 198.51.100.20, compare source and destination addresses on both sides of the gateway. The frame addresses represent the local interfaces at each hop; the IP addresses still represent the client and server.",
+          "code": "192.0.2.10                   Router                      198.51.100.20\n Client ---- Ethernet A ---- Gateway ---- Ethernet B ---- Server\n        dst MAC: gateway A           dst MAC: server\n        dst IP: 198.51.100.20        dst IP: 198.51.100.20"
+        }
+      ],
+      "exercise": "Draw Client → Router → Server and give the router interfaces two different MAC labels. Label the first and second frame destination, then the IPv4 destination before and after routing. Check that the destination IP remains the server in this scenario and TTL is one lower after the hop.",
+      "references": [
+        {
+          "title": "RFC 1122 · Requirements for Internet Hosts — Communication Layers",
+          "url": "https://www.rfc-editor.org/info/rfc1122/",
+          "kind": "RFC",
+          "identifier": "1122",
+          "status": "Internet Standard",
+          "published": "1989-10",
+          "updatedBy": [
+            "1349",
+            "4379",
+            "5884",
+            "6093",
+            "6298",
+            "6633",
+            "6864",
+            "8029",
+            "9293"
+          ]
+        },
+        {
+          "title": "RFC 5737 · IPv4 Address Blocks Reserved for Documentation",
+          "url": "https://www.rfc-editor.org/info/rfc5737/",
+          "kind": "RFC",
+          "identifier": "5737",
+          "status": "Informational",
+          "published": "2010-01",
+          "updates": [
+            "1166"
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "layer-routing",
+          "difficulty": "beginner",
+          "prompt": "Which layer of the OSI model is primarily responsible for routing between IP networks?",
+          "options": [
+            "Physical",
+            "Data Link",
+            "Transport",
+            "Network"
+          ],
+          "answer": 3,
+          "explanation": "Routers forward packets between IP networks at the Network layer."
+        },
+        {
+          "id": "mac-next-hop",
+          "difficulty": "advanced",
+          "prompt": "A client sends an Ethernet frame toward an IP destination outside its subnet. What destination MAC is normally on the first frame?",
+          "options": [
+            "The local gateway's MAC",
+            "The remote server's MAC",
+            "The client's own MAC",
+            "The DNS resolver's MAC"
+          ],
+          "answer": 0,
+          "explanation": "The Ethernet frame reaches the local next hop. The IP header keeps the remote destination."
+        },
+        {
+          "id": "separate-symptoms",
+          "difficulty": "interview",
+          "prompt": "A host link LED is off and the switch interface reports no carrier. What is a good first check?",
+          "options": [
+            "The DNS zone serial",
+            "Cable, optics, and physical link settings",
+            "The HTTP method",
+            "The server's TLS certificate"
+          ],
+          "answer": 1,
+          "explanation": "No carrier points to the physical link. Work upward after checking it."
+        }
+      ]
+    },
+    {
+      "id": "network-ethernet",
+      "revision": 1,
+      "title": "Ethernet, switching, and VLANs",
+      "summary": "Predict Ethernet switching behavior from a MAC table and VLAN membership.",
+      "minutes": 20,
+      "skill": "Switching",
+      "body": [
+        {
+          "title": "Learn from the source, forward by the destination",
+          "text": "An Ethernet switch learns source MAC addresses and their ingress ports within the relevant VLAN. For a destination mapped to a different forwarding port, the switch can send a unicast frame to that port. When the destination is unknown, the switch can flood the frame to other eligible ports in the same VLAN."
+        },
+        {
+          "title": "Keep broadcast domains separate",
+          "text": "A VLAN creates a logical Layer 2 domain. A port connected to a host commonly handles untagged host frames for one VLAN. A link between switches can carry multiple VLANs and use 802.1Q tags to identify them. Confirm VLAN membership and tagging on both ends when a connection works in one VLAN but fails in another."
+        },
+        {
+          "title": "Practice with a small table",
+          "text": "Assume no spanning-tree restrictions beyond these listed eligible ports. A frame enters port 1 in VLAN 10 from A to unknown destination C. Ports 2 and 3 can forward this frame for VLAN 10. Port 4 allows only VLAN 20. The switch learns A → port 1 in VLAN 10; it floods to ports 2 and 3.",
+          "code": "Port 1  host A     VLAN 10\nPort 2  host B     VLAN 10\nPort 3  uplink     VLAN 10, VLAN 20\nPort 4  host D     VLAN 20"
+        }
+      ],
+      "exercise": "Extend the example. Host B sends a frame from port 2 to A. Record the MAC table after the switch learns B. Predict the egress port for the frame. Expected: A → port 1, B → port 2 in VLAN 10, and the response goes to port 1 only.",
+      "references": [
+        {
+          "title": "IEEE 802.1Q–2022 · Bridges and Bridged Networks",
+          "url": "https://1.ieee802.org/maintenance/p802-1q-rev/"
+        },
+        {
+          "title": "RFC 826 · An Ethernet Address Resolution Protocol",
+          "url": "https://www.rfc-editor.org/info/rfc826/",
+          "kind": "RFC",
+          "identifier": "826",
+          "status": "Internet Standard",
+          "published": "1982-11",
+          "updatedBy": [
+            "5227",
+            "5494"
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "learning-source",
+          "difficulty": "beginner",
+          "prompt": "Which address does a switch learn from an arriving frame?",
+          "options": [
+            "Source MAC",
+            "Destination MAC of every frame",
+            "Source IPv4",
+            "Destination TCP port"
+          ],
+          "answer": 0,
+          "explanation": "The source MAC tells the switch which device can be reached through the incoming port."
+        },
+        {
+          "id": "flood-vlan",
+          "difficulty": "advanced",
+          "prompt": "Where does an unknown unicast frame in VLAN 10 usually flood?",
+          "options": [
+            "Every port on every connected switch",
+            "Eligible egress ports in VLAN 10",
+            "All routed interfaces in the network",
+            "Only to the DNS resolver"
+          ],
+          "answer": 1,
+          "explanation": "VLAN membership and forwarding state limit the flood domain."
+        },
+        {
+          "id": "vlan-trunk-check",
+          "difficulty": "interview",
+          "prompt": "Hosts in VLAN 10 can communicate within each switch, but not across their uplink. What configuration should you inspect first?",
+          "options": [
+            "Whether the hosts have different DNS suffixes",
+            "Whether TCP acknowledgment is disabled",
+            "Whether both uplink ends allow and handle VLAN 10 consistently",
+            "Whether all switch ports share a single MAC address"
+          ],
+          "answer": 2,
+          "explanation": "An uplink VLAN mismatch can isolate Layer 2 traffic even when local switching works."
+        }
+      ]
+    },
+    {
+      "id": "network-ipv4",
+      "revision": 1,
+      "title": "IP subnets and forwarding",
+      "summary": "Calculate a subnet boundary and use longest prefix match to pick a next hop.",
+      "minutes": 22,
+      "skill": "IP addressing",
+      "body": [
+        {
+          "title": "Find the network and host portions",
+          "text": "An IPv4 address has 32 bits. A /26 prefix fixes the first 26 bits and leaves six bits for the remaining addresses. That gives 64 addresses in each block. In a typical broadcast subnet, the first address identifies the network and the last is its broadcast address. For 192.0.2.64/26, the block is .64–.127 and its ordinary host range is .65–.126."
+        },
+        {
+          "title": "Use the most specific matching route",
+          "text": "A packet addressed to 192.0.2.70 matches all three entries below. The forwarding lookup picks 192.0.2.64/26 because /26 names the smallest matching block. The default route /0 matches all IPv4 destinations when no more specific entry matches.",
+          "code": "Destination       Next hop\n192.0.2.64/26     uplink-b\n192.0.2.0/24      uplink-a\n0.0.0.0/0         internet-gateway"
+        },
+        {
+          "title": "Connect routing to address resolution",
+          "text": "After choosing an Ethernet next hop for IPv4, the sender may use ARP to learn its link-layer address. IPv6 uses 128-bit addresses and a prefix length too. It uses Neighbor Discovery on an IPv6 link, including for resolving a neighbor's link-layer address."
+        }
+      ],
+      "exercise": "Split 198.51.100.0/24 into four /26 blocks. List the network and broadcast address for each. Your blocks should start at .0, .64, .128, and .192. Then add a route for 198.51.100.128/25 alongside the /24 and predict which of those two routes handles 198.51.100.140.",
+      "references": [
+        {
+          "title": "RFC 4632 · Classless Inter-domain Routing (CIDR)",
+          "url": "https://www.rfc-editor.org/info/rfc4632/",
+          "kind": "RFC",
+          "identifier": "4632",
+          "status": "Best Current Practice",
+          "published": "2006-08",
+          "obsoletes": [
+            "1519"
+          ]
+        },
+        {
+          "title": "RFC 8200 · Internet Protocol, Version 6 (IPv6) Specification",
+          "url": "https://www.rfc-editor.org/info/rfc8200/",
+          "kind": "RFC",
+          "identifier": "8200",
+          "status": "Internet Standard",
+          "published": "2017-07",
+          "obsoletes": [
+            "2460"
+          ],
+          "updatedBy": [
+            "9673"
+          ]
+        },
+        {
+          "title": "RFC 4861 · Neighbor Discovery for IP version 6 (IPv6)",
+          "url": "https://www.rfc-editor.org/info/rfc4861/",
+          "kind": "RFC",
+          "identifier": "4861",
+          "status": "Draft Standard",
+          "published": "2007-09",
+          "obsoletes": [
+            "2461"
+          ],
+          "updatedBy": [
+            "5942",
+            "6980",
+            "7048",
+            "7527",
+            "7559",
+            "8028",
+            "8319",
+            "8425",
+            "9131",
+            "9685",
+            "9762",
+            "9926"
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "subnet-size",
+          "difficulty": "beginner",
+          "prompt": "How many total IPv4 addresses are in a /26 block?",
+          "options": [
+            "26",
+            "32",
+            "64",
+            "128"
+          ],
+          "answer": 2,
+          "explanation": "There are 32 - 26 = 6 remaining bits, for 2⁶ = 64 addresses."
+        },
+        {
+          "id": "longest-prefix",
+          "difficulty": "advanced",
+          "prompt": "Which route handles 192.0.2.70 when the FIB includes 192.0.2.0/24 and 192.0.2.64/26?",
+          "options": [
+            "192.0.2.64/26",
+            "192.0.2.0/24",
+            "Both forwarding entries always share traffic",
+            "The default route"
+          ],
+          "answer": 0,
+          "explanation": "The destination matches both routes. /26 is the longest matching prefix."
+        },
+        {
+          "id": "next-hop-arp",
+          "difficulty": "interview",
+          "prompt": "IPv4 routing points to gateway 192.0.2.1 on Ethernet for remote traffic. Which address should the host try to resolve with ARP?",
+          "options": [
+            "The remote server's IP address",
+            "The public DNS resolver",
+            "The broadcast address of the remote network",
+            "192.0.2.1"
+          ],
+          "answer": 3,
+          "explanation": "ARP resolves the link address of a neighbor on the local Ethernet link. The gateway is the chosen neighbor."
+        }
+      ]
+    },
+    {
+      "id": "network-transport",
+      "revision": 1,
+      "title": "TCP, UDP, and packet traces",
+      "summary": "Read simple TCP handshakes and explain the guarantees of a UDP datagram.",
+      "minutes": 21,
+      "skill": "Transport protocols",
+      "body": [
+        {
+          "title": "Identify the transport service",
+          "text": "A port identifies a transport endpoint in combination with an address and protocol. TCP delivers an ordered byte stream with loss recovery and flow control. UDP delivers individual datagrams with a small header and does not provide ordering or retransmission. Protocol developers can add logic above UDP when an application needs it."
+        },
+        {
+          "title": "Read the handshake",
+          "text": "A basic TCP connection starts with SYN, SYN-ACK, and ACK. Their sequence numbers establish where each direction's byte stream begins. In this synthetic trace, each SYN consumes one sequence number. Acknowledging 101 means the peer next expects byte position 101 from the host whose SYN used sequence 100.",
+          "code": "Client → Server    SYN       seq=100\nServer → Client    SYN ACK   seq=700  ack=101\nClient → Server    ACK       seq=101  ack=701"
+        },
+        {
+          "title": "Treat capture evidence precisely",
+          "text": "When SYN appears repeatedly with no SYN-ACK, the capture shows that the client has seen no successful response. Possibilities include packet loss, a policy dropping traffic, or a broken return path. A RST is different evidence: some endpoint or intermediary actively reset the attempt. Compare capture points to narrow down where packets disappear."
+        }
+      ],
+      "exercise": "Annotate the trace twice. First label which sequence number each ACK acknowledges. Then imagine the trace has three SYNs and no reply: list two plausible causes and name a second capture location that would help distinguish them.",
+      "references": [
+        {
+          "title": "RFC 9293 · Transmission Control Protocol (TCP)",
+          "url": "https://www.rfc-editor.org/info/rfc9293/",
+          "kind": "RFC",
+          "identifier": "9293",
+          "status": "Internet Standard",
+          "published": "2022-08",
+          "obsoletes": [
+            "793",
+            "879",
+            "2873",
+            "6093",
+            "6429",
+            "6528",
+            "6691"
+          ],
+          "updates": [
+            "1011",
+            "1122",
+            "5961"
+          ]
+        },
+        {
+          "title": "RFC 768 · User Datagram Protocol",
+          "url": "https://www.rfc-editor.org/info/rfc768/",
+          "kind": "RFC",
+          "identifier": "768",
+          "status": "Internet Standard",
+          "published": "1980-08",
+          "updatedBy": [
+            "9868"
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "three-way",
+          "difficulty": "beginner",
+          "prompt": "Which order is typical for the TCP three-way handshake?",
+          "options": [
+            "ACK → ACK → FIN",
+            "SYN → FIN → ACK",
+            "SYN → SYN-ACK → ACK",
+            "RST → SYN-ACK → ACK"
+          ],
+          "answer": 2,
+          "explanation": "A successful basic handshake exchanges each direction's starting sequence number and acknowledges both."
+        },
+        {
+          "id": "udp-order",
+          "difficulty": "advanced",
+          "prompt": "Which of these does UDP itself guarantee to an application?",
+          "options": [
+            "Every datagram arrives",
+            "Datagrams arrive in send order",
+            "Loss is automatically retransmitted",
+            "None of these three guarantees"
+          ],
+          "answer": 3,
+          "explanation": "UDP carries separate datagrams without delivery, ordering, or retransmission guarantees."
+        },
+        {
+          "id": "observe-loss",
+          "difficulty": "interview",
+          "prompt": "A client capture shows SYN retransmissions and no replies. What is a useful next comparison?",
+          "options": [
+            "Capture at the destination interface to see whether SYN packets arrive and whether it replies",
+            "Change the remote route based on the first trace",
+            "Assume DNS failed after seeing the destination IP",
+            "Replace the application before checking the path"
+          ],
+          "answer": 0,
+          "explanation": "A second capture helps separate forward-path loss, destination behavior, and return-path loss."
+        }
+      ]
+    },
+    {
+      "id": "network-services",
+      "revision": 1,
+      "title": "DHCP, DNS, and HTTP",
+      "summary": "Separate address configuration, name resolution, and application responses.",
+      "minutes": 19,
+      "skill": "Network services",
+      "body": [
+        {
+          "title": "DHCP supplies network settings",
+          "text": "On a typical IPv4 network, a client can acquire a leased address using a Discover, Offer, Request, Acknowledge exchange. The lease can also supply a subnet mask, gateway, and recursive DNS server. Start by comparing the client's assigned subnet and gateway with what you expect."
+        },
+        {
+          "title": "DNS resolves names",
+          "text": "Applications often ask a recursive resolver for DNS records. An A record maps a name to an IPv4 address and an AAAA record maps a name to an IPv6 address. Caches respect time-to-live values. NXDOMAIN indicates that the queried name does not exist in the resolution result. A timeout is a different symptom that warrants checking whether the resolver is reachable and responding."
+        },
+        {
+          "title": "HTTP reports application outcomes",
+          "text": "After reaching a web server, examine the HTTP response. A 404 can indicate a missing resource even though address resolution and the connection succeeded. In the synthetic check below, the first HTTP request had a path mistake. Correcting the path returned a successful response.",
+          "code": "Address:     192.0.2.10/24, gateway 192.0.2.1\nResolution:  study.example → 198.51.100.20\nHTTP:        GET /cours  → 404\nHTTP:        GET /courses → 200"
+        }
+      ],
+      "exercise": "Write three troubleshooting notes. In the first, the client has no lease. In the second, it can reach the gateway but DNS queries time out. In the third, DNS works and GET /courses returns 404. Name the next component to inspect for each, and explain which earlier steps the symptoms already support.",
+      "references": [
+        {
+          "title": "RFC 2131 · Dynamic Host Configuration Protocol",
+          "url": "https://www.rfc-editor.org/info/rfc2131/",
+          "kind": "RFC",
+          "identifier": "2131",
+          "status": "Draft Standard",
+          "published": "1997-03",
+          "obsoletes": [
+            "1541"
+          ],
+          "updatedBy": [
+            "3396",
+            "4361",
+            "5494",
+            "6842"
+          ]
+        },
+        {
+          "title": "RFC 1034 · Domain Names — Concepts and Facilities",
+          "url": "https://www.rfc-editor.org/info/rfc1034/",
+          "kind": "RFC",
+          "identifier": "1034",
+          "status": "Internet Standard",
+          "published": "1987-11",
+          "obsoletes": [
+            "882",
+            "883",
+            "973"
+          ],
+          "updatedBy": [
+            "1101",
+            "1183",
+            "1348",
+            "1876",
+            "1982",
+            "2065",
+            "2181",
+            "2308",
+            "2535",
+            "4033",
+            "4034",
+            "4035",
+            "4343",
+            "4592",
+            "5936",
+            "8020",
+            "8482",
+            "8767",
+            "9471"
+          ]
+        },
+        {
+          "title": "RFC 3596 · DNS Extensions to Support IP Version 6",
+          "url": "https://www.rfc-editor.org/info/rfc3596/",
+          "kind": "RFC",
+          "identifier": "3596",
+          "status": "Internet Standard",
+          "published": "2003-10",
+          "obsoletes": [
+            "3152",
+            "1886"
+          ]
+        },
+        {
+          "title": "RFC 9110 · HTTP Semantics",
+          "url": "https://www.rfc-editor.org/info/rfc9110/",
+          "kind": "RFC",
+          "identifier": "9110",
+          "status": "Internet Standard",
+          "published": "2022-06",
+          "updates": [
+            "3864"
+          ],
+          "obsoletes": [
+            "2818",
+            "7231",
+            "7232",
+            "7233",
+            "7235",
+            "7538",
+            "7615",
+            "7694"
+          ],
+          "partiallyObsoletes": [
+            "7230"
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "dhcp-purpose",
+          "difficulty": "beginner",
+          "prompt": "Which service can lease a host an IPv4 address and supply its default gateway?",
+          "options": [
+            "DNS",
+            "DHCP",
+            "HTTP",
+            "OSPF"
+          ],
+          "answer": 1,
+          "explanation": "DHCP provides a lease and can supply gateway information through options."
+        },
+        {
+          "id": "dns-record",
+          "difficulty": "advanced",
+          "prompt": "Which DNS record represents an IPv6 address for a name?",
+          "options": [
+            "AAAA",
+            "A",
+            "MX",
+            "NS"
+          ],
+          "answer": 0,
+          "explanation": "AAAA holds an IPv6 address. A holds an IPv4 address."
+        },
+        {
+          "id": "http-not-found",
+          "difficulty": "interview",
+          "prompt": "A client resolves the correct IP, connects to the expected server, and gets HTTP 404. What should you check next?",
+          "options": [
+            "The cable's physical signal before anything else",
+            "Whether the host has a valid IP address",
+            "The requested path and the server's route or resource",
+            "Whether UDP is able to retransmit a datagram"
+          ],
+          "answer": 2,
+          "explanation": "The responding server was reached. Check whether the path maps to the expected resource."
+        }
+      ]
+    },
+    {
+      "id": "network-ospf",
+      "revision": 1,
+      "title": "OSPF neighbors and shortest paths",
+      "summary": "Use area scope, link-state data, and cost to explain a route.",
+      "minutes": 25,
+      "skill": "Dynamic routing",
+      "body": [
+        {
+          "title": "Learn the topology inside an area",
+          "text": "OSPFv2 is an IPv4 interior routing protocol. Routers use Hello messages to discover and maintain neighbor relationships. Adjacent routers synchronize link-state information. Within an area, each router builds its view from link-state advertisements and runs a shortest path calculation. Area 0 is the backbone in an OSPF design with multiple areas."
+        },
+        {
+          "title": "Add costs across a path",
+          "text": "In the practice topology, all links are in area 0 and the displayed costs apply in both directions. For R1 to reach R3, the path R1 → R2 → R3 costs 20, while the direct path costs 50. If R2–R3 rises to cost 60, the indirect route costs 70 and the direct route becomes cheaper.",
+          "code": "R1 ---- 10 ---- R2 ---- 10 ---- R3\n |                              |\n +-------------- 50 ------------+"
+        },
+        {
+          "title": "Follow evidence from neighbor to route",
+          "text": "In an FRRouting lab, show ip ospf neighbor displays neighbor state. A missing adjacency could stem from no shared link, a mismatch in parameters such as area or hello/dead timers, or filtering of protocol traffic. After confirming the expected adjacency, inspect show ip ospf database for link-state information and show ip route for the installed route."
+        }
+      ],
+      "exercise": "Paper lab: change the R1–R2 cost from 10 to 45 while retaining the original R2–R3 cost of 10. Predict the preferred path. Expected: the direct path at cost 50 beats 55 through R2. Then explain which neighbor, database, or route output you would check for a stale cost.",
+      "references": [
+        {
+          "title": "RFC 2328 · OSPF Version 2",
+          "url": "https://www.rfc-editor.org/info/rfc2328/",
+          "kind": "RFC",
+          "identifier": "2328",
+          "status": "Internet Standard",
+          "published": "1998-04",
+          "obsoletes": [
+            "2178"
+          ],
+          "updatedBy": [
+            "5709",
+            "6549",
+            "6845",
+            "6860",
+            "7474",
+            "8042",
+            "9355",
+            "9454"
+          ]
+        },
+        {
+          "title": "FRRouting · OSPFv2",
+          "url": "https://docs.frrouting.org/en/latest/ospfd.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "ospf-table",
+          "difficulty": "beginner",
+          "prompt": "What does an OSPF link-state database describe?",
+          "options": [
+            "A history of browser cookies",
+            "An ARP cache for remote ASs",
+            "The routing topology learned through LSAs",
+            "Only firewall rules"
+          ],
+          "answer": 2,
+          "explanation": "OSPF uses link-state advertisements to describe topology and calculate routes."
+        },
+        {
+          "id": "ospf-metric",
+          "difficulty": "advanced",
+          "prompt": "A direct path costs 30. A two-link path costs 12 and 15. Which is lower cost?",
+          "options": [
+            "The two-link path at cost 27",
+            "The direct path because it uses one hop",
+            "Both paths are equal cost",
+            "The route is chosen by AS_PATH"
+          ],
+          "answer": 0,
+          "explanation": "For these intra-area alternatives, compare the sum of link costs."
+        },
+        {
+          "id": "ospf-neighbor-check",
+          "difficulty": "interview",
+          "prompt": "Two lab routers have no OSPF adjacency after their link was reconfigured. What is a good first comparison?",
+          "options": [
+            "Both routers' HTTP cookies",
+            "Their DNS server search suffixes",
+            "Only the remote route metric",
+            "Interface state and OSPF area and timer settings on each side"
+          ],
+          "answer": 3,
+          "explanation": "Adjacency must form before route comparison helps. Confirm the interfaces are up and that relevant OSPF settings agree."
+        }
+      ]
+    },
+    {
+      "id": "network-bgp",
+      "revision": 1,
+      "title": "BGP sessions and routing policy",
+      "summary": "Distinguish BGP session health, route exchange, and selection.",
+      "minutes": 26,
+      "skill": "Dynamic routing",
+      "body": [
+        {
+          "title": "Exchange reachability between networks",
+          "text": "An autonomous system (AS) is a routing domain under a common administration. External BGP (eBGP) exchanges reachability between ASs. Peers establish a TCP connection, agree on session parameters through OPEN messages, and exchange UPDATE messages that advertise or withdraw routes. KEEPALIVE messages help maintain the session."
+        },
+        {
+          "title": "Apply policy before drawing conclusions",
+          "text": "BGP carries attributes such as AS_PATH and NEXT_HOP. AS_PATH records routing domains along a path and supports loop detection. NEXT_HOP identifies where traffic should be sent. Policy can prefer one upstream independently of physical distance. In this example, both routes are eligible and local policy gives upstream B a higher local preference, so B may be selected even with a longer AS path.",
+          "code": "Prefix              Peer        AS path             Local preference\n203.0.113.0/24      Upstream A  65001 65010         100\n203.0.113.0/24      Upstream B  65002 65020 65010   200"
+        },
+        {
+          "title": "Read operational state in stages",
+          "text": "In an FRRouting lab, start with show bgp summary. A session that has never established is a transport or peer-configuration problem to investigate before route policy. An established session with a missing route calls for checking whether the peer sent the prefix, whether import policy permits it, and whether its next hop is reachable and eligible for installation."
+        }
+      ],
+      "exercise": "Paper lab: assume your router is in AS 65000 and sees AS_PATH 65002 65000 65010 for 203.0.113.0/24. Explain why ordinary eBGP loop detection rejects that path. Then imagine the session is established but this prefix is absent. List three checks you would run before changing any policy.",
+      "references": [
+        {
+          "title": "RFC 4271 · A Border Gateway Protocol 4 (BGP-4)",
+          "url": "https://www.rfc-editor.org/info/rfc4271/",
+          "kind": "RFC",
+          "identifier": "4271",
+          "status": "Draft Standard",
+          "published": "2006-01",
+          "obsoletes": [
+            "1771"
+          ],
+          "updatedBy": [
+            "4724",
+            "6286",
+            "6608",
+            "6793",
+            "7606",
+            "7607",
+            "7705",
+            "8212",
+            "8654",
+            "9072",
+            "9687",
+            "9774"
+          ]
+        },
+        {
+          "title": "FRRouting · BGP",
+          "url": "https://docs.frrouting.org/en/latest/bgp.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "bgp-session",
+          "difficulty": "beginner",
+          "prompt": "What underlying transport does BGP-4 use for a session?",
+          "options": [
+            "UDP",
+            "TCP",
+            "Raw Ethernet without IP",
+            "ICMP Echo"
+          ],
+          "answer": 1,
+          "explanation": "BGP peers exchange messages over a TCP connection."
+        },
+        {
+          "id": "as-loop",
+          "difficulty": "advanced",
+          "prompt": "What does the presence of the local AS in a received AS_PATH usually indicate?",
+          "options": [
+            "A DNS cache answer",
+            "A link-speed mismatch",
+            "An AS-level routing loop",
+            "A validated route with no need for filtering"
+          ],
+          "answer": 2,
+          "explanation": "BGP normally rejects a path containing its own AS to avoid AS-level loops."
+        },
+        {
+          "id": "established-missing-prefix",
+          "difficulty": "interview",
+          "prompt": "The peer session is Established. One expected IPv4 prefix is missing. Where do you look?",
+          "options": [
+            "The advertisement, import policy, and next-hop reachability",
+            "Only the local switch cable type",
+            "The peer's operating-system release notes first",
+            "Only the maximum TCP segment size"
+          ],
+          "answer": 0,
+          "explanation": "Session establishment confirms the connection and BGP exchange. Route acceptance and selection have separate conditions."
+        }
+      ]
+    },
+    {
+      "id": "network-sonic",
+      "revision": 1,
+      "title": "SONiC control and forwarding planes",
+      "summary": "Follow a route through SONiC and distinguish reported state from observed forwarding.",
+      "minutes": 23,
+      "skill": "Network operations",
+      "body": [
+        {
+          "title": "Separate network decisions from packet forwarding",
+          "text": "SONiC is a Linux-based network operating system. On a SONiC switch, routing software such as FRRouting can learn candidate routes, while the ASIC can forward traffic in hardware. A route in a protocol view shows what that process knows. Actual packet delivery also depends on route installation and the forwarding state."
+        },
+        {
+          "title": "Read the components together",
+          "text": "SONiC services exchange state through Redis databases. CONFIG_DB represents running configuration. Application databases carry state consumed by the Switch State Service (SWSS). Its orchestrators prepare changes to the hardware-facing state. syncd applies changes through the Switch Abstraction Interface (SAI), the API between SONiC and the forwarding implementation. The flow below is simplified for a route, and exact components can vary by platform and release.",
+          "code": "Route learned by FRR\n        ↓\nApplication state used by SWSS / orchagent\n        ↓\nASIC-facing state and syncd / SAI\n        ↓\nForwarding hardware"
+        },
+        {
+          "title": "Find the first point where evidence diverges",
+          "text": "Suppose a route appears in the BGP view, but traffic exits via a fallback path. Check selection and next-hop resolution, then compare the route selected for installation with the relevant forwarding state and port counters. A missing next-hop neighbor or a failed resource installation can explain why the observed forwarding differs from the intended route."
+        }
+      ],
+      "exercise": "Use this synthetic incident: the BGP view shows 203.0.113.0/24 received; the route's next hop is unresolved; an installed default forwards packets over another link. Write a diagnosis that names three distinct observations and one check for the unresolved next hop. Explain what would change after resolution if the /24 becomes eligible and is installed.",
+      "references": [
+        {
+          "title": "SONiC project · Architecture",
+          "url": "https://github.com/sonic-net/SONiC/wiki/Architecture"
+        },
+        {
+          "title": "SONiC Foundation · Architecture and design",
+          "url": "https://sonicfoundation.dev/deep-dive-into-sonic-architecture-design/"
+        }
+      ],
+      "questions": [
+        {
+          "id": "control-data-plane",
+          "difficulty": "beginner",
+          "prompt": "Which component can perform packet forwarding at high speed on a typical hardware SONiC switch?",
+          "options": [
+            "The terminal emulator",
+            "The routing daemon alone",
+            "The browser UI",
+            "The switch ASIC"
+          ],
+          "answer": 3,
+          "explanation": "The ASIC forwards traffic based on programmed hardware state."
+        },
+        {
+          "id": "sai-role",
+          "difficulty": "advanced",
+          "prompt": "What is SAI's architectural role in SONiC?",
+          "options": [
+            "Provide a common API to forwarding implementations",
+            "Resolve HTTP routes",
+            "Replace the IPv4 subnet mask",
+            "Supply DNS caching for browsers"
+          ],
+          "answer": 0,
+          "explanation": "SAI defines an interface for controlling a forwarding implementation across platforms."
+        },
+        {
+          "id": "route-observations",
+          "difficulty": "interview",
+          "prompt": "A prefix is visible in BGP, but the switch sends a probe via its default route. What is a useful diagnostic order?",
+          "options": [
+            "Confirm BGP visibility, then consider the prefix installed",
+            "Check route selection, next-hop resolution, and installed forwarding state",
+            "Change cable speed before inspecting routes",
+            "Delete the default before collecting evidence"
+          ],
+          "answer": 1,
+          "explanation": "A learned prefix may be ineligible or omitted from the forwarding table. Follow evidence through selection and installation."
+        }
+      ]
+    }
+  ]
+}

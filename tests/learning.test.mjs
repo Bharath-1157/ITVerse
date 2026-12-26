@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { createApp } from '../src/app.mjs';
+import { getLesson, tracks } from '../src/curriculum.mjs';
+import { openStore } from '../src/store.mjs';
+
+function browser(origin) {
+  const cookies = new Map();
+
+  async function request(path, options = {}) {
+    const headers = new Headers(options.headers);
+    headers.set('Cookie', [...cookies].map(([key, value]) => key + '=' + value).join('; '));
+    const response = await fetch(origin + path, { ...options, headers, redirect: 'manual' });
+    for (const cookie of response.headers.getSetCookie()) {
+      const [name, value] = cookie.split(';')[0].split('=');
+      if (value) cookies.set(name, value);
+      else cookies.delete(name);
+    }
+    return { headers: response.headers, status: response.status, body: await response.text() };
+  }
+
+  return {
+    get: request,
+    async post(path, source, data = {}, headers = {}) {
+      const token = source?.body.match(/name="_csrf" value="([A-Za-z0-9_-]{43})"/)?.[1];
+      return request(path, {
+        method: 'POST',
+        headers: { Origin: origin, ...headers },
+        body: new URLSearchParams({ ...(token ? { _csrf: token } : {}), ...data }),
+      });
+    },
+  };
+}
+
+function assertRedirect(response, destination) {
+  assert.equal(response.status, 303, response.body);
+  assert.equal(response.headers.get('location'), destination);
+}
+
+test('learner can study, save progress, take a quiz and manage their account', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'itverse-test-'));
+  const database = join(directory, 'learning.sqlite');
+  const store = openStore(database);
+  const server = createApp({ store });
+  t.after(async () => {
+    if (server.listening) await new Promise(resolve => server.close(resolve));
+    store.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const learner = browser(origin);
+  const secondLearner = browser(origin);
+  const password = 'local fixture password 123';
+  const python = tracks.find(track => track.id === 'python-developer');
+  const lesson = getLesson(python.lessons[0].id);
+  const path = '/lessons/' + lesson.id;
+  const account = { name: 'Jamie Learner', email: 'jamie@example.test', password };
+
+  const home = await learner.get('/');
+  assert.equal(home.status, 200);
+  assert.match(home.body, /ITVerse/);
+  assert.match(home.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  assert.equal((await learner.get('/app.css')).status, 200);
+  assert.equal((await learner.get('/theme.js')).status, 200);
+  const packetCapture = await learner.get('/labs/ospf/hello-sample.pcap', { method: 'HEAD' });
+  assert.equal(packetCapture.status, 200);
+  assert.equal(packetCapture.headers.get('content-disposition'), 'attachment; filename="hello-sample.pcap"');
+  assert.equal((await learner.get('/learn')).status, 200);
+  assert.equal((await learner.get('/tracks/' + python.id)).status, 200);
+  assert.equal((await learner.get('/lessons/missing')).status, 404);
+  assert.equal((await learner.get(path)).status, 200);
+  assertRedirect(await learner.get('/dashboard'), '/login');
+  assertRedirect(await learner.get(path + '/quiz'), '/login');
+
+  const registration = await learner.get('/register');
+  assert.equal((await learner.post('/register', null, account)).status, 403);
+  assert.equal((await learner.post('/register', registration, account, { Origin: 'https://other.example.test' })).status, 403);
+  assertRedirect(await learner.post('/register', registration, account), '/dashboard');
+  const dashboard = await learner.get('/dashboard');
+  assert.match(dashboard.body, /Jamie Learner/);
+  assertRedirect(await learner.post('/dashboard/goal', dashboard, { goal: python.id }), '/dashboard?notice=goal');
+
+  const note = 'Private note <script>alert("test")</script>';
+  const lessonPage = await learner.get(path);
+  assertRedirect(await learner.post(path + '/note', lessonPage, { body: note }), path + '?notice=note');
+  assertRedirect(await learner.post(path + '/bookmark', lessonPage), path + '?notice=bookmark');
+  assertRedirect(await learner.post(path + '/complete', lessonPage), path + '?notice=completed');
+  assertRedirect(await learner.post(path + '/complete', lessonPage), path + '?notice=completed');
+  const savedLesson = await learner.get(path);
+  assert.match(savedLesson.body, /Private note &lt;script&gt;/);
+  assert.doesNotMatch(savedLesson.body, /<script>alert/);
+
+  const quiz = await learner.get(path + '/quiz?difficulty=beginner');
+  assert.equal(quiz.status, 200);
+  const questions = lesson.questions.filter(question => question.difficulty === 'beginner');
+  assert.ok(questions.length > 0);
+  for (const question of questions) {
+    assert.doesNotMatch(quiz.body, /Answer review/);
+    assert.ok(quiz.body.includes('name="' + question.id + '"'));
+  }
+  assert.equal((await learner.post(path + '/quiz', quiz, { difficulty: 'beginner' })).status, 422);
+  const answers = Object.fromEntries(questions.map(question => [question.id, String(question.answer)]));
+  const result = await learner.post(path + '/quiz', quiz, { difficulty: 'beginner', ...answers });
+  assert.equal(result.status, 200);
+  assert.match(result.body, /Answer review/);
+  assert.match(result.body, /Correct/);
+  assert.match((await learner.get('/dashboard')).body, /100%/);
+
+  const secondRegistration = await secondLearner.get('/register');
+  assertRedirect(await secondLearner.post('/register', secondRegistration, {
+    name: 'Robin Learner', email: 'robin@example.test', password,
+  }), '/dashboard');
+  assert.doesNotMatch((await secondLearner.get(path)).body, /Private note/);
+  assert.doesNotMatch((await secondLearner.get('/dashboard')).body, /Jamie Learner/);
+
+  const reopened = openStore(database);
+  try {
+    const saved = await reopened.authenticate(account.email, password);
+    const learning = reopened.getLearning(saved.id);
+    assert.equal(learning.goal, python.id);
+    assert.deepEqual(learning.completed, [lesson.id]);
+    assert.deepEqual(learning.bookmarks, [lesson.id]);
+    assert.equal(learning.notes[lesson.id], note);
+    assert.equal(learning.attempts.length, 1);
+    assert.equal(learning.attempts[0].score, questions.length);
+    assert.equal(learning.attempts[0].revision, String(lesson.revision ?? 1));
+  } finally {
+    reopened.close();
+  }
+
+  assertRedirect(await learner.post('/logout', savedLesson), '/');
+  assertRedirect(await learner.get('/dashboard'), '/login');
+  const login = await learner.get('/login');
+  assert.equal((await learner.post('/login', login, { email: account.email, password: 'incorrect' })).status, 422);
+  assertRedirect(await learner.post('/login', login, { email: account.email, password }), '/dashboard');
+  const profile = await learner.get('/profile');
+  assertRedirect(await learner.post('/profile/delete', profile, { password }), '/?notice=deleted');
+  assert.equal(await store.authenticate(account.email, password), null);
+  assert.equal((await secondLearner.get('/dashboard')).status, 200);
+});
+
+test('each published lesson has traceable references and a quiz at every level', () => {
+  assert.ok(tracks.length >= 2);
+  for (const track of tracks) {
+    for (const lesson of track.lessons) {
+      assert.equal(getLesson(lesson.id), lesson);
+      assert.ok(lesson.references.every(reference => URL.parse(reference.url)?.protocol === 'https:'));
+      assert.deepEqual([...new Set(lesson.questions.map(question => question.difficulty))].sort(),
+        ['advanced', 'beginner', 'interview']);
+    }
+  }
+});

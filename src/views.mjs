@@ -1,0 +1,521 @@
+const difficultyLabels = {
+  beginner: 'Beginner',
+  advanced: 'Advanced',
+  interview: 'Interview',
+};
+
+const pageTitles = {
+  home: 'Your complete IT learning universe',
+  learn: 'Learning paths',
+  dashboard: 'Dashboard',
+  login: 'Log in',
+  register: 'Create an account',
+  profile: 'Your account',
+  'not-found': 'Page missing',
+  error: 'Something went wrong',
+};
+
+const replacements = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+function escapeHtml(value = '') {
+  return String(value ?? '').replace(/[&<>"']/g, (character) => replacements[character]);
+}
+
+function trackUrl(track) {
+  return '/tracks/' + encodeURIComponent(track.id);
+}
+
+function lessonUrl(lesson) {
+  return '/lessons/' + encodeURIComponent(lesson.id);
+}
+
+function externalUrl(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' ? parsed.href : '#';
+  } catch {
+    return '#';
+  }
+}
+
+function paragraphs(text) {
+  return String(text ?? '').trim().split(/\n\s*\n/u)
+    .filter(Boolean).map((paragraph) => '<p>' + escapeHtml(paragraph) + '</p>').join('');
+}
+
+function csrf(model) {
+  return '<input type="hidden" name="_csrf" value="' + escapeHtml(model.csrfToken) + '">';
+}
+
+function postButton(model, action, label, style = 'secondary') {
+  return `<form method="post" action="${escapeHtml(action)}">${csrf(model)}
+    <button class="button button--${style}" type="submit">${escapeHtml(label)}</button>
+  </form>`;
+}
+
+function arrow() {
+  return '<span aria-hidden="true">↗</span>';
+}
+
+function trackIcon(track) {
+  const network = track.id === 'networking-engineer';
+  return `<span class="track-icon ${network ? 'track-icon--network' : ''}" aria-hidden="true">${network ? '⌬' : '&lt;/&gt;'}</span>`;
+}
+
+function brand() {
+  return '<a class="brand" href="/" aria-label="ITVerse home"><span class="brand-mark" aria-hidden="true">›</span><span>IT<span class="brand-accent">Verse</span></span></a>';
+}
+
+function siteHeader(page, model) {
+  const isLearning = ['learn', 'track', 'lesson', 'quiz', 'result'].includes(page);
+  return `<header class="site-header">
+    <div class="site-header-inner container">
+      ${brand()}
+      <nav class="site-links" aria-label="Main navigation">
+        <a href="/learn"${isLearning ? ' data-active' : ''}${page === 'learn' ? ' aria-current="page"' : ''}>Learn</a>
+        ${model.user ? `<a href="/dashboard"${page === 'dashboard' ? ' data-active aria-current="page"' : ''}>Dashboard</a>` : ''}
+      </nav>
+      <div class="site-actions">
+        <button class="theme-button" hidden type="button" aria-label="Switch to light mode"><span aria-hidden="true">☀</span></button>
+        ${model.user
+          ? `<a class="button button--secondary button--small" href="/profile"${page === 'profile' ? ' aria-current="page"' : ''}>Account</a>`
+          : '<a class="login-link" href="/login">Log in</a><a class="button button--primary button--small header-join" href="/register">Join ITVerse</a>'}
+      </div>
+    </div>
+  </header>`;
+}
+
+function siteFooter() {
+  return `<footer class="site-footer">
+    <div class="container site-footer-inner">
+      ${brand()}
+      <p>An open source project for people learning IT.</p>
+      <a href="https://github.com/Bharath-1157/ITVerse">ITVerse on GitHub ${arrow()}</a>
+    </div>
+  </footer>`;
+}
+
+function alerts(model) {
+  return `${model.error ? `<div class="notice notice--error" role="alert">${escapeHtml(model.error)}</div>` : ''}
+    ${model.message ? `<div class="notice" role="status">${escapeHtml(model.message)}</div>` : ''}`;
+}
+
+function trackCards(tracks, learning) {
+  return `<div class="track-grid">${tracks.map((track) => {
+    const total = track.lessons.length;
+    const minutes = track.lessons.reduce((sum, lesson) => sum + lesson.minutes, 0);
+    const completed = learning && track.lessons.filter((lesson) => learning.completed.includes(lesson.id)).length;
+    return `<article class="track-card panel">
+      <div class="track-card-top">${trackIcon(track)}
+        <span class="muted small">${total} lessons <span aria-hidden="true">·</span> ${minutes} min</span>
+      </div>
+      <h3><a href="${trackUrl(track)}">${escapeHtml(track.title)}</a></h3>
+      <p>${escapeHtml(track.description)}</p>
+      ${learning ? progressBar(completed, total, track.title) : ''}
+      <a class="text-link" href="${trackUrl(track)}">View path ${arrow()}</a>
+    </article>`;
+  }).join('')}</div>`;
+}
+
+function home(model) {
+  return `<section class="hero">
+    <div class="container hero-inner">
+      <div class="hero-copy">
+        ${alerts(model)}
+        <p class="eyebrow">Your complete IT learning universe</p>
+        <h1>Build skills.<br><span>Find your path.</span></h1>
+        <p class="lede">Learn programming and networking one lesson at a time. Practice what you learn and see how your skills improve.</p>
+        <div class="button-row">
+          <a class="button button--primary" href="/learn">Explore learning paths ${arrow()}</a>
+          <a class="button button--secondary" href="${model.user ? '/dashboard' : '/register'}">${model.user ? 'Open dashboard' : 'Create an account'}</a>
+        </div>
+      </div>
+      <figure class="hero-visual" aria-label="A packet travels from a client through a router to a server">
+        <div class="visual-window" aria-hidden="true">
+          <div class="window-bar"><span class="window-dots"><i></i><i></i><i></i></span><span>PACKET JOURNEY</span></div>
+          <div class="network-visual">
+            <div class="network-node"><span class="node-icon node-icon--client"></span><span>Client</span></div>
+            <div class="network-node"><span class="node-icon node-icon--router"></span><span>Router</span></div>
+            <div class="network-node"><span class="node-icon node-icon--server"></span><span>Server</span></div>
+          </div>
+          <div class="window-footer"><span class="packet-marker"></span><span>Request</span><span class="window-footer-arrow">→</span><span>Response</span></div>
+        </div>
+      </figure>
+    </div>
+  </section>
+  <section class="container section">
+    <div class="section-heading"><h2>Choose a learning path</h2><a class="text-link" href="/learn">All paths ${arrow()}</a></div>
+    ${trackCards(model.tracks)}
+  </section>
+  <section class="container section section--last">
+    <div class="callout panel">
+      <div><h2>See what you’re ready for</h2><p>Take topic quizzes to find where you’re strong and what to review before an interview.</p></div>
+      <a class="button button--secondary" href="${model.user ? '/dashboard' : '/register'}">${model.user ? 'View your dashboard' : 'Start tracking progress'} ${arrow()}</a>
+    </div>
+  </section>`;
+}
+
+function progressBar(value, total, label) {
+  return `<div class="progress-block">
+    <progress aria-label="${escapeHtml(label)}" value="${escapeHtml(value)}" max="${escapeHtml(total || 1)}"></progress>
+    <span class="small muted">${escapeHtml(value)} of ${escapeHtml(total)} complete</span>
+  </div>`;
+}
+
+function learn(model) {
+  return `<div class="container page-shell">
+    <div class="page-head"><h1>Learning paths</h1><p class="lede">Pick a path to see its lessons, exercises, and topic quizzes.</p>${alerts(model)}</div>
+    ${trackCards(model.tracks, model.learning)}
+  </div>`;
+}
+
+function trackPage(model) {
+  const { track } = model;
+  const completed = model.learning?.completed ?? [];
+  const firstIncomplete = track.lessons.find((lesson) => !completed.includes(lesson.id));
+  const next = firstIncomplete ?? track.lessons[0];
+  return `<div class="container page-shell">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/learn">Learning paths</a><span> / </span><span aria-current="page">${escapeHtml(track.title)}</span></nav>
+    <div class="page-head">
+      ${trackIcon(track)}
+      <h1>${escapeHtml(track.title)}</h1>
+      <p class="lede">${escapeHtml(track.description)}</p>
+      ${alerts(model)}
+      ${next ? `<a class="button button--primary" href="${lessonUrl(next)}">${completed.length === 0 ? 'Start learning' : firstIncomplete ? 'Continue learning' : 'Revisit lessons'} ${arrow()}</a>` : ''}
+    </div>
+    <section class="panel content-panel">
+      <div class="section-heading">
+        <h2>Curriculum</h2><span class="small muted">${track.lessons.length} lessons</span>
+      </div>
+      ${model.learning ? progressBar(track.lessons.filter((lesson) => completed.includes(lesson.id)).length, track.lessons.length, track.title) : ''}
+      <ol class="curriculum-list">
+        ${track.lessons.map((lesson) => `<li>
+          <a class="curriculum-row" href="${lessonUrl(lesson)}">
+            <span><strong>${escapeHtml(lesson.title)}</strong><span class="row-description">${escapeHtml(lesson.summary)}</span></span>
+            <span class="curriculum-meta">${completed.includes(lesson.id) ? '<span class="success-text">Complete</span>' : ''}<span>${lesson.minutes} min</span><span aria-hidden="true">→</span></span>
+          </a>
+        </li>`).join('')}
+      </ol>
+    </section>
+  </div>`;
+}
+
+function lessonBreadcrumbs(track, lesson, extra) {
+  return `<nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="/learn">Learning paths</a><span> / </span><a href="${trackUrl(track)}">${escapeHtml(track.title)}</a><span> / </span>
+    ${extra ? `<a href="${lessonUrl(lesson)}">${escapeHtml(lesson.title)}</a><span> / </span><span aria-current="page">${escapeHtml(extra)}</span>` : `<span aria-current="page">${escapeHtml(lesson.title)}</span>`}
+  </nav>`;
+}
+
+function difficultyLinks(lesson, current, questionList) {
+  const available = new Set((questionList ?? []).map((question) => question.difficulty));
+  return `<div class="button-row difficulty-links">${Object.entries(difficultyLabels).map(([level, label]) => {
+    if (!available.has(level) && available.size) return '';
+    return `<a class="button button--${current === level ? 'primary' : 'secondary'} button--small"
+      href="${lessonUrl(lesson)}/quiz?difficulty=${level}"${current === level ? ' aria-current="page"' : ''}>${label}</a>`;
+  }).join('')}</div>`;
+}
+
+function referenceItem(reference) {
+  const metadata = [reference.status, reference.published].filter(Boolean).join(' · ');
+  return `<li><a href="${escapeHtml(externalUrl(reference.url))}">${escapeHtml(reference.title)} ${arrow()}</a>
+    ${metadata ? `<span class="small muted reference-meta">${escapeHtml(metadata)}</span>` : ''}
+  </li>`;
+}
+
+function lessonPage(model) {
+  const { lesson, track, learning } = model;
+  const baseUrl = lessonUrl(lesson);
+  const index = track.lessons.findIndex((item) => item.id === lesson.id);
+  const previous = track.lessons[index - 1];
+  const next = track.lessons[index + 1];
+  const completed = learning?.completed.includes(lesson.id);
+  const bookmarked = learning?.bookmarks.includes(lesson.id);
+  return `<div class="container page-shell">
+    ${lessonBreadcrumbs(track, lesson)}
+    <div class="lesson-layout">
+      <aside class="lesson-sidebar panel">
+        <nav aria-label="Curriculum">
+          <a class="lesson-sidebar-title" href="${trackUrl(track)}">${escapeHtml(track.title)}</a>
+          <ol>${track.lessons.map((item) => `<li><a href="${lessonUrl(item)}"${item.id === lesson.id ? ' aria-current="page"' : ''}>${escapeHtml(item.title)}
+            ${learning?.completed.includes(item.id) ? '<span class="success-text" aria-label="Complete">✓</span>' : ''}</a></li>`).join('')}</ol>
+        </nav>
+      </aside>
+      <article class="lesson-article">
+        <header class="page-head lesson-head">
+          <p class="eyebrow">Lesson ${index + 1} of ${track.lessons.length} <span aria-hidden="true">·</span> ${lesson.minutes} min</p>
+          <h1>${escapeHtml(lesson.title)}</h1>
+          <p class="lede">${escapeHtml(lesson.summary)}</p>
+          ${alerts(model)}
+          ${model.user ? `<div class="button-row">
+            ${completed ? '<span class="status success-text">✓ Lesson complete</span>' : postButton(model, baseUrl + '/complete', 'Mark complete')}
+            ${postButton(model, baseUrl + '/bookmark', bookmarked ? 'Remove bookmark' : 'Bookmark lesson')}
+          </div>` : ''}
+        </header>
+        ${lesson.body.map((section) => `<section class="lesson-section">
+          <h2>${escapeHtml(section.title)}</h2>
+          ${paragraphs(section.text)}
+          ${section.code ? `<pre tabindex="0"><code>${escapeHtml(section.code)}</code></pre>` : ''}
+        </section>`).join('')}
+        <section class="panel content-panel lesson-practice"><h2>Try it yourself</h2>${paragraphs(lesson.exercise)}</section>
+        ${lesson.id === 'network-ospf' ? `<section class="panel content-panel lesson-practice">
+          <h2>Inspect an OSPF Hello capture</h2>
+          <p>Open the two sample packets in Wireshark with the <code>ospf</code> display filter. Compare the router IDs, area, Hello interval, and neighbor list on both packets.</p>
+          <div class="button-row">
+            <a class="button button--secondary" href="/labs/ospf/hello-sample.pcap" download>Download sample capture</a>
+            <a href="https://github.com/Bharath-1157/ITVerse/tree/main/networking-labs/ospf-basics">Open the FRRouting lab ${arrow()}</a>
+          </div>
+        </section>` : ''}
+        ${lesson.references.length ? `<section class="lesson-section references">
+          <h2>References</h2><ul>${lesson.references.map(referenceItem).join('')}</ul>
+        </section>` : ''}
+        <section class="panel content-panel lesson-practice">
+          <h2>Check your understanding</h2>
+          ${model.user ? difficultyLinks(lesson, null, lesson.questions) : '<p><a href="/login">Log in</a> or <a href="/register">create an account</a> to take a quiz and save your results.</p>'}
+        </section>
+        ${model.user ? `<section class="panel content-panel lesson-practice">
+          <h2>Personal notes</h2>
+          <form method="post" action="${baseUrl}/note" class="stack-form">${csrf(model)}
+            <label for="note">Your notes for this lesson</label>
+            <textarea id="note" name="body" rows="5" maxlength="4000">${escapeHtml(learning?.notes[lesson.id] ?? '')}</textarea>
+            <button class="button button--secondary" type="submit">Save note</button>
+          </form>
+        </section>` : ''}
+        <nav class="lesson-pagination" aria-label="Lesson navigation">
+          ${previous ? `<a href="${lessonUrl(previous)}"><span>← Previous</span> ${escapeHtml(previous.title)}</a>` : ''}
+          ${next ? `<a class="pagination-next" href="${lessonUrl(next)}"><span>Next →</span> ${escapeHtml(next.title)}</a>` : ''}
+        </nav>
+      </article>
+    </div>
+  </div>`;
+}
+
+function quizPage(model) {
+  const { lesson, track, questions, difficulty } = model;
+  return `<div class="container narrow page-shell">
+    ${lessonBreadcrumbs(track, lesson, 'Quiz')}
+    <div class="page-head">
+      <h1>${escapeHtml(lesson.title)} quiz</h1>
+      ${alerts(model)}
+      ${difficultyLinks(lesson, difficulty)}
+    </div>
+    <form class="quiz-form" method="post" action="${lessonUrl(lesson)}/quiz">
+      ${csrf(model)}<input type="hidden" name="difficulty" value="${escapeHtml(difficulty)}">
+      ${questions.map((question) => `<fieldset class="panel quiz-question">
+        <legend>${escapeHtml(question.prompt)}</legend>
+        ${question.options.map((option, index) => `<label class="quiz-option">
+          <input type="radio" name="${escapeHtml(question.id)}" value="${index}" required>
+          <span>${escapeHtml(option)}</span>
+        </label>`).join('')}
+      </fieldset>`).join('')}
+      ${questions.length ? '<button class="button button--primary" type="submit">Submit answers →</button>' : '<p class="muted">There are no questions at this level.</p>'}
+    </form>
+  </div>`;
+}
+
+function resultPage(model) {
+  const { lesson, track, result, difficulty } = model;
+  return `<div class="container narrow page-shell">
+    ${lessonBreadcrumbs(track, lesson, 'Quiz results')}
+    <div class="page-head">
+      <p class="eyebrow">${escapeHtml(difficultyLabels[difficulty])} quiz</p>
+      <h1>${escapeHtml(lesson.title)} results</h1>
+      ${alerts(model)}
+    </div>
+    <section class="panel content-panel">
+      <h2>Score</h2>
+      <p class="score-display">${escapeHtml(result.score)} <span>/ ${escapeHtml(result.maxScore)}</span></p>
+      <div class="button-row">
+        <a class="button button--primary" href="${lessonUrl(lesson)}/quiz?difficulty=${escapeHtml(difficulty)}">Retake quiz</a>
+        <a class="button button--secondary" href="/dashboard">View dashboard ${arrow()}</a>
+      </div>
+    </section>
+    <section class="section">
+      <h2>Answer review</h2>
+      <ol class="results-list">${result.feedback.map((item) => `<li class="panel content-panel">
+        <p class="${item.passed ? 'success-text' : 'error-text'} small">${item.passed ? 'Correct' : 'Needs review'}</p>
+        <h3>${escapeHtml(item.prompt)}</h3>
+        <p><strong>Your answer:</strong> ${escapeHtml(item.selected)}</p>
+        ${item.passed ? '' : `<p><strong>Correct answer:</strong> ${escapeHtml(item.correct)}</p>`}
+        <p>${escapeHtml(item.explanation)}</p>
+      </li>`).join('')}</ol>
+    </section>
+  </div>`;
+}
+
+function displayDate(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const label = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' }).format(date);
+  return `<time datetime="${date.toISOString()}">${escapeHtml(label)}</time>`;
+}
+
+function displaySkill(skill) {
+  return String(skill).replace(/[-_]/g, ' ').replace(/^./u, (first) => first.toUpperCase());
+}
+
+function dashboard(model) {
+  const { user, learning, recommendation, readiness = [], streak, tracks } = model;
+  const currentTrack = tracks.find((track) => track.id === learning.goal);
+  const lessons = new Map(tracks.flatMap((track) => track.lessons.map((lesson) => [lesson.id, lesson])));
+  const attemptRows = learning.attempts.slice(0, 8).map((attempt) => {
+    const lesson = lessons.get(attempt.lessonId);
+    return `<li class="activity-row">
+      <span>${lesson ? `<a href="${lessonUrl(lesson)}">${escapeHtml(lesson.title)}</a>` : 'Archived lesson'}<span class="row-description">${escapeHtml(difficultyLabels[attempt.difficulty])} · ${displayDate(attempt.createdAt)}</span></span>
+      <strong>${escapeHtml(attempt.score)} / ${escapeHtml(attempt.maxScore)}</strong>
+    </li>`;
+  }).join('');
+  const savedLessons = learning.bookmarks.map((id) => lessons.get(id)).filter(Boolean);
+  const notedLessons = Object.entries(learning.notes).filter(([id, value]) => value && lessons.has(id));
+  return `<div class="container page-shell">
+    <div class="page-head"><p class="eyebrow">Learning dashboard</p><h1>Welcome, ${escapeHtml(user.name)}</h1>${alerts(model)}</div>
+    <div class="dashboard-stats">
+      <div class="panel stat"><strong>${learning.completed.length}</strong><span>Lessons completed</span></div>
+      <div class="panel stat"><strong>${learning.attemptCount ?? learning.attempts.length}</strong>
+        <span>${Number.isInteger(learning.attemptCount) ? 'Quizzes taken' : 'Recent quiz attempts'}</span></div>
+      ${Number.isInteger(streak) ? `<div class="panel stat"><strong>${streak}</strong><span>Current streak in days</span></div>` : ''}
+    </div>
+    <div class="dashboard-grid section">
+      <section class="panel content-panel recommendation">
+        <h2>Continue learning</h2>
+        ${recommendation ? `<p class="muted">${escapeHtml(recommendation.track.title)}</p><h3>${escapeHtml(recommendation.lesson.title)}</h3>
+          <p>${escapeHtml(recommendation.reason)}</p><a class="button button--primary" href="${lessonUrl(recommendation.lesson)}">Open lesson ${arrow()}</a>`
+        : currentTrack
+          ? `<p>You’ve finished every lesson in ${escapeHtml(currentTrack.title)}. Revisit the path to practice a topic again.</p>
+            <a class="text-link" href="${trackUrl(currentTrack)}">Review your path →</a>`
+          : '<p>Pick a career goal to get your next lesson.</p><a class="text-link" href="/learn">Browse learning paths →</a>'}
+      </section>
+      <section class="panel content-panel">
+        <h2>Career goal</h2>
+        <form class="stack-form" method="post" action="/dashboard/goal">${csrf(model)}
+          <label for="goal">What are you working toward?</label>
+          <select id="goal" name="goal" required>
+            <option value="" disabled${learning.goal ? '' : ' selected'}>Choose a path</option>
+            ${tracks.map((track) => `<option value="${escapeHtml(track.id)}"${track.id === learning.goal ? ' selected' : ''}>${escapeHtml(track.title)}</option>`).join('')}
+          </select>
+          <button class="button button--secondary" type="submit">Save career goal</button>
+        </form>
+      </section>
+    </div>
+    <section class="section"><h2>Learning paths</h2>${trackCards(tracks, learning)}</section>
+    <div class="dashboard-grid section">
+      <section class="panel content-panel">
+        <h2>Interview readiness</h2><p class="muted">Scores reflect the quizzes you’ve taken for each skill.</p>
+        ${readiness.length ? `<ul class="activity-list">${readiness.map((item) =>
+          `<li class="readiness-row"><div><strong>${escapeHtml(displaySkill(item.skill))}</strong><span>${escapeHtml(item.score)}%</span></div>
+            <progress aria-label="${escapeHtml(displaySkill(item.skill))}" value="${escapeHtml(item.score)}" max="100"></progress>
+            <span class="muted small">${escapeHtml(item.attempts)} ${item.attempts === 1 ? 'attempt' : 'attempts'}${item.updatedAt ? ' · ' + displayDate(item.updatedAt) : ''}</span>
+          </li>`).join('')}</ul>` : '<p>Take a quiz to see your first skill score.</p>'}
+      </section>
+      <section class="panel content-panel">
+        <h2>Recent quizzes</h2>
+        ${attemptRows ? `<ul class="activity-list">${attemptRows}</ul>` : '<p>Your results will appear after your first quiz.</p>'}
+      </section>
+    </div>
+    <div class="dashboard-grid section">
+      <section class="panel content-panel"><h2>Bookmarks</h2>
+        ${savedLessons.length ? `<ul class="activity-list">${savedLessons.map((lesson) => `<li class="activity-row"><a href="${lessonUrl(lesson)}">${escapeHtml(lesson.title)}</a></li>`).join('')}</ul>` : '<p>Bookmark a lesson to find it here.</p>'}
+      </section>
+      <section class="panel content-panel"><h2>Personal notes</h2>
+        ${notedLessons.length ? `<ul class="activity-list">${notedLessons.map(([id, value]) => `<li class="activity-row activity-row--note">
+          <a href="${lessonUrl(lessons.get(id))}#note">${escapeHtml(lessons.get(id).title)}</a>
+          <span class="row-description">${escapeHtml(Array.from(value).slice(0, 180).join(''))}${Array.from(value).length > 180 ? '…' : ''}</span>
+        </li>`).join('')}</ul>` : '<p>Notes you save in lessons appear here.</p>'}
+      </section>
+    </div>
+  </div>`;
+}
+
+function authPage(page, model) {
+  const isNew = page === 'register';
+  const title = isNew ? 'Create an account' : 'Welcome back';
+  return `<div class="container auth-shell">
+    <section class="panel auth-panel">
+      <h1>${title}</h1>
+      <p>${isNew ? 'Save your progress, quiz results, bookmarks, and notes.' : 'Sign in to pick up where you left off.'}</p>
+      ${alerts(model)}
+      <form class="stack-form" method="post" action="/${page}">
+        ${csrf(model)}
+        ${isNew ? '<label for="name">Display name</label><input id="name" name="name" type="text" autocomplete="nickname" maxlength="80" required>' : ''}
+        <label for="email">Email address</label>
+        <input id="email" name="email" type="email" autocomplete="email" autocapitalize="none" maxlength="254" required>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="${isNew ? 'new' : 'current'}-password"${isNew ? ' minlength="12" maxlength="128" aria-describedby="password-help"' : ''} required>
+        ${isNew ? '<p class="small muted" id="password-help">Use at least 12 characters.</p>' : ''}
+        <button class="button button--primary" type="submit">${isNew ? 'Create account' : 'Log in'}</button>
+      </form>
+      <p class="auth-switch">${isNew ? 'Already have an account? <a href="/login">Log in</a>' : 'New to ITVerse? <a href="/register">Create an account</a>'}</p>
+    </section>
+  </div>`;
+}
+
+function profile(model) {
+  return `<div class="container narrow page-shell">
+    <div class="page-head"><h1>Your account</h1>${alerts(model)}</div>
+    <section class="panel content-panel">
+      <h2>Profile</h2>
+      <dl class="profile-info"><div><dt>Display name</dt><dd>${escapeHtml(model.user.name)}</dd></div>
+        <div><dt>Email address</dt><dd>${escapeHtml(model.user.email)}</dd></div></dl>
+      ${postButton(model, '/logout', 'Log out')}
+    </section>
+    <section class="panel content-panel section">
+      <h2>Delete account</h2>
+      <p>This permanently deletes your account, progress, results, notes, and bookmarks.</p>
+      <form method="post" action="/profile/delete" class="stack-form">${csrf(model)}
+        <label for="confirm-password">Confirm with your password</label>
+        <input id="confirm-password" name="password" type="password" autocomplete="current-password" required>
+        <button class="button button--danger" type="submit">Delete my account</button>
+      </form>
+    </section>
+  </div>`;
+}
+
+function missingPage(page, model) {
+  const missing = page === 'not-found';
+  return `<div class="container narrow page-shell">
+    <div class="page-head"><h1>${missing ? 'Page missing' : 'Something went wrong'}</h1>
+      ${alerts(model)}
+      ${missing ? '<p class="lede">Try finding your lesson in the learning paths.</p>' : ''}
+      <a class="button button--primary" href="/learn">Browse learning paths ${arrow()}</a>
+    </div>
+  </div>`;
+}
+
+function renderBody(page, model) {
+  switch (page) {
+    case 'home': return home(model);
+    case 'learn': return learn(model);
+    case 'track': return trackPage(model);
+    case 'lesson': return lessonPage(model);
+    case 'quiz': return quizPage(model);
+    case 'result': return resultPage(model);
+    case 'dashboard': return dashboard(model);
+    case 'login':
+    case 'register': return authPage(page, model);
+    case 'profile': return profile(model);
+    default: return missingPage(page, model);
+  }
+}
+
+export function renderPage(page, model) {
+  const title = page === 'quiz' || page === 'result'
+    ? model.lesson.title + (page === 'quiz' ? ' quiz' : ' quiz results')
+    : pageTitles[page] ?? model.lesson?.title ?? model.track?.title ?? 'IT learning';
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Learn programming and networking with guided lessons, exercises, and quizzes.">
+  <title>${escapeHtml(title)} · ITVerse</title>
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  ${siteHeader(page, model)}
+  <main id="content" tabindex="-1">${renderBody(page, model)}</main>
+  ${siteFooter()}
+</body>
+</html>`;
+}

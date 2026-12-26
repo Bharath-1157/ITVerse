@@ -1,0 +1,46 @@
+# ITVerse
+
+**Your Complete IT Learning Universe**
+
+ITVerse is an open source learning platform for IT careers. The first release connects lessons, practice, assessments, and progress for two career paths.
+
+| Path | What you can study |
+| --- | --- |
+| Python Developer | Python fundamentals, data structures, testing, and backend foundations |
+| Networking Engineer | Packet flow, Ethernet, IPv4, transport, network services, OSPF, BGP, and SONiC fundamentals |
+
+Browse lessons as a visitor. Create an account to choose a career goal, take assessments, save private notes and bookmarks, and track progress. Your dashboard recommends the next lesson or a topic to review, and shows readiness based on recent practice.
+
+## Run locally
+
+Requires Node.js 24 or later. There are no third-party runtime packages.
+
+```sh
+node src/server.mjs
+```
+
+Open [ITVerse at localhost:3000](http://localhost:3000). The app applies its migrations and creates `data/itverse.sqlite` on first launch. To use the example environment variables, copy `.env.example` to `.env` and run `npm start`.
+
+Docker Compose can also serve the app at [localhost:3000](http://localhost:3000).
+
+```sh
+docker compose up --build
+```
+
+## Verify
+
+```sh
+npm run validate:content
+node --test
+```
+
+## Project guide
+
+- [Architecture and routes](docs/architecture.md)
+- [Write and review lessons](docs/content.md)
+- [Deployment and backups](docs/deployment.md)
+- [Development progress](docs/progress.md)
+- [First networking lab](networking-labs/ospf-basics/README.md)
+- [Contributing](CONTRIBUTING.md) and [MIT license](LICENSE)
+
+The initial web release supports local learning accounts and built-in assessments. The networking lab runs separately on a learner's lab host. Hosted labs, an AI Mentor, a sandboxed coding playground, and the larger curriculum are tracked in the roadmap.
