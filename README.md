@@ -40,7 +40,7 @@ npm run check:lessons
 
 ## Project guide
 
-- [Protocol field guides](https://itverse-production.up.railway.app/protocols) · [RFC study index](https://itverse-production.up.railway.app/standards) · [Guided programming projects](https://itverse-production.up.railway.app/practice)
+- [Protocol field guides](https://itverse-production.up.railway.app/protocols) · [CLI configuration library](https://itverse-production.up.railway.app/configurations) · [RFC study index](https://itverse-production.up.railway.app/standards) · [Guided programming projects](https://itverse-production.up.railway.app/practice)
 - [Interactive OSI walkthrough and packet decoders](https://itverse-production.up.railway.app/tools/osi) · [Packet capture library](https://itverse-production.up.railway.app/captures)
 - [Architecture and routes](docs/architecture.md)
 - [Write and review lessons](docs/content.md)
@@ -50,6 +50,7 @@ npm run check:lessons
 - [First networking lab](networking-labs/ospf-basics/README.md)
 - [Runnable Linux VLAN lab](networking-labs/vlan-forwarding/README.md)
 - [Reproduce the packet foundations capture](networking-labs/packet-foundations/README.md)
+- [Inter-VLAN routing and MTU](networking-labs/inter-vlan-routing/README.md) · [TCP retransmission](networking-labs/tcp-retransmission/README.md) · [Static VXLAN](networking-labs/vxlan-overlay/README.md) · [eBGP prefix policy](networking-labs/bgp-prefix-policy/README.md)
 - [Connect a private Ollama model](docs/mentor.md)
 - [Contributing](CONTRIBUTING.md) and [MIT license](LICENSE)
 

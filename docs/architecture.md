@@ -35,6 +35,7 @@ The initial schema is in [001-initial.sql](../database/migrations/001-initial.sq
 | GET | `/dashboard`, `/profile` | Private learner views |
 | GET/POST | `/lessons/:id/quiz` | Difficulty selection and server scoring |
 | GET | `/tools/osi`, `/tools/packet/:id`, `/captures` | Interactive wire tools and a downloadable capture library |
+| GET | `/configurations`, `/practice` | Filterable network command and programming project catalogs |
 | GET/POST | `/mentor` | Optional course-grounded explanations for signed-in learners |
 | POST | `/dashboard/goal` | Change career goal |
 | POST | `/lessons/:id/complete`, `/lessons/:id/bookmark`, `/lessons/:id/note` | Save learning records |
