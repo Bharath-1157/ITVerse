@@ -9,6 +9,9 @@ export const visualHeight = 330;
 const kinds = new Set(['default', 'active', 'warning', 'muted', 'success']);
 const visualById = new Map();
 const inventoryByTrack = new Map();
+const browserExamples = JSON.parse(readFileSync(
+  new URL('../curriculum/verification/browser-lessons.json', import.meta.url), 'utf8',
+));
 
 function check(condition, context, message) {
   if (!condition) throw new Error('Learning evidence ' + context + ': ' + message);
@@ -104,7 +107,8 @@ export function trackEvidence(trackId) {
     researched: evidence.filter(item => item.researched).length,
     lessons: track.lessons.length,
     visuals: visuals.length + (track.icon === 'network' ? layouts.length : 0),
-    examples: track.lessons.flatMap(lesson => lesson.body).filter(section => section.example).length,
+    examples: track.lessons.flatMap(lesson => lesson.body).filter(section => section.example).length +
+      browserExamples.filter(example => getLesson(example.lessonId)?.trackId === trackId).length,
     exercises: track.lessons.filter(lesson => lesson.exercise).length,
     questions: track.lessons.flatMap(lesson => lesson.questions).length,
     references: new Set(track.lessons.flatMap(lesson => lesson.references).filter(ref => ref.accessed).map(ref => ref.url)).size,

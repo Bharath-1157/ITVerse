@@ -295,6 +295,7 @@ test('every published lesson has a timing breakdown, a walkthrough, and an execu
     assert.equal(evidence.modules.length, getSyllabus(track.id).modules.length);
     assert.ok(evidence.identified > evidence.modules.length);
     assert.ok(evidence.written > 0 && evidence.written <= evidence.identified);
+    assert.ok(evidence.examples >= track.lessons.length, track.id + ' coverage includes browser fixtures');
     for (const lesson of track.lessons) {
       assert.ok(lesson.timing, lesson.id + ' study and practice timing');
       assert.ok(visualsForLesson(lesson.id).length > 0, lesson.id + ' walkthrough');
