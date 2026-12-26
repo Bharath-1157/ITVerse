@@ -1,0 +1,38 @@
+name: VXLAN overlay lab
+
+'on':
+  push:
+    paths:
+      - 'networking-labs/vxlan-overlay/**'
+      - '.github/workflows/vxlan-lab.yml'
+  pull_request:
+    paths:
+      - 'networking-labs/vxlan-overlay/**'
+      - '.github/workflows/vxlan-lab.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install packet tools
+        run: |
+          sudo apt-get update -qq
+          sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends iproute2 iputils-ping tcpdump tshark python3
+      - name: Verify VXLAN forwarding and a mismatched VNI
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/vxlan-evidence"
+          sudo bash networking-labs/vxlan-overlay/lab.sh "$RUNNER_TEMP/vxlan-evidence/vxlan-overlay.pcap" | tee "$RUNNER_TEMP/vxlan-evidence/validation.txt"
+      - name: Upload verified VXLAN evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: itverse-vxlan-overlay
+          path: ${{ runner.temp }}/vxlan-evidence/
+          if-no-files-found: error
+          retention-days: 14
