@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { isIP } from 'node:net';
 import { tracks, getTrack, getLesson } from './curriculum.mjs';
+import { catalogView } from './catalog.mjs';
 import { SESSION_MAX_AGE_SECONDS } from './store.mjs';
 import { renderPage } from './views.mjs';
 
@@ -13,6 +14,7 @@ const tokenPattern = /^[a-zA-Z0-9_-]{43}$/;
 const staticFiles = new Map([
   ['/app.css', ['text/css; charset=utf-8', '../public/app.css']],
   ['/theme.js', ['text/javascript; charset=utf-8', '../public/theme.js']],
+  ['/switch-lab.js', ['text/javascript; charset=utf-8', '../public/switch-lab.js']],
   ['/labs/ospf/hello-sample.pcap', ['application/vnd.tcpdump.pcap', '../networking-labs/ospf-basics/hello-sample.pcap', 'hello-sample.pcap']],
 ]);
 const messages = {
@@ -266,13 +268,13 @@ export function createApp({ store, origin, railwayIngress = false, now = Date.no
       const trackMatch = /^\/tracks\/([a-z0-9-]+)$/.exec(path);
       const lessonMatch = /^\/lessons\/([a-z0-9-]+)(?:\/(complete|bookmark|note|quiz))?$/.exec(path);
       const lesson = lessonMatch && getLesson(lessonMatch[1]);
-      const track = lesson ? tracks.find(item => item.lessons.some(entry => entry.id === lesson.id)) :
+      const track = lesson ? getTrack(lesson.trackId) :
         trackMatch && getTrack(trackMatch[1]);
       const action = lessonMatch?.[2];
 
       if (req.method !== 'POST') {
         if (path === '/') return page('home');
-        if (path === '/learn') return page('learn', { learning: user ? store.getLearning(user.id) : null });
+        if (path === '/learn') return page('learn', { catalog: catalogView(url.searchParams), learning: user ? store.getLearning(user.id) : null });
         if (path === '/privacy') return page('privacy');
         if (path === '/login' || path === '/register') return user ? redirect('/dashboard') : page(path.slice(1));
         if (path === '/dashboard' || path === '/profile') {

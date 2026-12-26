@@ -1,5 +1,12 @@
 # ITVerse progress
 
+## 0.3.0 curriculum and study experience
+
+- Introduced 132 mapped syllabus modules. Every published lesson belongs to one module, and modules with no lessons show their planned scope without adding to progress.
+- Expanded C to 13 lessons, ending in a tested file-processing project. Expanded Networking Engineer to 19 lessons, including nine new Layer 2 lessons, a physical link lesson, and cross-layer troubleshooting.
+- Reworked the home page, searchable catalog, syllabus navigation and lesson table of contents. Added a switch forwarding exercise with an accessible static trace.
+- Verified the new C examples with strict C17 compiler flags, tested the capstone against normal and malformed files, and checked desktop and mobile layouts and the four switch simulation steps.
+
 ## 0.2.0 expanded catalog and hosting setup
 
 - Added starter paths for C, C++, Java, JavaScript, TypeScript, HTML, CSS, SQL, Bash, Go, and Rust. Learners can browse all 13 paths, choose one as a goal, and track lesson progress and quizzes.

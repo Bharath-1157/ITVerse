@@ -1,3 +1,5 @@
+import { getLesson, getSyllabus } from './curriculum.mjs';
+
 const difficultyLabels = {
   beginner: 'Beginner',
   advanced: 'Advanced',
@@ -59,8 +61,14 @@ function arrow() {
 }
 
 function trackIcon(track) {
-  const network = track.id === 'networking-engineer';
-  return `<span class="track-icon ${network ? 'track-icon--network' : ''}" aria-hidden="true">${network ? '⌬' : '&lt;/&gt;'}</span>`;
+  const marks = {
+    'c-developer': 'C', 'cpp-developer': 'C++', 'java-developer': 'Jv',
+    'python-developer': 'Py', 'javascript-developer': 'JS', 'typescript-developer': 'TS',
+    'html-developer': 'HT', 'css-developer': 'CSS', 'sql-developer': 'SQL',
+    'bash-scripting': '$', 'go-developer': 'Go', 'rust-developer': 'Rs',
+  };
+  const network = track.icon === 'network';
+  return `<span class="track-icon ${network ? 'track-icon--network' : ''}" aria-hidden="true">${network ? '⌬' : escapeHtml(marks[track.id] ?? '</>')}</span>`;
 }
 
 function brand() {
@@ -104,64 +112,67 @@ function alerts(model) {
 function trackCards(tracks, learning) {
   return `<div class="track-grid">${tracks.map((track) => {
     const total = track.lessons.length;
-    const minutes = track.lessons.reduce((sum, lesson) => sum + lesson.minutes, 0);
+    const modules = getSyllabus(track.id).modules.length;
     const completed = learning && track.lessons.filter((lesson) => learning.completed.includes(lesson.id)).length;
     return `<article class="track-card panel">
       <div class="track-card-top">${trackIcon(track)}
-        <span class="muted small">${total} lessons <span aria-hidden="true">·</span> ${minutes} min</span>
+        <span class="muted small">${total} published lessons</span>
       </div>
       <h3><a href="${trackUrl(track)}">${escapeHtml(track.title)}</a></h3>
       <p>${escapeHtml(track.description)}</p>
       ${learning ? progressBar(completed, total, track.title) : ''}
-      <a class="text-link" href="${trackUrl(track)}">View path ${arrow()}</a>
+      <div class="track-card-footer"><span class="muted small">${modules} syllabus modules</span><a class="text-link" href="${trackUrl(track)}">View syllabus →</a></div>
     </article>`;
   }).join('')}</div>`;
 }
 
 function featuredTracks(tracks) {
-  return ['python-developer', 'networking-engineer'].map(id => tracks.find(track => track.id === id)).filter(Boolean);
+  return ['c-developer', 'networking-engineer'].map(id => tracks.find(track => track.id === id)).filter(Boolean);
 }
 
 function home(model) {
   const featured = featuredTracks(model.tracks);
   const more = model.tracks.filter(track => !featured.includes(track));
+  const networking = featured.find(track => track.icon === 'network');
+  const packetTopics = [
+    ['ethernet-frames', 'Ethernet', 'Frames and MAC addresses'],
+    ['vlan-trunks', '802.1Q', 'VLANs and trunk ports'],
+    ['stp-convergence', 'STP', 'Loop free forwarding'],
+    ['link-aggregation', 'LACP', 'Link aggregation'],
+  ];
   return `<section class="hero">
     <div class="container hero-inner">
       <div class="hero-copy">
         ${alerts(model)}
-        <p class="eyebrow">Your complete IT learning universe</p>
-        <h1>Build skills.<br><span>Find your path.</span></h1>
-        <p class="lede">Learn programming and networking one lesson at a time. Practice what you learn and see how your skills improve.</p>
+        <p class="eyebrow">Programming &amp; Networking</p>
+        <h1>Study the tools.<br><span>Understand the systems.</span></h1>
+        <p class="lede">Read a syllabus before you start. Then work through examples, explain what happens, and test your understanding.</p>
         <div class="button-row">
-          <a class="button button--primary" href="/learn">Explore learning paths ${arrow()}</a>
+          <a class="button button--primary" href="/learn">Browse the curriculum →</a>
           <a class="button button--secondary" href="${model.user ? '/dashboard' : '/register'}">${model.user ? 'Open dashboard' : 'Create an account'}</a>
         </div>
+        <ul class="hero-metrics" aria-label="Curriculum at a glance">
+          <li><strong>${model.tracks.length}</strong> learning paths</li>
+          <li><strong>${model.tracks.reduce((total, track) => total + track.lessons.length, 0)}</strong> published lessons</li>
+        </ul>
       </div>
-      <figure class="hero-visual" aria-label="A packet travels from a client through a router to a server">
-        <div class="visual-window" aria-hidden="true">
-          <div class="window-bar"><span class="window-dots"><i></i><i></i><i></i></span><span>PACKET JOURNEY</span></div>
-          <div class="network-visual">
-            <div class="network-node"><span class="node-icon node-icon--client"></span><span>Client</span></div>
-            <div class="network-node"><span class="node-icon node-icon--router"></span><span>Router</span></div>
-            <div class="network-node"><span class="node-icon node-icon--server"></span><span>Server</span></div>
-          </div>
-          <div class="window-footer"><span class="packet-marker"></span><span>Request</span><span class="window-footer-arrow">→</span><span>Response</span></div>
+      ${networking ? `<section class="hero-curriculum" aria-labelledby="layer-preview">
+        <div class="hero-curriculum-head"><span class="eyebrow">Networking syllabus</span>
+          <h2 id="layer-preview">Layer 2 · Data link</h2>
         </div>
-      </figure>
+        <ul>${packetTopics.map(([id, label, explanation]) => `<li><a href="${trackUrl(networking)}#module-${id}">
+          <span class="protocol-name">${label}</span><span>${explanation}</span><span aria-hidden="true">→</span>
+        </a></li>`).join('')}</ul>
+        <a class="hero-foot-link" href="${trackUrl(networking)}">Explore Layers 1–7 →</a>
+      </section>` : ''}
     </div>
-  </section>
-  <section class="container section">
-    <div class="section-heading"><h2>Choose a learning path</h2><a class="text-link" href="/learn">All paths ${arrow()}</a></div>
-    ${trackCards(featured)}
-    ${more.length ? `<nav class="path-links" aria-label="More programming paths">
-      ${more.map(track => `<a href="${trackUrl(track)}">${escapeHtml(track.shortTitle)}</a>`).join('')}
-    </nav>` : ''}
   </section>
   <section class="container section section--last">
-    <div class="callout panel">
-      <div><h2>See what you’re ready for</h2><p>Take topic quizzes to find where you’re strong and what to review before an interview.</p></div>
-      <a class="button button--secondary" href="${model.user ? '/dashboard' : '/register'}">${model.user ? 'View your dashboard' : 'Start tracking progress'} ${arrow()}</a>
-    </div>
+    <div class="section-heading"><h2>Start with C or networking</h2><a class="text-link" href="/learn">All paths →</a></div>
+    ${trackCards(featured)}
+    ${more.length ? `<nav class="path-links" aria-label="Other programming languages">
+      ${more.map(track => `<a href="${trackUrl(track)}">${escapeHtml(track.shortTitle)}</a>`).join('')}
+    </nav>` : ''}
   </section>`;
 }
 
@@ -172,50 +183,137 @@ function progressBar(value, total, label) {
   </div>`;
 }
 
-function learn(model) {
-  const programming = model.tracks.filter(track => track.icon !== 'network');
-  const networking = model.tracks.filter(track => track.icon === 'network');
-  return `<div class="container page-shell">
-    <div class="page-head"><h1>Learning paths</h1><p class="lede">Pick a path to see its lessons, exercises, and topic quizzes.</p>${alerts(model)}</div>
-    <section aria-labelledby="programming-paths"><div class="section-heading">
-      <h2 id="programming-paths">Programming and development</h2></div>
-      ${trackCards(programming, model.learning)}
-    </section>
-    ${networking.length ? `<section class="section" aria-labelledby="networking-paths"><div class="section-heading">
-      <h2 id="networking-paths">Networking</h2></div>
-      ${trackCards(networking, model.learning)}
-    </section>` : ''}
+function lessonRows(lessons, completed) {
+  return `<ul class="curriculum-list">${lessons.map(lesson => `<li>
+    <a class="curriculum-row" href="${lessonUrl(lesson)}">
+      <span><strong>${escapeHtml(lesson.title)}</strong><span class="row-description">${escapeHtml(lesson.summary)}</span></span>
+      <span class="curriculum-meta">${completed.includes(lesson.id) ? '<span class="success-text">Complete</span>' : ''}<span>${lesson.minutes} min</span><span aria-hidden="true">→</span></span>
+    </a>
+  </li>`).join('')}</ul>`;
+}
+
+function moduleStatus(module) {
+  const total = module.lessonIds.length;
+  return total ? `<span class="module-state module-state--published">${total} published ${total === 1 ? 'lesson' : 'lessons'}</span>` :
+    '<span class="module-state">Planned</span>';
+}
+
+function searchResults(model) {
+  const { courses, lessons, modules, query } = model.catalog;
+  if (courses.length + lessons.length + modules.length === 0) {
+    return `<div class="panel content-panel"><h2>No matches</h2><p>Try another topic or <a href="/learn">view every path</a>.</p></div>`;
+  }
+  return `<div class="catalog-results" aria-label="Results for ${escapeHtml(query)}">
+    ${lessons.length ? `<section><h2>Published lessons</h2>
+      <ul class="activity-list results-stack">${lessons.map(({ track, lesson }) => `<li class="panel">
+        <a href="${lessonUrl(lesson)}"><small>${escapeHtml(track.shortTitle)} · ${lesson.minutes} min</small><strong>${escapeHtml(lesson.title)}</strong></a>
+      </li>`).join('')}</ul></section>` : ''}
+    ${modules.length ? `<section><h2>Syllabus modules</h2>
+      <ul class="activity-list results-stack">${modules.map(({ track, module }) => `<li class="panel">
+        <a href="${trackUrl(track)}#module-${escapeHtml(module.id)}"><small>${escapeHtml(module.group ?? track.shortTitle)}</small><strong>${escapeHtml(module.title)}</strong>${moduleStatus(module)}</a>
+      </li>`).join('')}</ul></section>` : ''}
+    ${courses.length ? `<section><h2>Learning paths</h2>${trackCards(courses, model.learning)}</section>` : ''}
   </div>`;
+}
+
+function learn(model) {
+  const { courses, query, area } = model.catalog;
+  const programming = courses.filter(track => track.icon !== 'network');
+  const networking = courses.filter(track => track.icon === 'network');
+  return `<div class="container page-shell">
+    <div class="page-head catalog-head">
+      <h1>Curriculum</h1><p class="lede">Search for a concept or choose a path. Each syllabus shows published lessons and topics planned for later.</p>
+      ${alerts(model)}
+      <form class="catalog-search" action="/learn" method="get" role="search">
+        <label for="catalog-query">Search lessons and topics</label>
+        ${area === 'all' ? '' : `<input type="hidden" name="area" value="${area}">`}
+        <div><input id="catalog-query" name="q" type="search" value="${escapeHtml(query)}" placeholder="Try pointers, VLANs, or TCP" maxlength="80">
+        <button class="button button--primary" type="submit">Search</button></div>
+      </form>
+    </div>
+    <nav class="catalog-tabs" aria-label="Curriculum areas">
+      ${[['all', 'All paths'], ['programming', 'Programming'], ['networking', 'Networking']].map(([id, label]) => {
+        const params = new URLSearchParams();
+        if (id !== 'all') params.set('area', id);
+        if (query) params.set('q', query);
+        return `<a href="/learn${params.size ? '?' + escapeHtml(params.toString()) : ''}"${area === id ? ' aria-current="page"' : ''}>${label}</a>`;
+      }).join('')}
+    </nav>
+    ${query ? searchResults(model) : `
+      ${programming.length ? `<section aria-labelledby="programming-paths"><div class="section-heading">
+        <h2 id="programming-paths">Programming and development</h2></div>${trackCards(programming, model.learning)}
+      </section>` : ''}
+      ${networking.length ? `<section class="${programming.length ? 'section' : ''}" aria-labelledby="networking-paths"><div class="section-heading">
+        <h2 id="networking-paths">Networking</h2></div>${trackCards(networking, model.learning)}
+      </section>` : ''}`}
+  </div>`;
+}
+
+function groupedModules(track) {
+  const sections = new Map();
+  for (const module of getSyllabus(track.id).modules) {
+    const title = module.group ?? 'Course modules';
+    if (!sections.has(title)) sections.set(title, []);
+    sections.get(title).push(module);
+  }
+  return [...sections.entries()];
+}
+
+function groupAnchor(name) {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/u, '');
+}
+
+function syllabusModule(module, completed) {
+  const lessons = module.lessonIds.map(getLesson);
+  return `<section class="panel syllabus-module" id="module-${escapeHtml(module.id)}">
+    <div class="module-heading"><h3>${escapeHtml(module.title)}</h3>${moduleStatus(module)}</div>
+    <p>${escapeHtml(module.summary)}</p>
+    ${lessons.length ? lessonRows(lessons, completed) : ''}
+    <details class="module-scope">
+      <summary>Topics and source references</summary>
+      <ul class="scope-list">${module.topics.map(topic => `<li>${escapeHtml(topic)}</li>`).join('')}</ul>
+      <ul class="reference-links">${module.references.map(referenceItem).join('')}</ul>
+    </details>
+  </section>`;
 }
 
 function trackPage(model) {
   const { track } = model;
   const completed = model.learning?.completed ?? [];
+  const publishedCompleted = track.lessons.filter(lesson => completed.includes(lesson.id)).length;
   const firstIncomplete = track.lessons.find((lesson) => !completed.includes(lesson.id));
   const next = firstIncomplete ?? track.lessons[0];
+  const modules = getSyllabus(track.id).modules;
+  const groups = groupedModules(track);
+  const planned = modules.filter(module => !module.lessonIds.length).length;
   return `<div class="container page-shell">
     <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/learn">Learning paths</a><span> / </span><span aria-current="page">${escapeHtml(track.title)}</span></nav>
-    <div class="page-head">
-      ${trackIcon(track)}
-      <h1>${escapeHtml(track.title)}</h1>
-      <p class="lede">${escapeHtml(track.description)}</p>
-      ${alerts(model)}
-      ${next ? `<a class="button button--primary" href="${lessonUrl(next)}">${completed.length === 0 ? 'Start learning' : firstIncomplete ? 'Continue learning' : 'Revisit lessons'} ${arrow()}</a>` : ''}
-    </div>
-    <section class="panel content-panel">
-      <div class="section-heading">
-        <h2>Curriculum</h2><span class="small muted">${track.lessons.length} lessons</span>
+    <div class="course-overview panel">
+      <div class="page-head">${trackIcon(track)}
+        <h1>${escapeHtml(track.title)}</h1>
+        <p class="lede">${escapeHtml(track.description)}</p>
+        ${alerts(model)}
+        <a class="button button--primary" href="${lessonUrl(next)}">${publishedCompleted === 0 ? 'Start learning' : firstIncomplete ? 'Continue learning' : 'Revisit lessons'} →</a>
       </div>
-      ${model.learning ? progressBar(track.lessons.filter((lesson) => completed.includes(lesson.id)).length, track.lessons.length, track.title) : ''}
-      <ol class="curriculum-list">
-        ${track.lessons.map((lesson) => `<li>
-          <a class="curriculum-row" href="${lessonUrl(lesson)}">
-            <span><strong>${escapeHtml(lesson.title)}</strong><span class="row-description">${escapeHtml(lesson.summary)}</span></span>
-            <span class="curriculum-meta">${completed.includes(lesson.id) ? '<span class="success-text">Complete</span>' : ''}<span>${lesson.minutes} min</span><span aria-hidden="true">→</span></span>
-          </a>
-        </li>`).join('')}
-      </ol>
-    </section>
+      <div class="course-metrics">
+        <div><strong>${track.lessons.length}</strong><span>Published lessons</span></div>
+        <div><strong>${modules.length}</strong><span>Modules in syllabus</span></div>
+        ${planned ? `<div><strong>${planned}</strong><span>Modules with no published lessons yet</span></div>` : ''}
+      </div>
+      ${model.learning ? progressBar(publishedCompleted, track.lessons.length, 'Published lesson progress') : ''}
+    </div>
+    <div class="syllabus-layout section">
+      <nav class="outline-nav panel" aria-label="Syllabus contents">
+        <strong>Syllabus contents</strong>
+        <ul>${groups.length > 1 ? groups.map(([name]) => `<li><a href="#${groupAnchor(name)}">${escapeHtml(name)}</a></li>`).join('') :
+          modules.map(module => `<li><a href="#module-${escapeHtml(module.id)}">${escapeHtml(module.title)}</a></li>`).join('')}</ul>
+      </nav>
+      <div class="syllabus-sections">
+        ${groups.map(([name, entries]) => `<section class="syllabus-group" id="${groupAnchor(name)}">
+          <h2>${escapeHtml(name)}</h2>${entries.map(module => syllabusModule(module, completed)).join('')}
+        </section>`).join('')}
+      </div>
+    </div>
   </div>`;
 }
 
@@ -242,6 +340,40 @@ function referenceItem(reference) {
   </li>`;
 }
 
+function switchLab() {
+  return `<section class="lesson-practice panel content-panel switch-lab" id="switch-lab" data-switch-lab>
+    <h2>Trace a frame through the switch</h2>
+    <p>Ports 1–3 are in VLAN 10. Port 4 is in VLAN 20. Step through four frames and watch the forwarding database change.</p>
+    <ol class="switch-ports" aria-label="Switch ports and VLANs">
+      <li data-port="1"><strong>Port 1</strong><span>A · VLAN 10</span><small data-port-state></small></li>
+      <li data-port="2"><strong>Port 2</strong><span>B · VLAN 10</span><small data-port-state></small></li>
+      <li data-port="3"><strong>Port 3</strong><span>C · VLAN 10</span><small data-port-state></small></li>
+      <li data-port="4"><strong>Port 4</strong><span>D · VLAN 20</span><small data-port-state></small></li>
+    </ol>
+    <div data-switch-controls hidden>
+      <p data-switch-message role="status">The forwarding database is empty.</p>
+      <div class="button-row">
+        <button type="button" class="button button--secondary button--small" data-switch-back>Previous frame</button>
+        <button type="button" class="button button--primary button--small" data-switch-next>Send next frame</button>
+        <button type="button" class="button button--secondary button--small" data-switch-reset>Reset</button>
+      </div>
+      <table class="switch-table"><caption>Learned forwarding entries</caption>
+        <thead><tr><th scope="col">VLAN</th><th scope="col">Device MAC</th><th scope="col">Port</th></tr></thead>
+        <tbody data-switch-fdb></tbody>
+      </table>
+    </div>
+    <details class="module-scope"><summary>Read the complete trace</summary>
+      <ol class="scope-list">
+        <li>A sends to B in VLAN 10. The switch learns A on port 1 and floods the unknown destination to ports 2 and 3 only.</li>
+        <li>B replies to A. The switch learns B on port 2, finds A in the VLAN 10 forwarding database, and forwards to port 1 only.</li>
+        <li>A sends to B again. B is now a known destination in VLAN 10, so the switch sends to port 2 only.</li>
+        <li>D broadcasts on VLAN 20. The switch learns D on port 4, but no other port shares VLAN 20, so there is no egress.</li>
+      </ol>
+    </details>
+    <script src="/switch-lab.js" defer></script>
+  </section>`;
+}
+
 function lessonPage(model) {
   const { lesson, track, learning } = model;
   const baseUrl = lessonUrl(lesson);
@@ -250,14 +382,18 @@ function lessonPage(model) {
   const next = track.lessons[index + 1];
   const completed = learning?.completed.includes(lesson.id);
   const bookmarked = learning?.bookmarks.includes(lesson.id);
+  const module = getSyllabus(track.id).modules.find(entry => entry.lessonIds.includes(lesson.id));
+  const isSwitchLesson = lesson.id === 'network-switch-forwarding';
   return `<div class="container page-shell">
     ${lessonBreadcrumbs(track, lesson)}
     <div class="lesson-layout">
       <aside class="lesson-sidebar panel">
         <nav aria-label="Curriculum">
           <a class="lesson-sidebar-title" href="${trackUrl(track)}">${escapeHtml(track.title)}</a>
-          <ol>${track.lessons.map((item) => `<li><a href="${lessonUrl(item)}"${item.id === lesson.id ? ' aria-current="page"' : ''}>${escapeHtml(item.title)}
+          <p class="current-module">${escapeHtml(module.title)}</p>
+          <ol>${module.lessonIds.map(getLesson).map((item) => `<li><a href="${lessonUrl(item)}"${item.id === lesson.id ? ' aria-current="page"' : ''}>${escapeHtml(item.title)}
             ${learning?.completed.includes(item.id) ? '<span class="success-text" aria-label="Complete">✓</span>' : ''}</a></li>`).join('')}</ol>
+          <a class="syllabus-link" href="${trackUrl(track)}#module-${escapeHtml(module.id)}">See the full syllabus →</a>
         </nav>
       </aside>
       <article class="lesson-article">
@@ -271,12 +407,19 @@ function lessonPage(model) {
             ${postButton(model, baseUrl + '/bookmark', bookmarked ? 'Remove bookmark' : 'Bookmark lesson')}
           </div>` : ''}
         </header>
-        ${lesson.body.map((section) => `<section class="lesson-section">
+        <details class="lesson-index panel" open><summary>In this lesson</summary>
+          <ul>${lesson.body.map((section, sectionIndex) => `<li><a href="#section-${sectionIndex + 1}">${escapeHtml(section.title)}</a></li>`).join('')}
+            ${isSwitchLesson ? '<li><a href="#switch-lab">Trace a frame through the switch</a></li>' : ''}
+            <li><a href="#practice">Practice exercise</a></li>
+          </ul>
+        </details>
+        ${lesson.body.map((section, sectionIndex) => `<section class="lesson-section" id="section-${sectionIndex + 1}">
           <h2>${escapeHtml(section.title)}</h2>
           ${paragraphs(section.text)}
           ${section.code ? `<pre tabindex="0"><code>${escapeHtml(section.code)}</code></pre>` : ''}
         </section>`).join('')}
-        <section class="panel content-panel lesson-practice"><h2>Try it yourself</h2>${paragraphs(lesson.exercise)}</section>
+        ${isSwitchLesson ? switchLab() : ''}
+        <section class="panel content-panel lesson-practice" id="practice"><h2>Try it yourself</h2>${paragraphs(lesson.exercise)}</section>
         ${lesson.id === 'network-ospf' ? `<section class="panel content-panel lesson-practice">
           <h2>Inspect an OSPF Hello capture</h2>
           <p>Open the two sample packets in Wireshark with the <code>ospf</code> display filter. Compare the router IDs, area, Hello interval, and neighbor list on both packets.</p>

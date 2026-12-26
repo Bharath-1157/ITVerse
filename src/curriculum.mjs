@@ -1,11 +1,13 @@
 import { readdirSync, readFileSync } from 'node:fs';
 
 const curriculumDirectory = new URL('../curriculum/', import.meta.url);
+const syllabusDirectory = new URL('syllabi/', curriculumDirectory);
 const difficultyLevels = ['beginner', 'advanced', 'interview'];
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const rfcNumberPattern = /^[1-9][0-9]*$/;
 const tracksById = new Map();
 const lessonsById = new Map();
+const syllabiByTrack = new Map();
 
 function checked(condition, context, detail) {
   if (!condition) throw new Error(`Curriculum at ${context}: ${detail}`);
@@ -136,6 +138,52 @@ const trackFiles = readdirSync(curriculumDirectory, {withFileTypes: true})
 checked(trackFiles.length > 0, 'curriculum/', 'no track files found');
 
 export const tracks = freezeData(trackFiles.map(readTrack).sort((left, right) => left.position - right.position || left.id.localeCompare(right.id)));
+
+function readSyllabus(syllabus, location) {
+  object(syllabus, location);
+  const track = tracksById.get(syllabus.trackId);
+  checked(track && !syllabiByTrack.has(track.id), location, 'expected a unique existing track');
+  list(syllabus.modules, location + '.modules');
+  const modules = new Set();
+  const mappedLessons = new Set();
+
+  for (const [index, module] of syllabus.modules.entries()) {
+    const context = location + '.modules[' + index + ']';
+    object(module, context);
+    slug(module.id, context + '.id');
+    checked(!modules.has(module.id), context, 'duplicate module ID');
+    modules.add(module.id);
+    requiredText(module.title, context + '.title');
+    requiredText(module.summary, context + '.summary');
+    if (module.group !== undefined) requiredText(module.group, context + '.group');
+    list(module.topics, context + '.topics', 3);
+    module.topics.forEach((topic, topicIndex) => requiredText(topic, context + '.topics[' + topicIndex + ']'));
+    list(module.references, context + '.references');
+    module.references.forEach((reference, referenceIndex) => validateReference(reference, context + '.references[' + referenceIndex + ']'));
+    list(module.lessonIds, context + '.lessonIds', 0);
+    for (const lessonId of module.lessonIds) {
+      checked(lessonsById.get(lessonId)?.trackId === track.id && !mappedLessons.has(lessonId), context,
+        'lesson ID must belong to this track and appear in one module: ' + lessonId);
+      mappedLessons.add(lessonId);
+    }
+  }
+
+  const missing = track.lessons.filter(lesson => !mappedLessons.has(lesson.id));
+  checked(missing.length === 0, location, 'syllabus does not include: ' + missing.map(lesson => lesson.id).join(', '));
+  syllabiByTrack.set(track.id, freezeData(syllabus));
+}
+
+const syllabusFiles = readdirSync(syllabusDirectory).filter(name => name.endsWith('.json')).sort();
+for (const name of syllabusFiles) {
+  const file = JSON.parse(readFileSync(new URL(name, syllabusDirectory), 'utf8'));
+  list(file, name);
+  file.forEach((syllabus, index) => readSyllabus(syllabus, name + '[' + index + ']'));
+}
+for (const track of tracks) checked(syllabiByTrack.has(track.id), track.id, 'track is missing its syllabus');
+
+export function getSyllabus(trackId) {
+  return syllabiByTrack.get(trackId);
+}
 
 export function getTrack(id) {
   return tracksById.get(id);

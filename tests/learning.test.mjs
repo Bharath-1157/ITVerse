@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { createApp } from '../src/app.mjs';
-import { getLesson, tracks } from '../src/curriculum.mjs';
+import { getLesson, getSyllabus, tracks } from '../src/curriculum.mjs';
 import { openStore } from '../src/store.mjs';
 
 function browser(origin) {
@@ -72,6 +72,16 @@ test('learner can study, save progress, take a quiz and manage their account', a
   assert.equal(packetCapture.status, 200);
   assert.equal(packetCapture.headers.get('content-disposition'), 'attachment; filename="hello-sample.pcap"');
   assert.equal((await learner.get('/learn')).status, 200);
+  const layerTwo = await learner.get('/learn?area=networking&q=L2');
+  assert.equal(layerTwo.status, 200);
+  assert.match(layerTwo.body, /Spanning Tree and loop free forwarding/);
+  assert.doesNotMatch(layerTwo.body, /C Programming/);
+  const cCourse = await learner.get('/tracks/c-developer');
+  assert.match(cCourse.body, /Published lessons/);
+  assert.match(cCourse.body, /Planned/);
+  assert.match(cCourse.body, /\/lessons\/c-project-study-log/);
+  assert.match((await learner.get('/lessons/network-switch-forwarding')).body, /data-switch-lab/);
+  assert.equal((await learner.get('/switch-lab.js')).status, 200);
   assert.equal((await learner.get('/privacy')).status, 200);
   assert.equal((await learner.get('/tracks/' + python.id)).status, 200);
   assert.equal((await learner.get('/lessons/missing')).status, 404);
@@ -150,6 +160,8 @@ test('learner can study, save progress, take a quiz and manage their account', a
 test('each published lesson has traceable references and a quiz at every level', () => {
   assert.ok(tracks.length >= 2);
   for (const track of tracks) {
+    const syllabus = getSyllabus(track.id);
+    assert.deepEqual(syllabus.modules.flatMap(module => module.lessonIds).sort(), track.lessons.map(lesson => lesson.id).sort());
     for (const lesson of track.lessons) {
       assert.equal(getLesson(lesson.id), lesson);
       assert.ok(lesson.references.every(reference => URL.parse(reference.url)?.protocol === 'https:'));

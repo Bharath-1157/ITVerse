@@ -41,6 +41,7 @@ node --test
 
 - [Architecture and routes](docs/architecture.md)
 - [Write and review lessons](docs/content.md)
+- [Curriculum coverage and publishing roadmap](docs/curriculum-roadmap.md)
 - [Deployment and backups](docs/deployment.md)
 - [Development progress](docs/progress.md)
 - [First networking lab](networking-labs/ospf-basics/README.md)

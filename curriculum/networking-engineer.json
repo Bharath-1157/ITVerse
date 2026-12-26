@@ -4,7 +4,7 @@
   "title": "Networking Engineer",
   "shortTitle": "Networking",
   "icon": "network",
-  "description": "Follow packets through a network, troubleshoot forwarding, and build a foundation in OSPF, BGP, and SONiC.",
+  "description": "Trace a packet from the physical link through Ethernet, VLANs, spanning tree, and routing. Build evidence from frame and protocol examples.",
   "lessons": [
     {
       "id": "network-packet-journey",
@@ -104,6 +104,199 @@
       ]
     },
     {
+      "id": "network-osi-troubleshooting",
+      "revision": 1,
+      "title": "Use the OSI model to isolate a fault",
+      "summary": "Move from physical evidence to application evidence and explain what each observation rules out.",
+      "minutes": 22,
+      "skill": "Network fundamentals",
+      "body": [
+        {
+          "title": "Follow the data through each responsibility",
+          "text": "A browser prepares an application request. Its conversation state and the representation of its data match the kinds of responsibilities the OSI session and presentation layers describe. A transport endpoint delivers data to the application, IP forwards toward the destination, Ethernet reaches the next hop, and physical interfaces carry signals. TCP/IP implementations often handle the upper responsibilities together or in software libraries. Use the models to organize evidence without forcing an implementation into seven separate modules."
+        },
+        {
+          "title": "Locate the first boundary where evidence changes",
+          "text": "Suppose a new client cannot open an HTTPS service. First confirm link state and errors, then expected VLAN placement and the gateway's link address. Check the local prefix and selected route. From the client, establish whether the name resolves to the expected IP, whether a transport connection opens, whether TLS succeeds, and what HTTP status arrives. Test from the same client because routes, name resolution and policy can differ between hosts."
+        },
+        {
+          "title": "Read a minimal incident timeline",
+          "text": "This example points to the application or its access policy. The expected service returned an HTTP response after negotiating TLS with the client. The client should investigate its credentials, requested resource and server authorization policy before changing a switch port. If a reverse proxy generated the response, the timeline established access to that proxy. Application logs or response metadata can help identify the component that returned the status.",
+          "code": "Link: up; input errors stable\nGateway: resolved on expected VLAN\nDNS: expected service address\nTCP: connection established\nTLS: certificate accepted\nHTTP: 403 returned"
+        }
+      ],
+      "exercise": "First read the timeline and write the strongest claim it supports about the service path. Then replace the final three lines with a name lookup that returns no usable address. The second result points first to name resolution or its configuration. The first result proves that an HTTP component responded after TLS. Check upstream logs to establish which backend components participated.",
+      "references": [
+        {
+          "title": "IEEE 802.3-2022 · Standard for Ethernet",
+          "url": "https://standards.ieee.org/ieee/802.3/10422/"
+        },
+        {
+          "title": "IEEE 802.1Q-2022 · Bridges and Bridged Networks",
+          "url": "https://standards.ieee.org/ieee/802.3/802.1Q/10323/"
+        },
+        {
+          "title": "RFC 1122 · Requirements for Internet Hosts — Communication Layers",
+          "url": "https://www.rfc-editor.org/info/rfc1122/",
+          "kind": "RFC",
+          "identifier": "1122",
+          "status": "Internet Standard",
+          "published": "1989-10",
+          "updatedBy": [
+            "1349",
+            "4379",
+            "5884",
+            "6093",
+            "6298",
+            "6633",
+            "6864",
+            "8029",
+            "9293"
+          ]
+        },
+        {
+          "title": "RFC 9110 · HTTP Semantics",
+          "url": "https://www.rfc-editor.org/info/rfc9110/",
+          "kind": "RFC",
+          "identifier": "9110",
+          "status": "Internet Standard",
+          "published": "2022-06",
+          "updates": [
+            "3864"
+          ],
+          "obsoletes": [
+            "2818",
+            "7231",
+            "7232",
+            "7233",
+            "7235",
+            "7538",
+            "7615",
+            "7694"
+          ],
+          "partiallyObsoletes": [
+            "7230"
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "no-carrier",
+          "difficulty": "beginner",
+          "prompt": "A switch interface reports no carrier. Which evidence should you gather first?",
+          "options": [
+            "The HTTP status code",
+            "Cable, transceiver, and interface link settings",
+            "The application user's role",
+            "The client's TCP receive window"
+          ],
+          "answer": 1,
+          "explanation": "No carrier identifies the link as the first failing boundary. The higher layer tests depend on a usable link."
+        },
+        {
+          "id": "http-evidence",
+          "difficulty": "advanced",
+          "prompt": "The expected hostname resolves, TLS succeeds, and a reverse proxy returns HTTP 403. What is the strongest conclusion?",
+          "options": [
+            "The backend database is healthy",
+            "Every service path has equivalent permissions",
+            "An HTTP component was reached and rejected or declined the request",
+            "The client could not reach any application endpoint"
+          ],
+          "answer": 2,
+          "explanation": "The reply proves communication with an HTTP component. Further application evidence is needed to assess backend health and the reason for refusal."
+        },
+        {
+          "id": "client-specific",
+          "difficulty": "interview",
+          "prompt": "A server is reachable from a management host, while a new workstation cannot connect. Which next check best narrows the failure?",
+          "options": [
+            "Inspect the workstation's DNS result, route, and actual connection attempt",
+            "Assume the workstation and management host share a route",
+            "Replace the server certificate before testing from the workstation",
+            "Compare the names of the two client computers"
+          ],
+          "answer": 0,
+          "explanation": "Client specific evidence can reveal a different destination, path, policy, or failure stage."
+        }
+      ]
+    },
+    {
+      "id": "network-l1-links",
+      "revision": 1,
+      "title": "Layer 1 link negotiation and physical diagnostics",
+      "summary": "Explain what turns a physical path into an Ethernet link and distinguish optical signal, link state, and frame errors.",
+      "minutes": 27,
+      "skill": "Physical links",
+      "body": [
+        {
+          "title": "Understand the medium and the transceiver",
+          "text": "The physical layer turns bits into signals suitable for a medium. Copper twisted pair, direct attach cable, multimode fiber, and single mode fiber have different reach and signaling requirements. A transceiver form factor such as SFP+ tells you what fits the cage. The Ethernet mode and supported module determine factors such as line rate, wavelength, media and reach. Match both ends and compare the observed transmit and receive power against the module's supported range."
+        },
+        {
+          "title": "Separate negotiation from error handling",
+          "text": "When the Ethernet mode supports auto-negotiation, the link partners exchange capabilities to select common settings. The settings involved depend on the PHY, including supported rate and, on some links, forward error correction. FEC adds redundancy so a receiver can correct some bit errors. Ethernet frame checking detects a received damaged frame after physical decoding. On full duplex point-to-point links both ends can transmit at once; legacy shared half duplex Ethernet uses collision handling."
+        },
+        {
+          "title": "Troubleshoot using both ends",
+          "text": "Start with administrative state and the reported operational rate. Compare the optic types and cable path, then check received signal, rate, negotiation and FEC. On an up link, take two samples and compare deltas for corrected and uncorrectable FEC events, frame errors and link transitions. Working receive power with incompatible FEC can still leave an interface down. Use the device's supported combinations and thresholds for the installed optics.",
+          "code": "Illustrative 25 Gb/s readings\nS1   enabled   link down   receive power within range   RS-FEC configured\nS2   enabled   link down   receive power within range   no FEC configured"
+        }
+      ],
+      "exercise": "Write a three-step checklist for the illustrative readings. Start by recording each end's PHY mode, supported module, cable type and FEC. Verify the required common profile and retest with those settings on both ends. Success means stable carrier at the expected speed and stable error counters under ordinary lab traffic.",
+      "references": [
+        {
+          "title": "IEEE 802.3-2022 · Standard for Ethernet",
+          "url": "https://standards.ieee.org/ieee/802.3/10422/"
+        },
+        {
+          "title": "Cisco · Troubleshoot FEC on Catalyst 9000 switches",
+          "url": "https://www.cisco.com/c/en/us/support/docs/switches/catalyst-9500-series-switches/222829-troubleshoot-fec-on-catalyst-9000-switch.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "phy-signal",
+          "difficulty": "beginner",
+          "prompt": "What is a physical-layer responsibility?",
+          "options": [
+            "Choosing a DNS resolver",
+            "Advertising a VLAN name to a neighbor",
+            "Encoding bits for copper or optical transmission",
+            "Electing a spanning-tree root"
+          ],
+          "answer": 2,
+          "explanation": "A PHY handles signaling for a medium. Routing, discovery, and spanning tree use the resulting link."
+        },
+        {
+          "id": "good-power-down",
+          "difficulty": "advanced",
+          "prompt": "Both ends receive light within the modules' specified ranges. The link is down and the configured FEC modes differ. What evidence remains relevant?",
+          "options": [
+            "Only the IP subnet mask",
+            "Whether the two Ethernet modes require a common FEC mode",
+            "The VLAN name on each switch",
+            "The number of DNS search suffixes"
+          ],
+          "answer": 1,
+          "explanation": "Receive power indicates signal level. The hardware must also agree on how to decode that signal."
+        },
+        {
+          "id": "error-deltas",
+          "difficulty": "interview",
+          "prompt": "A link is up but intermittently loses traffic. Which observation helps distinguish a developing link fault?",
+          "options": [
+            "Compare current PHY, FEC, and Ethernet error counters with a second sample",
+            "Record the oldest cumulative count and ignore later values",
+            "Check only the switch management default route",
+            "Count the host's open browser tabs"
+          ],
+          "answer": 0,
+          "explanation": "The change in counters during the incident is more informative than a total that might contain earlier events."
+        }
+      ]
+    },
+    {
       "id": "network-ethernet",
       "revision": 1,
       "title": "Ethernet, switching, and VLANs",
@@ -183,6 +376,736 @@
           ],
           "answer": 2,
           "explanation": "An uplink VLAN mismatch can isolate Layer 2 traffic even when local switching works."
+        }
+      ]
+    },
+    {
+      "id": "network-ethernet-wire",
+      "revision": 1,
+      "title": "Read Ethernet frames and frame errors",
+      "summary": "Decode MAC addresses, EtherType, payload, padding and FCS, and account for what a normal capture leaves out.",
+      "minutes": 24,
+      "skill": "Ethernet framing",
+      "body": [
+        {
+          "title": "Locate the fields on the link",
+          "text": "The transmitting interface sends a preamble and start frame delimiter before the MAC frame. In the basic untagged layout, the frame then carries a 6-byte destination address, a 6-byte source address, a 2-byte Length/Type field, a data field with any necessary padding, and a 4-byte frame check sequence. A value such as 0x0800 is an EtherType identifying IPv4. Values up to 1500 in the Length/Type field identify data length, so look for the format indicated by the field before interpreting following bytes."
+        },
+        {
+          "title": "Separate addressing from integrity",
+          "text": "A unicast destination identifies a single addressed interface, while a group destination can represent multicast. The all-ones destination is Ethernet broadcast. The sender puts a CRC in the FCS field and a receiving Ethernet interface normally discards a frame when the check fails. FCS provides evidence of frame integrity on the receiving link. Sender authentication and successful delivery depend on other mechanisms."
+        },
+        {
+          "title": "Interpret what your capture shows",
+          "text": "An ordinary Ethernet capture typically starts at the destination MAC and may omit the FCS because the adapter processes it. The sample contains 1500 bytes of data and has a 1518-byte untagged MAC frame when the FCS is included. A capture showing 1514 bytes can represent the same transmission when the adapter removes the FCS. A single 802.1Q tag adds four bytes between the source address and original Length/Type field.",
+          "code": "Synthetic untagged capture\nDestination: 02:00:00:00:00:20\nSource:      02:00:00:00:00:10\nEtherType:   0x0800\nData:        1500 bytes\nAdapter supplies 1514 bytes to capture"
+        }
+      ],
+      "exercise": "Compute the frame size for 28 bytes of data in an untagged frame using the 64-byte minimum. The data field needs 18 bytes of padding to reach 46 bytes. The 14-byte header, 46-byte data field and 4-byte FCS total 64. Predict what a capture may show without FCS, then explain why a switch's input error counter provides evidence a normal host capture can miss.",
+      "references": [
+        {
+          "title": "IEEE 802.3-2022 · Standard for Ethernet",
+          "url": "https://standards.ieee.org/ieee/802.3/10422/"
+        },
+        {
+          "title": "Wireshark · Ethernet fields and capture visibility",
+          "url": "https://wiki.wireshark.org/Ethernet"
+        }
+      ],
+      "questions": [
+        {
+          "id": "type-dispatch",
+          "difficulty": "beginner",
+          "prompt": "In an untagged frame, what does EtherType 0x0800 tell a receiver?",
+          "options": [
+            "The payload contains IPv4",
+            "The destination is a broadcast address",
+            "The FCS is four bits long",
+            "The link is a 100 Mb/s link"
+          ],
+          "answer": 0,
+          "explanation": "EtherType identifies the payload protocol. The destination MAC and physical port settings establish the other information."
+        },
+        {
+          "id": "padding-size",
+          "difficulty": "advanced",
+          "prompt": "An untagged frame carries 38 bytes of data. Given a 46-byte minimum data field, how much padding is needed?",
+          "options": [
+            "0 bytes",
+            "4 bytes",
+            "8 bytes",
+            "26 bytes"
+          ],
+          "answer": 2,
+          "explanation": "Padding fills the difference between the 38-byte data and the 46-byte minimum field size."
+        },
+        {
+          "id": "uncaptured-fcs",
+          "difficulty": "interview",
+          "prompt": "A host capture lacks FCS while a switch records increasing CRC errors. How can both be true?",
+          "options": [
+            "CRC counters measure ICMP delays",
+            "The adapter may strip FCS or discard damaged frames before capture",
+            "A capture always contains the full physical bitstream",
+            "The switch cannot report errors when the Ethernet link is up"
+          ],
+          "answer": 1,
+          "explanation": "Capture visibility depends on the adapter and driver. Switch hardware can count received errors regardless of what the host delivers to capture software."
+        }
+      ]
+    },
+    {
+      "id": "network-switch-forwarding",
+      "revision": 1,
+      "title": "Predict Ethernet switch forwarding",
+      "summary": "Trace source learning, known and unknown destinations, ingress filtering, MAC aging, and switching modes.",
+      "minutes": 27,
+      "skill": "Switching",
+      "body": [
+        {
+          "title": "Build forwarding state",
+          "text": "For ordinary independent VLAN learning, a bridge stores a tuple consisting of VLAN, source MAC and ingress port. A later source on the same VLAN and a different port can update the entry after a device moves. Dynamic entries age so stale locations disappear. A received frame uses the destination MAC for forwarding. When a suitable known destination maps to the ingress port, the bridge filters the frame because it is already on that segment."
+        },
+        {
+          "title": "Choose eligible egress ports",
+          "text": "Start by deciding which VLAN the incoming frame belongs to. The forwarding decision must also respect the outgoing port's VLAN membership and active spanning-tree state. A known unicast to an eligible different port can be sent there alone. Broadcast and unknown unicast normally go to other eligible ports in the same VLAN; multicast handling can also depend on group membership and snooping. If an uplink belongs to multiple VLANs, treat each frame's VLAN separately."
+        },
+        {
+          "title": "Draw a small forwarding table",
+          "text": "At time zero the forwarding database is empty. A enters port 1 in VLAN 10 and sends to B, so the switch learns A on port 1 and can flood to ports 2 and 3. B then replies from port 2. The switch learns B on port 2 and looks up A on port 1, producing a single eligible egress. A VLAN 20 host on port 4 sees neither frame through this switch.",
+          "code": "VLAN 10, forwarding: p1(A), p2(B), p3(uplink)\nVLAN 20, forwarding: p4(D), p3(uplink)\nFDB after reply:\n  VLAN 10    A -> p1    B -> p2"
+        },
+        {
+          "title": "Distinguish destination choice from switching mode",
+          "text": "Store-and-forward receives the complete frame and can verify its FCS before transmission. Cut-through can begin transmission once enough header information is available, reducing forwarding delay in supported configurations. A late receive error may be discovered after egress has begun. Buffering, port speed changes and switch architecture can affect which mode operates in practice."
+        }
+      ],
+      "exercise": "Continue the example after a maintenance move. B now sends from port 3 in VLAN 10. Record the new FDB mapping for B and determine where A's next unicast to B goes. Assume the move is allowed and port 3 is eligible. Expect B → p3 and a single copy on p3. If p3 is discarding in that tree, the VLAN list alone does not make p3 eligible.",
+      "references": [
+        {
+          "title": "IEEE 802.1Q-2022 · Bridges and Bridged Networks",
+          "url": "https://standards.ieee.org/ieee/802.3/802.1Q/10323/"
+        },
+        {
+          "title": "Cisco Nexus 9000 · Cut-through and store-and-forward switching",
+          "url": "https://www.cisco.com/c/en/us/td/docs/dcn/nx-os/nexus9000/106x/configuration/layer-2-switching/cisco-nexus-9000-series-nx-os-layer-2-switching-configuration-guide-107x/m-configuring-switching-modes.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "learn-vlan-source",
+          "difficulty": "beginner",
+          "prompt": "Which information updates a dynamic forwarding table entry?",
+          "options": [
+            "VLAN and source MAC observed on the ingress port",
+            "TCP destination port and a random uplink",
+            "A device name and its DNS resolver",
+            "Frame length and MAC address of a remote router"
+          ],
+          "answer": 0,
+          "explanation": "A locally observed source gives the switch evidence for reaching that address on that VLAN."
+        },
+        {
+          "id": "same-port-filter",
+          "difficulty": "advanced",
+          "prompt": "The switch receives a unicast on p2 and a current entry places its destination on p2. What happens in normal bridge forwarding?",
+          "options": [
+            "Send it back out p2",
+            "Add a tag from another VLAN and send it elsewhere",
+            "Filter it because its destination is on the ingress segment",
+            "Recalculate the spanning-tree root"
+          ],
+          "answer": 2,
+          "explanation": "The bridge has no eligible distinct egress for a known destination on the arrival segment."
+        },
+        {
+          "id": "cut-through-crc",
+          "difficulty": "interview",
+          "prompt": "Which mode can begin egress before the incoming FCS arrives?",
+          "options": [
+            "Store-and-forward",
+            "Cut-through",
+            "MAC address aging",
+            "Spanning tree discarding"
+          ],
+          "answer": 1,
+          "explanation": "Cut-through can start with enough header information. Store-and-forward buffers the whole frame before forwarding."
+        }
+      ]
+    },
+    {
+      "id": "network-vlan-trunks",
+      "revision": 1,
+      "title": "VLAN access ports, trunks, and 802.1Q tags",
+      "summary": "Trace ingress classification and egress tagging, and identify native VLAN, allowed list and PVID differences.",
+      "minutes": 30,
+      "skill": "VLAN design",
+      "body": [
+        {
+          "title": "Classify the arriving frame",
+          "text": "A VLAN is a logical Layer 2 forwarding domain. A host-facing access port commonly classifies untagged host frames into one VLAN using its port VLAN ID (PVID). A trunk can carry multiple VLANs over one link. On a typically configured trunk, an accepted tagged frame is classified by its VLAN ID. The configuration determines how the port handles untagged frames and which tagged VLANs it admits."
+        },
+        {
+          "title": "Read the tag as fields",
+          "text": "A common customer 802.1Q tag starts with the 16-bit Tag Protocol Identifier (TPID) 0x8100. The next 16 bits carry three priority bits (PCP), one drop eligibility bit (DEI) and twelve VLAN ID bits. A VLAN ID of zero carries priority information without selecting a VLAN. An ordinary VLAN ID such as 20 places the frame in that configured VLAN where the port accepts it.",
+          "code": "Basic tagged frame, shown in order\nDestination MAC | Source MAC | 0x8100 | PCP/DEI/VID=20 | 0x0800 | IPv4 data | FCS"
+        },
+        {
+          "title": "Make ingress and egress agree across a trunk",
+          "text": "A native VLAN is a configured mapping for untagged trunk traffic. Depending on platform and configuration, that traffic can be emitted without a tag or a policy can require tagged frames even for the native VLAN. Validate the native or PVID behavior on both ends and include the relevant VLAN in the allowed list. An 802.1Q trunk establishes a link for each permitted bridged domain. Communication between VLANs requires routing or another explicitly designed interconnection."
+        },
+        {
+          "title": "Follow one service across two switches",
+          "text": "A sends an untagged frame on S1's access VLAN 20 port. S1 assigns VLAN 20 and sends it with VID 20 over the uplink. S2 accepts VID 20 and removes the tag on the access VLAN 20 port to B. If S2's trunk allows only VLAN 10, it drops VLAN 20 at that boundary even when both access ports and the uplink show link up.",
+          "code": "A ─ untagged ─ S1 ─ tag VID 20 ─ S2 ─ untagged ─ B\nAccess VLAN 20     trunk allows 10,20      Access VLAN 20"
+        }
+      ],
+      "exercise": "Draw the tag state at all three links in both directions. Then set the left trunk's untagged mapping to VLAN 99 and the right trunk's to VLAN 10 in the written topology. An untagged frame sent by the left side for VLAN 99 will be classified as VLAN 10 on the right if accepted. Correct the design by making both ends agree on the native VLAN and their tagging and admission rules.",
+      "references": [
+        {
+          "title": "IEEE 802.1Q-2022 · Bridges and Bridged Networks",
+          "url": "https://standards.ieee.org/ieee/802.3/802.1Q/10323/"
+        },
+        {
+          "title": "Juniper Junos · Bridging, VLANs, access ports, and trunks",
+          "url": "https://www.juniper.net/documentation/us/en/software/junos/multicast-l2/topics/topic-map/bridging-and-vlans.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "tag-vid",
+          "difficulty": "beginner",
+          "prompt": "Which field tells a VLAN-aware bridge the VLAN ID in a normal 802.1Q tag?",
+          "options": [
+            "FCS",
+            "Source MAC",
+            "PCP",
+            "VID"
+          ],
+          "answer": 3,
+          "explanation": "VID identifies the VLAN, while PCP represents priority and FCS detects frame errors."
+        },
+        {
+          "id": "trunk-asymmetry",
+          "difficulty": "advanced",
+          "prompt": "Both access ports belong to VLAN 20. The trunk sends tagged VLAN 20 from S1, but S2 admits only VLAN 10. Where does this frame stop?",
+          "options": [
+            "At S2's trunk ingress",
+            "At A, because access ports always tag",
+            "At the DNS server",
+            "At B, after S2 delivers the untagged frame"
+          ],
+          "answer": 0,
+          "explanation": "Ingress filtering rejects the tagged VLAN before S2 can forward it to B."
+        },
+        {
+          "id": "native-mismatch",
+          "difficulty": "interview",
+          "prompt": "A trunk passes tagged VLAN 20 while its untagged traffic enters different VLANs at the two ends. What should you compare?",
+          "options": [
+            "The DNS domain settings",
+            "How each end maps untagged frames, including native VLAN or PVID",
+            "The router's BGP peer AS",
+            "The Ethernet IPv4 EtherType"
+          ],
+          "answer": 1,
+          "explanation": "A mapping mismatch lets identical untagged frames get classified into different bridged domains."
+        }
+      ]
+    },
+    {
+      "id": "network-stp",
+      "revision": 1,
+      "title": "Spanning Tree elections, BPDUs, and port states",
+      "summary": "Work through a switch triangle and explain how root election, path cost and port roles suppress a bridging loop.",
+      "minutes": 34,
+      "skill": "Spanning Tree",
+      "body": [
+        {
+          "title": "Understand why a switched triangle needs a logical tree",
+          "text": "A bridge preserves the MAC frame as it forwards through its VLAN. Unlike IPv4 routing, ordinary Ethernet bridging has no hop count to expire a circulating frame. A loop may circulate broadcast traffic and make addresses appear to move between ports. Spanning Tree Protocol (STP) keeps redundant links in the design and selects a loop-free forwarding topology for a particular tree."
+        },
+        {
+          "title": "Compare BPDU information from best to worst",
+          "text": "A Bridge Protocol Data Unit (BPDU) describes the root bridge the sender knows about, its root path cost, and the sender's bridge and port IDs. A bridge processes the BPDU as link-local control information. Lowest bridge ID wins root election. Bridges choose a root port using the best path toward the root, beginning with the advertised root and cumulative path cost. Equal costs use bridge and port identifiers to choose deterministically. A segment's designated port advertises the best path from that segment toward the root."
+        },
+        {
+          "title": "Solve a three-switch topology",
+          "text": "All links have cost 10. With bridge IDs ordered A, B, C from lowest to highest, A is root. B and C each choose their direct link to A as their root port, carrying cost 10. On the B–C segment, B wins designated by its lower bridge ID at the same root path cost. C's port facing B remains non-forwarding while its port facing A forwards. Losing C–A can let C use the B–C path after convergence.",
+          "code": "Each link costs 10\n        A (root)\n       / \\\n      B---C\n\nOn B—C: B designated, C non-forwarding\nBest path C -> A: 10\nAlternate path C -> B -> A: 20"
+        },
+        {
+          "title": "Separate port selection from forwarding eligibility",
+          "text": "A role describes what a port contributes to the tree. A state says what traffic it can handle now. In classic STP, a selected port may pass through listening, then learning, then forwarding. Listening processes control traffic without learning user MAC addresses; learning builds entries before data forwarding starts. Classic switch defaults often use a 2-second hello interval, a 20-second max age and a 15-second forward delay per transition stage. Convergence varies by event, configuration, and spanning-tree variant."
+        }
+      ],
+      "exercise": "Use the written triangle to mark one designated port per segment and one root port on each non-root switch. Expected root ports are B→A and C→A. On A–B and A–C, A supplies the designated ports. On B–C, B is designated and C stays non-forwarding. Now remove A–C on paper and calculate C's new root path cost of 20.",
+      "references": [
+        {
+          "title": "IEEE 802.1Q-2022 · Bridges and Bridged Networks",
+          "url": "https://standards.ieee.org/ieee/802.3/802.1Q/10323/"
+        },
+        {
+          "title": "Cisco IOS XE · Spanning-tree BPDUs, roles, costs, and timers",
+          "url": "https://www.cisco.com/c/en/us/td/docs/switches/lan/c9000/lyr2-fwd/stp/stp-configuration-guide/m-stp.html"
+        },
+        {
+          "title": "Cisco · Rapid Spanning Tree state transitions and proposal/agreement",
+          "url": "https://www.cisco.com/c/en/us/support/docs/lan-switching/spanning-tree-protocol/24062-146.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "root-election",
+          "difficulty": "beginner",
+          "prompt": "Under classic STP, which bridge becomes the root for the participating tree?",
+          "options": [
+            "The bridge with the most access ports",
+            "The bridge with the highest MAC address regardless of priority",
+            "The bridge with the lowest bridge ID",
+            "The first bridge listed in the switch configuration"
+          ],
+          "answer": 2,
+          "explanation": "The bridge ID orders candidates. Administrative priority influences the comparison; the bridge MAC can break a tie."
+        },
+        {
+          "id": "triangle-tie",
+          "difficulty": "advanced",
+          "prompt": "A is root. B and C both have cost 10 to A, and B has the lower bridge ID. Which end of segment B–C is designated?",
+          "options": [
+            "B's port facing C",
+            "C's port facing B",
+            "Both ends simultaneously",
+            "A's port facing B"
+          ],
+          "answer": 0,
+          "explanation": "The path costs tie for segment designation, so the lower sender bridge ID wins."
+        },
+        {
+          "id": "stp-learning",
+          "difficulty": "interview",
+          "prompt": "A classic STP port shows the learning state. What should you expect?",
+          "options": [
+            "It forwards user data and stops processing BPDUs",
+            "It permanently rejects any topology change",
+            "It abandons its port role until someone configures an IP",
+            "It can learn source MAC addresses before forwarding user frames"
+          ],
+          "answer": 3,
+          "explanation": "Learning populates forwarding state while user traffic is still held during convergence."
+        }
+      ]
+    },
+    {
+      "id": "network-rstp-mstp",
+      "revision": 1,
+      "title": "Rapid and Multiple Spanning Tree",
+      "summary": "Trace the RSTP proposal/agreement sequence and use an MST region's VLAN mapping to predict forwarding.",
+      "minutes": 33,
+      "skill": "Spanning Tree",
+      "body": [
+        {
+          "title": "Use RSTP roles and states together",
+          "text": "Rapid Spanning Tree Protocol (RSTP) maintains the same loop-free topology objective as STP. It distinguishes roles such as root, designated and alternate from the discarding, learning and forwarding states. An alternate port holds another path toward the root. A known host-facing edge port can transition quickly, while a bridge-to-bridge link must satisfy the protocol's convergence rules."
+        },
+        {
+          "title": "Follow the rapid handshake",
+          "text": "On a suitable point-to-point link, the newly designated side can send a proposal. If the receiving bridge adopts the port as its root port, it first synchronizes other ports so they cannot create a loop. It then returns an agreement, allowing the proposing side to transition promptly. It may repeat the process downstream. A legacy neighbor or a link that cannot use this mechanism may rely on slower transitions.",
+          "code": "A designated port                   B new root port\n        proposal BPDU ──────────────>\n                             B synchronizes affected ports\n        <───────────── agreement BPDU\n        eligible for rapid forwarding"
+        },
+        {
+          "title": "Group VLANs with MSTP",
+          "text": "Multiple Spanning Tree Protocol (MSTP) runs more than one tree without requiring a separate instance for each VLAN. An MST region is identified by the configuration name, revision and VLAN-to-instance mapping. Matching those settings places bridges in the same region. The Common and Internal Spanning Tree (CIST) connects the broader topology, and additional instances can use different topologies inside a region."
+        },
+        {
+          "title": "Decide how VLANs share redundant links",
+          "text": "Assume all three switches have the same MST region configuration. Map VLANs 10 and 20 to instance 1 rooted at A, and VLAN 30 to instance 2 rooted at B. VLANs 10 and 20 share the same instance's port roles and active tree where the links carry both VLANs. VLAN 30 can follow a different path. The VLAN membership and allowed lists must still include each VLAN on its expected active links.",
+          "code": "Region campus, revision 4\nMSTI 1   VLANs 10,20   root A\nMSTI 2   VLAN 30       root B"
+        }
+      ],
+      "exercise": "A links to B over a full-duplex point-to-point connection. Write when B can send agreement and when A can move the designated port forward. Then compare two region configurations named campus with revision 4 where one maps VLAN 30 to instance 1 and the other to instance 2. Expected: these ports cross a region boundary because the mapping differs. Compare the actual digest, name and revision on both devices.",
+      "references": [
+        {
+          "title": "IEEE 802.1Q-2022 · Bridges and Bridged Networks",
+          "url": "https://standards.ieee.org/ieee/802.3/802.1Q/10323/"
+        },
+        {
+          "title": "Cisco · Rapid Spanning Tree state transitions and proposal/agreement",
+          "url": "https://www.cisco.com/c/en/us/support/docs/lan-switching/spanning-tree-protocol/24062-146.html"
+        },
+        {
+          "title": "Cisco · Multiple Spanning Tree regions and instance mapping",
+          "url": "https://www.cisco.com/c/en/us/support/docs/lan-switching/spanning-tree-protocol/24248-147.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "alternate-role",
+          "difficulty": "beginner",
+          "prompt": "What role records another path toward the root in an RSTP topology?",
+          "options": [
+            "Edge host",
+            "Alternate",
+            "Tagged access",
+            "Root bridge ID"
+          ],
+          "answer": 1,
+          "explanation": "An alternate port can hold a viable additional root path while remaining outside the active forwarding tree."
+        },
+        {
+          "id": "sync-before",
+          "difficulty": "advanced",
+          "prompt": "When B receives a superior proposal on a new root port, what is the key action before its agreement?",
+          "options": [
+            "Disable all spanning-tree state tracking",
+            "Change the native VLAN on the link",
+            "Synchronize the relevant ports so a loop cannot form",
+            "Restart HTTP services attached to its access ports"
+          ],
+          "answer": 2,
+          "explanation": "Synchronization ensures a rapid forwarding transition does not open a second active path through B."
+        },
+        {
+          "id": "mapping-region",
+          "difficulty": "interview",
+          "prompt": "Switches have the same MST configuration name and revision but different VLAN-to-instance maps. What does that imply?",
+          "options": [
+            "They can be separated by an MST region boundary",
+            "They share a region based only on the name",
+            "Each trunk automatically sends the complete map to replace the other",
+            "Their maps must be identical because the revision is equal"
+          ],
+          "answer": 0,
+          "explanation": "The name, revision, and mapping identify the region together. A matching revision alone cannot make two different maps equivalent."
+        }
+      ]
+    },
+    {
+      "id": "network-lacp",
+      "revision": 1,
+      "title": "LACP negotiation and port-channel forwarding",
+      "summary": "Follow actor and partner advertisements, choose eligible bundle members, and explain hashing and failover.",
+      "minutes": 30,
+      "skill": "Link aggregation",
+      "body": [
+        {
+          "title": "Treat a link aggregate as one logical port",
+          "text": "A link aggregation group (LAG), also called a port channel on some platforms, combines compatible parallel links into one logical interface. The bundle can provide higher aggregate throughput and survive some member failures. Spanning tree and VLAN configuration normally operate on the logical interface. A minimum-active-links policy can require more than one available member before the logical link remains operational."
+        },
+        {
+          "title": "Read what LACP knows",
+          "text": "Link Aggregation Control Protocol (LACP), specified in IEEE 802.1AX, sends link-local control PDUs on candidate members. Each device advertises its actor system and port identifiers, aggregation key and state, and reports observed partner information. These values help the endpoints select compatible links to the same logical peer and agree on use. Active mode initiates exchanges and passive mode responds. At least one endpoint in the pair must actively initiate negotiation."
+        },
+        {
+          "title": "Verify state before testing traffic",
+          "text": "A member that is selected and synchronized can reach the collecting and distributing states, which indicate whether it receives and sends ordinary data through the aggregate. A physical link can be up while its LACP member is suspended or has no partner. Compare partner system IDs, member speeds, local grouping and applicable trunk configuration. Fast periodic LACP is typically around one second, compared with around 30 seconds for slow periodic operation; failure detection also depends on partner timeout policy or physical link-down events.",
+          "code": "Illustrative state on S1\np1  carrier up   partner S2   synchronized   collecting/distributing\np2  carrier up   no partner   waiting        neither\nLAG 10: one forwarding member"
+        },
+        {
+          "title": "Predict a flow's capacity and recovery",
+          "text": "Implementations commonly use a hash of header fields to select a member per flow, retaining frame order across the members. Many flows can share aggregate bandwidth. A single flow normally uses one member at a time and can stay limited by that link's rate. When a member fails, traffic assigned to it can move to the remaining members if the bundle stays eligible."
+        }
+      ],
+      "exercise": "Two 1 Gb/s links form a LAG. Assume the minimum is one active link and the device uses flow hashing. Predict throughput limits for one flow and the aggregate before and after one member fails. Expected: one flow is normally limited to one link, and multiple suitable flows can use up to 2 Gb/s of aggregate link capacity in one direction before overhead and hash imbalance. After the loss, the LAG can stay up with 1 Gb/s of capacity.",
+      "references": [
+        {
+          "title": "IEEE 802.1AX-2020 · Link Aggregation",
+          "url": "https://standards.ieee.org/ieee/802.1AX/6768/"
+        },
+        {
+          "title": "Cisco IOS XE · EtherChannel and LACP",
+          "url": "https://www.cisco.com/c/en/us/td/docs/switches/lan/c9000/lyr2-fwd/etherchannel/etherchannel-configuration-guide/m_ethernetchannel.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "passive-start",
+          "difficulty": "beginner",
+          "prompt": "One candidate link pairs two switches with LACP enabled. When does neither endpoint initiate the exchange?",
+          "options": [
+            "Both endpoints use active mode",
+            "The local endpoint is active and the remote endpoint is passive",
+            "Both endpoints use passive mode",
+            "The local endpoint is passive and the remote endpoint is active"
+          ],
+          "answer": 2,
+          "explanation": "Both passive endpoints wait for a partner PDU. At least one active endpoint is needed to start ordinary negotiation."
+        },
+        {
+          "id": "one-flow",
+          "difficulty": "advanced",
+          "prompt": "Why might one TCP flow use only one of two forwarding links in the same LAG?",
+          "options": [
+            "The aggregate hashes the flow to one member to preserve order",
+            "A port channel forwards only broadcast frames on the second member",
+            "A participating host can use only its management VLAN",
+            "LACP increases the port's MAC address size"
+          ],
+          "answer": 0,
+          "explanation": "Flow based hashing spreads different flows while preserving order within a flow."
+        },
+        {
+          "id": "link-upno-partner",
+          "difficulty": "interview",
+          "prompt": "A second member has carrier but never reaches collecting/distributing. Which first observation best narrows a bundle problem?",
+          "options": [
+            "Whether the router accepts IPv6 DNS queries",
+            "The window size on an unrelated TCP connection",
+            "Whether the switch model supports jumbo frames on access ports",
+            "Whether the member has a synchronized partner and the expected aggregation settings"
+          ],
+          "answer": 3,
+          "explanation": "A member needs compatible LACP and grouping state in addition to physical link-up."
+        }
+      ]
+    },
+    {
+      "id": "network-lldp-cdp",
+      "revision": 1,
+      "title": "LLDP and CDP neighbor discovery",
+      "summary": "Read identity, port, capabilities and lifespan fields to verify a physical adjacency and distinguish discovery from forwarding.",
+      "minutes": 25,
+      "skill": "Link discovery",
+      "body": [
+        {
+          "title": "Learn what an advertisement represents",
+          "text": "Link Layer Discovery Protocol (LLDP) is an IEEE 802.1AB protocol. Devices can advertise local identity and port information to an adjacent station and keep device and port records reported by their peers. A station can transmit, receive, do both or do neither on a configured port. These messages are link-local; the neighbor record is evidence for a directly observed connection."
+        },
+        {
+          "title": "Decode common LLDP information",
+          "text": "A usual LLDP advertisement uses type-length-value fields. Chassis ID identifies the advertised device, port ID identifies its attachment and TTL says how long the receiver may keep the record in the absence of updates. System name, capabilities and management addresses can supply useful optional context. An ordinary periodic update refreshes the lifetime. Transmit intervals and hold times can be configured."
+        },
+        {
+          "title": "Compare with CDP",
+          "text": "Cisco Discovery Protocol (CDP) is a Cisco discovery protocol with its own message format and fields such as device ID, port ID, platform details and a hold time. A device that only emits CDP will not appear in an LLDP view based on that advertisement. Use the neighbor view that matches the protocols configured on both ends. Avoid advertising unnecessary topology details on interfaces facing untrusted networks."
+        },
+        {
+          "title": "Verify where a cable actually leads",
+          "text": "Compare the local interface with the remote port ID, and check the receiving side separately if reciprocal discovery matters. Seeing a neighbor on an interface confirms discovery frames arrived. A data VLAN can still be excluded by a trunk allow list, or application traffic can fail later. Treat neighbor identity as operational evidence to cross-check with inventory and expected port configuration.",
+          "code": "Illustrative LLDP neighbor table on S1\nLocal port: uplink1\nNeighbor system name: S2\nNeighbor port ID: uplink3\nTime remaining: 106 seconds"
+        }
+      ],
+      "exercise": "Your inventory says S1 uplink1 should connect to S2 uplink1, but the advertised remote port is uplink3. Identify the discrepancy, compare the reciprocal record on S2, and check labels and trunk configuration before scheduling any cabling change. If VLAN 20 remains down after discovery confirms the link, inspect VLAN 20 admission and spanning-tree state at the two observed interfaces.",
+      "references": [
+        {
+          "title": "IEEE 802.1AB-2026 · Station and Media Access Control Connectivity Discovery",
+          "url": "https://standards.ieee.org/ieee/802.1AB/11787/"
+        },
+        {
+          "title": "Cisco IOS XE · LLDP advertisements and neighbor verification",
+          "url": "https://www.cisco.com/c/en/us/td/docs/switches/lan/c9000/lyr2-fwd/cdp-lldp-mac-udld/cdp-lldp-mac-udld-configuration-guide/c-configure-lldp.html"
+        },
+        {
+          "title": "Cisco IOS XE · Cisco Discovery Protocol and neighbor verification",
+          "url": "https://www.cisco.com/c/en/us/td/docs/switches/lan/c9000/lyr2-fwd/cdp-lldp-mac-udld/cdp-lldp-mac-udld-configuration-guide/c-configure-cdp.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "advertised-ttl",
+          "difficulty": "beginner",
+          "prompt": "What does the TTL in a usual LLDP advertisement control?",
+          "options": [
+            "The maximum hop count of future IP packets",
+            "How long the receiver may keep the advertised record without a refresh",
+            "How many VLANs the port can carry",
+            "The sending port's Ethernet line rate"
+          ],
+          "answer": 1,
+          "explanation": "TTL controls lifetime for that received neighbor advertisement. Later advertisements can refresh the record."
+        },
+        {
+          "id": "port-pair",
+          "difficulty": "advanced",
+          "prompt": "Which fields are most useful for confirming the port-to-port mapping of a single cable?",
+          "options": [
+            "Local interface and the remote port identifier",
+            "Network prefix and TCP flags",
+            "Source FCS and HTTP status",
+            "The STP root ID and DNS serial"
+          ],
+          "answer": 0,
+          "explanation": "The local interface establishes where the advertisement arrived. Remote port ID identifies the neighbor end the message advertised."
+        },
+        {
+          "id": "neighbor-only",
+          "difficulty": "interview",
+          "prompt": "LLDP shows the expected neighbor. Hosts in VLAN 20 still cannot cross the link. What should you check next?",
+          "options": [
+            "Assume all configured data VLANs pass because discovery works",
+            "Turn off DNS for both switches",
+            "Check whether VLAN 20 is admitted and forwarding across the trunk",
+            "Change every switch's LLDP timer to the same value"
+          ],
+          "answer": 2,
+          "explanation": "Link discovery does not certify a particular data VLAN. VLAN membership, tagging, and spanning-tree state govern frame delivery."
+        }
+      ]
+    },
+    {
+      "id": "network-l2-mtu-qinq",
+      "revision": 1,
+      "title": "Frame-size limits, VLAN overhead, and Q-in-Q",
+      "summary": "Count bytes using a stated MTU convention and trace how provider bridging adds and removes an outer service tag.",
+      "minutes": 28,
+      "skill": "Layer 2 encapsulation",
+      "body": [
+        {
+          "title": "Declare what your size includes",
+          "text": "IP MTU describes the maximum IP packet size carried by an IP interface; the link layer must accommodate that packet plus Ethernet overhead. Count Ethernet MAC frame bytes from destination MAC through FCS. With a 1500-byte payload and 14-byte untagged header, the complete untagged frame measures 1518 bytes including the 4-byte FCS. Vendor interface commands may use another convention and omit FCS or count only the payload, so compare documented limits on like terms."
+        },
+        {
+          "title": "Account for tags one at a time",
+          "text": "A single 802.1Q tag adds four bytes. A second tag adds four more while the original IP packet remains the same size. Small probes can fit over a link even while larger packets exceed its configured maximum. Tagged-frame support and the maximum frame size along the full path must match your encapsulation design.",
+          "code": "Counts include FCS and exclude preamble and inter-frame gap.\n1500 payload + 14 header + 4 FCS = 1518 untagged\n1518 + 4 = 1522 single tag\n1522 + 4 = 1526 double tag"
+        },
+        {
+          "title": "Trace customer and service tags",
+          "text": "In a basic provider bridging design, a customer edge sends a frame with its own C-VLAN tag. The provider adds an outer S-VLAN tag for transport. Within the provider path, the S-VLAN can separate customers that happen to use the same inner VLAN ID. The provider edge removes the outer tag where the service delivers the original tagged frame. A common standard outer S-tag TPID is 0x88A8 and a common inner customer tag TPID is 0x8100; platform profiles may allow other configured values.",
+          "code": "At provider ingress: C=20\nInside provider:    S=300 | C=20\nAt provider egress: C=20"
+        },
+        {
+          "title": "Diagnose a size-dependent failure",
+          "text": "If ordinary small probes pass while full payload frames fail after introducing an outer tag, compare ingress and egress frame-size limits and their counter deltas. Read captures carefully because a network adapter or capture point may omit an FCS or a VLAN tag. Use competing explanations such as port errors or VLAN admission until counters, path boundaries and frame sizes support one."
+        }
+      ],
+      "exercise": "The provider link admits 1522 MAC frame bytes including FCS. Determine the largest payload in the shown two-tag layout and compare it with the expected 1500-byte packet. Expected: 1522 − 14 − 8 − 4 = 1496 bytes. Preserving a 1500-byte payload needs at least 1526 bytes at each double-tagged hop for these assumptions.",
+      "references": [
+        {
+          "title": "IEEE 802.1Q-2022 · Bridges and Bridged Networks",
+          "url": "https://standards.ieee.org/ieee/802.3/802.1Q/10323/"
+        },
+        {
+          "title": "Juniper Junos · Q-in-Q tunneling and MTU requirements",
+          "url": "https://www.juniper.net/documentation/us/en/software/junos/multicast-l2/topics/topic-map/q-in-q.html"
+        },
+        {
+          "title": "Juniper Junos · Push, pop, and translate VLAN tags",
+          "url": "https://www.juniper.net/documentation/us/en/software/junos/cli-reference/topics/ref/statement/mapping-bridging-ex-series.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "tag-overhead",
+          "difficulty": "beginner",
+          "prompt": "How many bytes does one 802.1Q tag add to the MAC frame?",
+          "options": [
+            "2 bytes",
+            "4 bytes",
+            "8 bytes",
+            "14 bytes"
+          ],
+          "answer": 1,
+          "explanation": "The tag contains a 2-byte TPID and a 2-byte tag control field."
+        },
+        {
+          "id": "double-tag-capacity",
+          "difficulty": "advanced",
+          "prompt": "With a 1522-byte MAC frame limit including FCS, what is the payload limit for the lesson's double-tagged frame?",
+          "options": [
+            "1500 bytes",
+            "1504 bytes",
+            "1496 bytes",
+            "1518 bytes"
+          ],
+          "answer": 2,
+          "explanation": "The 14-byte Ethernet header, 8 bytes of tags and 4-byte FCS consume 26 bytes, leaving 1496 bytes."
+        },
+        {
+          "id": "customer-vid-reuse",
+          "difficulty": "interview",
+          "prompt": "Customers A and B both use inner VLAN 20. What separates their service traffic in the illustrated provider design?",
+          "options": [
+            "Distinct outer service VLAN assignments",
+            "Different IPv4 packet TTL values",
+            "Faster LACP timing for one customer",
+            "The FCS field carries the customer identity"
+          ],
+          "answer": 0,
+          "explanation": "The provider can use service VLANs to distinguish customer contexts while preserving the customer-visible tag."
+        }
+      ]
+    },
+    {
+      "id": "network-l2-troubleshooting",
+      "revision": 1,
+      "title": "Diagnose and protect an enterprise Layer 2 segment",
+      "summary": "Read counter, VLAN, spanning-tree, LACP and DHCP evidence in order, then verify an isolated fix.",
+      "minutes": 35,
+      "skill": "Layer 2 troubleshooting",
+      "body": [
+        {
+          "title": "Start with a repeatable incident record",
+          "text": "Record affected clients, VLAN, direction, packet size and the time the failure began. Confirm link and error changes at both ends, expected discovery peers, the access VLAN and trunk admission. Identify the active spanning-tree path and the forwarding members of any port channel. Then compare learned source locations and observe the relevant VLAN at the closest safe capture point. Change one variable at a time in an approved maintenance context and repeat your baseline test."
+        },
+        {
+          "title": "Read a VLAN-specific forwarding failure",
+          "text": "A client on S1 reaches another local client in VLAN 20 but cannot reach a peer on S2 in the same VLAN. Stable error counters, the expected LLDP peer, an active aggregate and passing VLAN 10 traffic put the shared link in service. The written evidence shows that S2's trunk omits VLAN 20. Compare the intended configuration before correcting the allow list. Then confirm expected tagged forwarding and peer MAC learning on both switches.",
+          "code": "Illustrative incident\nS1 trunk Po10   allows 10,20   forwarding for VLAN 20\nS2 trunk Po10   allows 10      VLAN 20 absent\nPo10 members    two synced on both sides\nVLAN 10         passes between switches\nVLAN 20         only works locally"
+        },
+        {
+          "title": "Understand what access controls check",
+          "text": "Edge BPDU Guard can disable a host-facing port when control traffic indicates an unexpected bridge, so first verify where the cable leads. Port security limits or records allowed MAC addresses according to platform policy. DHCP snooping validates DHCP handling at configured trust boundaries and can maintain leases in a binding table. Dynamic ARP Inspection can compare ARP information against a relevant binding or approved static policy. These controls make different decisions, so inspect the specific discard counters and logs to identify the one that reacted."
+        },
+        {
+          "title": "Compare a static host with the binding policy",
+          "text": "A device with a manually configured address can have link, VLAN membership and a learned MAC but still lack a DHCP-derived binding. If ARP inspection requires a binding on that port, the authorized device can fail ARP validation. Confirm the assigned IP, switch port and VLAN in the inventory. Apply the documented static-host policy through the normal change process, then verify successful neighbor resolution and expected drop counters."
+        }
+      ],
+      "exercise": "For the first incident, list the three strongest observations supporting a VLAN 20 admission issue and the two checks you would repeat after correcting the trunk. For the static host, identify the evidence needed before changing its access policy. Expected: verify the existing control log, match authorized IP/MAC/port/VLAN details and confirm the new binding or static rule with ordinary client traffic.",
+      "references": [
+        {
+          "title": "IEEE 802.1Q-2022 · Bridges and Bridged Networks",
+          "url": "https://standards.ieee.org/ieee/802.3/802.1Q/10323/"
+        },
+        {
+          "title": "Cisco · Dynamic ARP Inspection and IP Source Guard",
+          "url": "https://www.cisco.com/c/en/us/support/docs/switches/lan-switch-software/222274-troubleshoot-dynamic-arp-inspection-dai.html"
+        },
+        {
+          "title": "Cisco · Edge ports and BPDU Guard",
+          "url": "https://www.cisco.com/c/en/us/support/docs/lan-switching/spanning-tree-protocol/10586-65.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "vlan-scope",
+          "difficulty": "beginner",
+          "prompt": "One VLAN works across a trunk while a second VLAN on the same uplink works only locally. Which first comparison fits this scope?",
+          "options": [
+            "Compare allowed VLAN lists and spanning-tree state for the affected VLAN on both ends",
+            "Replace every switch cable before inspecting the configuration",
+            "Change the servers' TCP ports",
+            "Disable all topology controls"
+          ],
+          "answer": 0,
+          "explanation": "The symptom is scoped to one VLAN, so its admission, tagging and forwarding state should be checked before changing shared infrastructure."
+        },
+        {
+          "id": "binding-controls",
+          "difficulty": "advanced",
+          "prompt": "Which control can use authorized IP/MAC bindings to validate ARP messages?",
+          "options": [
+            "Ethernet FCS",
+            "Dynamic ARP Inspection",
+            "LLDP advertisement timeout",
+            "LACP hashing"
+          ],
+          "answer": 1,
+          "explanation": "DAI can validate ARP information against trusted bindings or configured policy. The other features serve different purposes."
+        },
+        {
+          "id": "edge-guard-event",
+          "difficulty": "interview",
+          "prompt": "A host-facing port goes down and logs a BPDU Guard event. What is the best first step?",
+          "options": [
+            "Disable spanning tree across the VLAN",
+            "Change the host's DNS server",
+            "Verify the attached device, cabling and configured port role before restoring service",
+            "Increase the interface MTU to remove the error"
+          ],
+          "answer": 2,
+          "explanation": "The log identifies a topology protection event. Checking the intended and actual connection reduces the risk of reintroducing an unexpected bridging path."
         }
       ]
     },
