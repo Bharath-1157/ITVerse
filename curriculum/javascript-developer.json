@@ -1251,6 +1251,376 @@
         }
       ],
       "revisionNotes": "Initial edition with original examples, practice, and scored review."
+    },
+    {
+      "id": "js-event-loop-closure-trace",
+      "revision": 1,
+      "title": "Trace closures, promise jobs, and a timer",
+      "summary": "Follow a returned function’s retained binding and the browser task and microtask checkpoints with independently runnable traces.",
+      "minutes": 40,
+      "skill": "JavaScript execution and async debugging",
+      "level": "intermediate",
+      "prerequisites": [
+        "js-microtask-cancellation"
+      ],
+      "objectives": [
+        "Trace distinct lexical bindings through returned functions.",
+        "Predict the order of synchronous output, a settled promise reaction and a timer.",
+        "Debug an unexpected retained listener or delayed update."
+      ],
+      "body": [
+        {
+          "title": "A callback keeps access to a lexical environment",
+          "text": "A function may refer to bindings from where it was created. A closure is the function together with access to its surrounding lexical environment. Each call to makeCounter creates a new count binding. A returned arrow function does not copy the current number into a frozen snapshot. Calling a later updates its own retained binding."
+        },
+        {
+          "title": "Run two independent counters",
+          "text": "Save as counters.mjs and run node counters.mjs. Line 1 defines a factory. Line 2 creates the local count for each factory invocation. Line 3 returns a function that increments and returns that invocation’s binding. Lines 5–6 call the factory twice. Line 7 invokes a twice and b once, yielding 1 2 1. Two returned functions from a single invocation could instead share one binding.",
+          "code": "function makeCounter() {\n  let count = 0;\n  return () => ++count;\n}\nconst a = makeCounter();\nconst b = makeCounter();\nconsole.log(a(), a(), b());",
+          "example": {
+            "runtime": "javascript",
+            "filename": "counters.mjs",
+            "expected": "1 2 1"
+          }
+        },
+        {
+          "title": "How a browser schedules this example",
+          "text": "A script runs to completion as a task before another ordinary task is selected. Promise reactions enqueue microtasks. After the synchronous script finishes, the browser performs a microtask checkpoint, draining the microtasks it encounters before returning to task selection. A timer becomes eligible after its threshold and host scheduling rules permit it. A zero delay does not interrupt current JavaScript or promise reactions."
+        },
+        {
+          "title": "Run a deterministic ordering trace",
+          "text": "Save as loop-order.mjs and run node loop-order.mjs. The first log runs immediately. setTimeout schedules a timer callback. Promise.resolve().then schedules a promise reaction. The second synchronous log runs before the stack clears. The reaction then runs before the timer in this simple trace. Node has additional scheduling mechanisms, including nextTick and I/O phases, so this example is not a complete model of Node scheduling.",
+          "code": "console.log('A: script');\nsetTimeout(() => console.log('D: timer'), 0);\nPromise.resolve().then(() => console.log('C: reaction'));\nconsole.log('B: script end');",
+          "example": {
+            "runtime": "javascript",
+            "filename": "loop-order.mjs",
+            "expected": "A: script\nB: script end\nC: reaction\nD: timer"
+          }
+        },
+        {
+          "title": "Inspect state before and after an await",
+          "text": "An async function returns a promise. Execution reaches an await, then the continuation is resumed through promise machinery when the awaited value settles. Any synchronous mutation before the await has happened before the continuation. Take a copy when a later operation must work on a stable snapshot, rather than accidentally reading a subsequently changed object."
+        },
+        {
+          "title": "Common mistakes and an investigation",
+          "text": "A loop using let creates a per-iteration binding in common loop forms, whereas var has function scope. A closure over a mutable object can see later mutations. A long chain of queued microtasks can delay rendering. Use the browser Performance panel to inspect the long task and the listener list to find retained callbacks. Remove listeners or cancel subscriptions when their owner is finished."
+        },
+        {
+          "title": "Apply the model to a search field",
+          "text": "A search request can finish after a later request. Store a generation number in a closure and compare it when the result arrives, or use an AbortController where supported. Handle failed requests and cancellation explicitly. Scheduling order alone cannot guarantee responses arrive in input order."
+        }
+      ],
+      "exercise": "Modify the counter factory to return increment and reset methods that share exactly one binding. Explain the trace for a(), b(), a() and test reset. Add a nested promise reaction to the ordering example and write the expected output before running it.",
+      "references": [
+        {
+          "title": "HTML Living Standard · Event loops",
+          "url": "https://html.spec.whatwg.org/multipage/webappapis.html#event-loops",
+          "organization": "WHATWG",
+          "accessed": "2026-12-26",
+          "authority": "Primary platform documentation or specification for the concept taught."
+        },
+        {
+          "title": "MDN · Closures",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Closures",
+          "organization": "MDN",
+          "accessed": "2026-12-26",
+          "authority": "Primary platform documentation or specification for the concept taught."
+        },
+        {
+          "title": "ECMAScript · Promise jobs",
+          "url": "https://tc39.es/ecma262/multipage/control-abstraction-objects.html#sec-promise-jobs",
+          "organization": "TC39",
+          "accessed": "2026-12-26",
+          "authority": "Primary platform documentation or specification for the concept taught."
+        }
+      ],
+      "questions": [
+        {
+          "id": "check-1",
+          "difficulty": "beginner",
+          "prompt": "What does each makeCounter invocation create?",
+          "options": [
+            "A separate count binding",
+            "A global count shared by all calls",
+            "A DOM node",
+            "A new operating-system thread"
+          ],
+          "answer": 0,
+          "explanation": "Each factory call has a distinct lexical environment."
+        },
+        {
+          "id": "check-2",
+          "difficulty": "beginner",
+          "prompt": "Which log executes first in loop-order.mjs?",
+          "options": [
+            "A: script",
+            "C: reaction",
+            "D: timer",
+            "A random one"
+          ],
+          "answer": 0,
+          "explanation": "The first log executes synchronously."
+        },
+        {
+          "id": "check-3",
+          "difficulty": "advanced",
+          "prompt": "When does the promise reaction in the example run?",
+          "options": [
+            "After the script finishes and before its timer callback",
+            "Before the following synchronous statement",
+            "During setTimeout registration",
+            "Only after the timer callback"
+          ],
+          "answer": 0,
+          "explanation": "The promise reaction is queued as a microtask and the script completes first."
+        },
+        {
+          "id": "check-4",
+          "difficulty": "advanced",
+          "prompt": "What does the timer delay of zero guarantee?",
+          "options": [
+            "The timer cannot interrupt the current script",
+            "The timer executes immediately",
+            "The timer runs before promise reactions",
+            "The timer cancels pending work"
+          ],
+          "answer": 0,
+          "explanation": "A timer callback must wait for the host to run it after current work."
+        },
+        {
+          "id": "check-5",
+          "difficulty": "interview",
+          "prompt": "A closure returns a count and the count later changes. Why?",
+          "options": [
+            "The closure references a mutable binding",
+            "The number is a global by definition",
+            "Closures create immutable copies",
+            "Promises overwrite local bindings"
+          ],
+          "answer": 0,
+          "explanation": "A closure retains access to the binding, which can be updated."
+        },
+        {
+          "id": "check-6",
+          "difficulty": "interview",
+          "prompt": "A stale search response replaces a newer one. What should you add?",
+          "options": [
+            "Track request generation or cancel the obsolete request",
+            "Assume all responses finish in request order",
+            "Remove error handling",
+            "Make the callback recursive"
+          ],
+          "answer": 0,
+          "explanation": "Explicit ordering or cancellation prevents obsolete data from winning."
+        }
+      ],
+      "flow": {
+        "title": "Follow the working model",
+        "steps": [
+          {
+            "label": "Create bindings",
+            "detail": "Each factory invocation owns a separate count binding."
+          },
+          {
+            "label": "Queue callbacks",
+            "detail": "Promise reaction and timer are registered while the script is still running."
+          },
+          {
+            "label": "Finish the task",
+            "detail": "The synchronous B message appears before either callback."
+          },
+          {
+            "label": "Run later work",
+            "detail": "The promise reaction runs at a checkpoint; the timer callback follows in this example."
+          }
+        ]
+      },
+      "revisionNotes": "First publication. The visual model identifies the specified runtime and simplifies implementation details for learning."
+    },
+    {
+      "id": "js-prototype-and-function-identity",
+      "revision": 1,
+      "title": "Trace property lookup and callback identity",
+      "summary": "Inspect an object’s prototype chain, shadowing, and the identity required to remove a listener.",
+      "minutes": 40,
+      "skill": "JavaScript object and function identity",
+      "level": "intermediate",
+      "prerequisites": [
+        "js-array-objects"
+      ],
+      "body": [
+        {
+          "title": "Follow a property lookup",
+          "text": "An object can have own properties and a prototype reference. For an ordinary property read, JavaScript checks the object and then traverses its prototype chain until it finds the property or reaches the end. Object.create(defaults) creates a new object with defaults as its prototype. Object.hasOwn asks only about properties on that object."
+        },
+        {
+          "title": "Run a shadowing trace",
+          "text": "Save as prototype-trace.mjs and run node prototype-trace.mjs. Line 1 creates defaults. Line 2 creates service with defaults as its prototype. The first log reads inherited retry 2 and reports false for an own property. Assignment creates an own retry 4 on service without changing defaults. After delete removes the own property, lookup reaches defaults again and returns 2.",
+          "code": "const defaults = { retry: 2 };\nconst service = Object.create(defaults);\nconsole.log(service.retry, Object.hasOwn(service, 'retry'));\nservice.retry = 4;\nconsole.log(service.retry, defaults.retry, Object.hasOwn(service, 'retry'));\ndelete service.retry;\nconsole.log(service.retry);",
+          "example": {
+            "runtime": "javascript",
+            "filename": "prototype-trace.mjs",
+            "expected": "2 false\n4 2 true\n2"
+          }
+        },
+        {
+          "title": "Distinguish object identity and structural similarity",
+          "text": "Objects are reference values. Two separate objects can hold equal-looking fields but still be distinct values. Two function expressions can have identical source text and still create different function objects. Identity matters when a collection tracks values and when an API uses the original callback to remove a registration."
+        },
+        {
+          "title": "Trace independent callbacks",
+          "text": "Save as function-identity.mjs and run node function-identity.mjs. createCounter constructs a new binding and returns a new function each time. The Set holds first once despite the repeated insertion, and also holds second, so size is 2. Both counters begin independently. Calls to first, second, and first return 1, 1, 2.",
+          "code": "function createCounter() {\n  let count = 0;\n  return () => ++count;\n}\nconst first = createCounter();\nconst second = createCounter();\nconst callbackSet = new Set([first, first, second]);\nconsole.log(callbackSet.size);\nconsole.log(first(), second(), first());",
+          "example": {
+            "runtime": "javascript",
+            "filename": "function-identity.mjs",
+            "expected": "2\n1 1 2"
+          }
+        },
+        {
+          "title": "Use identity in a listener lifecycle",
+          "text": "Store the callback in a named variable. Pass that same function, target, event type and capture value to removeEventListener. Passing a newly created arrow with the same body does not remove the earlier registration. A closure that refers to a component can keep it reachable while a long-lived target retains that callback, so unregister when the component is disposed."
+        },
+        {
+          "title": "Debug inherited properties",
+          "text": "Use Object.hasOwn to distinguish a local value from an inherited one and Object.getPrototypeOf to inspect the direct prototype. A property with value undefined can still be present, so checking obj.key === undefined is not always a presence test. Avoid modifying shared prototypes as a shortcut: it can alter behavior for other consumers."
+        },
+        {
+          "title": "Consider accessors and ordinary assignment",
+          "text": "The example uses an ordinary writable data property inherited from defaults, so assigning through service creates an own property. Inherited setters or nonwritable descriptors can change assignment behavior. Inspect a descriptor with Object.getOwnPropertyDescriptor before generalizing from this one case."
+        }
+      ],
+      "exercise": "Create a defaults object with timeout 5, then make two services with Object.create. Override only one timeout. Predict the own-property checks and values before and after delete. Register a stored handler on an EventTarget, remove it, and verify an otherwise identical new function cannot remove the original.",
+      "references": [
+        {
+          "title": "ECMAScript · Ordinary object internal methods",
+          "url": "https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html",
+          "organization": "TC39",
+          "accessed": "2026-12-26",
+          "authority": "Primary specification or platform documentation for the behavior described."
+        },
+        {
+          "title": "MDN · Prototype chain",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Inheritance_and_the_prototype_chain",
+          "organization": "MDN",
+          "accessed": "2026-12-26",
+          "authority": "Primary specification or platform documentation for the behavior described."
+        },
+        {
+          "title": "DOM Standard · EventTarget",
+          "url": "https://dom.spec.whatwg.org/#interface-eventtarget",
+          "organization": "WHATWG",
+          "accessed": "2026-12-26",
+          "authority": "Primary specification or platform documentation for the behavior described."
+        }
+      ],
+      "questions": [
+        {
+          "id": "check-1",
+          "difficulty": "beginner",
+          "prompt": "Where is retry found before assignment?",
+          "options": [
+            "On defaults through the prototype chain",
+            "In an own property on service",
+            "Only in a database",
+            "On every object automatically"
+          ],
+          "answer": 0,
+          "explanation": "The property read traverses service’s prototype."
+        },
+        {
+          "id": "check-2",
+          "difficulty": "beginner",
+          "prompt": "What does Object.hasOwn(service, 'retry') report initially?",
+          "options": [
+            "false",
+            "true",
+            "2",
+            "undefined"
+          ],
+          "answer": 0,
+          "explanation": "The property is inherited, not owned by service."
+        },
+        {
+          "id": "check-3",
+          "difficulty": "advanced",
+          "prompt": "What happens after service.retry = 4 in this example?",
+          "options": [
+            "service has an own property that shadows defaults.retry",
+            "defaults.retry becomes 4",
+            "The prototype is deleted",
+            "Every object gets retry 4"
+          ],
+          "answer": 0,
+          "explanation": "The ordinary inherited writable data property is shadowed by a new own property."
+        },
+        {
+          "id": "check-4",
+          "difficulty": "advanced",
+          "prompt": "What does deleting service.retry reveal?",
+          "options": [
+            "The inherited value 2",
+            "The entire defaults object is removed",
+            "The value becomes permanently null",
+            "The program cannot read retry"
+          ],
+          "answer": 0,
+          "explanation": "Deletion removes the own property; the prototype remains."
+        },
+        {
+          "id": "check-5",
+          "difficulty": "interview",
+          "prompt": "Why does a newly created equivalent callback fail to remove a listener?",
+          "options": [
+            "It is a different function object",
+            "All arrow functions use one identity",
+            "removeEventListener uses only the function source text",
+            "The listener automatically moved to a server"
+          ],
+          "answer": 0,
+          "explanation": "The original registered callback identity is required."
+        },
+        {
+          "id": "check-6",
+          "difficulty": "interview",
+          "prompt": "How can you check a property is own when its value might be undefined?",
+          "options": [
+            "Use Object.hasOwn",
+            "Compare only obj.key to undefined",
+            "Count network packets",
+            "Delete the prototype"
+          ],
+          "answer": 0,
+          "explanation": "Presence and the value stored at a property are different questions."
+        }
+      ],
+      "objectives": [
+        "Trace own and inherited property lookup.",
+        "Explain shadowing and deletion for an ordinary writable data property.",
+        "Register and remove a callback with the same function identity."
+      ],
+      "flow": {
+        "title": "Trace the behavior",
+        "steps": [
+          {
+            "label": "Read",
+            "detail": "service finds retry on defaults."
+          },
+          {
+            "label": "Shadow",
+            "detail": "Assignment creates an own retry with value 4."
+          },
+          {
+            "label": "Delete",
+            "detail": "Removing the own property reveals defaults.retry again."
+          },
+          {
+            "label": "Manage callbacks",
+            "detail": "A listener must be removed using its original callback identity."
+          }
+        ]
+      },
+      "revisionNotes": "First publication. The diagram is a conceptual teaching model with explicit example assumptions."
     }
   ]
 }

@@ -2,6 +2,9 @@ import { getLesson, getSyllabus, getTrack } from './curriculum.mjs';
 import { getProtocol, projectLevels, projects, protocols, rfcReadingIndex, stagesInOrder } from './field-guides.mjs';
 import { layouts, osiModel, packetSegments } from './packet-tools.mjs';
 import { captureLibrary } from './capture-library.mjs';
+import { escapeHtml } from './html.mjs';
+import { lessonVisuals, trackEvidence, visualsForLesson } from './learning-evidence.mjs';
+import { codeWorkspace, coverageIndex, coveragePage, visualIndex, visualPreview, walkthrough } from './study-views.mjs';
 
 const difficultyLabels = {
   beginner: 'Beginner',
@@ -18,6 +21,8 @@ const pageTitles = {
   mentor: 'ITVerse Mentor',
   captures: 'Packet capture library',
   configurations: 'Network configuration library',
+  'visual-index': 'Visual walkthroughs',
+  'coverage-index': 'Curriculum coverage',
   practice: 'Programming projects',
   dashboard: 'Dashboard',
   login: 'Log in',
@@ -27,12 +32,6 @@ const pageTitles = {
   'not-found': 'Page missing',
   error: 'Something went wrong',
 };
-
-const replacements = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-
-function escapeHtml(value = '') {
-  return String(value ?? '').replace(/[&<>"']/g, (character) => replacements[character]);
-}
 
 function trackUrl(track) {
   return '/tracks/' + encodeURIComponent(track.id);
@@ -104,7 +103,8 @@ function siteHeader(page, model) {
       ${brand()}
       <nav class="site-links" aria-label="Main navigation">
         <a href="/learn"${isLearning ? ' data-active' : ''}${page === 'learn' ? ' aria-current="page"' : ''}>Learn</a>
-        <a href="/protocols"${['protocols', 'protocol'].includes(page) ? ' data-active' : ''}${page === 'protocols' ? ' aria-current="page"' : ''}>Protocols</a>
+        <a href="/visuals"${['visual-index', 'visual'].includes(page) ? ' data-active' : ''}${page === 'visual-index' ? ' aria-current="page"' : ''}>Visuals</a>
+        <a href="/protocols"${['protocols', 'protocol'].includes(page) ? ' data-active' : ''}${page === 'protocols' ? ' aria-current="page"' : ''}>Networking</a>
         <a href="/practice"${['practice', 'project'].includes(page) ? ' data-active' : ''}${page === 'practice' ? ' aria-current="page"' : ''}>Projects</a>
         ${model.mentorAvailable ? `<a href="/mentor"${page === 'mentor' ? ' data-active aria-current="page"' : ''}>Mentor</a>` : ''}
         ${model.user ? `<a href="/dashboard"${page === 'dashboard' ? ' data-active aria-current="page"' : ''}>Dashboard</a>` : ''}
@@ -124,7 +124,7 @@ function siteFooter() {
     <div class="container site-footer-inner">
       ${brand()}
       <p>An open source project for people learning IT.</p>
-      <div class="footer-links"><a href="/privacy">Privacy</a><a href="https://github.com/Bharath-1157/ITVerse">ITVerse on GitHub ${arrow()}</a></div>
+      <div class="footer-links"><a href="/coverage">Curriculum coverage</a><a href="/mentor">Mentor</a><a href="/privacy">Privacy</a><a href="https://github.com/Bharath-1157/ITVerse">ITVerse on GitHub ${arrow()}</a></div>
     </div>
   </footer>`;
 }
@@ -158,46 +158,35 @@ function featuredTracks(tracks) {
 function home(model) {
   const featured = featuredTracks(model.tracks);
   const more = model.tracks.filter(track => !featured.includes(track));
-  const networking = featured.find(track => track.icon === 'network');
-  const packetTopics = [
-    ['ethernet-frames', 'Ethernet', 'Frames and MAC addresses'],
-    ['vlan-trunks', '802.1Q', 'VLANs and trunk ports'],
-    ['stp-convergence', 'STP', 'Loop free forwarding'],
-    ['link-aggregation', 'LACP', 'Link aggregation'],
-  ];
+  const preview = lessonVisuals.find(visual => visual.lessonId === 'c-pointer-address-walk') ?? lessonVisuals[0];
   return `<section class="hero">
     <div class="container hero-inner">
       <div class="hero-copy">
         ${alerts(model)}
-        <p class="eyebrow">Programming &amp; Networking</p>
-        <h1>Study the tools.<br><span>Understand the systems.</span></h1>
-        <p class="lede">Read a syllabus before you start. Then work through examples, explain what happens, and test your understanding.</p>
+        <p class="eyebrow">Programming and network engineering</p>
+        <h1>See how <span>systems work.</span></h1>
+        <p class="lede">Trace a program from source to memory. Follow a packet across a network. Then use what you learned in a project, a lab, or a quiz.</p>
         <div class="button-row">
-          <a class="button button--primary" href="/learn">Browse the curriculum →</a>
-          <a class="button button--secondary" href="${model.user ? '/dashboard' : '/register'}">${model.user ? 'Open dashboard' : 'Create an account'}</a>
+          <a class="button button--primary" href="${model.user ? '/dashboard' : '/learn'}">${model.user ? 'Open dashboard' : 'Explore courses'} →</a>
+          <a class="button button--secondary" href="/visuals">Try a walkthrough</a>
         </div>
         <ul class="hero-metrics" aria-label="Curriculum at a glance">
           <li><strong>${model.tracks.length}</strong> learning paths</li>
           <li><strong>${model.tracks.reduce((total, track) => total + track.lessons.length, 0)}</strong> published lessons</li>
         </ul>
       </div>
-      ${networking ? `<section class="hero-curriculum" aria-labelledby="layer-preview">
-        <div class="hero-curriculum-head"><span class="eyebrow">Networking syllabus</span>
-          <h2 id="layer-preview">Layer 2 · Data link</h2>
-        </div>
-        <ul>${packetTopics.map(([id, label, explanation]) => `<li><a href="${trackUrl(networking)}#module-${id}">
-          <span class="protocol-name">${label}</span><span>${explanation}</span><span aria-hidden="true">→</span>
-        </a></li>`).join('')}</ul>
-        <a class="hero-foot-link" href="/protocols">Open the protocol field guide →</a>
-      </section>` : ''}
+      ${preview ? visualPreview(preview) : ''}
     </div>
   </section>
   <section class="container section section--last">
-    <div class="section-heading"><h2>Start with C or networking</h2><a class="text-link" href="/learn">All paths →</a></div>
+    <div class="section-heading"><h2>Choose a place to start</h2><a class="text-link" href="/learn">All paths →</a></div>
     ${trackCards(featured)}
     ${more.length ? `<nav class="path-links" aria-label="Other programming languages">
       ${more.map(track => `<a href="${trackUrl(track)}">${escapeHtml(track.shortTitle)}</a>`).join('')}
     </nav>` : ''}
+    <div class="home-study-links"><a class="panel" href="/captures"><strong>Analyze real traffic</strong><span>Wireshark captures and validated network labs →</span></a>
+      <a class="panel" href="/practice"><strong>Build something</strong><span>Runnable projects by course and level →</span></a>
+      <a class="panel" href="/coverage"><strong>Inspect the curriculum</strong><span>Concepts taught and work still planned →</span></a></div>
   </section>`;
 }
 
@@ -224,12 +213,15 @@ function moduleStatus(module) {
 }
 
 function searchResults(model) {
-  const { courses, lessons, modules, guides, query } = model.catalog;
-  if (courses.length + lessons.length + modules.length + guides.length === 0) {
+  const { courses, lessons, modules, guides, visuals, query } = model.catalog;
+  if (courses.length + lessons.length + modules.length + guides.length + visuals.length === 0) {
     return `<div class="panel content-panel"><h2>No matches</h2><p>Try another topic or <a href="/learn">view every path</a>.</p></div>`;
   }
   return `<div class="catalog-results" aria-label="Results for ${escapeHtml(query)}">
     ${guides.length ? `<section><h2>Protocol field guides</h2>${guideLinks(guides)}</section>` : ''}
+    ${visuals.length ? `<section><h2>Visual walkthroughs</h2><ul class="visual-card-grid">
+      ${visuals.map(visual => `<li class="panel"><a href="/visuals/${visual.id}"><strong>${escapeHtml(visual.title)}</strong><span>${escapeHtml(visual.summary)}</span></a></li>`).join('')}
+    </ul></section>` : ''}
     ${lessons.length ? `<section><h2>Published lessons</h2>
       <ul class="activity-list results-stack">${lessons.map(({ track, lesson }) => `<li class="panel">
         <a href="${lessonUrl(lesson)}"><small>${escapeHtml(track.shortTitle)} · ${lesson.minutes} min</small><strong>${escapeHtml(lesson.title)}</strong></a>
@@ -312,6 +304,7 @@ function trackPage(model) {
   const modules = getSyllabus(track.id).modules;
   const trackProjects = projects.filter(item => item.trackId === track.id);
   const groups = groupedModules(track);
+  const evidence = trackEvidence(track.id);
   const planned = modules.filter(module => !module.lessonIds.length).length;
   return `<div class="container page-shell">
     <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/learn">Learning paths</a><span> / </span><span aria-current="page">${escapeHtml(track.title)}</span></nav>
@@ -323,11 +316,13 @@ function trackPage(model) {
         <div class="button-row">
           <a class="button button--primary" href="${lessonUrl(next)}">${publishedCompleted === 0 ? 'Start learning' : firstIncomplete ? 'Continue learning' : 'Revisit lessons'} →</a>
           ${trackProjects.length ? `<a class="button button--secondary" href="/practice?track=${track.id}">Browse projects (${trackProjects.length})</a>` : '<a class="button button--secondary" href="/protocols">Protocol field guide</a><a class="text-link" href="/tools/osi">Interactive OSI walkthrough →</a>'}
+          ${evidence ? `<a class="text-link" href="/tracks/${track.id}/coverage">Concept checklist →</a>` : ''}
         </div>
       </div>
       <div class="course-metrics">
         <div><strong>${track.lessons.length}</strong><span>Published lessons</span></div>
         <div><strong>${modules.length}</strong><span>Modules in syllabus</span></div>
+        ${evidence ? `<div><strong>${evidence.written} / ${evidence.identified}</strong><span>Tracked concepts with lessons</span></div>` : ''}
         ${planned ? `<div><strong>${planned}</strong><span>Modules with no published lessons yet</span></div>` : ''}
       </div>
       ${model.learning ? progressBar(publishedCompleted, track.lessons.length, 'Published lesson progress') : ''}
@@ -418,6 +413,7 @@ function lessonPage(model) {
   const isSwitchLesson = lesson.id === 'network-switch-forwarding';
   const relatedGuides = protocols.filter(guide => guide.lessonIds.includes(lesson.id));
   const relatedCaptures = captureLibrary.filter(entry => entry.lesson === lesson.id);
+  const visuals = visualsForLesson(lesson.id);
   return `<div class="container page-shell">
     ${lessonBreadcrumbs(track, lesson)}
     <div class="lesson-layout">
@@ -440,6 +436,11 @@ function lessonPage(model) {
             ${completed ? '<span class="status success-text">✓ Lesson complete</span>' : postButton(model, baseUrl + '/complete', 'Mark complete')}
             ${postButton(model, baseUrl + '/bookmark', bookmarked ? 'Remove bookmark' : 'Bookmark lesson')}
           </div>` : ''}
+          <nav class="lesson-jumps" aria-label="Lesson actions">
+            ${visuals.length ? `<a href="#${visuals[0].id}">Walkthrough</a>` : ''}
+            <a href="#practice">Practice</a><a href="#assessment">Quiz</a>
+            <a href="/mentor?lesson=${lesson.id}">Study with Mentor</a>
+          </nav>
         </header>
         ${lesson.objectives ? `<section class="panel content-panel lesson-objectives">
           <h2>What you’ll be able to do</h2>
@@ -449,17 +450,17 @@ function lessonPage(model) {
           </ul>` : ''}
         </section>` : ''}
         <details class="lesson-index panel" open><summary>In this lesson</summary>
-          <ul>${lesson.body.map((section, sectionIndex) => `<li><a href="#section-${sectionIndex + 1}">${escapeHtml(section.title)}</a></li>`).join('')}
+          <ul>${visuals.map(visual => `<li><a href="#${visual.id}">${escapeHtml(visual.title)}</a></li>`).join('')}
+            ${lesson.body.map((section, sectionIndex) => `<li><a href="#section-${sectionIndex + 1}">${escapeHtml(section.title)}</a></li>`).join('')}
             ${isSwitchLesson ? '<li><a href="#switch-lab">Trace a frame through the switch</a></li>' : ''}
             <li><a href="#practice">Practice exercise</a></li>
           </ul>
         </details>
+        ${visuals.map(walkthrough).join('')}
         ${lesson.body.map((section, sectionIndex) => `<section class="lesson-section" id="section-${sectionIndex + 1}">
           <h2>${escapeHtml(section.title)}</h2>
           ${paragraphs(section.text)}
-          ${section.code ? `<pre tabindex="0"><code>${escapeHtml(section.code)}</code></pre>` : ''}
-          ${section.example ? `<details class="module-scope"><summary>Expected program output</summary>
-            <pre tabindex="0"><code>${escapeHtml(section.example.expected)}</code></pre></details>` : ''}
+          ${section.code ? codeWorkspace(section, track, 'code-' + (sectionIndex + 1)) : ''}
         </section>`).join('')}
         ${lesson.flow ? `<section class="lesson-section panel content-panel"><h2>${escapeHtml(lesson.flow.title)}</h2>
           <ol class="learning-flow">${lesson.flow.steps.map(step => `<li><strong>${escapeHtml(step.label)}</strong><span>${escapeHtml(step.detail)}</span></li>`).join('')}</ol>
@@ -480,7 +481,7 @@ function lessonPage(model) {
         ${relatedGuides.length ? `<section class="section"><h2>Read the packet and CLI guides</h2>${guideLinks(relatedGuides)}</section>` : ''}
         ${relatedCaptures.map(entry => `<p><a class="button button--secondary" href="/captures#${entry.id}">Open the verified capture and Wireshark walkthrough →</a></p>`).join('')}
         ${lesson.revisionNotes ? `<details class="module-scope"><summary>Revision notes</summary><p>${escapeHtml(lesson.revisionNotes)}</p></details>` : ''}
-        <section class="panel content-panel lesson-practice">
+        <section class="panel content-panel lesson-practice" id="assessment">
           <h2>Check your understanding</h2>
           ${model.user ? difficultyLinks(lesson, null, lesson.questions) : '<p><a href="/login">Log in</a> or <a href="/register">create an account</a> to take a quiz and save your results.</p>'}
         </section>
@@ -510,10 +511,13 @@ function quizPage(model) {
       ${alerts(model)}
       ${difficultyLinks(lesson, difficulty)}
     </div>
-    <form class="quiz-form" method="post" action="${lessonUrl(lesson)}/quiz">
+    <form class="quiz-form" data-study-quiz method="post" action="${lessonUrl(lesson)}/quiz">
       ${csrf(model)}<input type="hidden" name="difficulty" value="${escapeHtml(difficulty)}">
-      ${questions.map((question) => `<fieldset class="panel quiz-question">
-        <legend>${escapeHtml(question.prompt)}</legend>
+      ${questions.length ? `<section class="quiz-progress panel" data-quiz-progress hidden>
+        <span data-quiz-count role="status"></span><progress value="0" max="${questions.length}" aria-label="Questions answered"></progress>
+      </section>` : ''}
+      ${questions.map((question, index) => `<fieldset class="panel quiz-question" data-study-question>
+        <legend><span class="quiz-step-number">${index + 1}.</span> ${escapeHtml(question.prompt)}</legend>
         ${question.type === 'multi-select' ? '<p class="small muted">Select all that apply.</p>' : ''}
         ${question.options.map((option, index) => `<label class="quiz-option">
           ${question.type === 'multi-select'
@@ -583,7 +587,16 @@ function dashboard(model) {
   const savedLessons = learning.bookmarks.map((id) => lessons.get(id)).filter(Boolean);
   const notedLessons = Object.entries(learning.notes).filter(([id, value]) => value && lessons.has(id));
   return `<div class="container page-shell">
-    <div class="page-head"><p class="eyebrow">Learning dashboard</p><h1>Welcome, ${escapeHtml(user.name)}</h1>${alerts(model)}</div>
+    <header class="page-head dashboard-banner panel">
+      <p class="eyebrow">Your learning</p><h1>Welcome, ${escapeHtml(user.name)}</h1>${alerts(model)}
+      ${currentTrack ? `<p class="lede">${escapeHtml(currentTrack.title)}</p>
+        ${progressBar(currentTrack.lessons.filter(lesson => learning.completed.includes(lesson.id)).length,
+          currentTrack.lessons.length, currentTrack.title + ' lesson progress')}` : ''}
+      <div class="button-row">
+        <a class="button button--primary" href="${resumeLesson ? lessonUrl(resumeLesson) : '/learn'}">${resumeLesson ? 'Resume last lesson' : 'Explore a learning path'} →</a>
+        <a class="button button--secondary" href="/visuals">Browse walkthroughs</a>
+      </div>
+    </header>
     <div class="dashboard-stats">
       <div class="panel stat"><strong>${learning.completed.length}</strong><span>Lessons completed</span></div>
       <div class="panel stat"><strong>${learning.attemptCount ?? learning.attempts.length}</strong>
@@ -1032,21 +1045,32 @@ function packetToolPage({ layout }) {
 
 function mentorPage(model) {
   const body = !model.mentorAvailable
-    ? '<p>This deployment has no inference model connected. You can still use the <a href="/learn">curriculum</a> and <a href="/protocols">protocol guides</a>.</p>'
+    ? '<p class="notice">This deployment has no inference model connected. Use the study links to investigate the topic.</p>'
     : !model.user ? '<p><a href="/login">Sign in</a> to ask about a published lesson, wire field or lab.</p>'
     : `<form class="stack-form" method="post" action="/mentor">${csrf(model)}
+        ${model.mentorLesson ? `<input type="hidden" name="lesson" value="${escapeHtml(model.mentorLesson.id)}">` : ''}
         <label for="mentor-question">Study question</label>
         <textarea id="mentor-question" name="question" maxlength="800" rows="4" required>${escapeHtml(model.question ?? '')}</textarea>
+        <div class="button-row mentor-prompts" data-mentor-prompts hidden>
+          ${['Guide me through an example', 'Help me diagnose a mistake', 'Give me a hint to get started'].map(prompt => `<button type="button" class="button button--secondary button--small" data-mentor-prompt>${prompt}</button>`).join('')}
+        </div>
         <p class="small muted">Your question and relevant published excerpts go to the configured model. Leave passwords, private captures, and learner records out of the text.</p>
         <button class="button button--primary" type="submit">Ask the mentor</button>
       </form>`;
-  return `<div class="container narrow page-shell"><header class="page-head"><h1>ITVerse Mentor</h1>
-    <p class="lede">Ask a question about published ITVerse material.</p>${alerts(model)}</header>
-    <section class="panel content-panel">${body}</section>
-    ${model.response ? `<section class="section panel content-panel"><h2>Explanation</h2>${paragraphs(model.response.answer)}
+  return `<div class="container page-shell"><header class="page-head"><h1>ITVerse Mentor</h1>
+    <p class="lede">Get an explanation grounded in the lesson material.</p>${alerts(model)}</header>
+    <div class="mentor-layout"><div>
+    <section class="panel content-panel" aria-label="Mentor question">${body}</section>
+    ${model.response ? `<section class="mentor-answer panel content-panel"><h2>Explanation</h2>${paragraphs(model.response.answer)}
       ${model.response.sources.length ? `<h3>ITVerse sources</h3><ul class="reference-links">
         ${model.response.sources.map(source => `<li><a href="${escapeHtml(source.url)}">${escapeHtml(source.title)}</a></li>`).join('')}</ul>` : ''}
-    </section>` : ''}
+    </section>` : ''}</div>
+    <aside class="panel content-panel mentor-context">
+      <h2>Study material</h2>
+      ${model.mentorLesson ? `<p><a href="${lessonUrl(model.mentorLesson)}">${escapeHtml(model.mentorLesson.title)}</a></p>
+        ${visualsForLesson(model.mentorLesson.id).map(visual => `<p><a href="/visuals/${visual.id}">${escapeHtml(visual.title)} →</a></p>`).join('')}` : ''}
+      <ul><li><a href="/learn">Search lessons</a></li><li><a href="/visuals">Browse diagrams</a></li><li><a href="/protocols">Read protocol guides</a></li></ul>
+    </aside></div>
   </div>`;
 }
 
@@ -1118,6 +1142,14 @@ function renderBody(page, model) {
     case 'osi-tool': return osiPage();
     case 'packet-tool': return packetToolPage(model);
     case 'mentor': return mentorPage(model);
+    case 'visual-index': return visualIndex();
+    case 'visual': return `<div class="container page-shell"><header class="page-head">
+      <a class="text-link" href="/visuals">← Visual walkthroughs</a>
+      <h1>${escapeHtml(model.visual.title)}</h1>
+      <a class="text-link" href="${lessonUrl(model.lesson)}">Read ${escapeHtml(model.lesson.title)} →</a></header>
+      ${walkthrough(model.visual)}<script src="/lesson-visuals.js" defer></script></div>`;
+    case 'coverage-index': return coverageIndex(model.tracks);
+    case 'track-coverage': return coveragePage(model.evidence);
     case 'captures': return capturesPage();
     case 'configurations': return configurationIndex(model);
     case 'practice': return practiceIndex(model);
@@ -1138,7 +1170,8 @@ function renderBody(page, model) {
 export function renderPage(page, model) {
   const title = page === 'quiz' || page === 'result'
     ? model.lesson.title + (page === 'quiz' ? ' quiz' : ' quiz results')
-    : pageTitles[page] ?? model.layout?.title ?? model.guide?.title ?? model.project?.title ?? model.lesson?.title ?? model.track?.title ?? 'IT learning';
+    : pageTitles[page] ?? model.visual?.title ?? (model.evidence ? model.evidence.track.title + ' curriculum coverage' : null)
+      ?? model.layout?.title ?? model.guide?.title ?? model.project?.title ?? model.lesson?.title ?? model.track?.title ?? 'IT learning';
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -1148,8 +1181,11 @@ export function renderPage(page, model) {
   <title>${escapeHtml(title)} · ITVerse</title>
   <script src="/theme.js"></script>
   <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/study.css">
+  ${page === 'lesson' ? '<script src="/lesson-visuals.js" defer></script><script src="/code-workspace.js" defer></script>' : ''}
+  ${['quiz', 'mentor'].includes(page) ? '<script src="/study-controls.js" defer></script>' : ''}
 </head>
-<body>
+<body data-page="${escapeHtml(page)}">
   <a class="skip-link" href="#content">Skip to content</a>
   ${siteHeader(page, model)}
   <main id="content" tabindex="-1">${renderBody(page, model)}</main>

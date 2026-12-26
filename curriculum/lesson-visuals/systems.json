@@ -1,0 +1,1645 @@
+[
+  {
+    "id": "python-generator-state-machine",
+    "title": "A generator pauses while its caller continues",
+    "summary": "Step through creation, first demand, suspension and completion. The output lane makes the execution order visible.",
+    "lessonId": "python-generator-frame-visual",
+    "frames": [
+      {
+        "title": "Create the iterator",
+        "caption": "Calling measured_steps constructs the generator object. Its body has not executed, so index has not been initialized.",
+        "nodes": [
+          {
+            "id": "main",
+            "label": "Caller",
+            "detail": "stream = measured_steps()",
+            "x": 30,
+            "y": 35,
+            "w": 220,
+            "h": 90,
+            "kind": "default"
+          },
+          {
+            "id": "gen",
+            "label": "GEN_CREATED",
+            "detail": "The iterator has a starting position.",
+            "x": 300,
+            "y": 35,
+            "w": 220,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "output",
+            "label": "Output",
+            "detail": "No produce line yet.",
+            "x": 550,
+            "y": 185,
+            "w": 220,
+            "h": 90,
+            "kind": "default"
+          }
+        ],
+        "edges": [
+          {
+            "from": "main",
+            "to": "gen",
+            "label": "owns reference"
+          }
+        ],
+        "line": 13
+      },
+      {
+        "title": "Request the first value",
+        "caption": "next(stream) starts the body. index is initialized to zero. The producer prints before reaching yield.",
+        "nodes": [
+          {
+            "id": "main",
+            "label": "next(stream)",
+            "detail": "Caller waits for one value.",
+            "x": 30,
+            "y": 35,
+            "w": 220,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "gen",
+            "label": "GEN_RUNNING",
+            "detail": "index = 0; run toward yield.",
+            "x": 300,
+            "y": 35,
+            "w": 220,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "output",
+            "label": "Output",
+            "detail": "produce 0",
+            "x": 550,
+            "y": 185,
+            "w": 220,
+            "h": 90,
+            "kind": "default"
+          }
+        ],
+        "edges": [
+          {
+            "from": "main",
+            "to": "gen",
+            "label": "resume"
+          },
+          {
+            "from": "gen",
+            "to": "output",
+            "label": "print effect"
+          }
+        ],
+        "line": 15
+      },
+      {
+        "title": "Yield and suspend",
+        "caption": "yield 0 returns control to next. The saved position is immediately after yield; the increment has not happened yet.",
+        "nodes": [
+          {
+            "id": "main",
+            "label": "Caller resumes",
+            "detail": "first=0 is printed.",
+            "x": 30,
+            "y": 35,
+            "w": 220,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "gen",
+            "label": "GEN_SUSPENDED",
+            "detail": "index is still 0. Next step increments it.",
+            "x": 300,
+            "y": 35,
+            "w": 220,
+            "h": 90,
+            "kind": "default"
+          },
+          {
+            "id": "value",
+            "label": "Yielded value",
+            "detail": "0",
+            "x": 550,
+            "y": 35,
+            "w": 180,
+            "h": 90,
+            "kind": "success"
+          },
+          {
+            "id": "output",
+            "label": "Output",
+            "detail": "produce 0 → first=0",
+            "x": 300,
+            "y": 200,
+            "w": 300,
+            "h": 80,
+            "kind": "default"
+          }
+        ],
+        "edges": [
+          {
+            "from": "gen",
+            "to": "value",
+            "label": "yield"
+          },
+          {
+            "from": "value",
+            "to": "main",
+            "label": "next returns"
+          },
+          {
+            "from": "main",
+            "to": "gen",
+            "label": "stream still references"
+          }
+        ],
+        "line": 15
+      },
+      {
+        "title": "Resume after the first yield",
+        "caption": "A second next resumes at index += 1, then the loop produces the value 10 and suspends again.",
+        "nodes": [
+          {
+            "id": "main",
+            "label": "Second next",
+            "detail": "Consumer asks for another item.",
+            "x": 30,
+            "y": 35,
+            "w": 220,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "gen",
+            "label": "GEN_SUSPENDED",
+            "detail": "index = 1; next statement is increment.",
+            "x": 300,
+            "y": 35,
+            "w": 220,
+            "h": 90,
+            "kind": "default"
+          },
+          {
+            "id": "value",
+            "label": "Yielded value",
+            "detail": "10",
+            "x": 550,
+            "y": 35,
+            "w": 180,
+            "h": 90,
+            "kind": "success"
+          },
+          {
+            "id": "output",
+            "label": "Output",
+            "detail": "produce 1 → second=10",
+            "x": 300,
+            "y": 200,
+            "w": 300,
+            "h": 80,
+            "kind": "default"
+          }
+        ],
+        "edges": [
+          {
+            "from": "main",
+            "to": "gen",
+            "label": "resume"
+          },
+          {
+            "from": "gen",
+            "to": "value",
+            "label": "yield"
+          },
+          {
+            "from": "value",
+            "to": "main",
+            "label": "return value"
+          }
+        ],
+        "line": 17
+      },
+      {
+        "title": "Finish and release saved execution",
+        "caption": "The next resumption increments index to two and exits the loop. finally runs, then StopIteration reaches the caller.",
+        "nodes": [
+          {
+            "id": "main",
+            "label": "Caller catches",
+            "detail": "StopIteration means normal exhaustion.",
+            "x": 30,
+            "y": 35,
+            "w": 230,
+            "h": 90,
+            "kind": "success"
+          },
+          {
+            "id": "gen",
+            "label": "GEN_CLOSED",
+            "detail": "No later yield is available.",
+            "x": 300,
+            "y": 35,
+            "w": 220,
+            "h": 90,
+            "kind": "muted"
+          },
+          {
+            "id": "output",
+            "label": "Output",
+            "detail": "cleanup → exhausted → GEN_CLOSED",
+            "x": 300,
+            "y": 200,
+            "w": 390,
+            "h": 80,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "gen",
+            "to": "main",
+            "label": "StopIteration"
+          }
+        ],
+        "line": 19
+      }
+    ],
+    "notes": [
+      "The diagrams show reference and execution relationships. They do not specify CPython frame bytes or create a separate thread.",
+      "A suspended generator can retain source objects through its locals. Early consumer exit needs an explicit resource ownership plan.",
+      "close on an unstarted generator does not enter its body. The displayed cleanup path belongs to a generator whose try block already started."
+    ]
+  },
+  {
+    "id": "cpp-raii-owner-unwind",
+    "title": "Ownership transfer and reverse cleanup",
+    "summary": "Watch one Reading allocation move between scoped owners, then follow the later guard and owner through exception unwinding.",
+    "lessonId": "cpp-raii-unwinding-visual",
+    "frames": [
+      {
+        "title": "Acquire through a scoped owner",
+        "caption": "make_unique constructs Reading(7) and first becomes its owner. Automatic owner storage and dynamic pointee storage have different lifetimes.",
+        "nodes": [
+          {
+            "id": "first",
+            "label": "first",
+            "detail": "unique_ptr owns Reading.",
+            "x": 40,
+            "y": 40,
+            "w": 220,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "resource",
+            "label": "Reading",
+            "detail": "value = 7; dynamically allocated.",
+            "x": 400,
+            "y": 40,
+            "w": 300,
+            "h": 90,
+            "kind": "success"
+          },
+          {
+            "id": "output",
+            "label": "Output",
+            "detail": "acquire 7",
+            "x": 400,
+            "y": 210,
+            "w": 260,
+            "h": 70,
+            "kind": "default"
+          }
+        ],
+        "edges": [
+          {
+            "from": "first",
+            "to": "resource",
+            "label": "owns"
+          }
+        ],
+        "line": 20
+      },
+      {
+        "title": "Move the owner",
+        "caption": "The unique_ptr move transfers deletion responsibility. The moved-from first becomes empty; Reading itself was not copied.",
+        "nodes": [
+          {
+            "id": "first",
+            "label": "first",
+            "detail": "Empty after the move.",
+            "x": 30,
+            "y": 35,
+            "w": 210,
+            "h": 90,
+            "kind": "muted"
+          },
+          {
+            "id": "second",
+            "label": "second",
+            "detail": "Current unique owner.",
+            "x": 290,
+            "y": 35,
+            "w": 210,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "resource",
+            "label": "Reading",
+            "detail": "Same value = 7.",
+            "x": 550,
+            "y": 35,
+            "w": 210,
+            "h": 90,
+            "kind": "success"
+          },
+          {
+            "id": "output",
+            "label": "Output",
+            "detail": "first empty=true",
+            "x": 290,
+            "y": 210,
+            "w": 290,
+            "h": 70,
+            "kind": "default"
+          }
+        ],
+        "edges": [
+          {
+            "from": "second",
+            "to": "resource",
+            "label": "owns"
+          }
+        ],
+        "line": 21
+      },
+      {
+        "title": "Create a later cleanup obligation",
+        "caption": "Guard completes construction after second. The throw leaves the try block before catch begins.",
+        "nodes": [
+          {
+            "id": "second",
+            "label": "second",
+            "detail": "Owner constructed earlier.",
+            "x": 30,
+            "y": 35,
+            "w": 220,
+            "h": 90,
+            "kind": "default"
+          },
+          {
+            "id": "guard",
+            "label": "guard",
+            "detail": "Constructed later; cleanup first.",
+            "x": 300,
+            "y": 35,
+            "w": 220,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "resource",
+            "label": "Reading",
+            "detail": "value = 7",
+            "x": 30,
+            "y": 205,
+            "w": 220,
+            "h": 90,
+            "kind": "default"
+          },
+          {
+            "id": "throw",
+            "label": "throw runtime_error",
+            "detail": "Begin unwinding to handler.",
+            "x": 550,
+            "y": 205,
+            "w": 220,
+            "h": 90,
+            "kind": "warning"
+          }
+        ],
+        "edges": [
+          {
+            "from": "second",
+            "to": "resource",
+            "label": "owns"
+          },
+          {
+            "from": "throw",
+            "to": "guard",
+            "label": "unwind"
+          }
+        ],
+        "line": 25
+      },
+      {
+        "title": "Destroy in reverse construction order",
+        "caption": "Guard exits first. Destroying second deletes Reading. No owner should retain a deletion claim after this point.",
+        "nodes": [
+          {
+            "id": "guard",
+            "label": "guard destroyed",
+            "detail": "guard exit",
+            "x": 30,
+            "y": 35,
+            "w": 220,
+            "h": 90,
+            "kind": "muted"
+          },
+          {
+            "id": "second",
+            "label": "second destroyed",
+            "detail": "Deletes its Reading.",
+            "x": 300,
+            "y": 35,
+            "w": 220,
+            "h": 90,
+            "kind": "muted"
+          },
+          {
+            "id": "resource",
+            "label": "Reading destroyed",
+            "detail": "release 7",
+            "x": 550,
+            "y": 35,
+            "w": 220,
+            "h": 90,
+            "kind": "muted"
+          },
+          {
+            "id": "output",
+            "label": "Cleanup order",
+            "detail": "guard exit → release 7",
+            "x": 250,
+            "y": 210,
+            "w": 350,
+            "h": 70,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "guard",
+            "to": "second",
+            "label": "then"
+          },
+          {
+            "from": "second",
+            "to": "resource",
+            "label": "delete"
+          }
+        ],
+        "line": 25
+      },
+      {
+        "title": "Reach the handler",
+        "caption": "The handler observes the error after scoped cleanup. Resource cleanup alone does not roll back previously published application changes.",
+        "nodes": [
+          {
+            "id": "catch",
+            "label": "catch runtime_error",
+            "detail": "Reports invalid batch.",
+            "x": 40,
+            "y": 40,
+            "w": 300,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "output",
+            "label": "Final output",
+            "detail": "caught invalid batch",
+            "x": 430,
+            "y": 40,
+            "w": 300,
+            "h": 90,
+            "kind": "success"
+          },
+          {
+            "id": "state",
+            "label": "Review separately",
+            "detail": "Was logical state committed too early?",
+            "x": 230,
+            "y": 210,
+            "w": 350,
+            "h": 80,
+            "kind": "default"
+          }
+        ],
+        "edges": [
+          {
+            "from": "catch",
+            "to": "output",
+            "label": "report"
+          }
+        ],
+        "line": 27
+      }
+    ],
+    "notes": [
+      "The boxes describe ownership and lifetime rather than exact machine stack layout.",
+      "A containing constructor that fails cleans completed members. The containing object’s destructor is not invoked because construction never completed.",
+      "Observers from get() do not extend the pointee’s lifetime. Track their invalidation whenever the owner resets or leaves scope."
+    ]
+  },
+  {
+    "id": "java-jvm-reference-handoff",
+    "title": "Local frames can reference one shared object",
+    "summary": "Trace the reference-copy example, then use start and join to explain a worker’s visibility boundary.",
+    "lessonId": "java-jvm-frames-publication-visual",
+    "frames": [
+      {
+        "title": "main creates an object",
+        "caption": "The main invocation has a local reference named original. The shared heap model holds the Counter object.",
+        "nodes": [
+          {
+            "id": "main",
+            "label": "main frame",
+            "detail": "original stores a reference value.",
+            "x": 30,
+            "y": 40,
+            "w": 280,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "one",
+            "label": "Counter object A",
+            "detail": "value = 3",
+            "x": 440,
+            "y": 40,
+            "w": 280,
+            "h": 90,
+            "kind": "success"
+          },
+          {
+            "id": "method",
+            "label": "Shared method area",
+            "detail": "Class and method runtime information.",
+            "x": 250,
+            "y": 210,
+            "w": 350,
+            "h": 70,
+            "kind": "default"
+          }
+        ],
+        "edges": [
+          {
+            "from": "main",
+            "to": "one",
+            "label": "original"
+          }
+        ],
+        "line": 14
+      },
+      {
+        "title": "A call copies the reference value",
+        "caption": "update receives its own local target. Both reference values reach object A, so the field mutation is shared.",
+        "nodes": [
+          {
+            "id": "main",
+            "label": "main frame",
+            "detail": "original → object A",
+            "x": 30,
+            "y": 35,
+            "w": 220,
+            "h": 90,
+            "kind": "default"
+          },
+          {
+            "id": "update",
+            "label": "update frame",
+            "detail": "target → object A",
+            "x": 300,
+            "y": 35,
+            "w": 220,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "one",
+            "label": "Counter object A",
+            "detail": "value = 7 after the update",
+            "x": 550,
+            "y": 205,
+            "w": 220,
+            "h": 90,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "main",
+            "to": "one",
+            "label": "original"
+          },
+          {
+            "from": "update",
+            "to": "one",
+            "label": "target"
+          }
+        ],
+        "line": 8
+      },
+      {
+        "title": "Rebinding changes only the callee local",
+        "caption": "The new object receives value 99. original still reaches object A, whose value remains seven.",
+        "nodes": [
+          {
+            "id": "main",
+            "label": "main frame",
+            "detail": "original remains unchanged.",
+            "x": 30,
+            "y": 35,
+            "w": 220,
+            "h": 90,
+            "kind": "default"
+          },
+          {
+            "id": "update",
+            "label": "update frame",
+            "detail": "target receives a new reference.",
+            "x": 300,
+            "y": 35,
+            "w": 240,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "one",
+            "label": "Counter A",
+            "detail": "value = 7",
+            "x": 30,
+            "y": 205,
+            "w": 220,
+            "h": 90,
+            "kind": "success"
+          },
+          {
+            "id": "two",
+            "label": "Counter B",
+            "detail": "value = 99",
+            "x": 500,
+            "y": 205,
+            "w": 220,
+            "h": 90,
+            "kind": "active"
+          }
+        ],
+        "edges": [
+          {
+            "from": "main",
+            "to": "one",
+            "label": "original"
+          },
+          {
+            "from": "update",
+            "to": "two",
+            "label": "target"
+          }
+        ],
+        "line": 10
+      },
+      {
+        "title": "Start a worker with shared Result",
+        "caption": "In the second program, main initializes result.value to two before calling start. The lambda holds a reference to that Result.",
+        "nodes": [
+          {
+            "id": "main",
+            "label": "main thread frame",
+            "detail": "Initialize 2; then worker.start().",
+            "x": 30,
+            "y": 35,
+            "w": 270,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "worker",
+            "label": "worker thread frame",
+            "detail": "Compute result.value * 5.",
+            "x": 460,
+            "y": 35,
+            "w": 270,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "result",
+            "label": "Shared Result",
+            "detail": "value changes from 2 to 10.",
+            "x": 280,
+            "y": 210,
+            "w": 300,
+            "h": 80,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "main",
+            "to": "worker",
+            "label": "start publishes"
+          },
+          {
+            "from": "main",
+            "to": "result",
+            "label": "reference"
+          },
+          {
+            "from": "worker",
+            "to": "result",
+            "label": "reference"
+          }
+        ],
+        "line": 10
+      },
+      {
+        "title": "Join before reading the result",
+        "caption": "The worker terminates. Successful join establishes the completion relationship before main reads the final field.",
+        "nodes": [
+          {
+            "id": "worker",
+            "label": "Worker terminated",
+            "detail": "Its frame is no longer active.",
+            "x": 30,
+            "y": 35,
+            "w": 270,
+            "h": 90,
+            "kind": "muted"
+          },
+          {
+            "id": "main",
+            "label": "main after join",
+            "detail": "Read and print joined=10.",
+            "x": 460,
+            "y": 35,
+            "w": 270,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "result",
+            "label": "Shared Result",
+            "detail": "value = 10",
+            "x": 280,
+            "y": 210,
+            "w": 300,
+            "h": 80,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "worker",
+            "to": "main",
+            "label": "join observes termination"
+          },
+          {
+            "from": "main",
+            "to": "result",
+            "label": "read after join"
+          }
+        ],
+        "line": 12
+      }
+    ],
+    "notes": [
+      "JVM runtime areas are an abstract model. The JIT may eliminate allocations or change physical placement while preserving required behavior.",
+      "An object can be shared by frames on multiple threads. Reaching it does not make unsynchronized mutation safe.",
+      "Garbage collection follows reachability and runtime rules. The diagram does not promise a collection time when a source variable leaves scope."
+    ]
+  },
+  {
+    "id": "go-channel-rendezvous-shutdown",
+    "title": "A send has a receiver and a worker needs an exit",
+    "summary": "The first half traces the rendezvous example; the last frames show the separate cancellation and completion channels.",
+    "lessonId": "go-channel-handoff-visual",
+    "frames": [
+      {
+        "title": "Wait for the unbuffered handoff",
+        "caption": "values has capacity zero. If the producer reaches send first, it waits until the consumer receives.",
+        "nodes": [
+          {
+            "id": "worker",
+            "label": "Producer goroutine",
+            "detail": "values <- 14",
+            "x": 30,
+            "y": 40,
+            "w": 230,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "channel",
+            "label": "values, capacity 0",
+            "detail": "No queue slot for an item.",
+            "x": 300,
+            "y": 40,
+            "w": 220,
+            "h": 90,
+            "kind": "default"
+          },
+          {
+            "id": "main",
+            "label": "Main goroutine",
+            "detail": "value := <-values",
+            "x": 560,
+            "y": 40,
+            "w": 210,
+            "h": 90,
+            "kind": "active"
+          }
+        ],
+        "edges": [
+          {
+            "from": "worker",
+            "to": "channel",
+            "label": "send"
+          },
+          {
+            "from": "channel",
+            "to": "main",
+            "label": "receive"
+          }
+        ],
+        "line": 12
+      },
+      {
+        "title": "The value crosses; ordering needs another edge",
+        "caption": "The handoff returns 14 to main. The producer next waits on acknowledge before printing its completion message.",
+        "nodes": [
+          {
+            "id": "main",
+            "label": "Main goroutine",
+            "detail": "Print consumer=14.",
+            "x": 30,
+            "y": 35,
+            "w": 230,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "ack",
+            "label": "acknowledge",
+            "detail": "Open; no value queued.",
+            "x": 300,
+            "y": 35,
+            "w": 220,
+            "h": 90,
+            "kind": "default"
+          },
+          {
+            "id": "worker",
+            "label": "Producer goroutine",
+            "detail": "Waits on <-acknowledge.",
+            "x": 560,
+            "y": 35,
+            "w": 210,
+            "h": 90,
+            "kind": "warning"
+          },
+          {
+            "id": "value",
+            "label": "Value",
+            "detail": "14 received by main.",
+            "x": 300,
+            "y": 210,
+            "w": 220,
+            "h": 70,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "main",
+            "to": "value",
+            "label": "received"
+          },
+          {
+            "from": "ack",
+            "to": "worker",
+            "label": "still waiting"
+          }
+        ],
+        "line": 16
+      },
+      {
+        "title": "Acknowledge and join",
+        "caption": "main closes acknowledge, releasing the producer. The producer prints and returns, then deferred close(done) releases main.",
+        "nodes": [
+          {
+            "id": "main",
+            "label": "Main goroutine",
+            "detail": "close(acknowledge); <-done",
+            "x": 30,
+            "y": 35,
+            "w": 250,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "worker",
+            "label": "Producer goroutine",
+            "detail": "Print, return, close(done).",
+            "x": 450,
+            "y": 35,
+            "w": 280,
+            "h": 90,
+            "kind": "success"
+          },
+          {
+            "id": "done",
+            "label": "done",
+            "detail": "Close confirms termination.",
+            "x": 280,
+            "y": 210,
+            "w": 280,
+            "h": 80,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "main",
+            "to": "worker",
+            "label": "acknowledgment close"
+          },
+          {
+            "from": "worker",
+            "to": "done",
+            "label": "deferred close"
+          },
+          {
+            "from": "done",
+            "to": "main",
+            "label": "join signal"
+          }
+        ],
+        "line": 19
+      },
+      {
+        "title": "Request cancellation on a separate channel",
+        "caption": "In the shutdown example, main consumes the first item and closes stop. It will not receive more values.",
+        "nodes": [
+          {
+            "id": "main",
+            "label": "Consumer",
+            "detail": "first=0; close(stop)",
+            "x": 30,
+            "y": 35,
+            "w": 230,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "stop",
+            "label": "stop channel",
+            "detail": "Closed by the consumer.",
+            "x": 300,
+            "y": 35,
+            "w": 220,
+            "h": 90,
+            "kind": "warning"
+          },
+          {
+            "id": "worker",
+            "label": "Producer select",
+            "detail": "send cannot proceed; stop can.",
+            "x": 560,
+            "y": 35,
+            "w": 210,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "output",
+            "label": "values channel",
+            "detail": "Unbuffered and still open.",
+            "x": 300,
+            "y": 210,
+            "w": 240,
+            "h": 80,
+            "kind": "default"
+          }
+        ],
+        "edges": [
+          {
+            "from": "main",
+            "to": "stop",
+            "label": "close"
+          },
+          {
+            "from": "stop",
+            "to": "worker",
+            "label": "receive ready"
+          }
+        ],
+        "line": 24
+      },
+      {
+        "title": "Confirm cleanup before returning",
+        "caption": "Producer returns, closing values and done through defers. main waits on done, then observes the empty closed values channel.",
+        "nodes": [
+          {
+            "id": "worker",
+            "label": "Producer returned",
+            "detail": "No blocked send remains.",
+            "x": 30,
+            "y": 35,
+            "w": 230,
+            "h": 90,
+            "kind": "muted"
+          },
+          {
+            "id": "output",
+            "label": "values closed",
+            "detail": "Receive returns zero and ok=false.",
+            "x": 300,
+            "y": 35,
+            "w": 240,
+            "h": 90,
+            "kind": "success"
+          },
+          {
+            "id": "main",
+            "label": "Consumer after done",
+            "detail": "producer stopped; values open=false",
+            "x": 560,
+            "y": 35,
+            "w": 210,
+            "h": 125,
+            "kind": "success"
+          },
+          {
+            "id": "done",
+            "label": "done closed",
+            "detail": "Completion was observed.",
+            "x": 300,
+            "y": 210,
+            "w": 240,
+            "h": 80,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "worker",
+            "to": "output",
+            "label": "defer"
+          },
+          {
+            "from": "worker",
+            "to": "done",
+            "label": "defer"
+          },
+          {
+            "from": "done",
+            "to": "main",
+            "label": "completion"
+          }
+        ],
+        "line": 26
+      }
+    ],
+    "notes": [
+      "A channel transfer copies its element value. A pointer element can still refer to shared mutable state.",
+      "Buffering changes when sends can finish and may allow items to remain after cancellation. This exact shutdown trace uses capacity zero.",
+      "Closing stop requests shutdown. Observing done confirms the worker has actually returned."
+    ]
+  },
+  {
+    "id": "rust-owner-borrow-regions",
+    "title": "End shared uses before taking exclusive access",
+    "summary": "Observe the owner, shared references, last use, mutation and final move as separate states.",
+    "lessonId": "rust-borrow-regions-visual",
+    "frames": [
+      {
+        "title": "Create an owned String",
+        "caption": "text owns the String value, which manages a UTF-8 buffer. The name of a binding and the owned allocation are separate.",
+        "nodes": [
+          {
+            "id": "owner",
+            "label": "text: String",
+            "detail": "Mutable owner binding.",
+            "x": 40,
+            "y": 40,
+            "w": 260,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "buffer",
+            "label": "UTF-8 buffer",
+            "detail": "e d g e; length 4",
+            "x": 450,
+            "y": 40,
+            "w": 270,
+            "h": 90,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "owner",
+            "to": "buffer",
+            "label": "owns"
+          }
+        ],
+        "line": 2
+      },
+      {
+        "title": "Borrow for shared reads",
+        "caption": "first and second allow reads while the owner remains alive. Their last use is the shared print.",
+        "nodes": [
+          {
+            "id": "owner",
+            "label": "text owner",
+            "detail": "Mutation must wait for these uses.",
+            "x": 30,
+            "y": 35,
+            "w": 230,
+            "h": 90,
+            "kind": "default"
+          },
+          {
+            "id": "first",
+            "label": "first: &String",
+            "detail": "Shared read access.",
+            "x": 300,
+            "y": 35,
+            "w": 220,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "second",
+            "label": "second: &String",
+            "detail": "Shared read access.",
+            "x": 550,
+            "y": 35,
+            "w": 220,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "buffer",
+            "label": "UTF-8 buffer",
+            "detail": "Same e d g e allocation.",
+            "x": 300,
+            "y": 210,
+            "w": 300,
+            "h": 80,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "owner",
+            "to": "buffer",
+            "label": "owns"
+          },
+          {
+            "from": "first",
+            "to": "buffer",
+            "label": "borrows"
+          },
+          {
+            "from": "second",
+            "to": "buffer",
+            "label": "borrows"
+          }
+        ],
+        "line": 5
+      },
+      {
+        "title": "Complete the last shared use",
+        "caption": "After the print, neither shared reference is used again. Its borrow region need not extend to the end of the enclosing source block.",
+        "nodes": [
+          {
+            "id": "owner",
+            "label": "text owner",
+            "detail": "May take exclusive access next.",
+            "x": 30,
+            "y": 35,
+            "w": 260,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "first",
+            "label": "first / second",
+            "detail": "No later use in this program.",
+            "x": 450,
+            "y": 35,
+            "w": 280,
+            "h": 90,
+            "kind": "muted"
+          },
+          {
+            "id": "buffer",
+            "label": "UTF-8 buffer",
+            "detail": "e d g e",
+            "x": 300,
+            "y": 210,
+            "w": 280,
+            "h": 80,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "owner",
+            "to": "buffer",
+            "label": "owns"
+          }
+        ],
+        "line": 5
+      },
+      {
+        "title": "Mutate with exclusive access",
+        "caption": "push_str can grow or relocate the String buffer. No still-needed shared slice may survive across a conflicting mutation.",
+        "nodes": [
+          {
+            "id": "owner",
+            "label": "text.push_str(\"-1\")",
+            "detail": "Exclusive access for the operation.",
+            "x": 30,
+            "y": 35,
+            "w": 300,
+            "h": 100,
+            "kind": "active"
+          },
+          {
+            "id": "buffer",
+            "label": "UTF-8 buffer",
+            "detail": "e d g e - 1; length 6",
+            "x": 450,
+            "y": 35,
+            "w": 300,
+            "h": 100,
+            "kind": "success"
+          },
+          {
+            "id": "old",
+            "label": "Allocation detail",
+            "detail": "Growth may reuse storage or move it.",
+            "x": 230,
+            "y": 210,
+            "w": 350,
+            "h": 80,
+            "kind": "default"
+          }
+        ],
+        "edges": [
+          {
+            "from": "owner",
+            "to": "buffer",
+            "label": "mutate through owner"
+          }
+        ],
+        "line": 6
+      },
+      {
+        "title": "Move the owner and finish",
+        "caption": "owner receives the String value. text cannot be used as an owner again. The current owner releases its resource on ordinary function exit.",
+        "nodes": [
+          {
+            "id": "old",
+            "label": "text binding",
+            "detail": "Moved from; unavailable for use.",
+            "x": 30,
+            "y": 35,
+            "w": 240,
+            "h": 100,
+            "kind": "muted"
+          },
+          {
+            "id": "owner",
+            "label": "owner: String",
+            "detail": "Current owner of the buffer.",
+            "x": 300,
+            "y": 35,
+            "w": 220,
+            "h": 100,
+            "kind": "active"
+          },
+          {
+            "id": "buffer",
+            "label": "UTF-8 buffer",
+            "detail": "edge-1",
+            "x": 550,
+            "y": 35,
+            "w": 210,
+            "h": 100,
+            "kind": "success"
+          },
+          {
+            "id": "drop",
+            "label": "Function exit",
+            "detail": "Drop the current owner once.",
+            "x": 300,
+            "y": 210,
+            "w": 330,
+            "h": 80,
+            "kind": "default"
+          }
+        ],
+        "edges": [
+          {
+            "from": "owner",
+            "to": "buffer",
+            "label": "owns"
+          },
+          {
+            "from": "owner",
+            "to": "drop",
+            "label": "scope ends"
+          }
+        ],
+        "line": 8
+      }
+    ],
+    "notes": [
+      "Lifetime annotations describe reference relationships. They do not extend the life of an allocation.",
+      "The diagram describes safe access permissions and ownership. It does not specify the physical placement of Rust values.",
+      "The borrowed-host example uses the same last-use reasoning. Moving its host print below clear creates a compile-time conflict."
+    ]
+  },
+  {
+    "id": "bash-pipeline-descriptor-status",
+    "title": "Bytes flow through a pipe; statuses return to Bash",
+    "summary": "Read producer and consumer descriptors, then trace the parent’s status snapshot and a subshell-local variable.",
+    "lessonId": "bash-pipe-descriptors-visual",
+    "frames": [
+      {
+        "title": "Connect the foreground pipeline",
+        "caption": "Bash connects the producer’s descriptor 1 to the reader’s descriptor 0. The ordinary | leaves stderr separate.",
+        "nodes": [
+          {
+            "id": "producer",
+            "label": "producer",
+            "detail": "stdout fd 1 → pipe",
+            "x": 30,
+            "y": 35,
+            "w": 220,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "pipe",
+            "label": "Kernel pipe",
+            "detail": "A stream of bytes.",
+            "x": 300,
+            "y": 35,
+            "w": 220,
+            "h": 90,
+            "kind": "default"
+          },
+          {
+            "id": "consumer",
+            "label": "tr",
+            "detail": "stdin fd 0; stdout to caller.",
+            "x": 550,
+            "y": 35,
+            "w": 220,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "errors",
+            "label": "stderr fd 2",
+            "detail": "Separate diagnostic destination.",
+            "x": 240,
+            "y": 210,
+            "w": 350,
+            "h": 80,
+            "kind": "default"
+          }
+        ],
+        "edges": [
+          {
+            "from": "producer",
+            "to": "pipe",
+            "label": "edge + newline"
+          },
+          {
+            "from": "pipe",
+            "to": "consumer",
+            "label": "read"
+          },
+          {
+            "from": "producer",
+            "to": "errors",
+            "label": "diagnostics"
+          }
+        ],
+        "line": 10
+      },
+      {
+        "title": "A failure can still have output",
+        "caption": "producer printed edge, then returned seven. tr converted the received line and succeeded. Useful output does not prove the producer completed.",
+        "nodes": [
+          {
+            "id": "producer",
+            "label": "producer finished",
+            "detail": "exit status 7",
+            "x": 30,
+            "y": 35,
+            "w": 220,
+            "h": 90,
+            "kind": "warning"
+          },
+          {
+            "id": "consumer",
+            "label": "tr finished",
+            "detail": "Output EDGE; exit status 0",
+            "x": 550,
+            "y": 35,
+            "w": 220,
+            "h": 90,
+            "kind": "success"
+          },
+          {
+            "id": "parent",
+            "label": "Parent Bash",
+            "detail": "Waits for the foreground pipeline.",
+            "x": 260,
+            "y": 210,
+            "w": 300,
+            "h": 80,
+            "kind": "active"
+          }
+        ],
+        "edges": [
+          {
+            "from": "producer",
+            "to": "parent",
+            "label": "status 7"
+          },
+          {
+            "from": "consumer",
+            "to": "parent",
+            "label": "status 0"
+          }
+        ],
+        "line": 10
+      },
+      {
+        "title": "Snapshot both stage results",
+        "caption": "The immediate array assignment expands the pipeline results before the assignment command updates shell status state.",
+        "nodes": [
+          {
+            "id": "parent",
+            "label": "PIPESTATUS",
+            "detail": "[ 7, 0 ] from the pipeline",
+            "x": 30,
+            "y": 35,
+            "w": 300,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "saved",
+            "label": "stages array",
+            "detail": "Saved [ 7, 0 ]",
+            "x": 450,
+            "y": 35,
+            "w": 300,
+            "h": 90,
+            "kind": "success"
+          },
+          {
+            "id": "print",
+            "label": "Later printf",
+            "detail": "Read the saved array.",
+            "x": 280,
+            "y": 210,
+            "w": 280,
+            "h": 80,
+            "kind": "default"
+          }
+        ],
+        "edges": [
+          {
+            "from": "parent",
+            "to": "saved",
+            "label": "copy immediately"
+          },
+          {
+            "from": "saved",
+            "to": "print",
+            "label": "stable evidence"
+          }
+        ],
+        "line": 11
+      },
+      {
+        "title": "Compute the aggregate result",
+        "caption": "With pipefail, the rightmost nonzero result is seven. The else branch saves $? before printing. The byte stream has already been consumed.",
+        "nodes": [
+          {
+            "id": "stages",
+            "label": "Stage results",
+            "detail": "producer 7; tr 0",
+            "x": 30,
+            "y": 35,
+            "w": 260,
+            "h": 90,
+            "kind": "default"
+          },
+          {
+            "id": "pipefail",
+            "label": "pipefail enabled",
+            "detail": "Aggregate result 7",
+            "x": 450,
+            "y": 35,
+            "w": 280,
+            "h": 90,
+            "kind": "warning"
+          },
+          {
+            "id": "commit",
+            "label": "Publication policy",
+            "detail": "Use a staging file for atomic output.",
+            "x": 240,
+            "y": 210,
+            "w": 350,
+            "h": 80,
+            "kind": "default"
+          }
+        ],
+        "edges": [
+          {
+            "from": "stages",
+            "to": "pipefail",
+            "label": "choose rightmost failure"
+          }
+        ],
+        "line": 16
+      },
+      {
+        "title": "A loop’s variable can belong to a subshell",
+        "caption": "With lastpipe disabled, the pipeline loop updates its own count to two. The parent retains zero. Redirecting process-substitution input lets the loop run in the parent.",
+        "nodes": [
+          {
+            "id": "parent",
+            "label": "Parent count",
+            "detail": "0 after the pipeline loop.",
+            "x": 30,
+            "y": 35,
+            "w": 280,
+            "h": 90,
+            "kind": "warning"
+          },
+          {
+            "id": "subshell",
+            "label": "Loop subshell count",
+            "detail": "2 inside its own environment.",
+            "x": 450,
+            "y": 35,
+            "w": 280,
+            "h": 90,
+            "kind": "active"
+          },
+          {
+            "id": "redirect",
+            "label": "Redirected-loop alternative",
+            "detail": "Updates parent count to 2.",
+            "x": 220,
+            "y": 210,
+            "w": 370,
+            "h": 80,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "parent",
+            "to": "subshell",
+            "label": "execution environment copy"
+          },
+          {
+            "from": "parent",
+            "to": "redirect",
+            "label": "run loop in parent"
+          }
+        ],
+        "line": 8
+      }
+    ],
+    "notes": [
+      "The process boxes model execution environments. Bash may run builtins in optimized ways while preserving the stated pipeline semantics.",
+      "The subshell fixture disables lastpipe. Bash settings and shell choice can affect where the last pipeline component runs.",
+      "pipefail does not retract partial output. Collecting bytes, collecting status and committing a result are separate steps."
+    ]
+  }
+]

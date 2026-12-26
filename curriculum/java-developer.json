@@ -1272,6 +1272,192 @@
           "explanation": "Measure hot allocations and latency under a credible workload before changing the model."
         }
       ]
+    },
+    {
+      "id": "java-jvm-frames-publication-visual",
+      "revision": 1,
+      "title": "Trace JVM frames, heap references, and a worker handoff",
+      "summary": "Follow copied references through method calls and distinguish per-thread frames from shared objects and visibility guarantees.",
+      "skill": "Java runtime model",
+      "level": "intermediate",
+      "minutes": 46,
+      "prerequisites": [
+        "java-build-methods",
+        "java-classes-invariants"
+      ],
+      "objectives": [
+        "Explain Java pass-by-value when the copied value is an object reference.",
+        "Read the JVM data-area model without assuming physical addresses or collection timing.",
+        "Use start and join to establish a deterministic worker result."
+      ],
+      "flow": {
+        "title": "Follow a reference through calls and threads",
+        "steps": [
+          {
+            "label": "Allocate",
+            "detail": "Create one shared object and bind a local reference."
+          },
+          {
+            "label": "Call",
+            "detail": "Copy that reference value into a callee frame."
+          },
+          {
+            "label": "Start",
+            "detail": "Hand the shared object to a worker through Thread.start."
+          },
+          {
+            "label": "Join",
+            "detail": "Wait for termination and read the worker’s published result."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Separate the specified runtime areas",
+          "text": "The JVM specification describes a heap shared by threads, stacks and program counters associated with individual threads, and a shared method area. Method invocations create frames with local variables and operand stacks. An object reference is a value that can be stored in a local slot, field, or array element. The diagram uses a box for a frame and a separate box for an object. It shows reference relationships and invocation boundaries, while physical placement, JIT optimizations and garbage collector implementation remain JVM choices. Source-level local variables and values may be optimized substantially."
+        },
+        {
+          "title": "Prove that a reference argument is passed by value",
+          "text": "Save this as ReferenceFrames.java and compile with javac --release 17 -Xlint:all -Werror ReferenceFrames.java. There is one original Counter object. Both the caller’s local and the parameter initially refer to it. A field update is visible through both references. Reassigning the parameter changes the local variable in the callee, while the caller keeps its original reference.",
+          "code": "public final class ReferenceFrames {\n    static final class Counter {\n        int value;\n        Counter(int initial) { value = initial; }\n    }\n\n    static void update(Counter target) {\n        target.value += 4;\n        System.out.println(\"mutated=\" + target.value);\n        target = new Counter(99);\n        System.out.println(\"rebound=\" + target.value);\n    }\n\n    public static void main(String[] args) {\n        Counter original = new Counter(3);\n        update(original);\n        System.out.println(\"caller=\" + original.value);\n    }\n}\n",
+          "example": {
+            "runtime": "java",
+            "filename": "ReferenceFrames.java",
+            "expected": "mutated=7\nrebound=99\ncaller=7"
+          }
+        },
+        {
+          "title": "Read the method-call example line by line",
+          "text": "The nested Counter class has one int field and a constructor that initializes it. main allocates Counter(3) and stores its reference in original. Calling update copies that reference into target, a local belonging to the new invocation. target.value += 4 loads and changes the shared object’s field. The following print sees seven. new Counter(99) creates another object; assignment updates only the parameter slot. The second print therefore sees ninety-nine. When update returns, its frame is no longer active. main reads through original and still reaches the object whose value is seven. Java does not expose an assignment to a caller’s local reference through this parameter form."
+        },
+        {
+          "title": "Add a worker with an explicit happens-before edge",
+          "text": "A shared object can be reached from multiple threads, so reachability alone does not make unsynchronized mutation safe. This program uses start to publish initialization to the worker and join to wait for its completion. It keeps writes in one worker and reads the final value after join. The print order is stable because main does not print before the worker completes. Run it with java JoinedReading after compiling on Java 17 or later.",
+          "code": "public final class JoinedReading {\n    static final class Result {\n        int value;\n    }\n\n    public static void main(String[] args) throws InterruptedException {\n        Result result = new Result();\n        result.value = 2;\n        Thread worker = new Thread(() -> result.value = result.value * 5);\n        worker.start();\n        worker.join();\n        System.out.println(\"joined=\" + result.value);\n    }\n}\n",
+          "example": {
+            "runtime": "java",
+            "filename": "JoinedReading.java",
+            "expected": "joined=10"
+          }
+        },
+        {
+          "title": "Read the worker handoff line by line",
+          "text": "Result defines the mutable value that both threads can reference. main initializes value to two before starting worker. The lambda captures the result reference, which remains effectively final; its referenced object is still mutable. start creates a new execution of the run action. The worker multiplies the field by five. join waits for that thread to terminate, and its successful completion supplies the required visibility relationship for subsequent actions in main. The last print therefore reads ten. Calling worker.run() directly would execute the action in the current thread and would not create a new concurrent worker."
+        },
+        {
+          "title": "Garbage collection follows reachability rather than scope drawings",
+          "text": "An object becomes eligible for collection when it is no longer reachable through the applicable runtime roots and reference rules. A local leaving source scope is a clue about possible liveness, rather than a command to collect immediately. Retained static collections, thread locals, listeners and long-lived tasks can keep large graphs reachable. A JVM may keep or eliminate allocations as long as required program behavior is preserved. Do not use System.gc() or finalization timing as a resource lifecycle contract. Files, sockets and transactions need explicit close or try-with-resources boundaries."
+        },
+        {
+          "title": "Debug shared state with evidence",
+          "text": "Removing join makes the main-thread read race the worker write. A thousand successful runs cannot prove the racy version correct. Add the appropriate synchronization instead of a delay. With several incrementing workers, value++ is a read-modify-write sequence, so one join at the end does not make each concurrent increment atomic. Choose a lock, AtomicInteger or a design in which each worker returns an independent value. Thread dumps help identify blocked work; allocation profiles and heap dumps identify retention. Keep test output focused on guaranteed ordering and compare a proposed happens-before edge with the actual code."
+        }
+      ],
+      "exercise": "Predict and run both traces. Extend ReferenceFrames so two caller variables initially alias the original object, then reassign one caller variable and draw which object each reaches. Add two JoinedReading workers that compute separate result objects and join both before summing. Compare that correct design with an explicitly labeled racy shared increment in a design review. State which code edge publishes each result. Capture a private thread dump while a worker waits on a CountDownLatch and identify the worker stack.",
+      "references": [
+        {
+          "title": "JVM specification Java SE 17 · Runtime data areas and frames",
+          "url": "https://docs.oracle.com/javase/specs/jvms/se17/html/jvms-2.html#jvms-2.5",
+          "organization": "Oracle / Java SE",
+          "authority": "Defines the abstract JVM runtime areas and method frames.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Java Language Specification §17.4.5 · Happens-before order",
+          "url": "https://docs.oracle.com/javase/specs/jls/se17/html/jls-17.html#jls-17.4.5",
+          "organization": "Oracle / Java SE",
+          "authority": "Defines start, termination, join and other visibility relationships.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Java SE 17 Thread · start and join",
+          "url": "https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Thread.html",
+          "organization": "Oracle / Java SE",
+          "authority": "Documents worker execution and join behavior used by the example.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication with deterministic reference-alias and worker-publication examples.",
+      "questions": [
+        {
+          "id": "jvm-reference-copy",
+          "difficulty": "beginner",
+          "prompt": "What is copied into target when update(original) is called?",
+          "options": [
+            "The entire Counter object",
+            "The caller’s local variable itself",
+            "The JVM heap",
+            "The value of the object reference"
+          ],
+          "answer": 3,
+          "explanation": "Java passes argument values, including reference values, into parameters."
+        },
+        {
+          "id": "jvm-rebind",
+          "difficulty": "beginner",
+          "prompt": "Why does caller=7 appear after rebound=99?",
+          "options": [
+            "Constructors run in reverse order",
+            "The int field is immutable",
+            "Reassigning target changed the callee’s local reference",
+            "The garbage collector changed 99 back to 7"
+          ],
+          "answer": 2,
+          "explanation": "The original and replacement objects are distinct and main retains its reference to the first."
+        },
+        {
+          "id": "jvm-thread-frame",
+          "difficulty": "advanced",
+          "prompt": "Which runtime component is associated with an individual thread in the JVM model?",
+          "options": [
+            "A unique copy of every static field",
+            "The complete method area",
+            "Its JVM stack and active frames",
+            "Every heap object it can reach"
+          ],
+          "answer": 2,
+          "explanation": "Frames belong to invocations on a thread; objects can be shared through references."
+        },
+        {
+          "id": "jvm-join-edge",
+          "difficulty": "advanced",
+          "prompt": "Why is joined=10 guaranteed in the second program?",
+          "options": [
+            "main reads after the worker terminates and join completes",
+            "The field is implicitly volatile",
+            "A lambda makes all fields atomic",
+            "Thread scheduling always starts a worker first"
+          ],
+          "answer": 0,
+          "explanation": "Thread termination observed through join establishes the required visibility before the read."
+        },
+        {
+          "id": "jvm-plus-atomic",
+          "difficulty": "interview",
+          "prompt": "Two workers both run result.value++ and main joins both. Why can increments still be lost?",
+          "options": [
+            "The concurrent read-modify-write operations were not made atomic",
+            "join discards updates",
+            "int fields always require heap copies",
+            "The result reference cannot be captured"
+          ],
+          "answer": 0,
+          "explanation": "Waiting for completion makes results visible, while racing increments need their own synchronization."
+        },
+        {
+          "id": "jvm-gc-close",
+          "difficulty": "interview",
+          "prompt": "Why should a file be closed explicitly even when its wrapper becomes unreachable?",
+          "options": [
+            "Stack variables cannot contain references",
+            "Collection timing does not supply a timely external-resource lifecycle",
+            "Unreachable objects are never collected",
+            "All files are closed by join"
+          ],
+          "answer": 1,
+          "explanation": "Use try-with-resources or an explicit close contract for external resources."
+        }
+      ]
     }
   ]
 }

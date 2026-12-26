@@ -1079,6 +1079,356 @@
         }
       ],
       "revisionNotes": "Initial edition with original examples, practice, and scored review."
+    },
+    {
+      "id": "css-flex-grid-sizing-trace",
+      "revision": 1,
+      "title": "Calculate box sizes in Flexbox and Grid",
+      "summary": "Measure width allocation from the box model, flex basis, gaps and grid fractions with two standalone browser fixtures.",
+      "minutes": 40,
+      "skill": "CSS layout sizing",
+      "level": "intermediate",
+      "prerequisites": [
+        "css-flex-grid"
+      ],
+      "objectives": [
+        "Compute border-box and content-box dimensions.",
+        "Trace free space for a simple flex row and grid.",
+        "Use computed styles and geometry to diagnose an overflowing item."
+      ],
+      "body": [
+        {
+          "title": "A box contains several regions",
+          "text": "The content box holds an element’s content. Padding sits inside the border, while margin lies outside the border. With the default content-box sizing, a specified width describes the content area and padding and borders add to the outer size. With border-box the specified width includes padding and border, subject to minimum size constraints. The example explicitly sets box-sizing so its calculation is clear."
+        },
+        {
+          "title": "Measure an equal flex split",
+          "text": "Save this complete file as flex-sizing.html and open it. The row has a 320px content width. One 20px gap leaves 300px for two flex items with equal flex-grow factors and a zero basis. Each item receives 150px of outer border-box width. With 10px padding and a 5px border on both sides, its content area is 120px. In DevTools inspect the rendered boxes and verify those numbers.",
+          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Flex sizing</title><style>\n* { box-sizing: border-box; }\nbody { margin: 0; }\n.row { display: flex; width: 320px; gap: 20px; }\n.row > article { flex: 1 1 0; min-width: 0; padding: 10px; border: 5px solid; overflow-wrap: anywhere; }\n</style></head><body><main class=\"row\">\n<article><h1>Service</h1><p>edge-01234567890123456789</p></article>\n<article><h2>Checks</h2><p>ready</p></article>\n</main></body></html>"
+        },
+        {
+          "title": "Read each relevant declaration",
+          "text": "display:flex makes the row a flex container. gap:20px reserves space between its children. flex:1 1 0 supplies a grow factor, shrink factor and zero length basis. min-width:0 permits this simple item to shrink below the automatic minimum size. overflow-wrap:anywhere allows a long token to break when it would otherwise overflow. These assumptions matter: padding, intrinsic contributions, min/max limits and flex factors can change results."
+        },
+        {
+          "title": "Track a different fractional split in Grid",
+          "text": "Save this second standalone file as grid-sizing.html. With a 320px grid and a 20px gap, 300px remains. The two flexible tracks receive one and two fractions, so the simple resolved sizes are 100px and 200px. minmax(0, 1fr) and minmax(0, 2fr) allow the tracks to shrink below their automatic content minimums in this example. Inspect computed grid-template-columns and each paragraph’s width.",
+          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Grid sizing</title>\n<style>* { box-sizing: border-box; } body { margin: 0; }\n.grid { width: 320px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 20px; }\n.grid > p { margin: 0; min-width: 0; overflow-wrap: anywhere; }</style></head>\n<body><main class=\"grid\"><p>one</p><p>edge-01234567890123456789</p></main></body></html>"
+        },
+        {
+          "title": "Intrinsic size and automatic minimums",
+          "text": "A long unbreakable word contributes a minimum content size. A flex or grid item can preserve that size and extend beyond a narrow container. min-width:0 permits shrinking in a horizontal context, but it does not create wrapping by itself. overflow-wrap, hyphenation and truncation have different content tradeoffs. Prefer preserving the full information when a long identifier must be read or copied."
+        },
+        {
+          "title": "Do not extrapolate from a single diagram",
+          "text": "A real flex algorithm distributes free space with min/max clamping and may repeat resolution when items hit constraints. Grid uses track sizing rules and can grow implicit tracks. Percentages and replaced elements can introduce additional constraints. Use the diagram for the stated zero-basis equal-item case and inspect computed geometry when inputs change."
+        },
+        {
+          "title": "Debug by changing one constraint",
+          "text": "At a narrow viewport, use the layout overlay to check the actual container width and gaps. Inspect computed min-width, white-space, overflow-wrap, and box-sizing on the overflowing child. Test with a longer value and keyboard focus at 200% zoom. If a container is inside a horizontal writing mode, logical min-inline-size can express the same intent across writing directions."
+        }
+      ],
+      "exercise": "Change the flex row to 400px and its gap to 40px. Predict each outer border box and content width before measuring. In the grid example change the gap to 40px and predict the two track sizes. Add a long identifier and verify it wraps without requiring horizontal scrolling.",
+      "references": [
+        {
+          "title": "CSS Flexible Box Layout · Resolving flexible lengths",
+          "url": "https://www.w3.org/TR/css-flexbox-1/#resolve-flexible-lengths",
+          "organization": "W3C",
+          "accessed": "2026-12-26",
+          "authority": "Primary platform documentation or specification for the concept taught."
+        },
+        {
+          "title": "CSS Grid · Flexible lengths",
+          "url": "https://www.w3.org/TR/css-grid-1/#fr-unit",
+          "organization": "W3C",
+          "accessed": "2026-12-26",
+          "authority": "Primary platform documentation or specification for the concept taught."
+        },
+        {
+          "title": "MDN · Box model",
+          "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics/Box_model",
+          "organization": "MDN",
+          "accessed": "2026-12-26",
+          "authority": "Primary platform documentation or specification for the concept taught."
+        }
+      ],
+      "questions": [
+        {
+          "id": "check-1",
+          "difficulty": "beginner",
+          "prompt": "What is included in a border-box width?",
+          "options": [
+            "Content, padding and borders",
+            "Only the margin",
+            "Only content",
+            "The next sibling’s width"
+          ],
+          "answer": 0,
+          "explanation": "border-box includes padding and border in the specified box width."
+        },
+        {
+          "id": "check-2",
+          "difficulty": "beginner",
+          "prompt": "How much width remains for two items in a 320px row with a 20px gap?",
+          "options": [
+            "300px",
+            "320px",
+            "280px",
+            "340px"
+          ],
+          "answer": 0,
+          "explanation": "Subtract the single 20px gap from 320px."
+        },
+        {
+          "id": "check-3",
+          "difficulty": "advanced",
+          "prompt": "What can min-width:0 help a flex item do?",
+          "options": [
+            "Shrink below its automatic minimum",
+            "Delete its padding",
+            "Guarantee all text wraps",
+            "Turn the item into a grid"
+          ],
+          "answer": 0,
+          "explanation": "A zero minimum permits shrinking; wrapping needs an appropriate text rule."
+        },
+        {
+          "id": "check-4",
+          "difficulty": "advanced",
+          "prompt": "What tracks result from 300px free space split 1fr and 2fr in the example?",
+          "options": [
+            "100px and 200px",
+            "150px and 150px",
+            "200px and 100px",
+            "320px and 640px"
+          ],
+          "answer": 0,
+          "explanation": "Three equal fractions of 300px produce 100px and 200px."
+        },
+        {
+          "id": "check-5",
+          "difficulty": "interview",
+          "prompt": "A long identifier overflows a narrow grid cell. What should you inspect?",
+          "options": [
+            "Track minimums and text wrapping rules",
+            "Only the page title",
+            "Only a remote database",
+            "Whether the element is a button"
+          ],
+          "answer": 0,
+          "explanation": "Intrinsic minimum size and wrap opportunities influence overflow."
+        },
+        {
+          "id": "check-6",
+          "difficulty": "interview",
+          "prompt": "Why can an actual flex result differ from the simple example?",
+          "options": [
+            "Minimums, bases, content and flex factors change the algorithm",
+            "CSS ignores available width",
+            "Every flex item always has the same width",
+            "Flexbox never considers content"
+          ],
+          "answer": 0,
+          "explanation": "The simple calculation states its assumptions explicitly."
+        }
+      ],
+      "flow": {
+        "title": "Follow the working model",
+        "steps": [
+          {
+            "label": "Measure container",
+            "detail": "The row begins with 320px of width."
+          },
+          {
+            "label": "Reserve the gap",
+            "detail": "One 20px gap leaves 300px."
+          },
+          {
+            "label": "Distribute free space",
+            "detail": "Equal flex factors allocate 150px per border box."
+          },
+          {
+            "label": "Inspect the inner box",
+            "detail": "Padding and borders leave 120px for each content area."
+          }
+        ]
+      },
+      "revisionNotes": "First publication. The visual model identifies the specified runtime and simplifies implementation details for learning."
+    },
+    {
+      "id": "css-cascade-container-trace",
+      "revision": 1,
+      "title": "Trace cascade layers and container queries",
+      "summary": "Resolve competing layered declarations and measure a component as its container changes size.",
+      "minutes": 40,
+      "skill": "CSS cascade and component sizing",
+      "level": "intermediate",
+      "prerequisites": [
+        "css-layered-responsive-cards"
+      ],
+      "body": [
+        {
+          "title": "Start with declarations and their origins",
+          "text": "The cascade considers declaration origin and importance, then other cascade rules including layer order, specificity, scoping proximity where applicable and source order. A selector’s specificity does not cross an earlier stage of the cascade to automatically defeat a declaration in a stronger applicable layer. This lesson demonstrates normal author declarations only."
+        },
+        {
+          "title": "Observe two named layers",
+          "text": "Save as layered.html and open it. The layer order statement declares base before components. Each layer gives the same selector .status a normal color declaration. For these declarations the later components layer wins, producing rgb(0, 90, 60). Reverse the layer names in the first @layer statement and observe the red base declaration win.",
+          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Layered card</title>\n<style>\n@layer base, components;\n@layer base { .status { color: rgb(160, 0, 0); } }\n@layer components { .status { color: rgb(0, 90, 60); } }\n</style></head><body><p class=\"status\">Ready</p></body></html>"
+        },
+        {
+          "title": "Account for unlayered and important rules",
+          "text": "For normal author declarations, unlayered rules have priority over layered rules at the same origin. Important declaration ordering reverses layer precedence, so the first listed layer has higher priority for important declarations and layered important declarations have priority over unlayered important declarations. Check the full origin and importance context before relying on a short rule of thumb."
+        },
+        {
+          "title": "Query the component container",
+          "text": "Save as container-cards.html. The shell establishes an inline-size query container. At 320px the inner .cards element uses one column. In DevTools change the shell width to 420px and the @container rule applies two 205px tracks with a 10px gap. The rule styles a descendant of the query container, so a component can respond to its allocated width rather than the whole viewport.",
+          "code": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Container cards</title>\n<style>\n* { box-sizing: border-box; } body { margin: 0; }\n.shell { container-type: inline-size; width: 320px; }\n.cards { display: grid; gap: 10px; grid-template-columns: 1fr; }\n@container (min-width: 400px) { .cards { grid-template-columns: 1fr 1fr; } }\n.cards > p { margin: 0; }\n</style></head><body><main class=\"shell\"><div class=\"cards\"><p>east</p><p>west</p></div></main>\n</body></html>"
+        },
+        {
+          "title": "Trace the size calculation",
+          "text": "With a 420px container, subtract the 10px gap to obtain 410px. Two equal 1fr tracks each get 205px in this simple example. At 320px, the threshold is not met and one track uses the available 320px. The box sizing rule keeps padding and borders within a declared width for elements where it applies. Wider page or sibling constraints can still change actual container sizing."
+        },
+        {
+          "title": "Debug the actual winning declaration",
+          "text": "In browser developer tools inspect computed color and the rule list for .status. Check the layer, importance, origin, specificity and source order of competing declarations. For the container query inspect the nearest eligible container’s computed width and ensure the target is its descendant. A query cannot use a container’s own size to style that same container in this pattern."
+        },
+        {
+          "title": "Accessibility and performance checks",
+          "text": "A layout change must preserve meaningful source and keyboard order. Test the component inside narrow and wide containers, under zoom and with long labels. Prefer changes that fit the content. When investigating rendering performance use a browser performance trace to distinguish style, layout and paint activity; a visual effect alone does not establish the cost."
+        }
+      ],
+      "exercise": "Add a third normal layer called utilities and make .status blue there. Predict the final color, then measure it in DevTools. Change the container to 380px and 500px, calculate the track sizes for each state, and verify that the DOM reading order remains east then west.",
+      "references": [
+        {
+          "title": "CSS Cascade Level 5 · Cascade layers",
+          "url": "https://www.w3.org/TR/css-cascade-5/#layer-order",
+          "organization": "W3C",
+          "accessed": "2026-12-26",
+          "authority": "Primary specification or platform documentation for the behavior described."
+        },
+        {
+          "title": "CSS Containment Level 3 · Container queries",
+          "url": "https://www.w3.org/TR/css-contain-3/#container-queries",
+          "organization": "W3C",
+          "accessed": "2026-12-26",
+          "authority": "Primary specification or platform documentation for the behavior described."
+        },
+        {
+          "title": "MDN · Container queries",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_containment/Container_queries",
+          "organization": "MDN",
+          "accessed": "2026-12-26",
+          "authority": "Primary specification or platform documentation for the behavior described."
+        }
+      ],
+      "questions": [
+        {
+          "id": "check-1",
+          "difficulty": "beginner",
+          "prompt": "Which named layer wins for normal declarations in the example?",
+          "options": [
+            "components",
+            "base",
+            "Neither applies",
+            "The browser randomly picks one"
+          ],
+          "answer": 0,
+          "explanation": "The layer order declares components later than base."
+        },
+        {
+          "id": "check-2",
+          "difficulty": "beginner",
+          "prompt": "What establishes the example query container?",
+          "options": [
+            "container-type: inline-size",
+            "font-weight: bold",
+            "display: none",
+            "position: static"
+          ],
+          "answer": 0,
+          "explanation": "The container-type declaration makes the shell eligible for size queries."
+        },
+        {
+          "id": "check-3",
+          "difficulty": "advanced",
+          "prompt": "What happens at a 420px shell width?",
+          "options": [
+            "The descendant grid uses two equal tracks",
+            "The shell becomes hidden",
+            "The browser changes HTML source order",
+            "The threshold no longer applies"
+          ],
+          "answer": 0,
+          "explanation": "The 400px minimum query applies to the descendant grid."
+        },
+        {
+          "id": "check-4",
+          "difficulty": "advanced",
+          "prompt": "How are important layered declarations ordered?",
+          "options": [
+            "Layer precedence is reversed",
+            "They always follow normal layer precedence",
+            "They do not participate in the cascade",
+            "They ignore the origin"
+          ],
+          "answer": 0,
+          "explanation": "The cascade reverses layer precedence for important declarations."
+        },
+        {
+          "id": "check-5",
+          "difficulty": "interview",
+          "prompt": "A container query does not apply. What should you inspect?",
+          "options": [
+            "The eligible container and its computed width",
+            "Only the page title",
+            "Only whether the server is running",
+            "The terminal shell name"
+          ],
+          "answer": 0,
+          "explanation": "The nearest eligible ancestor and its size determine whether the query matches."
+        },
+        {
+          "id": "check-6",
+          "difficulty": "interview",
+          "prompt": "Why test source and keyboard order when changing layout?",
+          "options": [
+            "Visual rearrangement can differ from navigation order",
+            "Grid always rewrites HTML source",
+            "CSS deletes interactive controls",
+            "A container query disables the keyboard"
+          ],
+          "answer": 0,
+          "explanation": "Visual placement does not automatically change the document’s navigation sequence."
+        }
+      ],
+      "objectives": [
+        "Resolve a normal declaration using layer order.",
+        "Calculate simple equal grid tracks inside a query container.",
+        "Inspect the actual winning declaration and eligible container."
+      ],
+      "flow": {
+        "title": "Trace the behavior",
+        "steps": [
+          {
+            "label": "Declare layers",
+            "detail": "base comes before components."
+          },
+          {
+            "label": "Resolve color",
+            "detail": "The later normal layer supplies green."
+          },
+          {
+            "label": "Measure container",
+            "detail": "At 320px the grid has one track."
+          },
+          {
+            "label": "Apply query",
+            "detail": "At 420px the descendant grid uses two 205px tracks."
+          }
+        ]
+      },
+      "revisionNotes": "First publication. The diagram is a conceptual teaching model with explicit example assumptions."
     }
   ]
 }

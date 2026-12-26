@@ -4465,6 +4465,212 @@
           "explanation": "Rollback restores the service contract, not just a convenient indicator, and independent experiments cannot prove a combined environment."
         }
       ]
+    },
+    {
+      "id": "network-ospfv3-ipv6-adjacency",
+      "title": "Build and diagnose an OSPFv3 adjacency over IPv6",
+      "summary": "Read precise OSPFv3 Hello boundaries, compare OSPFv2, and trace a passive IPv6 loopback from its origin to a Linux forwarding entry.",
+      "skill": "Routing",
+      "level": "advanced",
+      "minutes": 70,
+      "revision": 1,
+      "prerequisites": [
+        "network-ipv4",
+        "network-ospf"
+      ],
+      "objectives": [
+        "Distinguish the IPv6 source, OSPF Router ID, Instance ID, and routed loopback prefix.",
+        "Read an OSPFv3 Hello by exact offsets and reconcile protocol, IP, and Ethernet lengths.",
+        "Verify adjacency, learned route, Linux FIB, and data-plane recovery independently."
+      ],
+      "flow": {
+        "title": "Neighbor discovery to forwarding",
+        "steps": [
+          {
+            "label": "Inspect the link",
+            "detail": "Confirm IPv6 link-local addressing and multicast scope first."
+          },
+          {
+            "label": "Decode the Hello",
+            "detail": "Read version, area, instance and timers before interpreting the neighbor list."
+          },
+          {
+            "label": "Track the route",
+            "detail": "Follow topology and prefix advertisements through FRR and Linux."
+          },
+          {
+            "label": "Break and restore",
+            "detail": "Observe withdrawal while the link is down, then verify new Full state, both routes and real Hellos."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Separate interface, router, and destination identity",
+          "text": "OSPFv3 runs a link-state routing process. It still uses areas, floods topology information, and computes shortest paths, but the local packet addresses no longer double as OSPF identities. In this simple two-router island, each eth1 has an IPv6 link-local source. The kernel chooses it on the private link and a receiver treats the address as scoped to eth1. A link-local address is meaningful with a zone or outgoing interface; a global destination still needs that narrow next hop.\n\nThe Router ID is a 32-bit identifier displayed in dotted decimal. In this lab that is 198.51.100.1 or 198.51.100.2, even though the routing process carries IPv6 prefixes. The Router ID does not create an IPv4 address on eth1. An independent Instance ID lets multiple OSPFv3 instances share a link. Its default for this IPv6 unicast example is zero. RFC 5340 describes IPv6 operation, and extensions such as RFC 5838 define other address families. This lesson uses the IPv6 unicast base behavior.\n\nEach router also owns a separate global-scope documentation address on lo: 2001:db8:1::1/128 or 2001:db8:1::2/128. A route to the remote loopback establishes that a destination prefix was learned and programmed. An adjacency alone shows that two processes know about each other; it cannot prove the remote loopback was advertised, selected, or installed."
+        },
+        {
+          "title": "Measure the Hello in bytes and read each field",
+          "text": "The fields below are offsets from the start of the OSPF packet, in network byte order. For the ordinary multicast Hello on our Ethernet link, the IPv6 source is link-local, destination is ff02::5 (AllSPFRouters), and Hop Limit is 1. The IPv6 Next Header is 89, so you will not find source and destination TCP or UDP ports. A first multicast destination byte of ff describes multicast; the 2 scope nibble limits the group to the local link. IPv6 Ethernet uses the low 32 bits of that destination to form 33:33:00:00:00:05.\n\nThe first 16 bytes are the common header. It includes a 2-byte checksum computed over the OSPF packet with the IPv6 pseudo-header in the base protocol. Then read 20 fixed Hello bytes and four bytes for each advertised neighbor Router ID. With one neighbor that gives 16 + 20 + 4 = 40 OSPF bytes. For the lab's untagged Ethernet and IPv6 base header with no extension headers or authentication trailer, that is 14 + 40 + 40 = 94 captured bytes before an FCS. If you find no Ethernet header, a VLAN tag, IPv6 extensions, a trailer, or only a truncated portion, analyze which capture boundary changed. The OSPF Packet Length, IPv6 Payload Length, capture frame length, and wire framing overhead are different measurements.",
+          "code": "OSPF offset  Width  Field\n0           1      Version (3)\n1           1      Type (1 = Hello)\n2           2      OSPF Packet Length\n4           4      Router ID\n8           4      Area ID\n12          2      Checksum\n14          1      Instance ID\n15          1      Reserved\n16          4      Interface ID\n20          1      Router Priority\n21          3      Options\n24          2      Hello Interval\n26          2      Router Dead Interval\n28          4      Designated Router ID\n32          4      Backup Designated Router ID\n36 onward  4 each Neighbor Router ID"
+        },
+        {
+          "title": "Compare to the earlier OSPFv2 capture",
+          "text": "Open the existing OSPFv2 lab capture and filter ospf.version == 2 && ospf.msg == 1. In the recorded lab with one advertised neighbor, an OSPFv2 Hello spans 48 OSPF bytes: a 24-byte common header, 20 fixed Hello bytes, and a four-byte neighbor ID. An untagged Ethernet frame with a 20-byte IPv4 header carries 14 + 20 + 48 = 82 captured bytes, assuming no FCS in the capture. The example OSPFv3 Hello takes fewer OSPF bytes but its complete Ethernet capture is larger because the IPv6 base header is 40 bytes. Do not substitute the Ethernet frame length for the protocol's length field.\n\nIn OSPFv2 the base header has an authentication type and an eight-byte authentication field; the Hello includes a network mask, an eight-bit Options field, and a 32-bit dead timer. OSPFv3 replaces this arrangement with the shorter common header containing an Instance ID, and a Hello with Interface ID, 24-bit Options, and 16-bit dead timer. The OSPFv3 base header does not contain the v2 authentication fields. Deployments can use IPv6-layer protection or the OSPFv3 Authentication Trailer extension where appropriate. This isolated lab uses no trailer. Both versions use a 32-bit Router ID, area structure, the five packet types, and link-state flooding. They cannot form an adjacency with one another."
+        },
+        {
+          "title": "Reproduce a narrow protocol decode without opening a network socket",
+          "text": "The next fixture is a deliberately constructed teaching prefix, not a captured or transmissible packet. Its checksum slot is zero, so the example never treats it as proof of packet validity. It tests only inspection of the version, length, instance, interval fields and neighbor list.\n\nLine by line: bytes.fromhex supplies a 16-byte common header, a 20-byte Hello body and one 32-bit neighbor ID. decode_hello first checks the minimum fixed amount so later offsets are valid. The ! prefix in each unpack pattern selects big-endian fields. The version and type checks reject input that does not describe a version 3 Hello. Packet Length bounds the body: the data length must equal the advertised number of bytes for this fixture, and all bytes after offset 35 must form complete four-byte IDs. The byte at offset 14 is the instance. The two two-byte intervals begin at offset 24. Iterating offsets in steps of four names each neighbor independently. The final guard feeds an incomplete sample so learners can distinguish a short input from a valid packet with an empty neighbor list.",
+          "code": "from ipaddress import IPv4Address\nfrom struct import unpack_from\n\ndef decode_hello(data):\n    if len(data) < 36:\n        raise ValueError(\"truncated fixed Hello\")\n    version, message_type, length = unpack_from(\"!BBH\", data)\n    if (version, message_type) != (3, 1):\n        raise ValueError(\"expected an OSPFv3 Hello\")\n    if length != len(data) or (length - 36) % 4:\n        raise ValueError(\"invalid Hello length\")\n    router = IPv4Address(data[4:8])\n    instance = data[14]\n    hello, dead = unpack_from(\"!HH\", data, 24)\n    peers = [str(IPv4Address(data[i:i + 4])) for i in range(36, length, 4)]\n    return router, instance, hello, dead, peers\n\nsample = bytes.fromhex(\n    \"03 01 00 28 c6 33 64 01 00 00 00 00 00 00 00 00 \"\n    \"00 00 00 07 01 00 00 13 00 02 00 08 00 00 00 00 \"\n    \"00 00 00 00 c6 33 64 02\"\n)\nrouter, instance, hello, dead, peers = decode_hello(sample)\nprint(f\"{router} instance={instance} hello={hello}s dead={dead}s\")\nprint(f\"length={len(sample)} peer={peers[0]}\")\ntry:\n    decode_hello(sample[:-1])\nexcept ValueError as error:\n    print(error)",
+          "example": {
+            "runtime": "python",
+            "filename": "ospfv3_hello_prefix.py",
+            "expected": "198.51.100.1 instance=0 hello=2s dead=8s\nlength=40 peer=198.51.100.2\ninvalid Hello length"
+          }
+        },
+        {
+          "title": "Use topology LSAs and prefix LSAs for different jobs",
+          "text": "On a physical Ethernet link, the Hello advertises the local Interface ID, not a subnet mask. Once two-way communication is recognized and a full adjacency is required, the neighbors exchange database information. Sequence your mental model as discovery, database synchronization, flooding, SPF, then route selection. A Hello listing a neighbor provides evidence about discovery and reciprocal Hello reception, but a full adjacency requires more than that. Point-to-point mode removes the DR election from this lab; the generic Hello still has slots for DR and BDR.\n\nRead Router-LSAs as topology records for the area. The Link-LSA stays on the local link and advertises the link-local source and associated link information. Intra-Area-Prefix-LSAs carry the IPv6 prefixes associated with a router or network in the area, so looking only in a Router-LSA for the remote loopback could hide the reason a route is absent. The passive loopback appears as an advertised prefix but does not send Hellos on lo. On r1, a learned route to 2001:db8:1::2/128 should lead to r2’s IPv6 link-local next hop on eth1. IPv6 Neighbor Discovery then resolves the local next-hop link-layer address for data frames."
+        },
+        {
+          "title": "Verify and troubleshoot each boundary in the lab",
+          "text": "Run validate.sh in networking-labs/ospfv3-basics on a private Linux Docker host. The script checks both routers individually, takes r1 eth1 down and waits until both remote /128s disappear, restores the link, verifies both pings between loopbacks, then captures the recovered Ethernet link. Start your inspection with the CLI commands below. Their purpose is independent: the first views adjacency, the second examines area-prefix evidence, the third displays FRR route selection, and the fourth checks the Linux addresses and next hops actually installed.\n\nNo neighbor or an idle state? Check that both ends really have link-local addresses, the interface is up, route announcements are enabled on eth1, version and area match, and both have the same instance and Hello/Dead timers. You can see packets on the wire and still fail the receiver’s acceptance rules. Init with intermittent Hellos can indicate absent reciprocity. If the neighbor reaches Exchange or ExStart and repeats, inspect database-description exchange and MTU handling rather than changing timers blindly. A Full adjacency with an empty route table shifts the investigation toward prefix advertisement, area or route policy. A selected FRR route with no Linux entry shifts it toward Zebra and installation evidence.\n\nAfter recovery look for both Router IDs and verify that each Hello lists its peer in the OSPF neighbor list. The trace is generated only after the checks pass. It supports the specific lab configuration, rather than a claim about production recovery times, EVPN operation, or all OSPFv3 address families.",
+          "code": "sudo docker exec clab-itverse-ospfv3-r1 vtysh -c 'show ipv6 ospf6 neighbor'\nsudo docker exec clab-itverse-ospfv3-r1 vtysh -c 'show ipv6 ospf6 database intra-prefix'\nsudo docker exec clab-itverse-ospfv3-r1 vtysh -c 'show ipv6 route ospf6'\nPID=$(sudo docker inspect -f '{{.State.Pid}}' clab-itverse-ospfv3-r1)\nsudo nsenter -t \"$PID\" -n ip -6 addr show dev eth1 scope link\nsudo nsenter -t \"$PID\" -n ip -6 route show exact 2001:db8:1::2/128\ntshark -r ospfv3-link.pcapng -Y 'ipv6 && ospf.version == 3 && ospf.msg == 1'               -T fields -e ipv6.src -e ipv6.dst -e ospf.srcrouter -e ospf.hello.active_neighbor"
+        }
+      ],
+      "exercise": "Run the Python decoder and write the offset rule for the peer list without looking at the loop. In the private lab, save the capture and compare the IPv6 source with the Router ID and advertised IPv6 route. Build a table with initial, link down, and recovered rows. For each row record the local neighbor state and the peer /128 in FRR and the Linux FIB. After the recovered capture, compare one OSPFv3 Hello with the OSPFv2 lab’s one-neighbor Hello. Account for every byte in both headers and explain why the shorter OSPFv3 message has a larger complete captured frame in this case.",
+      "references": [
+        {
+          "title": "RFC 5340 §§2.5, 4.4–4.8 and Appendix A.3 — OSPFv3 identity, LSAs and formats",
+          "url": "https://www.rfc-editor.org/rfc/rfc5340.html",
+          "organization": "IETF / RFC Editor",
+          "authority": "Primary OSPF for IPv6 specification for link-local scope, packet lengths, and flooding.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "RFC 2328 Appendix A.3.2 — OSPFv2 Hello",
+          "url": "https://www.rfc-editor.org/rfc/rfc2328.html#appendix-A.3.2",
+          "organization": "IETF / RFC Editor",
+          "authority": "Primary IPv4 OSPF wire reference for the version comparison.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "RFC 8200 §3 — IPv6 header format",
+          "url": "https://www.rfc-editor.org/rfc/rfc8200.html#section-3",
+          "organization": "IETF / RFC Editor",
+          "authority": "Defines IPv6 payload length, Next Header, and Hop Limit.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "RFC 2464 §7 — Ethernet mapping for IPv6 multicast",
+          "url": "https://www.rfc-editor.org/rfc/rfc2464.html#section-7",
+          "organization": "IETF / RFC Editor",
+          "authority": "Defines how to derive the Ethernet destination address from the multicast IPv6 address.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "RFC 5838 §§2–2.1 — OSPFv3 address families and Instance ID ranges",
+          "url": "https://datatracker.ietf.org/doc/html/rfc5838#section-2",
+          "organization": "IETF / RFC Editor",
+          "authority": "Defines additional address families and confirms instance zero for IPv6 unicast.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "RFC 7166 §4 — optional OSPFv3 Authentication Trailer",
+          "url": "https://datatracker.ietf.org/doc/html/rfc7166#section-4",
+          "organization": "IETF / RFC Editor",
+          "authority": "Defines an authentication extension separate from the base OSPFv3 header.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "FRRouting 10.7 ospf6d — configuration and show commands",
+          "url": "https://docs.frrouting.org/en/stable-10.7/ospf6d.html",
+          "organization": "FRRouting project",
+          "authority": "Version-matched reference for the FRR interfaces, neighbors, and OSPFv3 route commands.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication. The offline parser is verified independently of the isolated Containerlab exercise.",
+      "questions": [
+        {
+          "id": "network-ospfv3-ipv6-adjacency-q1",
+          "difficulty": "beginner",
+          "prompt": "What is 198.51.100.2 in this OSPFv3 lab?",
+          "options": [
+            "The received Ethernet MAC",
+            "The 32-bit Router ID displayed in dotted decimal",
+            "The IPv4 address that OSPFv3 uses as next hop",
+            "The OSPFv3 instance"
+          ],
+          "answer": 1,
+          "explanation": "The Router ID is a protocol identity. Forwarding over this link uses the peer’s separate IPv6 link-local address."
+        },
+        {
+          "id": "network-ospfv3-ipv6-adjacency-q2",
+          "difficulty": "beginner",
+          "prompt": "Which values identify the protocol on a direct IPv6 OSPFv3 Hello?",
+          "options": [
+            "TCP destination port 179 and OSPF version 2",
+            "UDP destination port 89 with instance 3",
+            "IPv6 Next Header 89 and OSPF version 3",
+            "EtherType 0x0800 and UDP destination port 89"
+          ],
+          "answer": 2,
+          "explanation": "An ordinary direct IPv6 OSPF packet identifies the protocol with Next Header 89 and OSPFv3 with its own Version field."
+        },
+        {
+          "id": "network-ospfv3-ipv6-adjacency-q3",
+          "difficulty": "advanced",
+          "prompt": "What is the OSPF Packet Length for a base OSPFv3 Hello with two neighbor Router IDs?",
+          "options": [
+            "36 bytes",
+            "40 bytes",
+            "48 bytes",
+            "44 bytes"
+          ],
+          "answer": 3,
+          "explanation": "The common header and fixed Hello body total 36. Each Router ID adds four, so two give 44."
+        },
+        {
+          "id": "network-ospfv3-ipv6-adjacency-q4",
+          "difficulty": "advanced",
+          "prompt": "Why can the one-neighbor OSPFv3 frame be larger than the corresponding OSPFv2 frame?",
+          "options": [
+            "The 40-byte IPv6 base header outweighs the eight-byte reduction in OSPF header",
+            "OSPFv3 duplicates the neighbor list",
+            "OSPFv3 always adds a VLAN tag",
+            "A 32-bit Router ID is replaced by 128 bits"
+          ],
+          "answer": 0,
+          "explanation": "The lab records 94 bytes before FCS for IPv6 versus 82 for the corresponding IPv4 framing."
+        },
+        {
+          "id": "network-ospfv3-ipv6-adjacency-q5",
+          "difficulty": "interview",
+          "prompt": "Both neighbors are Full but the peer loopback is absent in FRR. What is a useful next step?",
+          "options": [
+            "Raise the hop limit for multicast Hellos",
+            "Check if the loopback appears in the area’s intra-area-prefix evidence",
+            "Replace the Router ID with the peer’s interface IPv6 address",
+            "Assume forwarding works because the adjacency is Full"
+          ],
+          "answer": 1,
+          "explanation": "The adjacency shows synchronization happened; the origin must also advertise the destination prefix."
+        },
+        {
+          "id": "network-ospfv3-ipv6-adjacency-q6",
+          "difficulty": "interview",
+          "prompt": "FRR shows the peer /128 but Linux has no exact /128. Which layer of evidence is missing?",
+          "options": [
+            "Ethernet preamble",
+            "Initial Hello reception",
+            "Kernel FIB installation and valid scoped next-hop state",
+            "OSPFv2 authentication bytes"
+          ],
+          "answer": 2,
+          "explanation": "Compare Zebra and the host route table after proving the control plane has a route. Selected routing state is not proof of installed forwarding."
+        }
+      ]
     }
   ]
 }

@@ -1,5 +1,6 @@
-import { getSyllabus, tracks } from './curriculum.mjs';
+import { getLesson, getSyllabus, tracks } from './curriculum.mjs';
 import { protocols } from './field-guides.mjs';
+import { lessonVisuals } from './learning-evidence.mjs';
 
 function words(text) {
   return text.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}+#]+/gu) ?? [];
@@ -17,19 +18,23 @@ export function catalogView(searchParams) {
   const area = ['programming', 'networking'].includes(selected) ? selected : 'all';
   const courses = tracks.filter(track => area === 'all' || (area === 'networking') === (track.icon === 'network'));
   const terms = [...new Set(words(query).flatMap(word => /^l[1-7]$/.test(word) ? ['layer', word[1]] : [word]))];
-  if (!query) return { query, area, courses, lessons: [], modules: [], guides: [] };
-  if (!terms.length) return { query, area, courses: [], lessons: [], modules: [], guides: [] };
+  if (!query) return { query, area, courses, lessons: [], modules: [], guides: [], visuals: [] };
+  if (!terms.length) return { query, area, courses: [], lessons: [], modules: [], guides: [], visuals: [] };
+  const courseIds = new Set(courses.map(track => track.id));
   return {
     query,
     area,
     courses: courses.filter(track => findTerms([track.title, track.shortTitle, track.description], terms)),
     lessons: courses.flatMap(track => track.lessons
-      .filter(lesson => findTerms([lesson.title, lesson.summary, lesson.skill, track.shortTitle], terms))
+      .filter(lesson => findTerms([lesson.title, lesson.summary, lesson.skill, track.shortTitle,
+        ...(lesson.objectives ?? []), ...lesson.body.map(section => section.title)], terms))
       .map(lesson => ({ track, lesson }))).slice(0, 20),
     modules: courses.flatMap(track => getSyllabus(track.id).modules
       .filter(module => findTerms([module.title, module.summary, module.group, track.shortTitle, ...module.topics], terms))
       .map(module => ({ track, module }))).slice(0, 24),
     guides: area === 'programming' ? [] : protocols
       .filter(guide => findTerms([guide.id, guide.title, guide.summary, guide.layer], terms)).slice(0, 12),
+    visuals: lessonVisuals.filter(visual => courseIds.has(getLesson(visual.lessonId).trackId) &&
+      findTerms([visual.title, visual.summary, ...visual.frames.map(frame => frame.title)], terms)).slice(0, 12),
   };
 }

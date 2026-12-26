@@ -1095,6 +1095,362 @@
         }
       ],
       "revisionNotes": "Initial edition with original examples, practice, and scored review."
+    },
+    {
+      "id": "ts-narrowing-control-flow",
+      "revision": 1,
+      "title": "Follow TypeScript narrowing across control flow",
+      "summary": "Use runtime guards to refine unknown input, trace discriminated unions, and separate compile-time checking from validation.",
+      "minutes": 40,
+      "skill": "TypeScript type narrowing",
+      "level": "intermediate",
+      "prerequisites": [
+        "ts-narrowing-state"
+      ],
+      "objectives": [
+        "Trace how a discriminant narrows a union in each branch.",
+        "Validate unknown data before using a property.",
+        "Explain why erased types cannot validate an API payload at runtime."
+      ],
+      "body": [
+        {
+          "title": "A union describes multiple possibilities",
+          "text": "A variable of type Reading may contain an ok result with a numeric value or an error result with a message. The literal kind property is the discriminant. Before checking kind, code must account for both alternatives. TypeScript narrows the apparent type on each branch using the condition and reachability."
+        },
+        {
+          "title": "Run a discriminated union",
+          "text": "Save as reading.ts. Run tsc --strict --noEmit --target ES2022 reading.ts, then run node reading.ts on Node 24 or compile before executing. Line 1 declares two variants. Lines 2–4 branch on kind and access only the property present in that branch. The calls print the successful value and the error message. Try using reading.message in the ok branch and verify the compiler diagnostic.",
+          "code": "type Reading = { kind: 'ok'; value: number } | { kind: 'error'; message: string };\nfunction describe(reading: Reading): string {\n  if (reading.kind === 'ok') return `value=${reading.value}`;\n  return `error=${reading.message}`;\n}\nconsole.log(describe({ kind: 'ok', value: 4 }));\nconsole.log(describe({ kind: 'error', message: 'missing' }));",
+          "example": {
+            "runtime": "typescript",
+            "filename": "reading.ts",
+            "expected": "value=4\nerror=missing"
+          }
+        },
+        {
+          "title": "Follow the boundary from unknown",
+          "text": "unknown can hold any incoming value, but code cannot safely access arbitrary properties until checks refine it. typeof value === object still includes null, so check null separately. The in operator establishes the property exists on the checked object, including inherited properties. Then inspect the value’s actual runtime type before applying Number.isInteger."
+        },
+        {
+          "title": "Validate a runtime object before use",
+          "text": "Save as decode.ts, run the strict compiler and execute it. The first guard rejects primitives, null and absent count. The second guard rejects nonnumeric, fractional and negative values. Successful input yields 3. The string 3 yields null. Type annotations vanish when TypeScript is compiled, so the if statements supply the checks at runtime.",
+          "code": "function decode(value: unknown): number | null {\n  if (typeof value !== 'object' || value === null || !('count' in value)) return null;\n  const count = value.count;\n  if (typeof count !== 'number' || !Number.isInteger(count) || count < 0) return null;\n  return count;\n}\nconsole.log(decode({ count: 3 }));\nconsole.log(decode({ count: '3' }));",
+          "example": {
+            "runtime": "typescript",
+            "filename": "decode.ts",
+            "expected": "3\nnull"
+          }
+        },
+        {
+          "title": "Assignments and branches change what is known",
+          "text": "Narrowing applies at a specific program point. A reassignment can change the next inferred possibility. An early return excludes invalid branches in later code. A function returning number | null forces callers to handle the null case instead of pretending every payload succeeds. A custom type predicate can encapsulate a guard, but an incorrect predicate can mislead the compiler."
+        },
+        {
+          "title": "Use exhaustive checking carefully",
+          "text": "A switch on a discriminant can cover every known variant. Assign the remaining value to never in the default branch so adding a new variant produces a compile error until it is handled. This is a compile-time completeness check for the declared union, not proof that arbitrary JSON obeys that declaration. Parse and validate inputs first."
+        },
+        {
+          "title": "Debug and test the boundary",
+          "text": "Use strict mode and test valid, missing, null, negative and wrong-type inputs. Test unexpected keys according to your interface policy. Avoid value as Reading as a substitute for validation: a type assertion changes what the compiler assumes, not the supplied data. For security-sensitive uses check own properties and define size limits at the boundary."
+        }
+      ],
+      "exercise": "Extend decode to require an own count property, reject non-finite values, and return a tagged error reason. Write tests for null, an inherited count, a fraction, a valid integer, and a string. Explain which checks run after compilation.",
+      "references": [
+        {
+          "title": "TypeScript Handbook · Narrowing",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+          "organization": "TypeScript project",
+          "accessed": "2026-12-26",
+          "authority": "Primary platform documentation or specification for the concept taught."
+        },
+        {
+          "title": "TypeScript Handbook · Everyday types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html",
+          "organization": "TypeScript project",
+          "accessed": "2026-12-26",
+          "authority": "Primary platform documentation or specification for the concept taught."
+        }
+      ],
+      "questions": [
+        {
+          "id": "check-1",
+          "difficulty": "beginner",
+          "prompt": "What does the kind property do?",
+          "options": [
+            "Distinguishes union variants",
+            "Stores a compiled class",
+            "Automatically checks network data",
+            "Creates a database field"
+          ],
+          "answer": 0,
+          "explanation": "Literal kind values let control flow narrow the declared union."
+        },
+        {
+          "id": "check-2",
+          "difficulty": "beginner",
+          "prompt": "What is unknown used for?",
+          "options": [
+            "A value that needs refinement before operations",
+            "A guarantee of object shape",
+            "A runtime decoder",
+            "An always-empty value"
+          ],
+          "answer": 0,
+          "explanation": "unknown represents a value whose type is not yet established."
+        },
+        {
+          "id": "check-3",
+          "difficulty": "advanced",
+          "prompt": "Why test value !== null after typeof value === object?",
+          "options": [
+            "JavaScript classifies null as object for typeof",
+            "Every object is null",
+            "null is a numeric value",
+            "TypeScript rewrites null into an object"
+          ],
+          "answer": 0,
+          "explanation": "The explicit check removes null before accessing properties."
+        },
+        {
+          "id": "check-4",
+          "difficulty": "advanced",
+          "prompt": "What happens to a type assertion at runtime?",
+          "options": [
+            "It is erased and does not check data",
+            "It adds a validator",
+            "It converts strings into numbers",
+            "It opens an HTTP connection"
+          ],
+          "answer": 0,
+          "explanation": "Assertions influence the compiler and do not perform a runtime test."
+        },
+        {
+          "id": "check-5",
+          "difficulty": "interview",
+          "prompt": "Why is never useful after handling all union cases?",
+          "options": [
+            "A new unhandled variant causes a compile error",
+            "It validates a JSON payload",
+            "It catches an OS signal",
+            "It permits every property access"
+          ],
+          "answer": 0,
+          "explanation": "An exhaustive branch is only valid when no declared alternatives remain."
+        },
+        {
+          "id": "check-6",
+          "difficulty": "interview",
+          "prompt": "How should an API client handle a response typed unknown?",
+          "options": [
+            "Run guards and return a typed success or failure",
+            "Cast and trust all remote fields",
+            "Suppress all compiler errors",
+            "Call methods before checking input"
+          ],
+          "answer": 0,
+          "explanation": "Runtime checks establish a safe boundary for untrusted data."
+        }
+      ],
+      "flow": {
+        "title": "Follow the working model",
+        "steps": [
+          {
+            "label": "Receive",
+            "detail": "Treat input as unknown at a boundary."
+          },
+          {
+            "label": "Guard",
+            "detail": "Check object, null, property and primitive types."
+          },
+          {
+            "label": "Narrow",
+            "detail": "The compiler tracks the possible alternatives on each branch."
+          },
+          {
+            "label": "Use",
+            "detail": "Only the accepted branch returns a number; others return null."
+          }
+        ]
+      },
+      "revisionNotes": "First publication. The visual model identifies the specified runtime and simplifies implementation details for learning."
+    },
+    {
+      "id": "ts-mapped-conditional-types",
+      "revision": 1,
+      "title": "Build mapped and conditional TypeScript types",
+      "summary": "Transform an object shape and unwrap a promise type while tracing type-level behavior and runtime code.",
+      "minutes": 40,
+      "skill": "TypeScript type composition",
+      "level": "intermediate",
+      "prerequisites": [
+        "ts-generic-key-projections"
+      ],
+      "body": [
+        {
+          "title": "Transform a known set of keys",
+          "text": "A mapped type iterates over a key union at compile time. keyof T obtains known keys of T and T[K] retains the value type at each key. Optional and readonly modifiers change the static view. They do not alter runtime object properties or freeze an object."
+        },
+        {
+          "title": "Build a readonly partial patch",
+          "text": "Save as patch.ts, run tsc --strict --noEmit --target ES2022 patch.ts and then node patch.ts on Node 24. Patch maps every key K of T to an optional readonly property with the original value type T[K]. Device has a string name and numeric ports. update supplies only ports. The first output is 4; the missing name triggers the nullish fallback. Try update.ports = 5 and observe a compile error.",
+          "code": "type Patch<T> = { readonly [K in keyof T]?: T[K] };\ntype Device = { name: string; ports: number };\nconst update: Patch<Device> = { ports: 4 };\nconsole.log(update.ports);\nconsole.log(update.name ?? 'unchanged');",
+          "example": {
+            "runtime": "typescript",
+            "filename": "patch.ts",
+            "expected": "4\nunchanged"
+          }
+        },
+        {
+          "title": "Select a type using a condition",
+          "text": "A conditional type takes the form T extends U ? X : Y. This is a type-level assignability check, not a JavaScript if statement. In a generic conditional, a naked type parameter checked against a type can distribute over a union. This can be useful, but it can surprise readers when they expect the union to be evaluated as a whole."
+        },
+        {
+          "title": "Infer a promise result type",
+          "text": "Save as unwrap.ts, compile in strict mode and run it. The conditional checks whether T fits Promise<infer V>. infer V captures the promise’s value type for the true branch, while the false branch leaves T alone. The function argument is therefore number when instantiated with Promise<number>. The runtime report function accepts a number and formats it; no type comparison runs at runtime.",
+          "code": "type UnwrapPromise<T> = T extends Promise<infer V> ? V : T;\nfunction report(value: UnwrapPromise<Promise<number>>): string {\n  return `count=${value}`;\n}\nconsole.log(report(3));",
+          "example": {
+            "runtime": "typescript",
+            "filename": "unwrap.ts",
+            "expected": "count=3"
+          }
+        },
+        {
+          "title": "Reason about distribution",
+          "text": "For UnwrapPromise<Promise<number> | string>, the conditional is applied to each union member and produces number | string. Wrapping both sides in tuples, as in [T] extends [Promise<infer V>], prevents that particular distributive behavior. Check inferred types with compiler diagnostics rather than printing a supposed runtime type."
+        },
+        {
+          "title": "Build contracts at boundaries",
+          "text": "Mapped and conditional types help express a typed internal API, but external JSON is still unknown. Decode its shape with runtime checks before assigning it to the mapped view. Readonly provides a constraint through that typed reference and does not perform a deep freeze. Document whether a patch permits a missing field and whether null represents clearing a field."
+        },
+        {
+          "title": "Debug excessive type machinery",
+          "text": "Start with a small test type and inspect the compiler’s inferred result. Check union distribution, optional modifiers and generic constraints one at a time. Avoid deeply recursive mapped conditional types when a simpler domain type expresses the actual contract, since maintainability and compiler performance matter too."
+        }
+      ],
+      "exercise": "Define Patch<T>, then use it for a service with name and timeout. Confirm a string timeout is rejected by tsc. Write UnwrapPromise<Promise<number> | string> and a function accepting its resulting type. Verify both a number and a string compile, then implement runtime input validation separately.",
+      "references": [
+        {
+          "title": "TypeScript Handbook · Mapped types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/mapped-types.html",
+          "organization": "TypeScript project",
+          "accessed": "2026-12-26",
+          "authority": "Primary specification or platform documentation for the behavior described."
+        },
+        {
+          "title": "TypeScript Handbook · Conditional types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/conditional-types.html",
+          "organization": "TypeScript project",
+          "accessed": "2026-12-26",
+          "authority": "Primary specification or platform documentation for the behavior described."
+        }
+      ],
+      "questions": [
+        {
+          "id": "check-1",
+          "difficulty": "beginner",
+          "prompt": "What does keyof T produce?",
+          "options": [
+            "A union of known property keys",
+            "Runtime object values",
+            "A string containing the source file",
+            "An HTTP response"
+          ],
+          "answer": 0,
+          "explanation": "keyof obtains a type representing an object’s keys."
+        },
+        {
+          "id": "check-2",
+          "difficulty": "beginner",
+          "prompt": "Does readonly freeze a JavaScript object?",
+          "options": [
+            "No, it constrains access through a TypeScript type",
+            "Yes, it recursively freezes all values",
+            "Yes, it changes JSON before parsing",
+            "It deletes writable properties"
+          ],
+          "answer": 0,
+          "explanation": "Readonly is a static constraint and is erased at runtime."
+        },
+        {
+          "id": "check-3",
+          "difficulty": "advanced",
+          "prompt": "What does T[K] express in a mapped type?",
+          "options": [
+            "The value type at key K",
+            "The number of keys",
+            "The property name as a runtime string",
+            "A database table"
+          ],
+          "answer": 0,
+          "explanation": "Indexed access retains the relationship between a key and its value type."
+        },
+        {
+          "id": "check-4",
+          "difficulty": "advanced",
+          "prompt": "What does infer V do in Promise<infer V>?",
+          "options": [
+            "Captures the matched promise value type",
+            "Executes the promise",
+            "Converts an error into a number",
+            "Creates a timer"
+          ],
+          "answer": 0,
+          "explanation": "infer introduces a type variable in a conditional match."
+        },
+        {
+          "id": "check-5",
+          "difficulty": "interview",
+          "prompt": "Why validate JSON even when a Patch type exists?",
+          "options": [
+            "Types do not verify incoming runtime data",
+            "JSON always becomes a Patch automatically",
+            "Readonly validates numbers",
+            "Generic types run as a database query"
+          ],
+          "answer": 0,
+          "explanation": "Runtime checks are needed at untyped input boundaries."
+        },
+        {
+          "id": "check-6",
+          "difficulty": "interview",
+          "prompt": "What can a naked generic conditional do to a union?",
+          "options": [
+            "Distribute over its union members",
+            "Force all values to strings",
+            "Always run asynchronously",
+            "Automatically freeze each value"
+          ],
+          "answer": 0,
+          "explanation": "A conditional with a naked type parameter can be applied to each union alternative."
+        }
+      ],
+      "objectives": [
+        "Map keys and preserve their value types.",
+        "Trace conditional type inference and distribution.",
+        "Explain why type transformations do not validate runtime data."
+      ],
+      "flow": {
+        "title": "Trace the behavior",
+        "steps": [
+          {
+            "label": "Obtain keys",
+            "detail": "keyof T gives the property key union."
+          },
+          {
+            "label": "Map each key",
+            "detail": "K in keyof T visits each key at compile time."
+          },
+          {
+            "label": "Choose a branch",
+            "detail": "A conditional type compares assignability."
+          },
+          {
+            "label": "Keep a runtime boundary",
+            "detail": "Separate runtime guards validate incoming values."
+          }
+        ]
+      },
+      "revisionNotes": "First publication. The diagram is a conceptual teaching model with explicit example assumptions."
     }
   ]
 }

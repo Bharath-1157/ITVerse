@@ -1401,6 +1401,371 @@
         }
       ],
       "revisionNotes": "Initial edition with original examples, practice, and scored review."
+    },
+    {
+      "id": "sql-join-index-plan-trace",
+      "revision": 1,
+      "title": "Trace joins, selectivity and execution plans",
+      "summary": "Reason about outer-join cardinality and compare a filtered query with its plan using reproducible PostgreSQL fixtures.",
+      "minutes": 40,
+      "skill": "SQL query plans and indexing",
+      "level": "intermediate",
+      "prerequisites": [
+        "sql-index-explain"
+      ],
+      "objectives": [
+        "Predict the result of a left join with its filter in ON.",
+        "Explain what a B-tree composite index can offer a filtered ordered query.",
+        "Use EXPLAIN ANALYZE evidence without assuming a specific plan for a small table."
+      ],
+      "body": [
+        {
+          "title": "Start with the question and row relationships",
+          "text": "A site can have zero or many checks. We want every site and a count of failed checks, including sites with none. A left join keeps a left-side row even if no right-side row satisfies the join condition. Each matching check creates a joined row, so multiple matching rows can multiply the result before grouping."
+        },
+        {
+          "title": "Run a left join that preserves zero counts",
+          "text": "Run this PostgreSQL script using psql -X -qAt -v ON_ERROR_STOP=1 -f join-trace.sql. Temporary tables disappear with the session. Lines 1–4 define and populate a three-site fixture. The ON condition matches only failed checks while retaining unmatched sites. count(checks.site_id) ignores the NULL right side for those sites. Ordering by sites.id makes the sample output deterministic.",
+          "code": "CREATE TEMP TABLE sites (id integer PRIMARY KEY, name text NOT NULL);\nCREATE TEMP TABLE checks (site_id integer NOT NULL REFERENCES sites(id), status text NOT NULL);\nINSERT INTO sites VALUES (1, 'east'), (2, 'west'), (3, 'north');\nINSERT INTO checks VALUES (1, 'ok'), (1, 'fail'), (2, 'ok');\nSELECT sites.name, count(checks.site_id) AS failures\nFROM sites LEFT JOIN checks ON checks.site_id = sites.id AND checks.status = 'fail'\nGROUP BY sites.id, sites.name ORDER BY sites.id;",
+          "example": {
+            "runtime": "postgres",
+            "filename": "join-trace.sql",
+            "expected": "east|1\nwest|0\nnorth|0"
+          }
+        },
+        {
+          "title": "Compare ON and WHERE",
+          "text": "Putting checks.status = fail in WHERE removes the null-extended rows after the join. The result then excludes sites with zero failed checks. Count(*) counts a null-extended row, whereas count(checks.site_id) ignores its NULL. Predict results before running either variation. If two child tables both have many matching rows, joining both can multiply counts; aggregate each side before joining when that is the intended result."
+        },
+        {
+          "title": "Build and query an index on two columns",
+          "text": "Run the next independent file as index-trace.sql in PostgreSQL. The data fixture creates four rows. The index groups index entries by site and then sample. An equality predicate on site and a range on sample may let the database locate a narrow interval, and the index ordering can also be useful for ORDER BY. The output is 14 and 20 for east.",
+          "code": "CREATE TEMP TABLE readings (site text NOT NULL, sample integer NOT NULL);\nINSERT INTO readings VALUES ('east', 9), ('east', 14), ('west', 7), ('east', 20);\nCREATE INDEX readings_site_sample_idx ON readings (site, sample);\nANALYZE readings;\nSELECT site, sample FROM readings WHERE site = 'east' AND sample >= 10 ORDER BY sample;",
+          "example": {
+            "runtime": "postgres",
+            "filename": "index-trace.sql",
+            "expected": "east|14\neast|20"
+          }
+        },
+        {
+          "title": "Inspect a plan with measured work",
+          "text": "Run EXPLAIN (ANALYZE, BUFFERS) SELECT site, sample FROM readings WHERE site = 'east' AND sample >= 10 ORDER BY sample in the same session as the temporary table. EXPLAIN ANALYZE executes the statement. Read the child node first, compare estimated rows with actual rows, check loops and buffer activity, and identify any Sort, scan and join nodes. A tiny four-row table can reasonably use a sequential scan even when the index exists."
+        },
+        {
+          "title": "Statistics, cost and tradeoffs",
+          "text": "ANALYZE samples data to inform planner estimates. Estimates can differ from actual results when values are skewed, correlated or stale. An index consumes storage and adds work to inserts and updates. A covering index is not automatically an index-only scan in every situation because visibility information matters. Measure a representative dataset before deciding whether an index helps."
+        },
+        {
+          "title": "Join strategies and safe experimentation",
+          "text": "Nested-loop, hash and merge joins are alternative physical strategies the optimizer may choose based on estimates, available indexes, memory and order. Read actual plan output and compare the cardinality at each stage. Perform experiments in a disposable database with representative but non-sensitive data. EXPLAIN ANALYZE executes writes too, so use a transaction and an appropriate isolated environment when evaluating a write statement."
+        }
+      ],
+      "exercise": "Move the failed-status condition into WHERE and record which sites disappear. Insert a second failed check for east, predict the counts, and rerun. With a larger disposable readings table, compare EXPLAIN (ANALYZE, BUFFERS) before and after the index and explain the actual plan; do not assume it must use the index.",
+      "references": [
+        {
+          "title": "PostgreSQL 16 · Using EXPLAIN",
+          "url": "https://www.postgresql.org/docs/16/using-explain.html",
+          "organization": "PostgreSQL Global Development Group",
+          "accessed": "2026-12-26",
+          "authority": "Primary platform documentation or specification for the concept taught."
+        },
+        {
+          "title": "PostgreSQL 16 · Multicolumn indexes",
+          "url": "https://www.postgresql.org/docs/16/indexes-multicolumn.html",
+          "organization": "PostgreSQL Global Development Group",
+          "accessed": "2026-12-26",
+          "authority": "Primary platform documentation or specification for the concept taught."
+        },
+        {
+          "title": "PostgreSQL 16 · Joined tables",
+          "url": "https://www.postgresql.org/docs/16/queries-table-expressions.html#QUERIES-JOIN",
+          "organization": "PostgreSQL Global Development Group",
+          "accessed": "2026-12-26",
+          "authority": "Primary platform documentation or specification for the concept taught."
+        }
+      ],
+      "questions": [
+        {
+          "id": "check-1",
+          "difficulty": "beginner",
+          "prompt": "What does a LEFT JOIN preserve?",
+          "options": [
+            "Rows from the left input when no right row matches",
+            "Only rows with matching children",
+            "Only columns from the right input",
+            "An index for every column"
+          ],
+          "answer": 0,
+          "explanation": "A left join adds a null-extended right side for unmatched left rows."
+        },
+        {
+          "id": "check-2",
+          "difficulty": "beginner",
+          "prompt": "What does count(checks.site_id) return for an unmatched site?",
+          "options": [
+            "Zero",
+            "One",
+            "NULL",
+            "The total site count"
+          ],
+          "answer": 0,
+          "explanation": "count(expression) ignores NULL values."
+        },
+        {
+          "id": "check-3",
+          "difficulty": "advanced",
+          "prompt": "What can moving a right-side filter into WHERE do?",
+          "options": [
+            "Remove null-extended rows",
+            "Create a missing right-side match",
+            "Always speed up the join",
+            "Change a B-tree into a hash index"
+          ],
+          "answer": 0,
+          "explanation": "WHERE is applied to the joined result and rejects rows where the predicate is not true."
+        },
+        {
+          "id": "check-4",
+          "difficulty": "advanced",
+          "prompt": "Why might PostgreSQL choose a sequential scan on four rows?",
+          "options": [
+            "Its estimated cost can be lower than using the index",
+            "Indexes can never be used for equality",
+            "The optimizer refuses temporary tables",
+            "ORDER BY always requires an index"
+          ],
+          "answer": 0,
+          "explanation": "The optimizer compares estimated costs and a tiny table is often cheap to scan."
+        },
+        {
+          "id": "check-5",
+          "difficulty": "interview",
+          "prompt": "What is important about EXPLAIN ANALYZE on a write?",
+          "options": [
+            "It executes the statement",
+            "It is guaranteed to leave data unchanged",
+            "It performs only parsing",
+            "It always rolls back automatically"
+          ],
+          "answer": 0,
+          "explanation": "Use an isolated environment and a controlled transaction for write experiments."
+        },
+        {
+          "id": "check-6",
+          "difficulty": "interview",
+          "prompt": "A join doubles a count after adding another child table. What should you investigate?",
+          "options": [
+            "The number of matches on each side before aggregation",
+            "Only the column names",
+            "The number of spaces in the query",
+            "Whether the database has a password"
+          ],
+          "answer": 0,
+          "explanation": "Multiple matching child rows can multiply joined rows before grouping."
+        }
+      ],
+      "flow": {
+        "title": "Follow the working model",
+        "steps": [
+          {
+            "label": "Read input",
+            "detail": "Three sites and three checks form the fixture."
+          },
+          {
+            "label": "Match failures",
+            "detail": "The ON predicate matches only failed checks."
+          },
+          {
+            "label": "Preserve unmatched sites",
+            "detail": "A left join supplies NULL for missing matches."
+          },
+          {
+            "label": "Group and count",
+            "detail": "COUNT ignores NULL and includes zero-count sites."
+          }
+        ]
+      },
+      "revisionNotes": "First publication. The visual model identifies the specified runtime and simplifies implementation details for learning."
+    },
+    {
+      "id": "sql-mvcc-snapshot-workflow",
+      "revision": 1,
+      "title": "Trace transactions, snapshots and savepoint recovery",
+      "summary": "Observe local transactional changes and reason about PostgreSQL isolation across two independent sessions.",
+      "minutes": 40,
+      "skill": "PostgreSQL MVCC and transaction isolation",
+      "level": "intermediate",
+      "prerequisites": [
+        "sql-transactions-invariants"
+      ],
+      "body": [
+        {
+          "title": "A transaction groups work",
+          "text": "BEGIN starts a transaction. Its statements either become durable together after COMMIT or are undone with ROLLBACK. A savepoint gives a position to roll back part of that transaction without ending it. Constraints still apply to every affected statement. An external email or API call is outside the database transaction and needs its own coordination strategy."
+        },
+        {
+          "title": "Run a savepoint example",
+          "text": "Run this disposable script with psql -X -qAt -v ON_ERROR_STOP=1 -f snapshot-local.sql. It creates a temporary accounts table, begins a REPEATABLE READ transaction, transfers three units, and displays 7 and 7. ROLLBACK TO SAVEPOINT reverses both updates. The second result displays the original 10 and 4, then COMMIT closes the transaction.",
+          "code": "CREATE TEMP TABLE accounts (id integer PRIMARY KEY, balance integer NOT NULL CHECK (balance >= 0));\nINSERT INTO accounts VALUES (1, 10), (2, 4);\nBEGIN ISOLATION LEVEL REPEATABLE READ;\nSAVEPOINT before_move;\nUPDATE accounts SET balance = balance - 3 WHERE id = 1;\nUPDATE accounts SET balance = balance + 3 WHERE id = 2;\nSELECT id, balance FROM accounts ORDER BY id;\nROLLBACK TO SAVEPOINT before_move;\nSELECT id, balance FROM accounts ORDER BY id;\nCOMMIT;",
+          "example": {
+            "runtime": "postgres",
+            "filename": "snapshot-local.sql",
+            "expected": "1|7\n2|7\n1|10\n2|4"
+          }
+        },
+        {
+          "title": "Follow each statement",
+          "text": "CREATE TEMP TABLE confines the test data to the session. CHECK rejects negative balances. BEGIN chooses isolation for this transaction. SAVEPOINT marks a recovery position. Each UPDATE changes one account in the same transaction. ROLLBACK TO restores state after the savepoint while leaving the transaction open; COMMIT finalizes what remains."
+        },
+        {
+          "title": "Understand a snapshot across sessions",
+          "text": "PostgreSQL uses MVCC snapshots to decide which row versions a statement can see. At READ COMMITTED each command starts with a snapshot of committed rows as of that command’s start. At REPEATABLE READ, statements use the transaction snapshot established by the first non-transaction-control statement. Own successful writes are visible to the transaction. Conflicting updates and higher isolation can cause waits or serialization errors."
+        },
+        {
+          "title": "Try a controlled two-session timeline",
+          "text": "In a disposable shared PostgreSQL database create accounts(id integer primary key, balance integer not null) and insert (1, 10). Start session A with the sequence shown below. After A runs its first SELECT, run the commented B statements in session B and confirm B commits. Resume A. The second A SELECT remains 10 at REPEATABLE READ, and the new transaction after COMMIT sees 12. This is a two-client manual exercise; the single-session fixture above tests savepoint behavior.",
+          "code": "-- Session A\nBEGIN ISOLATION LEVEL REPEATABLE READ;\nSELECT balance FROM accounts WHERE id = 1; -- 10: snapshot acquired\n-- Pause A. In a different session B execute:\n-- BEGIN;\n-- UPDATE accounts SET balance = 12 WHERE id = 1;\n-- COMMIT;\n-- Resume A after B commits:\nSELECT balance FROM accounts WHERE id = 1; -- still 10 in A's snapshot\nCOMMIT;\nSELECT balance FROM accounts WHERE id = 1; -- 12 in a new transaction"
+        },
+        {
+          "title": "Select isolation based on the invariant",
+          "text": "A stable snapshot does not automatically prove every business rule is safe. If two transactions decide to act based on related rows, reason about the invariant and possible write conflicts. Use an appropriate constraint, a single guarded write, explicit locking, or SERIALIZABLE with a retry policy when the application needs that guarantee. Retry the entire transaction after a serialization failure according to the application’s contract."
+        },
+        {
+          "title": "Diagnose stuck or failed work",
+          "text": "Check transaction state and SQLSTATE first. A statement error can leave the current transaction aborted until a rollback or rollback to a previous savepoint. Use pg_stat_activity and relevant lock views with an appropriate account to investigate blocked sessions. Keep transactions short and avoid sleeping while holding locks. An old snapshot can delay cleanup of obsolete row versions."
+        }
+      ],
+      "exercise": "Run the first fixture, then change the transferred amount to four and predict both result sets. In a disposable shared database, follow the two-session timeline and record each session’s output. Repeat using READ COMMITTED in A and explain why A’s second SELECT sees the committed 12 after B commits.",
+      "references": [
+        {
+          "title": "PostgreSQL 16 · Transaction isolation",
+          "url": "https://www.postgresql.org/docs/16/transaction-iso.html",
+          "organization": "PostgreSQL Global Development Group",
+          "accessed": "2026-12-26",
+          "authority": "Primary specification or platform documentation for the behavior described."
+        },
+        {
+          "title": "PostgreSQL 16 · SAVEPOINT",
+          "url": "https://www.postgresql.org/docs/16/sql-savepoint.html",
+          "organization": "PostgreSQL Global Development Group",
+          "accessed": "2026-12-26",
+          "authority": "Primary specification or platform documentation for the behavior described."
+        },
+        {
+          "title": "PostgreSQL 16 · MVCC introduction",
+          "url": "https://www.postgresql.org/docs/16/mvcc-intro.html",
+          "organization": "PostgreSQL Global Development Group",
+          "accessed": "2026-12-26",
+          "authority": "Primary specification or platform documentation for the behavior described."
+        }
+      ],
+      "questions": [
+        {
+          "id": "check-1",
+          "difficulty": "beginner",
+          "prompt": "What does COMMIT do?",
+          "options": [
+            "Completes the transaction and makes its changes visible",
+            "Returns to a savepoint",
+            "Deletes every table",
+            "Always starts a new database server"
+          ],
+          "answer": 0,
+          "explanation": "COMMIT finalizes the transaction’s changes."
+        },
+        {
+          "id": "check-2",
+          "difficulty": "beginner",
+          "prompt": "What does ROLLBACK TO SAVEPOINT do?",
+          "options": [
+            "Undoes work after the savepoint while retaining the transaction",
+            "Ends the session",
+            "Always rolls back earlier committed transactions",
+            "Disables all constraints"
+          ],
+          "answer": 0,
+          "explanation": "The transaction remains open after rollback to a valid savepoint."
+        },
+        {
+          "id": "check-3",
+          "difficulty": "advanced",
+          "prompt": "When does READ COMMITTED obtain a snapshot?",
+          "options": [
+            "For each command",
+            "Only at application startup",
+            "Only when the connection closes",
+            "After every row is returned"
+          ],
+          "answer": 0,
+          "explanation": "A new command in READ COMMITTED sees an appropriate new snapshot."
+        },
+        {
+          "id": "check-4",
+          "difficulty": "advanced",
+          "prompt": "What does the REPEATABLE READ example show?",
+          "options": [
+            "A transaction continues to see its established snapshot",
+            "It sees every later commit immediately",
+            "It disables all concurrent writes",
+            "It always uses one physical row version"
+          ],
+          "answer": 0,
+          "explanation": "The transaction’s reads use its snapshot, subject to its own changes."
+        },
+        {
+          "id": "check-5",
+          "difficulty": "interview",
+          "prompt": "How should a serialization failure be handled?",
+          "options": [
+            "Retry the entire transaction according to the application’s policy",
+            "Repeat only the last random statement",
+            "Treat it as success",
+            "Ignore all external side effects"
+          ],
+          "answer": 0,
+          "explanation": "The correct retry unit includes the reads and writes that informed the decision."
+        },
+        {
+          "id": "check-6",
+          "difficulty": "interview",
+          "prompt": "Why can a long-running snapshot matter operationally?",
+          "options": [
+            "It can delay cleanup of obsolete row versions",
+            "It changes every index into a file",
+            "It always stops all other reads",
+            "It prevents the use of SQL"
+          ],
+          "answer": 0,
+          "explanation": "Old snapshots can keep row versions potentially visible and delay their cleanup."
+        }
+      ],
+      "objectives": [
+        "Explain transaction and savepoint boundaries.",
+        "Compare READ COMMITTED and REPEATABLE READ snapshots.",
+        "Plan a safe retry and investigation strategy."
+      ],
+      "flow": {
+        "title": "Trace the behavior",
+        "steps": [
+          {
+            "label": "Begin",
+            "detail": "A transaction establishes its isolation mode."
+          },
+          {
+            "label": "Read",
+            "detail": "The first query establishes the repeatable-read snapshot."
+          },
+          {
+            "label": "Commit elsewhere",
+            "detail": "Another session can commit a new row version."
+          },
+          {
+            "label": "Read again",
+            "detail": "The first transaction still sees its snapshot until it ends."
+          }
+        ]
+      },
+      "revisionNotes": "First publication. The diagram is a conceptual teaching model with explicit example assumptions."
     }
   ]
 }

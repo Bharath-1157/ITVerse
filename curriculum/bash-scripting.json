@@ -1196,6 +1196,185 @@
         }
       ],
       "revisionNotes": "Initial edition with original examples, practice, and scored review."
+    },
+    {
+      "id": "bash-pipe-descriptors-visual",
+      "revision": 1,
+      "title": "Trace pipe descriptors, process scope, and stage results",
+      "summary": "Follow stdout through a pipe, keep stderr separate, and capture pipeline status before the next command replaces it.",
+      "skill": "Bash process model",
+      "level": "intermediate",
+      "minutes": 42,
+      "prerequisites": [
+        "bash-arguments-and-quoting",
+        "bash-pipeline-stage-status"
+      ],
+      "objectives": [
+        "Explain how pipe connections and explicit redirections change standard descriptors.",
+        "Predict variable scope inside a pipeline subshell under the stated Bash settings.",
+        "Capture individual stage status immediately and distinguish it from the aggregate pipeline result."
+      ],
+      "flow": {
+        "title": "Follow data and status on separate paths",
+        "steps": [
+          {
+            "label": "Connect",
+            "detail": "Connect a producer stdout to a consumer stdin."
+          },
+          {
+            "label": "Run",
+            "detail": "Let stages process bytes in their execution environments."
+          },
+          {
+            "label": "Wait",
+            "detail": "Wait for foreground pipeline stages to finish."
+          },
+          {
+            "label": "Inspect",
+            "detail": "Copy PIPESTATUS before another command changes it."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Use one arrow for each standard descriptor",
+          "text": "Every process in the model has descriptor 0 for input, 1 for ordinary output and 2 for diagnostic output. A pipe joins one stage’s stdout to the next stage’s stdin. Its bytes do not automatically contain the exit result. stderr remains connected separately unless redirected. The diagram traces a producer that emits text and exits with status seven, while a successful consumer reads that text. Bash waits for the foreground pipeline before continuing. The PIPESTATUS array records statuses in stage order even when the final output looks useful."
+        },
+        {
+          "title": "Observe a failing producer with a successful consumer",
+          "text": "Save pipeline_snapshot.sh and run bash pipeline_snapshot.sh. It deliberately uses set +e while demonstrating failure statuses so the shell can inspect them. The code enables pipefail, which makes the aggregate status reflect the rightmost nonzero stage. It then copies the complete array immediately. An assignment is also a command, so expanding the array after another command would inspect newer state.",
+          "code": "#!/usr/bin/env bash\nset +e\nset -o pipefail\n\nproducer() {\n  printf '%s\\n' edge\n  return 7\n}\n\nproducer | tr '[:lower:]' '[:upper:]'\nstages=(\"${PIPESTATUS[@]}\")\nprintf 'stages=%s,%s\\n' \"${stages[0]}\" \"${stages[1]}\"\n\nif producer | tr '[:lower:]' '[:upper:]'; then\n  printf '%s\\n' accepted\nelse\n  result=$?\n  printf 'aggregate=%s\\n' \"$result\"\nfi\n",
+          "example": {
+            "runtime": "bash",
+            "filename": "pipeline_snapshot.sh",
+            "expected": "EDGE\nstages=7,0\nEDGE\naggregate=7"
+          }
+        },
+        {
+          "title": "Read the pipeline example command by command",
+          "text": "The producer function prints one line and returns seven. The pipe creates a read/write byte connection, while tr converts the line and exits successfully. The assignment expands PIPESTATUS from the finished pipeline before it executes, preserving both entries in stages. printf then displays those saved values. The second pipeline appears as an if condition, and pipefail makes it enter else. The first command in else captures $? before printf can replace it. This example intentionally inspects PIPESTATUS and $? in separate runs because saving one with a normal command updates the other shell status state."
+        },
+        {
+          "title": "See why a pipeline loop can lose its counter",
+          "text": "For the following fixture, disable lastpipe when it exists so the pipeline’s final loop runs in a subshell. It can modify its own count, but those changes do not update the parent shell’s count. A process substitution redirects data into a loop that runs in the current shell. This solves the variable-scope requirement while introducing a separate question about how to collect the producer’s result. A production reader must handle that result explicitly when failure matters.",
+          "code": "#!/usr/bin/env bash\nset -eu\nshopt -u lastpipe 2>/dev/null || true\n\ncount=0\nprintf '%s\\n' one two | while IFS= read -r line; do\n  count=$((count + 1))\ndone\nprintf 'pipeline count=%s\\n' \"$count\"\n\nwhile IFS= read -r line; do\n  count=$((count + 1))\ndone < <(printf '%s\\n' one two)\nprintf 'redirected count=%s\\n' \"$count\"\n",
+          "example": {
+            "runtime": "bash",
+            "filename": "pipeline_scope.sh",
+            "expected": "pipeline count=0\nredirected count=2"
+          }
+        },
+        {
+          "title": "Read redirections from left to right",
+          "text": "A command such as task >report.txt 2>&1 first connects descriptor 1 to the file, then makes descriptor 2 refer to that same open destination. In task 2>&1 >report.txt, descriptor 2 duplicates the old stdout before stdout is changed to the file. A pipeline connects descriptors before the explicit redirections attached to its command. Consequently task 2>errors.txt | parser passes ordinary output to parser and writes diagnostics separately. Keep diagnostic text out of a structured-data pipe unless the next stage is designed to parse both. Use a new temporary directory when practicing file redirections."
+        },
+        {
+          "title": "Handle status, partial output, and commit policy",
+          "text": "A failing producer can emit valid-looking partial rows before its failure. pipefail reports a failure, but it does not retract bytes already consumed by the next stage or a downstream file write. For an all-or-nothing report, write into a private temporary file, check every required stage, and rename only after validation. A consumer that exits early can close the pipe, causing an upstream writer to receive SIGPIPE or an EPIPE-related failure. Decide whether that is an accepted early-stop condition or an input-processing failure. The appropriate rule depends on whether the consumer intentionally requested only a prefix."
+        },
+        {
+          "title": "Debug process scope without changing the evidence",
+          "text": "Use bash -n for parsing and a controlled xtrace when investigating execution, keeping sensitive values outside the trace. Copy PIPESTATUS before running a diagnostic command. Explain whether a variable belongs to the parent, a subshell, or an external process. Do not replace wait with a sleep, and do not infer process termination from an empty output file. Test no rows, malformed final input, a failed middle stage, early consumer exit, and a destination that cannot be written. Assertions should cover exit status, stdout, stderr and whether a final file was published."
+        }
+      ],
+      "exercise": "Run both fixtures under the available Bash version and record it. Add a three-stage pipeline whose first and third stages fail with different codes and predict the pipefail result. Build a report command that writes to a temporary path and publishes only if producer and parser succeed. Inject a malformed final record after several valid records and prove the final report stays absent. Explain whether a process-substitution version observes its producer failure and design an explicit wait or a staged-file alternative.",
+      "references": [
+        {
+          "title": "Bash manual · Pipelines and execution environments",
+          "url": "https://man7.org/linux/man-pages/man1/bash.1.html",
+          "organization": "GNU Bash manual mirrored by man7.org",
+          "authority": "Documents descriptor connections, pipeline execution and PIPESTATUS.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "GNU Bash reference manual",
+          "url": "https://www.gnu.org/software/bash/manual/bash.html",
+          "organization": "GNU Project",
+          "authority": "Primary manual for redirection order, lastpipe, status and shell execution semantics.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication with exact-output descriptor and process-scope fixtures.",
+      "questions": [
+        {
+          "id": "bash-pipe-stream",
+          "difficulty": "beginner",
+          "prompt": "What does an ordinary | connect?",
+          "options": [
+            "Both exit statuses into stdin",
+            "The two parent shell variables",
+            "The left command’s stdout to the right command’s stdin",
+            "The left stderr to every descriptor"
+          ],
+          "answer": 2,
+          "explanation": "The pipe transports bytes between descriptor 1 and descriptor 0."
+        },
+        {
+          "id": "bash-stage-save",
+          "difficulty": "beginner",
+          "prompt": "Why copy PIPESTATUS immediately after the pipeline?",
+          "options": [
+            "pipefail deletes it before assignment",
+            "A later command replaces the array with newer status information",
+            "It is randomly reordered after a delay",
+            "It contains output text"
+          ],
+          "answer": 1,
+          "explanation": "The shell updates status state on command execution."
+        },
+        {
+          "id": "bash-pipefail-result",
+          "difficulty": "advanced",
+          "prompt": "With pipefail, what is the aggregate result when stage statuses are 7 and 0?",
+          "options": [
+            "0",
+            "The number of stages",
+            "A concatenated string 70",
+            "7"
+          ],
+          "answer": 3,
+          "explanation": "pipefail selects the rightmost nonzero result when any stage fails."
+        },
+        {
+          "id": "bash-scope-count",
+          "difficulty": "advanced",
+          "prompt": "Why does the first loop leave the parent count as zero under the fixture settings?",
+          "options": [
+            "Bash makes count immutable",
+            "The loop changes a subshell’s copy of the variable",
+            "read rejects nonnumeric lines",
+            "Pipes cannot carry newlines"
+          ],
+          "answer": 1,
+          "explanation": "lastpipe is disabled, so the pipeline loop has a separate execution environment."
+        },
+        {
+          "id": "bash-partial-commit",
+          "difficulty": "interview",
+          "prompt": "Why can pipefail still leave a partial report file?",
+          "options": [
+            "Files are always atomic",
+            "The final command has no exit status",
+            "Already emitted bytes and writes are not rolled back by a status result",
+            "pipefail reports success for all failures"
+          ],
+          "answer": 2,
+          "explanation": "Atomic publication requires staging and a checked commit point."
+        },
+        {
+          "id": "bash-redirect-order",
+          "difficulty": "interview",
+          "prompt": "How does task 2>&1 >report differ from task >report 2>&1?",
+          "options": [
+            "The first redirects stdin",
+            "The second forbids errors",
+            "The first keeps stderr at the earlier stdout destination",
+            "They always mean exactly the same thing"
+          ],
+          "answer": 2,
+          "explanation": "Descriptor duplication happens in written order, and later changes to stdout do not redo the earlier duplication."
+        }
+      ]
     }
   ]
 }

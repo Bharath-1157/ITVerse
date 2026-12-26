@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+import { createApp } from '../src/app.mjs';
+import { getLesson } from '../src/curriculum.mjs';
+import { visualsForLesson } from '../src/learning-evidence.mjs';
+import { openStore } from '../src/store.mjs';
+
+const directory = await mkdtemp(join(tmpdir(), 'itverse-study-ui-'));
+const store = openStore(join(directory, 'test.sqlite'));
+const server = createApp({ store });
+let browser;
+
+try {
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  browser = await chromium.launch();
+  const errors = [];
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const lesson = getLesson('c-pointer-address-walk');
+  const visual = visualsForLesson(lesson.id)[0];
+  async function openPage(options = {}) {
+    const context = await browser.newContext(options);
+    const page = await context.newPage();
+    page.setDefaultTimeout(5_000);
+    page.on('pageerror', error => errors.push(error.message));
+    return { context, page };
+  }
+
+  const mobile = await openPage({ viewport: { width: 390, height: 800 }, reducedMotion: 'reduce' });
+  await mobile.page.goto(origin);
+  assert.match(await mobile.page.locator('h1').innerText(), /See how systems work/);
+  const preview = mobile.page.getByRole('link', { name: 'Step through the diagram' });
+  assert.equal(await preview.getAttribute('href'), '/visuals/' + visual.id);
+  await preview.click();
+  const diagram = mobile.page.locator('[data-lesson-visual]');
+  const status = diagram.getByRole('status');
+  assert.match(await status.innerText(), /Step 1 of/);
+  await diagram.getByRole('button', { name: 'Next step' }).click();
+  assert.match(await status.innerText(), /Step 2 of/);
+  await diagram.locator('[data-visual-step][aria-pressed=true]').press('ArrowRight');
+  assert.match(await status.innerText(), /Step 3 of/);
+  const visible = diagram.locator('[data-visual-frame]:visible');
+  assert.equal(await visible.count(), 1);
+  await visible.getByText('Text description of the diagram').click();
+  assert.ok(await visible.locator('dt').count() > 0);
+  assert.deepEqual(await mobile.page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]), [390, 390]);
+  await mobile.context.close();
+
+  const { context, page } = await openPage({ acceptDownloads: true });
+  await page.goto(origin + '/lessons/' + lesson.id);
+  const workspace = page.locator('[data-code-workspace]').first();
+  const editor = workspace.getByRole('textbox');
+  await workspace.getByRole('button', { name: 'Edit a copy' }).click();
+  const source = await editor.inputValue();
+  assert.ok(source.length > 40);
+  await editor.fill('/* locally edited study example */\n');
+  const downloaded = page.waitForEvent('download');
+  await workspace.getByRole('button', { name: 'Download' }).click();
+  assert.equal(await readFile(await (await downloaded).path(), 'utf8'), '/* locally edited study example */\n');
+  await workspace.getByRole('button', { name: 'Restore reference' }).click();
+  assert.equal(await editor.inputValue(), source);
+  await page.goto(origin + '/tracks/c-developer/coverage');
+  const firstModule = page.locator('.coverage-module').first();
+  await firstModule.locator('summary').click();
+  assert.ok(await firstModule.getByRole('link', { name: 'Open lesson' }).count() > 0);
+  await page.goto(origin + '/mentor?lesson=' + lesson.id);
+  assert.ok(await page.getByRole('link', { name: lesson.title, exact: true }).isVisible());
+
+  await page.goto(origin + '/register');
+  await page.getByLabel('Display name').fill('ITVerse fixture');
+  await page.getByLabel('Email address').fill('fixture@example.test');
+  await page.getByLabel('Password', { exact: true }).fill('study fixture test password');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await page.waitForURL('**/dashboard');
+  await page.goto(origin + '/lessons/' + lesson.id + '/quiz?difficulty=advanced');
+  const quizStatus = page.locator('[data-quiz-count]');
+  assert.match(await quizStatus.innerText(), /0 of/);
+  await page.locator('[data-study-question]').first().locator('input').first().check();
+  assert.match(await quizStatus.innerText(), /1 of/);
+  await context.close();
+
+  const staticView = await openPage({ javaScriptEnabled: false });
+  await staticView.page.goto(origin + '/visuals/' + visual.id);
+  assert.equal(await staticView.page.locator('[data-visual-frame]:visible').count(), visual.frames.length);
+  assert.equal(await staticView.page.locator('[data-visual-controls]').isVisible(), false);
+  assert.deepEqual(errors, []);
+  console.log('PASS visual navigation, mobile layout, no-script diagrams, code editing/download/restore, concept links and quiz progress');
+} finally {
+  await browser?.close();
+  if (server.listening) await new Promise(resolve => server.close(resolve));
+  store.close();
+  await rm(directory, { recursive: true, force: true });
+}

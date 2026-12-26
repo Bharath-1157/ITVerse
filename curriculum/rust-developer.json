@@ -1688,6 +1688,192 @@
           "explanation": "A controlled comparison and equivalent behavior support a defensible performance claim."
         }
       ]
+    },
+    {
+      "id": "rust-borrow-regions-visual",
+      "revision": 1,
+      "title": "See a borrow end before an owner changes",
+      "summary": "Trace String moves, shared and exclusive borrows, and the point where a borrowed slice is no longer used.",
+      "skill": "Rust ownership model",
+      "level": "intermediate",
+      "minutes": 45,
+      "prerequisites": [
+        "rust-ownership-and-borrowing",
+        "rust-borrowed-lifetimes"
+      ],
+      "objectives": [
+        "Distinguish moving a String owner from copying a reference.",
+        "Explain how last use constrains a reference’s live borrow region.",
+        "Return a slice tied to a caller-owned string without allocating a copy."
+      ],
+      "flow": {
+        "title": "Follow ownership and access permissions",
+        "steps": [
+          {
+            "label": "Own",
+            "detail": "Bind one String owner to allocated text."
+          },
+          {
+            "label": "Share",
+            "detail": "Read through shared references while the owner remains valid."
+          },
+          {
+            "label": "Mutate",
+            "detail": "End those uses before taking exclusive mutable access."
+          },
+          {
+            "label": "Move",
+            "detail": "Transfer the owner and drop it once at the new owner’s end."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Draw ownership and access as separate relationships",
+          "text": "String owns a growable UTF-8 buffer. A &str borrows a contiguous text region without owning that allocation. The diagram shows one owner arrow and temporary borrow arrows. Moving String changes which binding owns the buffer; it does not semantically clone the text. A shared reference grants read access, while an exclusive mutable borrow permits mutation under the type’s rules. These arrows model the borrow checker’s constraints, not physical addresses or a tracing garbage collector. Safe code must keep every reference valid for its uses, and compiler optimizations may change storage placement."
+        },
+        {
+          "title": "Observe shared reads, later mutation, and a move",
+          "text": "Save borrow_regions.rs and build with rustc --edition=2021 -D warnings borrow_regions.rs -o borrow_regions. Both shared references are used before push_str. After their final use, the compiler can allow exclusive access for that mutation. The final binding takes ownership of text and becomes responsible for the String’s destruction.",
+          "code": "fn main() {\n    let mut text = String::from(\"edge\");\n    let first = &text;\n    let second = &text;\n    println!(\"shared={} {}\", first.len(), second.len());\n    text.push_str(\"-1\");\n    println!(\"changed={text}\");\n    let owner = text;\n    println!(\"moved={owner}\");\n}\n",
+          "example": {
+            "runtime": "rust",
+            "filename": "borrow_regions.rs",
+            "expected": "shared=4 4\nchanged=edge-1\nmoved=edge-1"
+          }
+        },
+        {
+          "title": "Read the borrow example line by line",
+          "text": "String::from creates owned text and mut allows later mutation through text. first and second each borrow that same String through shared references. len reports the UTF-8 byte count; edge is ASCII and has four bytes. println consumes neither owner, and these are the last uses of both references. push_str obtains mutable access and may need to reallocate the buffer. The following format expression reads the changed owner. let owner = text moves the String value and makes text unavailable for later ownership-requiring use. The last print reads owner. At function exit the current owner is dropped and releases its buffer."
+        },
+        {
+          "title": "Return a view into caller-owned text",
+          "text": "A borrowing API can return a slice without creating another String. The lifetime parameter describes a relation between the input reference and output reference. It does not extend the lifetime of the input. The split result points into input, so the caller must keep the source alive while using the returned slice. The example uses split_once on an ASCII delimiter, which respects UTF-8 boundaries.",
+          "code": "fn host_part<'a>(input: &'a str) -> &'a str {\n    match input.split_once(':') {\n        Some((host, _port)) => host,\n        None => input,\n    }\n}\n\nfn main() {\n    let mut endpoint = String::from(\"router:443\");\n    let host = host_part(&endpoint);\n    println!(\"host={host}\");\n    endpoint.clear();\n    println!(\"remaining={}\", endpoint.len());\n}\n",
+          "example": {
+            "runtime": "rust",
+            "filename": "borrowed_host.rs",
+            "expected": "host=router\nremaining=0"
+          }
+        },
+        {
+          "title": "Move the final use and read the diagnostic",
+          "text": "Move println!(\"host={host}\") below endpoint.clear() as an intentional compile-fail experiment. The returned slice is still needed after the mutation, so clearing the String conflicts with its shared borrow. The compiler points to where the immutable borrow begins, where mutable access is requested, and where the borrowed reference is used again. Fix the requirement by consuming the slice first, copying it to an owned String when independent lifetime is needed, or reorganizing the mutation boundary. An explicit lifetime parameter cannot authorize a reference to outlive its owner."
+        },
+        {
+          "title": "Connect reallocation and invalidation",
+          "text": "Growing a String or Vec can replace its backing allocation. Keeping a borrowed slice usable through such a mutation would risk invalid memory. The compile-time access rule prevents that safe-code sequence. Indexing a String by an arbitrary byte position is also unsafe for UTF-8 text semantics, so String does not support integer indexing as a character operation. Use chars() for Unicode scalar values, char_indices() when byte boundaries are needed, and a grapheme-aware library for user-perceived character boundaries. State the desired text unit before choosing an API."
+        },
+        {
+          "title": "Choose owned or borrowed boundaries deliberately",
+          "text": "A parser can borrow fields while its input buffer is stable, then convert selected fields to owned values before reusing that buffer. This often reduces allocations without forcing every object to share one lifetime. Ownership transfers through parameters of type String and remains with a caller when the parameter is &str. Clone explicitly copies when the type’s implementation does so, which is different from moving. For resource types with Drop, normal scope and replacement rules provide cleanup. A diagram should also account for early return and ? propagation. Safe Rust permits intentional leaks through some APIs, so memory safety and a bounded retention policy remain separate review topics."
+        }
+      ],
+      "exercise": "Run both programs, then compile the intentional reordered host use and record its error spans. Add a host_copy function returning String and show how the copied host stays usable after clearing endpoint. Test ASCII, a non-ASCII host string, a missing colon and an empty host. Draw the input allocation and every returned slice. Finally, implement a line parser that borrows fields only until the reusable line buffer is cleared and converts the one retained identifier into owned storage.",
+      "references": [
+        {
+          "title": "The Rust Programming Language · References and borrowing",
+          "url": "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html",
+          "organization": "Rust Project",
+          "authority": "Explains reference access and borrow conflicts.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "The Rust Programming Language · Ownership",
+          "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html",
+          "organization": "Rust Project",
+          "authority": "Explains moves, owned String allocation and scope.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "The Rust Reference · Destructors",
+          "url": "https://doc.rust-lang.org/reference/destructors.html",
+          "organization": "Rust Project",
+          "authority": "Defines drop behavior on scopes and partially moved values.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication with successful borrow traces and an independent compile-fail exercise.",
+      "questions": [
+        {
+          "id": "rust-move-text",
+          "difficulty": "beginner",
+          "prompt": "What does let owner = text do for a String?",
+          "options": [
+            "It transfers ownership to owner",
+            "It always clones the text buffer",
+            "It creates a shared reference",
+            "It clears the buffer"
+          ],
+          "answer": 0,
+          "explanation": "String is moved; the previous binding cannot continue to own that value."
+        },
+        {
+          "id": "rust-view-type",
+          "difficulty": "beginner",
+          "prompt": "What does &str represent in host_part?",
+          "options": [
+            "A newly allocated String",
+            "An owner with a reference count",
+            "A mutable vector of characters",
+            "A borrowed UTF-8 string slice"
+          ],
+          "answer": 3,
+          "explanation": "The slice refers to text owned elsewhere and must remain valid for its uses."
+        },
+        {
+          "id": "rust-last-use",
+          "difficulty": "advanced",
+          "prompt": "Why can push_str follow the print using first and second?",
+          "options": [
+            "println permanently locks the String",
+            "Shared references permit mutation at any time",
+            "push_str never reallocates",
+            "Their shared borrows have no later uses"
+          ],
+          "answer": 3,
+          "explanation": "The live borrow regions can end before the later exclusive access."
+        },
+        {
+          "id": "rust-lifetime-extend",
+          "difficulty": "advanced",
+          "prompt": "Can adding a longer named lifetime make a local String live past its owner?",
+          "options": [
+            "Only when a function is generic",
+            "No, annotations describe valid relationships rather than extending storage lifetime",
+            "Yes, annotations allocate it on a global heap",
+            "Yes, if the lifetime is named long"
+          ],
+          "answer": 1,
+          "explanation": "The underlying owner still determines when its storage is valid."
+        },
+        {
+          "id": "rust-realloc-view",
+          "difficulty": "interview",
+          "prompt": "Why does the compiler reject using host after endpoint.clear()?",
+          "options": [
+            "clear always spawns a thread",
+            "All string slices are copied lazily",
+            "The colon is not ASCII",
+            "The later borrowed use overlaps mutation of its backing String"
+          ],
+          "answer": 3,
+          "explanation": "Safe references cannot continue to observe a String across a conflicting mutation."
+        },
+        {
+          "id": "rust-retain-buffer",
+          "difficulty": "interview",
+          "prompt": "A streaming parser must reuse its input buffer but retain one field. What is a sound design?",
+          "options": [
+            "Return a reference to the reused bytes",
+            "Add an arbitrary lifetime parameter",
+            "Use integer indexing to bypass UTF-8 checks",
+            "Create owned storage for that retained field before reusing the buffer"
+          ],
+          "answer": 3,
+          "explanation": "Owning the retained value separates its lifetime from the temporary input buffer."
+        }
+      ]
     }
   ]
 }

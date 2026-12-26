@@ -1645,6 +1645,561 @@
           "explanation": "Caller state remains usable on failure if both metadata and the owned allocation still describe the same live buffer."
         }
       ]
+    },
+    {
+      "id": "c-pointer-address-walk",
+      "title": "Trace C addresses, array bounds, and double pointers",
+      "summary": "Follow pointer objects separately from their targets, then use element offsets and an output parameter without losing a boundary.",
+      "skill": "C",
+      "level": "intermediate",
+      "minutes": 55,
+      "revision": 1,
+      "prerequisites": [
+        "c-arrays-pointers",
+        "c-pointer-lifetimes"
+      ],
+      "objectives": [
+        "Tell a pointer object’s address from the address that it stores.",
+        "Draw valid positions inside an array and distinguish a one-past position from an element.",
+        "Use an int ** output parameter to change which existing int a caller’s pointer identifies."
+      ],
+      "flow": {
+        "title": "Trace the evidence",
+        "steps": [
+          {
+            "label": "Draw separate boxes",
+            "detail": "Give the pointee, the pointer, and a double pointer their own boxes."
+          },
+          {
+            "label": "Mark a span",
+            "detail": "Write the first position, the number of elements, and the exclusive end."
+          },
+          {
+            "label": "Predict writes",
+            "detail": "Identify whether a statement changes an element, a local pointer, or the caller’s pointer."
+          },
+          {
+            "label": "Verify",
+            "detail": "Run the snippets and compare the named offsets and values with your model."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Read a pointer expression from the variable out",
+          "text": "Start from int reading = 28; int *cursor = &reading;. The statement declaring reading creates an int object. The expression &reading obtains a pointer to that object. The second declaration creates a distinct object of type int *, initialized with that pointer value. A useful diagram therefore has two boxes with two identities, even if a compiler never needs to reserve a stack slot for one of them.\n\nThe expression cursor evaluates to the stored pointer value. The expression &cursor has type int **, because its target is itself an int * object. The expression *cursor designates reading. When used on the right of an assignment it ordinarily yields the int value. On the left, as in *cursor = 31;, it writes the int object. As long as cursor still points there, reading will now be 31.\n\nRead int * see as “see is a pointer to int.” Read const int *see as “I cannot write an int through this way of reaching it.” Read int *const home = &reading as “home cannot be reseated after initialization, but its pointed-to int can be changed.” The two const placements protect different things. Address labels in a teaching diagram are illustrative. For an actual object pointer on your system, a portable printf conversion is %p with a (void *) conversion. The format and exact address can vary."
+        },
+        {
+          "title": "Walk three initialized elements",
+          "text": "Save the complete example as walk_values.c. The declaration creates three adjacent int elements. Conceptually, if a[0] begins at illustrative byte address 0x1000 and this implementation uses four bytes per int, the next elements start at 0x1004 and 0x1008. In C, write begin + 1 for the second element. Writing begin + sizeof(int) would move by that many elements, not bytes.\n\nLine by line: the array initializer supplies all three values. The expression values on the right of the pointer initialization converts to a pointer to the first element. The division sizeof values / sizeof values[0] yields the number of elements because values is still an array in this scope. Adding that count forms the exclusive stop cursor. The for header checks p != stop before *p is evaluated. The subtraction p - begin produces a ptrdiff_t count in elements. %td passes that signed count to printf with the matching format.\n\nThe last subtraction is legal because both positions belong to the same array, counting its one-past boundary. The last line never evaluates *stop.",
+          "code": "#include <stddef.h>\n#include <stdio.h>\n\nint main(void)\n{\n    int values[] = {12, 7, 19};\n    const int *begin = values;\n    size_t count = sizeof values / sizeof values[0];\n    const int *stop = begin + count;\n    for (const int *p = begin; p != stop; ++p) {\n        printf(\"offset=%td value=%d\\n\", p - begin, *p);\n    }\n    printf(\"stop=%td\\n\", stop - begin);\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "walk_values.c",
+            "standard": "c17",
+            "expected": "offset=0 value=12\noffset=1 value=7\noffset=2 value=19\nstop=3"
+          }
+        },
+        {
+          "title": "Validate the offset before forming a pointer",
+          "text": "Think of the valid positions for values as the three cells plus one boundary. Moving from the last cell to that boundary permits a loop to finish. Moving past it is already outside the permitted operation; waiting until an invalid pointer is dereferenced is too late. Subtraction is for positions in one array and the difference must fit ptrdiff_t. For unrelated allocations, use independent indices or an explicitly defined ordering instead of subtracting or sorting by raw pointer order.\n\nOne robust input contract takes a base pointer, an element count, and an index. Check index < count and the caller’s contract for a live base before forming &base[index]. That check also works for an empty input when a null base is allowed by the function contract and no arithmetic is performed on it. Check signed values for negativity before converting to size_t. Comparing only a signed value to a large unsigned count can hide an accidental conversion.\n\nArray-to-pointer conversion usually happens in expressions, but sizeof array and &array are useful exceptions. &values is a pointer to the entire array and advancing it moves by complete arrays of three ints. A parameter written int values[] is adjusted to int *values; sizeof on it cannot recover the caller’s element count."
+        },
+        {
+          "title": "Change the caller’s selection with an output parameter",
+          "text": "The select_position API reads an array and publishes a selected element address through out. Its success contract changes the caller’s pointer; its rejection contract leaves that pointer as it was. This makes a status check different from inspecting the selected integer’s value.\n\nLine by line: the guard rejects a missing base, a missing output pointer, or an index outside the array. The assignment *out = &base[index] first designates the caller’s pointer slot, then writes the selected address into that slot. In main, cursor initially points to values[0], so *cursor reads 4. Passing &cursor gives the function its slot. The first success moves the selection; the second call is rejected because index 3 equals count. The final read remains valid because the failed call left cursor unchanged. Nothing was allocated or freed.",
+          "code": "#include <stdbool.h>\n#include <stddef.h>\n#include <stdio.h>\n\nstatic bool select_position(int *base, size_t count, size_t index, int **out)\n{\n    if (base == NULL || out == NULL || index >= count) {\n        return false;\n    }\n    *out = &base[index];\n    return true;\n}\n\nint main(void)\n{\n    int values[] = {4, 9, 16};\n    int *cursor = values;\n    printf(\"start=%d\\n\", *cursor);\n    if (!select_position(values, 3, 1, &cursor)) {\n        return 1;\n    }\n    printf(\"selected=%d\\n\", *cursor);\n    if (select_position(values, 3, 3, &cursor)) {\n        return 2;\n    }\n    printf(\"after rejection=%d\\n\", *cursor);\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "select_position.c",
+            "standard": "c17",
+            "expected": "start=4\nselected=9\nafter rejection=9"
+          }
+        },
+        {
+          "title": "Trace indirection and diagnose a wrong address",
+          "text": "Suppose int **slot = &cursor;. The expression *slot is the caller-visible pointer object cursor, while **slot is the int object selected by cursor. Assigning *slot = &values[2] changes the route; assigning **slot = 25 changes an element along the current route. Using int * as the parameter would let a function write an int through the copy but could not reseat the caller’s pointer. A related trap is trying to use int ** for a real two-dimensional int matrix. A row pointer int (*row)[3] advances over whole rows. An int ** expects slots containing pointers, which are absent from that contiguous matrix.\n\nWhen debugging a parser that borrows a view, record the input count, current element offset, and which object must stay alive. Check a watch value before the dereference, especially when the cursor is immediately before or after an increment. For a count of zero, test that the loop never enters and that null input under the empty-span contract never reaches pointer arithmetic. Test the first, last, and rejected positions as separate cases even if a casual run prints the expected total."
+        }
+      ],
+      "exercise": "Compile each file with cc -std=c17 -Wall -Wextra -Wconversion -Werror -pedantic. Before running walk_values.c, fill a four-row trace for offsets 0, 1, 2 and 3. Label row 3 as the exclusive stop. In select_position.c add a test for index 2, then reject an empty span using select_position(NULL, 0, 0, &cursor). Check that the successful state prints 16 and the final rejected state still prints 16. Explain in two sentences why a direct int * parameter cannot perform the same caller-pointer update.",
+      "references": [
+        {
+          "title": "WG14 N1570 §§6.3.2.1, 6.5.3.2 and 6.5.6",
+          "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf",
+          "organization": "ISO C working group WG14",
+          "authority": "Primary working-group draft for array conversion, address expressions and pointer arithmetic used by these C17 examples.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "GeeksforGeeks: pointer arithmetic",
+          "url": "https://www.geeksforgeeks.org/c/pointer-arithmetics-in-c-with-examples/",
+          "organization": "GeeksforGeeks",
+          "authority": "Secondary teaching reference for organizing operations by element offsets. Boundaries were checked against WG14.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "GeeksforGeeks: double pointers",
+          "url": "https://www.geeksforgeeks.org/c/c-pointer-to-pointer-double-pointer/",
+          "organization": "GeeksforGeeks",
+          "authority": "Secondary teaching reference for multiple indirection and output arguments.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication. Includes independently executed C17 examples and a visual trace.",
+      "questions": [
+        {
+          "id": "c-pointer-address-walk-q1",
+          "difficulty": "beginner",
+          "prompt": "What does &cursor produce when cursor has type int *?",
+          "options": [
+            "A pointer to the pointer object",
+            "The address stored in cursor",
+            "The int selected by cursor",
+            "The byte count allocated"
+          ],
+          "answer": 0,
+          "explanation": "Taking the address of the pointer object adds a level of indirection."
+        },
+        {
+          "id": "c-pointer-address-walk-q2",
+          "difficulty": "beginner",
+          "prompt": "What does *cursor = 31 change while cursor points at reading?",
+          "options": [
+            "The size of reading",
+            "The stored pointer’s type",
+            "The value of reading",
+            "The address of cursor"
+          ],
+          "answer": 2,
+          "explanation": "Dereferencing the pointer designates the int pointee as the assignment target."
+        },
+        {
+          "id": "c-pointer-address-walk-q3",
+          "difficulty": "advanced",
+          "prompt": "Why is stop - begin legal in walk_values.c?",
+          "options": [
+            "The local variables are adjacent",
+            "Both positions lie in one array or at its permitted one-past boundary",
+            "Any two const pointers may be subtracted",
+            "stop points to a fourth initialized int"
+          ],
+          "answer": 1,
+          "explanation": "Pointer subtraction uses one array, including the allowed one-past boundary."
+        },
+        {
+          "id": "c-pointer-address-walk-q4",
+          "difficulty": "advanced",
+          "prompt": "For int rows[2][3], which pointer type can traverse complete rows after array conversion?",
+          "options": [
+            "int **",
+            "int *",
+            "void **",
+            "int (*)[3]"
+          ],
+          "answer": 3,
+          "explanation": "The first element of rows is itself an array of three int, so conversion produces a pointer to that type."
+        },
+        {
+          "id": "c-pointer-address-walk-q5",
+          "difficulty": "interview",
+          "prompt": "What contract helps diagnose an off-by-one array view with an untrusted index?",
+          "options": [
+            "Form the candidate address before validating whether it is in the span",
+            "Round the index to the nearest byte",
+            "Check live base and index < count before computing an element pointer",
+            "Compare addresses from all live allocations"
+          ],
+          "answer": 2,
+          "explanation": "Checking a length and an index first avoids out-of-bounds pointer formation and dereference."
+        },
+        {
+          "id": "c-pointer-address-walk-q6",
+          "difficulty": "interview",
+          "prompt": "Which assignment reseats a caller’s int * through int **out?",
+          "options": [
+            "*out = &base[index]",
+            "**out = base[index]",
+            "out = &out",
+            "base[index] = **out"
+          ],
+          "answer": 0,
+          "explanation": "The first dereference is the pointer slot the caller passed by address."
+        }
+      ]
+    },
+    {
+      "id": "c-storage-duration-map",
+      "title": "Visualize stack frames, static objects, and heap ownership",
+      "summary": "Separate scope from lifetime, follow recursive calls, and see why an allocated object can outlive the pointer variable that first held its address.",
+      "skill": "C",
+      "level": "intermediate",
+      "minutes": 48,
+      "revision": 1,
+      "prerequisites": [
+        "c-pointer-lifetimes",
+        "c-pointer-address-walk"
+      ],
+      "objectives": [
+        "Distinguish automatic, static, thread, and allocated storage duration in ISO C.",
+        "Draw separate activation records and identify the one object shared across recursive calls.",
+        "Explain which observations about stack and heap belong to an implementation and which lifetime rules are portable."
+      ],
+      "flow": {
+        "title": "Trace the evidence",
+        "steps": [
+          {
+            "label": "Classify",
+            "detail": "Label each declared object by storage duration."
+          },
+          {
+            "label": "Step into a call",
+            "detail": "Give each active invocation separate automatic objects."
+          },
+          {
+            "label": "Return",
+            "detail": "Remove that invocation’s objects, keeping only values valid in the caller."
+          },
+          {
+            "label": "Release",
+            "detail": "Follow the allocation owner until the allocation lifetime ends."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Four durations answer different lifetime questions",
+          "text": "Storage duration tells you how long an object can occupy storage. Scope tells you where a name refers to its declaration in source. Linkage determines whether declarations of a name can refer to the same entity. These questions can have different answers for the same object. A block-scope static variable is a good counterexample to the idea that local names imply short-lived objects.\n\nAn ordinary local int has automatic storage duration; each active recursive call has its own instance. In the usual non-VLA case, its lifetime corresponds to execution of the block, and it must be initialized before a read that requires a value. Objects declared at file scope, and static locals, have static storage duration and exist throughout execution. A C11/C17 object declared _Thread_local has thread storage duration, with a separate object for each thread. Allocated storage has a lifetime from allocation until deallocation. The variable storing the address has its own independent storage duration.\n\nFor example, in int *sample = malloc(sizeof *sample); inside a function, sample is an automatic pointer object. On a successful allocation, the allocated object reached through sample has allocated storage duration. Returning the pointer’s value can transfer a way to reach the allocation after sample itself ceases to exist."
+        },
+        {
+          "title": "Keep the C abstract machine separate from the process map",
+          "text": "A common native implementation puts active call frames on a stack. A frame may carry return state, saved registers, automatic variables, and working space. The compiler can keep automatic values in registers, inline a function, or remove unused objects under the as-if rule. The stack is therefore a useful call model, but C does not promise a frame layout, address ordering, stack-growth direction, or the existence of a physical stack slot for every local.\n\nNative toolchains commonly map executable code and read-only or writable data, and may put zero-initialized static objects in a zero-filled mapping. An allocator may supply pieces of an arena or use additional anonymous mappings. On Linux you can observe process mappings with /proc/<pid>/maps. That is a platform observation, not a list of allocated C objects. Allocator bookkeeping and mapped pages can persist after free. A mapping is not proof that a particular pointer still designates a live object."
+        },
+        {
+          "title": "Trace three calls and one persistent counter",
+          "text": "Line by line: the static calls is one object initialized to zero. Each call sets its own local from depth. Incrementing calls while descending produces 1, 2 and 3. The if statement recurses only while depth is positive. At depth 0 the recursive step stops. On the way out local values appear in reverse order. All exits now see calls == 3 because the variable is shared, while each local remains unique.\n\nTo draw the deepest point, stack three activation boxes, show depths 2, 1, and 0, and put the static calls box outside them. After the deepest return, remove its depth and local boxes. The two older frames still exist. Their blocks never ended during the nested call. This is the key difference between suspension during a call and destruction on return.",
+          "code": "#include <stdio.h>\n\nstatic void trace(int depth)\n{\n    static unsigned int calls = 0;\n    int local = depth * 10;\n    ++calls;\n    printf(\"enter %d local=%d calls=%u\\n\", depth, local, calls);\n    if (depth > 0) {\n        trace(depth - 1);\n    }\n    printf(\"exit %d local=%d calls=%u\\n\", depth, local, calls);\n}\n\nint main(void)\n{\n    trace(2);\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "storage_recursion.c",
+            "standard": "c17",
+            "expected": "enter 2 local=20 calls=1\nenter 1 local=10 calls=2\nenter 0 local=0 calls=3\nexit 0 local=0 calls=3\nexit 1 local=10 calls=3\nexit 2 local=20 calls=3"
+          }
+        },
+        {
+          "title": "Let the data escape while the local pointer ends",
+          "text": "Line by line: create_sample first requests enough storage for one int, as measured by the type of *local. It checks allocation success before storing the input value in the allocated object. Returning local copies the pointer value while the local pointer object still exists. In main, the result initializes the distinct pointer owned. The guard handles failure without trying to read the owned object. The print reads a live int and free ends its allocation lifetime. Setting owned to NULL resets this one slot. Other pointers that copied the former value would need to stop being used.\n\nReturning &automatic_int would be a different operation. The int itself would end at function return. A pointer value copied out of that function cannot extend that int’s lifetime. Returning a pointer to a function’s static object preserves lifetime, but every caller would refer to the same object, and unsynchronized updates by different threads can race. Choose a caller-provided buffer or explicit allocation when the API needs independent results.",
+          "code": "#include <stdio.h>\n#include <stdlib.h>\n\nstatic int *create_sample(int value)\n{\n    int *local = malloc(sizeof *local);\n    if (local != NULL) {\n        *local = value;\n    }\n    return local;\n}\n\nint main(void)\n{\n    int *owned = create_sample(42);\n    if (owned == NULL) {\n        return 1;\n    }\n    printf(\"after return=%d\\n\", *owned);\n    free(owned);\n    owned = NULL;\n    puts(owned == NULL ? \"owner cleared\" : \"owner still set\");\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "storage_return.c",
+            "standard": "c17",
+            "expected": "after return=42\nowner cleared"
+          }
+        },
+        {
+          "title": "Read call stacks and ownership reports together",
+          "text": "A recursive boundary test catches missing base cases. A debugger backtrace shows which calls are still active and lets you examine same-named automatic variables per frame. On a debug build, put a breakpoint at the return and compare the pointer stored in local with the value assigned to owned just after the return. Record equality of values only while those pointer values are valid. The variable locations need not be adjacent and are not part of the assertion.\n\nA memory sanitizer can report a stack-use-after-scope or heap-use-after-free for particular builds and inputs. Read the report from the invalid access back to the object’s creation and destruction. Use a lifetime diagram to test your repair: choose a new owner or shorten the borrow, then add a regression case to execute the path. A passing run shows that no checked event fired for that run, rather than proving every path has correct lifetime."
+        }
+      ],
+      "exercise": "Build both programs with cc -std=c17 -Wall -Wextra -Wconversion -Werror -pedantic. Add a second trace(0) call, predict the calls counter before running, and record why the new local is independent. In create_sample, keep main unchanged and change the value passed to 16. Verify that it prints 16 after the call has returned. Draw three boxes for local, owned and the allocated int, and cross out local at return but keep the int until free. Explain the effect of giving the allocation a second pointer without a second ownership obligation.",
+      "references": [
+        {
+          "title": "WG14 N1570 §§6.2.1–6.2.4 and 7.22.3",
+          "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf",
+          "organization": "ISO C working group WG14",
+          "authority": "Primary working-group text for scope, linkage, storage durations and allocated storage.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Linux man-pages: proc_pid_maps(5)",
+          "url": "https://www.man7.org/linux/man-pages/man5/proc_pid_maps.5.html",
+          "organization": "Linux man-pages",
+          "authority": "Documents process mappings on Linux, distinct from the C abstract machine.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "GeeksforGeeks C tutorial index",
+          "url": "https://www.geeksforgeeks.org/c/c-programming-language/",
+          "organization": "GeeksforGeeks",
+          "authority": "Secondary reference for chapter order and practice coverage.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Clang AddressSanitizer guide",
+          "url": "https://clang.llvm.org/docs/AddressSanitizer.html",
+          "organization": "LLVM Project",
+          "authority": "Tool documentation for instrumentation, allocation stack traces and supported diagnostics.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication. Includes independently executed C17 examples and a visual trace.",
+      "questions": [
+        {
+          "id": "c-storage-duration-map-q1",
+          "difficulty": "beginner",
+          "prompt": "Which object is shared by all active trace calls?",
+          "options": [
+            "local for depth 2",
+            "calls",
+            "Each depth parameter",
+            "The initial automatic local"
+          ],
+          "answer": 1,
+          "explanation": "The local declaration of calls uses static storage duration, giving all invocations the same object."
+        },
+        {
+          "id": "c-storage-duration-map-q2",
+          "difficulty": "beginner",
+          "prompt": "When does the malloc-created int become invalid in main?",
+          "options": [
+            "When create_sample returns",
+            "At the first printf",
+            "When main calls free on the live allocation",
+            "When the pointer is copied"
+          ],
+          "answer": 2,
+          "explanation": "The pointer variable in the callee has separate lifetime from the allocated object."
+        },
+        {
+          "id": "c-storage-duration-map-q3",
+          "difficulty": "advanced",
+          "prompt": "What can /proc/<pid>/maps show on Linux?",
+          "options": [
+            "Mappings and their permissions",
+            "The live object checklist for the C abstract machine",
+            "The name and type of every C variable",
+            "Proof that any heap pointer is still valid"
+          ],
+          "answer": 0,
+          "explanation": "A memory map works at the mapping level rather than tracking C object owners."
+        },
+        {
+          "id": "c-storage-duration-map-q4",
+          "difficulty": "advanced",
+          "prompt": "What changes if a local result is made static and passed to concurrent callers by address?",
+          "options": [
+            "Each call gets a separate static result",
+            "It automatically becomes thread-local",
+            "The returned address cannot be read",
+            "The mutable result is shared unless the design gives each thread separate storage"
+          ],
+          "answer": 3,
+          "explanation": "Static storage duration gives one object; it does not synchronize access."
+        },
+        {
+          "id": "c-storage-duration-map-q5",
+          "difficulty": "interview",
+          "prompt": "Why can a release be correct even when the Linux heap mapping is unchanged?",
+          "options": [
+            "The allocator can retain pages for reuse after the C object lifetime ends",
+            "free only operates on Linux stack mappings",
+            "The pointer becomes valid again if the mapping persists",
+            "The operating system ignores free requests"
+          ],
+          "answer": 0,
+          "explanation": "Allocators manage objects within pages; object lifetime and OS mappings have different granularity."
+        },
+        {
+          "id": "c-storage-duration-map-q6",
+          "difficulty": "interview",
+          "prompt": "Which condition makes returning &local_int from a normal function invalid to dereference later?",
+          "options": [
+            "Returning a normal int is too expensive",
+            "The ABI must make all pointers the same width",
+            "The automatic int’s lifetime ends as the function exits",
+            "A file-scope declaration is required for every returned value"
+          ],
+          "answer": 2,
+          "explanation": "A returned address cannot keep an automatic object alive after its lifetime ends."
+        }
+      ]
+    },
+    {
+      "id": "c-allocation-lifecycle",
+      "title": "Walk through malloc, calloc, realloc, and free",
+      "summary": "Watch acquisition, initialized bytes, controlled replacement failure, alias invalidation, and final cleanup as separate transitions.",
+      "skill": "C",
+      "level": "advanced",
+      "minutes": 60,
+      "revision": 1,
+      "prerequisites": [
+        "c-pointer-address-walk",
+        "c-storage-duration-map",
+        "c-dynamic-arrays"
+      ],
+      "objectives": [
+        "Select malloc or calloc by initialization and count requirements.",
+        "Keep the live owner and borrowed views consistent when a nonzero request fails or succeeds.",
+        "Recognize a leak, a dangling alias, and an ownership violation from a short execution trace."
+      ],
+      "flow": {
+        "title": "Trace the evidence",
+        "steps": [
+          {
+            "label": "Acquire",
+            "detail": "Identify the allocation size, initial state and first owner."
+          },
+          {
+            "label": "Write",
+            "detail": "Initialize data before a value read or publish operation."
+          },
+          {
+            "label": "Resize",
+            "detail": "Predict failure and success branches without losing the current allocation."
+          },
+          {
+            "label": "Clean up",
+            "detail": "End access through every alias, release once, and reset the owner slot."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Write a one-owner contract before the first allocation",
+          "text": "C supplies functions that reserve and release storage. The application must decide who controls each successful allocation. A common design assigns one owner that must release it, and permits extra pointers that borrow the object for a specific lifetime. This design is a convention, not a special C type. A dynamically grown list, a decoded capture payload, or an in-memory table can use this contract. In each case write the owner’s identity, the number of initialized elements, the allocated capacity, and when borrowed views end.\n\nmalloc(bytes) returns either a suitable pointer on success or a null pointer on failure for this nonzero request. Its contents are indeterminate. Write them before evaluating their values. calloc(count, element_size) initializes all bits of the allocated bytes to zero. It is useful for byte buffers, integer flags, and counters with a zero starting state. All-bits-zero does not portably guarantee the representation of every type, such as pointers or floating-point values. If the contract calls for a null member or a floating-point zero, initialize that member as a value.\n\nfree accepts a null pointer. Otherwise pass the original live allocation address obtained from the allocation family, once. A pointer to a later element, an address of an automatic object, or an already released address is not an eligible argument. Setting the owner slot to NULL after release makes a later free through that slot harmless. It does not reset different pointer variables or keep the allocation alive."
+        },
+        {
+          "title": "Compare byte initialization and explicit initialization",
+          "text": "Line by line: the first allocation uses count * sizeof *readings for ints. A second allocation requests count unsigned-char flags and clears their bits. The failure guard releases any successful partial allocation from these two independent calls. The first loop is the first read of flags and the first write of readings. Unsigned char makes the zero output portable for this fixture. The flags assignment changes one byte. The final print uses initialized values from both arrays. The footer releases both owners exactly once.\n\nIn general the expression n * sizeof *array can wrap in size_t. Validate n <= SIZE_MAX / sizeof *array before multiplying and reject counts outside the application’s bounds. This fixture uses a fixed count of three. Test count zero separately in an API contract; keep it out of the allocation lifecycle examples.",
+          "code": "#include <stddef.h>\n#include <stdio.h>\n#include <stdlib.h>\n\nint main(void)\n{\n    const size_t count = 3;\n    int *readings = malloc(count * sizeof *readings);\n    unsigned char *flags = calloc(count, sizeof *flags);\n    if (readings == NULL || flags == NULL) {\n        free(readings);\n        free(flags);\n        return 1;\n    }\n    for (size_t i = 0; i < count; ++i) {\n        printf(\"flag[%zu]=%u\\n\", i, (unsigned int)flags[i]);\n        readings[i] = (int)(10 + i);\n    }\n    flags[2] = 1;\n    printf(\"reading=%d flag=%u\\n\", readings[2], (unsigned int)flags[2]);\n    free(flags);\n    free(readings);\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "allocation_initialize.c",
+            "standard": "c17",
+            "expected": "flag[0]=0\nflag[1]=0\nflag[2]=0\nreading=12 flag=1"
+          }
+        },
+        {
+          "title": "Follow the two results of a nonzero resize",
+          "text": "realloc(old, bytes) may preserve the numeric address or move the storage. A successful nonzero resize ends the old allocation lifetime; only use the returned address for the new object. Reads in the common prefix can still see their previous values, but added bytes are uninitialized. Any previously borrowed pointers into the original allocation must stop being used, even if the allocator happens to give the same numeric address back. Keep an element index to rebuild the view against the new pointer after verifying the index is still present.\n\nOn failure for a nonzero size, the original allocation is still live. Assigning realloc directly to the only owning pointer can overwrite the one value needed to access and free that live allocation with NULL. Use a temporary and update the pointer and related metadata only after checking success. A zero-size request has edition-dependent behavior and is deliberately rejected here. C23 makes a non-null pointer with a zero new size undefined. For an explicit clear API, call free then change the owner and capacity to their empty state."
+        },
+        {
+          "title": "Test failure and success without exhausting system memory",
+          "text": "Line by line: resize_samples validates a nonzero count before multiplying. Its allocator callback is either real realloc or a controlled function with the same signature. The test replacement called deny_resize returns NULL without touching the passed allocation. On that failure the caller’s two fields stay intact. Main demonstrates this by reading the outer length and the second value. Then the real allocation path copies the address from the successful return into a temporary and publishes it with the new count. Main writes the third and fourth slots before reading their sum, then releases the current owner.\n\nThe controlled callback verifies the implementation’s response to a failed request. It never reads or frees the old block and it does not claim to test the operating system under memory pressure. Replace it only with an allocator that has the same nonzero failure contract. Test initial acquisition failure separately from resizing when existing data must survive.",
+          "code": "#include <stdbool.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n\ntypedef void *(*resize_fn)(void *, size_t);\n\nstatic void *deny_resize(void *old, size_t bytes)\n{\n    (void)old;\n    (void)bytes;\n    return NULL;\n}\n\nstatic bool resize_samples(int **owner, size_t *count, size_t requested,\n                           resize_fn resize)\n{\n    if (requested == 0 || requested > SIZE_MAX / sizeof **owner) {\n        return false;\n    }\n    int *replacement = resize(*owner, requested * sizeof **owner);\n    if (replacement == NULL) {\n        return false;\n    }\n    *owner = replacement;\n    *count = requested;\n    return true;\n}\n\nint main(void)\n{\n    size_t count = 2;\n    int *samples = malloc(count * sizeof *samples);\n    if (samples == NULL) {\n        return 1;\n    }\n    samples[0] = 8;\n    samples[1] = 13;\n    if (resize_samples(&samples, &count, 4, deny_resize)) {\n        free(samples);\n        return 2;\n    }\n    printf(\"retained count=%zu second=%d\\n\", count, samples[1]);\n    if (!resize_samples(&samples, &count, 4, realloc)) {\n        free(samples);\n        return 3;\n    }\n    size_t second_index = 1;\n    samples[2] = 21;\n    samples[3] = 34;\n    printf(\"current count=%zu second=%d total=%d\\n\", count,\n           samples[second_index], samples[0] + samples[1] + samples[2] + samples[3]);\n    free(samples);\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "allocation_resize.c",
+            "standard": "c17",
+            "expected": "retained count=2 second=13\ncurrent count=4 second=13 total=76"
+          }
+        },
+        {
+          "title": "Distinguish unreachable storage from an invalid alias",
+          "text": "In a leak, a block remains live but the program loses the way to release it or omits its cleanup responsibility. In a dangling alias bug, an address is retained after the object it used to identify has ended. Drawing distinct boxes exposes why clearing one slot cannot fix every reference. Also distinguish a double release: two paths both try to end the same already-ended allocation. These failures often appear at a function return, a rejected resize, or a cancellation boundary rather than on the normal path.\n\nFor a debugging exercise, keep executed learner fixtures defined by the language. Inspect the anti-pattern owner = realloc(owner, requested_bytes); on paper and write the failure state before touching the production path. Add an allocator stub to simulate failure. Build the corrected test with Clang -g -fsanitize=address,undefined -fno-omit-frame-pointer. Confirm exact outputs and inspect any diagnostic’s access site, allocation site and release site. Leak detection depends on tool and platform support; testing explicit cleanup paths remains important even with instrumentation."
+        }
+      ],
+      "exercise": "Build the two fixtures with cc -std=c17 -Wall -Wextra -Wconversion -Werror -pedantic. Verify the shown outputs. Modify allocation_resize.c locally so it also tries resize_samples(&samples, &count, 0, realloc) and checks that the original two values survive. After the successful grow and print, shrink to two with realloc, verify the common prefix, and discard any saved index outside the new count. On paper, compare an overwritten owner, a saved alias after release, and a second cleanup path. For each, name the object lifetime state and the first operation you would change.",
+      "references": [
+        {
+          "title": "WG14 N1570 §§6.2.4 and 7.22.3.1–7.22.3.5",
+          "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf",
+          "organization": "ISO C working group WG14",
+          "authority": "Primary working-group text for allocated-object lifetimes, initialization, free, and nonzero realloc behavior.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "WG14 N3096 §7.24.3.7, C23 working draft",
+          "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3096.pdf",
+          "organization": "ISO C working group WG14",
+          "authority": "Primary C23 draft for the zero-size realloc edition distinction.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "GeeksforGeeks: dynamic memory allocation",
+          "url": "https://www.geeksforgeeks.org/c/dynamic-memory-allocation-in-c-using-malloc-calloc-free-and-realloc/",
+          "organization": "GeeksforGeeks",
+          "authority": "Secondary reference for teaching the four principal allocator interfaces together.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Clang AddressSanitizer guide",
+          "url": "https://clang.llvm.org/docs/AddressSanitizer.html",
+          "organization": "LLVM Project",
+          "authority": "Tool documentation for instrumentation, allocation stack traces and supported diagnostics.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication. Includes independently executed C17 examples and a visual trace.",
+      "questions": [
+        {
+          "id": "c-allocation-lifecycle-q1",
+          "difficulty": "beginner",
+          "prompt": "Which allocator guarantees initial zero bits for a nonzero successful allocation?",
+          "options": [
+            "realloc after a grow",
+            "free",
+            "calloc",
+            "malloc"
+          ],
+          "answer": 2,
+          "explanation": "calloc initializes the returned space to all-bits-zero."
+        },
+        {
+          "id": "c-allocation-lifecycle-q2",
+          "difficulty": "beginner",
+          "prompt": "Which pointer can release storage obtained by malloc?",
+          "options": [
+            "A pointer to the middle of its last element",
+            "The original live allocation address",
+            "Any stack address with the same type",
+            "An address already released earlier"
+          ],
+          "answer": 1,
+          "explanation": "free operates on the live allocation’s returned address, or accepts NULL."
+        },
+        {
+          "id": "c-allocation-lifecycle-q3",
+          "difficulty": "advanced",
+          "prompt": "A nonzero realloc request returns NULL. What does the caller still own?",
+          "options": [
+            "The original live allocation",
+            "The new request considered partially allocated",
+            "A deleted object whose bytes happen to remain",
+            "Nothing, because realloc always frees on entry"
+          ],
+          "answer": 0,
+          "explanation": "The nonzero allocation failure contract leaves the previous allocation live and unchanged."
+        },
+        {
+          "id": "c-allocation-lifecycle-q4",
+          "difficulty": "advanced",
+          "prompt": "After successful growth, why keep an index instead of an earlier interior pointer?",
+          "options": [
+            "The earlier pointer becomes constant",
+            "The index automatically enlarges the buffer",
+            "Index values cannot go out of bounds",
+            "The earlier allocation ended, so the caller must derive a new view from the result"
+          ],
+          "answer": 3,
+          "explanation": "A successful replacement ends the old lifetime even when the returned numeric address coincides."
+        },
+        {
+          "id": "c-allocation-lifecycle-q5",
+          "difficulty": "interview",
+          "prompt": "What defect can p = realloc(p, bytes) cause when p is the only owner and the nonzero request fails?",
+          "options": [
+            "The function writes to the stack only",
+            "Two objects become live by definition",
+            "The program loses its only reference to an allocation that remains live",
+            "The C compiler always refuses pointer assignment"
+          ],
+          "answer": 2,
+          "explanation": "A failing result can overwrite the only owner with NULL, thereby leaking the original allocation."
+        },
+        {
+          "id": "c-allocation-lifecycle-q6",
+          "difficulty": "interview",
+          "prompt": "Which test gives repeatable evidence that the resize failure branch preserves existing data?",
+          "options": [
+            "Inject a compatible function that returns NULL without freeing the current object",
+            "Call realloc with zero bytes and assume a portable result",
+            "Fill the production machine until it runs out of memory",
+            "Read an alias after freeing and compare its numeric address"
+          ],
+          "answer": 0,
+          "explanation": "The injected failure is deterministic, matches the nonzero contract, and leaves existing contents available to assert."
+        }
+      ]
     }
   ]
 }

@@ -1,0 +1,570 @@
+[
+  {
+    "id": "ospfv3-ipv6-hello-walk",
+    "title": "OSPFv3 from IPv6 Hello to forwarding",
+    "summary": "Distinguish Router ID, link-local next hop, OSPF header length, and the route evidence that follows an adjacency.",
+    "lessonId": "network-ospfv3-ipv6-adjacency",
+    "frames": [
+      {
+        "title": "Use three kinds of address",
+        "caption": "Each r1 or r2 Router ID is the dotted-decimal rendering of a 32-bit identifier. The Ethernet link has IPv6 link-local endpoints; the two passive loopbacks advertise global-scope documentation prefixes.",
+        "nodes": [
+          {
+            "id": "r1",
+            "label": "r1 Router ID",
+            "detail": "198.51.100.1",
+            "kind": "active",
+            "x": 45,
+            "y": 30,
+            "w": 224,
+            "h": 62
+          },
+          {
+            "id": "r2",
+            "label": "r2 Router ID",
+            "detail": "198.51.100.2",
+            "kind": "active",
+            "x": 531,
+            "y": 30,
+            "w": 224,
+            "h": 62
+          },
+          {
+            "id": "out",
+            "label": "r1 eth1",
+            "detail": "link-local IPv6",
+            "kind": "default",
+            "x": 45,
+            "y": 137,
+            "w": 224,
+            "h": 62
+          },
+          {
+            "id": "in",
+            "label": "r2 eth1",
+            "detail": "link-local IPv6",
+            "kind": "default",
+            "x": 531,
+            "y": 137,
+            "w": 224,
+            "h": 62
+          },
+          {
+            "id": "lo1",
+            "label": "passive lo",
+            "detail": "2001:db8:1::1/128",
+            "kind": "success",
+            "x": 45,
+            "y": 241,
+            "w": 224,
+            "h": 62
+          },
+          {
+            "id": "lo2",
+            "label": "passive lo",
+            "detail": "2001:db8:1::2/128",
+            "kind": "success",
+            "x": 531,
+            "y": 241,
+            "w": 224,
+            "h": 62
+          }
+        ],
+        "edges": [
+          {
+            "from": "out",
+            "to": "in",
+            "label": "area 0 · instance 0"
+          }
+        ]
+      },
+      {
+        "title": "Count the protocol, IP and Ethernet bytes",
+        "caption": "For one peer, there are 16 common OSPFv3 header bytes, 20 fixed Hello bytes and four neighbor bytes. Wrap those 40 OSPF bytes in a 40-byte IPv6 base header and a 14-byte untagged Ethernet header to get 94 bytes before FCS.",
+        "nodes": [
+          {
+            "id": "eth",
+            "label": "Ethernet",
+            "detail": "14 B",
+            "kind": "default",
+            "x": 40,
+            "y": 52,
+            "w": 210,
+            "h": 68
+          },
+          {
+            "id": "ip",
+            "label": "IPv6 base",
+            "detail": "40 B · next header 89",
+            "kind": "default",
+            "x": 295,
+            "y": 52,
+            "w": 210,
+            "h": 68
+          },
+          {
+            "id": "ospf",
+            "label": "OSPFv3 packet",
+            "detail": "40 B total",
+            "kind": "active",
+            "x": 551,
+            "y": 52,
+            "w": 210,
+            "h": 68
+          },
+          {
+            "id": "base",
+            "label": "Common header",
+            "detail": "16 B · area + instance",
+            "kind": "default",
+            "x": 40,
+            "y": 202,
+            "w": 210,
+            "h": 68
+          },
+          {
+            "id": "body",
+            "label": "Fixed Hello",
+            "detail": "20 B · interface + timers",
+            "kind": "default",
+            "x": 295,
+            "y": 202,
+            "w": 210,
+            "h": 68
+          },
+          {
+            "id": "peer",
+            "label": "Neighbor ID",
+            "detail": "4 B · reciprocal Router ID",
+            "kind": "success",
+            "x": 551,
+            "y": 202,
+            "w": 210,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "eth",
+            "to": "ip"
+          },
+          {
+            "from": "ip",
+            "to": "ospf"
+          },
+          {
+            "from": "base",
+            "to": "body"
+          },
+          {
+            "from": "body",
+            "to": "peer"
+          }
+        ]
+      },
+      {
+        "title": "Compare the earlier version",
+        "caption": "The one-neighbor OSPFv2 lab Hello was 48 OSPF bytes and 82 captured bytes. The OSPFv3 Hello is eight bytes shorter at the OSPF layer but uses a 20-byte-larger base IP header. At Ethernet the corresponding frame is 12 bytes larger before FCS.",
+        "nodes": [
+          {
+            "id": "v2",
+            "label": "OSPFv2 base",
+            "detail": "24 B · auth slots",
+            "kind": "default",
+            "x": 35,
+            "y": 52,
+            "w": 218,
+            "h": 69
+          },
+          {
+            "id": "ipv4",
+            "label": "IPv4 header",
+            "detail": "20 B in example",
+            "kind": "default",
+            "x": 291,
+            "y": 52,
+            "w": 218,
+            "h": 69
+          },
+          {
+            "id": "f2",
+            "label": "Captured v2 frame",
+            "detail": "14 + 20 + 48 = 82 B",
+            "kind": "success",
+            "x": 547,
+            "y": 52,
+            "w": 218,
+            "h": 69
+          },
+          {
+            "id": "v3",
+            "label": "OSPFv3 base",
+            "detail": "16 B · instance ID",
+            "kind": "default",
+            "x": 35,
+            "y": 205,
+            "w": 218,
+            "h": 69
+          },
+          {
+            "id": "ipv6",
+            "label": "IPv6 header",
+            "detail": "40 B in example",
+            "kind": "default",
+            "x": 291,
+            "y": 205,
+            "w": 218,
+            "h": 69
+          },
+          {
+            "id": "f3",
+            "label": "Captured v3 frame",
+            "detail": "14 + 40 + 40 = 94 B",
+            "kind": "success",
+            "x": 547,
+            "y": 205,
+            "w": 218,
+            "h": 69
+          }
+        ],
+        "edges": []
+      },
+      {
+        "title": "Distinguish reachability evidence",
+        "caption": "Reciprocal IDs in Hellos support neighbor discovery. The adjacency state confirms synchronization, the intra-area prefix database shows the destination, the FRR route shows selection, and Linux shows the installed scoped next hop. Ping tests that data can traverse the established route.",
+        "nodes": [
+          {
+            "id": "hello",
+            "label": "Hellos",
+            "detail": "reciprocal IDs",
+            "kind": "default",
+            "x": 39,
+            "y": 49,
+            "w": 175,
+            "h": 68
+          },
+          {
+            "id": "full",
+            "label": "Adjacency",
+            "detail": "Full",
+            "kind": "active",
+            "x": 295,
+            "y": 49,
+            "w": 175,
+            "h": 68
+          },
+          {
+            "id": "lsa",
+            "label": "Prefix database",
+            "detail": "peer loopback /128",
+            "kind": "default",
+            "x": 550,
+            "y": 49,
+            "w": 211,
+            "h": 68
+          },
+          {
+            "id": "rib",
+            "label": "FRR route",
+            "detail": "selected peer /128",
+            "kind": "default",
+            "x": 105,
+            "y": 209,
+            "w": 235,
+            "h": 68
+          },
+          {
+            "id": "fib",
+            "label": "Linux FIB",
+            "detail": "via peer fe80:: on eth1",
+            "kind": "success",
+            "x": 473,
+            "y": 209,
+            "w": 235,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "hello",
+            "to": "full"
+          },
+          {
+            "from": "full",
+            "to": "lsa"
+          },
+          {
+            "from": "rib",
+            "to": "fib",
+            "label": "install"
+          }
+        ]
+      },
+      {
+        "title": "Isolate and restore the link",
+        "caption": "Run one change at a time. Capture the Full state and exact routes before disruption. Take r1 eth1 down and wait for both peer routes to disappear. Restore the link; repeat the adjacency, FIB, and loopback probes before taking the Hello capture.",
+        "nodes": [
+          {
+            "id": "initial",
+            "label": "Initial",
+            "detail": "Full + route + ping",
+            "kind": "success",
+            "x": 39,
+            "y": 120,
+            "w": 191,
+            "h": 74
+          },
+          {
+            "id": "down",
+            "label": "Link down",
+            "detail": "peers and routes absent",
+            "kind": "warning",
+            "x": 305,
+            "y": 120,
+            "w": 191,
+            "h": 74
+          },
+          {
+            "id": "up",
+            "label": "Recovered",
+            "detail": "Full + route + ping",
+            "kind": "success",
+            "x": 570,
+            "y": 120,
+            "w": 191,
+            "h": 74
+          }
+        ],
+        "edges": [
+          {
+            "from": "initial",
+            "to": "down"
+          },
+          {
+            "from": "down",
+            "to": "up"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The Router ID is displayed with dots but is a 32-bit protocol identity. The IPv6 link-local address is the on-link next hop.",
+      "The 94-byte sum assumes an untagged Ethernet capture without FCS, a base IPv6 header, one neighbor, and no extension or authentication trailer.",
+      "The version 2 counts correspond to frames 3 and 4 of the existing OSPFv2 lab. The OSPFv3 sizes describe the matching base case."
+    ]
+  },
+  {
+    "id": "network-vlan-trunk-hop",
+    "title": "Follow a real packet from VLAN 10 to VLAN 20",
+    "summary": "Watch one ICMP Echo Request enter a router on VLAN 10, leave on VLAN 20, and later meet an MTU limit.",
+    "lessonId": "network-vlan-routing-fib",
+    "frames": [
+      {
+        "title": "Frame 3 enters on VLAN 10",
+        "caption": "Frame 3 is the first capture of this Echo Request. IPv4 destination 198.51.100.20 is on a different subnet, so the host puts the ingress router MAC in the Ethernet destination. The VLAN ID is 10 and the IPv4 TTL is 64.",
+        "nodes": [
+          {
+            "id": "host",
+            "label": "Host A",
+            "detail": "192.0.2.10",
+            "kind": "default",
+            "x": 43,
+            "y": 127,
+            "w": 177,
+            "h": 76
+          },
+          {
+            "id": "r",
+            "label": "Router trunk",
+            "detail": "tag 10 · TTL 64",
+            "kind": "active",
+            "x": 309,
+            "y": 127,
+            "w": 182,
+            "h": 76
+          },
+          {
+            "id": "hostb",
+            "label": "Host B",
+            "detail": "198.51.100.20",
+            "kind": "muted",
+            "x": 580,
+            "y": 127,
+            "w": 177,
+            "h": 76
+          }
+        ],
+        "edges": [
+          {
+            "from": "host",
+            "to": "r",
+            "label": "frame 3"
+          }
+        ]
+      },
+      {
+        "title": "Frame 6 leaves on VLAN 20",
+        "caption": "The original IPv4 source and destination remain unchanged. The router decrements TTL to 63 and rebuilds the link-layer frame for VLAN 20. The Ethernet source now identifies the router and the Ethernet destination identifies Host B.",
+        "nodes": [
+          {
+            "id": "host",
+            "label": "Host A",
+            "detail": "192.0.2.10",
+            "kind": "muted",
+            "x": 43,
+            "y": 127,
+            "w": 177,
+            "h": 76
+          },
+          {
+            "id": "r",
+            "label": "Router trunk",
+            "detail": "tag 20 · TTL 63",
+            "kind": "active",
+            "x": 309,
+            "y": 127,
+            "w": 182,
+            "h": 76
+          },
+          {
+            "id": "hostb",
+            "label": "Host B",
+            "detail": "198.51.100.20",
+            "kind": "success",
+            "x": 580,
+            "y": 127,
+            "w": 177,
+            "h": 76
+          }
+        ],
+        "edges": [
+          {
+            "from": "r",
+            "to": "hostb",
+            "label": "frame 6"
+          }
+        ]
+      },
+      {
+        "title": "Reconcile 84 IPv4 bytes with 102 captured bytes",
+        "caption": "Both captures are 102 bytes. The IP packet is 84 bytes, consisting of a 20-byte IPv4 header, an eight-byte Echo header and 56 bytes of Echo data. The Ethernet header is 14 bytes plus the four-byte VLAN tag. This capture did not include the FCS.",
+        "nodes": [
+          {
+            "id": "eth",
+            "label": "Ethernet header",
+            "detail": "14 B",
+            "kind": "default",
+            "x": 33,
+            "y": 65,
+            "w": 173,
+            "h": 70
+          },
+          {
+            "id": "tag",
+            "label": "802.1Q tag",
+            "detail": "4 B",
+            "kind": "active",
+            "x": 220,
+            "y": 65,
+            "w": 173,
+            "h": 70
+          },
+          {
+            "id": "ip",
+            "label": "IPv4 packet",
+            "detail": "84 B",
+            "kind": "success",
+            "x": 407,
+            "y": 65,
+            "w": 173,
+            "h": 70
+          },
+          {
+            "id": "record",
+            "label": "Captured frame",
+            "detail": "102 B",
+            "kind": "default",
+            "x": 594,
+            "y": 65,
+            "w": 173,
+            "h": 70
+          },
+          {
+            "id": "sub",
+            "label": "IPv4 contents",
+            "detail": "20 + 8 + 56 bytes",
+            "kind": "muted",
+            "x": 280,
+            "y": 217,
+            "w": 240,
+            "h": 70
+          }
+        ],
+        "edges": []
+      },
+      {
+        "title": "Find the MTU clue in frames 72–75",
+        "caption": "Frame 72 carries a 1,228-byte IPv4 packet and gets an ICMP Destination Unreachable Type 3 Code 4 reply in frame 73. The router reports MTU 1,200. A new 1,200-byte IPv4 Echo Request in frame 74 is forwarded on VLAN 20 in frame 75, appearing as 1,218 bytes with its tagged Ethernet header.",
+        "nodes": [
+          {
+            "id": "first",
+            "label": "Frame 72",
+            "detail": "IPv4 1,228 B · VLAN 10",
+            "kind": "warning",
+            "x": 42,
+            "y": 49,
+            "w": 209,
+            "h": 70
+          },
+          {
+            "id": "feedback",
+            "label": "Frame 73",
+            "detail": "ICMP 3/4 · MTU 1,200",
+            "kind": "warning",
+            "x": 539,
+            "y": 49,
+            "w": 221,
+            "h": 70
+          },
+          {
+            "id": "new",
+            "label": "Frame 74",
+            "detail": "IPv4 1,200 B · VLAN 10",
+            "kind": "active",
+            "x": 42,
+            "y": 209,
+            "w": 209,
+            "h": 70
+          },
+          {
+            "id": "pass",
+            "label": "Frame 75",
+            "detail": "IPv4 1,200 B · VLAN 20",
+            "kind": "success",
+            "x": 539,
+            "y": 209,
+            "w": 221,
+            "h": 70
+          }
+        ],
+        "edges": [
+          {
+            "from": "first",
+            "to": "feedback",
+            "label": "router reply"
+          },
+          {
+            "from": "new",
+            "to": "pass",
+            "label": "forwarded"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "These frame numbers refer to the published inter-vlan.pcap. A fresh lab run may have different capture ordering.",
+      "Compare Ethernet source, destination, VLAN ID, IPv4 addresses, and TTL as distinct fields. The original IPv4 destination stays constant even while local Ethernet delivery changes.",
+      "An ICMP error can quote the original header. In frame 73, distinguish the outer ICMP-carrying IPv4 header from the embedded copy when interpreting IPv4 lengths."
+    ]
+  }
+]

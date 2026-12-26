@@ -1,0 +1,778 @@
+[
+  {
+    "id": "c-address-and-indirection",
+    "title": "C pointer arithmetic and indirection",
+    "summary": "Step from addresses and stored values to an exclusive array boundary and a caller-owned pointer slot.",
+    "lessonId": "c-pointer-address-walk",
+    "frames": [
+      {
+        "title": "Keep the pointer and its target separate",
+        "caption": "Read from left to right. &cursor refers to the pointer variable. The value stored inside cursor refers to the separate int. Dereferencing slot once designates cursor; dereferencing it twice designates reading.",
+        "nodes": [
+          {
+            "id": "slot",
+            "label": "int **slot",
+            "detail": "stores &cursor",
+            "x": 45,
+            "y": 124,
+            "w": 170,
+            "h": 72,
+            "kind": "default"
+          },
+          {
+            "id": "cursor",
+            "label": "int *cursor",
+            "detail": "stores &reading",
+            "x": 315,
+            "y": 124,
+            "w": 170,
+            "h": 72,
+            "kind": "active"
+          },
+          {
+            "id": "reading",
+            "label": "int reading",
+            "detail": "value = 28",
+            "x": 585,
+            "y": 124,
+            "w": 170,
+            "h": 72,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "slot",
+            "to": "cursor",
+            "label": "*slot"
+          },
+          {
+            "from": "cursor",
+            "to": "reading",
+            "label": "*cursor"
+          }
+        ]
+      },
+      {
+        "title": "Anchor the span at element zero",
+        "caption": "The cells show the three ints from walk_values.c. This example address scale uses four bytes per int and a sample base of 0x1000. The signed difference from begin to p is zero.",
+        "nodes": [
+          {
+            "id": "p",
+            "label": "p = begin",
+            "detail": "offset = 0",
+            "x": 48,
+            "y": 43,
+            "w": 147,
+            "h": 70,
+            "kind": "active"
+          },
+          {
+            "id": "cell0",
+            "label": "values[0]",
+            "detail": "0x1000 • 12",
+            "x": 48,
+            "y": 193,
+            "w": 147,
+            "h": 70,
+            "kind": "active"
+          },
+          {
+            "id": "cell1",
+            "label": "values[1]",
+            "detail": "0x1004 • 7",
+            "x": 233,
+            "y": 193,
+            "w": 147,
+            "h": 70,
+            "kind": "default"
+          },
+          {
+            "id": "cell2",
+            "label": "values[2]",
+            "detail": "0x1008 • 19",
+            "x": 418,
+            "y": 193,
+            "w": 147,
+            "h": 70,
+            "kind": "default"
+          },
+          {
+            "id": "cell3",
+            "label": "one past",
+            "detail": "0x100c • no int",
+            "x": 603,
+            "y": 193,
+            "w": 147,
+            "h": 70,
+            "kind": "warning"
+          }
+        ],
+        "edges": [
+          {
+            "from": "p",
+            "to": "cell0"
+          }
+        ]
+      },
+      {
+        "title": "Advance by elements",
+        "caption": "After one increment the pointer steps four illustrative bytes and names values[1]. The expression p - begin gives one because both positions are in the same array.",
+        "nodes": [
+          {
+            "id": "p",
+            "label": "p = begin + 1",
+            "detail": "offset = 1",
+            "x": 233,
+            "y": 43,
+            "w": 147,
+            "h": 70,
+            "kind": "active"
+          },
+          {
+            "id": "cell0",
+            "label": "values[0]",
+            "detail": "0x1000 • 12",
+            "x": 48,
+            "y": 193,
+            "w": 147,
+            "h": 70,
+            "kind": "default"
+          },
+          {
+            "id": "cell1",
+            "label": "values[1]",
+            "detail": "0x1004 • 7",
+            "x": 233,
+            "y": 193,
+            "w": 147,
+            "h": 70,
+            "kind": "active"
+          },
+          {
+            "id": "cell2",
+            "label": "values[2]",
+            "detail": "0x1008 • 19",
+            "x": 418,
+            "y": 193,
+            "w": 147,
+            "h": 70,
+            "kind": "default"
+          },
+          {
+            "id": "cell3",
+            "label": "one past",
+            "detail": "0x100c • no int",
+            "x": 603,
+            "y": 193,
+            "w": 147,
+            "h": 70,
+            "kind": "warning"
+          }
+        ],
+        "edges": [
+          {
+            "from": "p",
+            "to": "cell1"
+          }
+        ]
+      },
+      {
+        "title": "Reach the exclusive end",
+        "caption": "After the final increment p equals stop. The loop compares the pointer values and exits. A one-past position has no live int to dereference; the code only asks stop - begin for the number of array elements.",
+        "nodes": [
+          {
+            "id": "p",
+            "label": "p = stop",
+            "detail": "offset = 3",
+            "x": 603,
+            "y": 43,
+            "w": 147,
+            "h": 70,
+            "kind": "active"
+          },
+          {
+            "id": "cell0",
+            "label": "values[0]",
+            "detail": "0x1000 • 12",
+            "x": 48,
+            "y": 193,
+            "w": 147,
+            "h": 70,
+            "kind": "default"
+          },
+          {
+            "id": "cell1",
+            "label": "values[1]",
+            "detail": "0x1004 • 7",
+            "x": 233,
+            "y": 193,
+            "w": 147,
+            "h": 70,
+            "kind": "default"
+          },
+          {
+            "id": "cell2",
+            "label": "values[2]",
+            "detail": "0x1008 • 19",
+            "x": 418,
+            "y": 193,
+            "w": 147,
+            "h": 70,
+            "kind": "default"
+          },
+          {
+            "id": "cell3",
+            "label": "one past",
+            "detail": "0x100c • no int",
+            "x": 603,
+            "y": 193,
+            "w": 147,
+            "h": 70,
+            "kind": "active"
+          }
+        ],
+        "edges": [
+          {
+            "from": "p",
+            "to": "cell3",
+            "label": "boundary"
+          }
+        ]
+      },
+      {
+        "title": "Reseat the caller’s cursor",
+        "caption": "In the second program, out receives &cursor. Assigning *out writes the address of values[1] into cursor. The int at values[1] is still 9. A later rejected selection leaves this same arrow in place.",
+        "nodes": [
+          {
+            "id": "out",
+            "label": "int **out",
+            "detail": "argument = &cursor",
+            "x": 40,
+            "y": 115,
+            "w": 180,
+            "h": 70,
+            "kind": "default"
+          },
+          {
+            "id": "cursor",
+            "label": "caller cursor",
+            "detail": "now stores &values[1]",
+            "x": 313,
+            "y": 115,
+            "w": 174,
+            "h": 70,
+            "kind": "active"
+          },
+          {
+            "id": "target",
+            "label": "values[1]",
+            "detail": "value = 9",
+            "x": 580,
+            "y": 115,
+            "w": 178,
+            "h": 70,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "out",
+            "to": "cursor",
+            "label": "*out"
+          },
+          {
+            "from": "cursor",
+            "to": "target",
+            "label": "new selection"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Boxes name objects or boundary positions. An arrow says where a pointer value leads. The arrow itself is not a stored integer value.",
+      "The array node addresses illustrate one four-byte-int implementation. ISO C guarantees the array relationship and permitted operations, not those exact numerical addresses or widths.",
+      "The first and last frames use different code examples. The array traversal reads 12, 7 and 19. The output-argument example selects 9."
+    ]
+  },
+  {
+    "id": "c-object-duration-trace",
+    "title": "C stack, static storage, and heap lifetime",
+    "summary": "Follow the difference between active recursive calls, lifetime across return, and a released allocation.",
+    "lessonId": "c-storage-duration-map",
+    "frames": [
+      {
+        "title": "Enter trace(2)",
+        "caption": "The top-level call owns automatic depth and local. calls is one object of static storage duration. After this iteration it holds 1.",
+        "nodes": [
+          {
+            "id": "frame2",
+            "label": "trace(2)",
+            "detail": "depth=2 • local=20",
+            "x": 70,
+            "y": 71,
+            "w": 247,
+            "h": 70,
+            "kind": "active"
+          },
+          {
+            "id": "calls",
+            "label": "static calls",
+            "detail": "value = 1",
+            "x": 500,
+            "y": 71,
+            "w": 220,
+            "h": 70,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "frame2",
+            "to": "calls",
+            "label": "increments"
+          }
+        ]
+      },
+      {
+        "title": "Reach the deepest active call",
+        "caption": "trace(2) and trace(1) are suspended while trace(0) executes. Every activation retains its own depth and local. The static counter reaches 3 without a second calls object.",
+        "nodes": [
+          {
+            "id": "frame2",
+            "label": "trace(2)",
+            "detail": "depth=2 • local=20",
+            "x": 70,
+            "y": 27,
+            "w": 247,
+            "h": 66,
+            "kind": "muted"
+          },
+          {
+            "id": "frame1",
+            "label": "trace(1)",
+            "detail": "depth=1 • local=10",
+            "x": 70,
+            "y": 128,
+            "w": 247,
+            "h": 66,
+            "kind": "muted"
+          },
+          {
+            "id": "frame0",
+            "label": "trace(0)",
+            "detail": "depth=0 • local=0",
+            "x": 70,
+            "y": 230,
+            "w": 247,
+            "h": 66,
+            "kind": "active"
+          },
+          {
+            "id": "calls",
+            "label": "static calls",
+            "detail": "value = 3",
+            "x": 500,
+            "y": 230,
+            "w": 220,
+            "h": 66,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "frame2",
+            "to": "frame1",
+            "label": "call"
+          },
+          {
+            "from": "frame1",
+            "to": "frame0",
+            "label": "call"
+          },
+          {
+            "from": "frame0",
+            "to": "calls",
+            "label": "increments"
+          }
+        ]
+      },
+      {
+        "title": "Return to the caller",
+        "caption": "The trace(0) activation is gone. The trace(1) frame still contains local=10, and trace(2) is still suspended. The same static calls object remains 3.",
+        "nodes": [
+          {
+            "id": "frame2",
+            "label": "trace(2)",
+            "detail": "depth=2 • local=20",
+            "x": 70,
+            "y": 90,
+            "w": 247,
+            "h": 66,
+            "kind": "muted"
+          },
+          {
+            "id": "frame1",
+            "label": "trace(1)",
+            "detail": "depth=1 • local=10",
+            "x": 70,
+            "y": 198,
+            "w": 247,
+            "h": 66,
+            "kind": "active"
+          },
+          {
+            "id": "calls",
+            "label": "static calls",
+            "detail": "value = 3",
+            "x": 500,
+            "y": 198,
+            "w": 220,
+            "h": 66,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "frame2",
+            "to": "frame1",
+            "label": "resumes"
+          },
+          {
+            "from": "frame1",
+            "to": "calls",
+            "label": "reads"
+          }
+        ]
+      },
+      {
+        "title": "Transfer an allocation out of a function",
+        "caption": "This switches to storage_return.c. create_sample returns its pointer value. Its automatic local object no longer exists once the call returns. The caller’s owned slot retains a way to reach the separate, still-live allocation.",
+        "nodes": [
+          {
+            "id": "old",
+            "label": "callee local",
+            "detail": "automatic • ended",
+            "x": 54,
+            "y": 52,
+            "w": 220,
+            "h": 68,
+            "kind": "muted"
+          },
+          {
+            "id": "owner",
+            "label": "main owned",
+            "detail": "automatic • owns",
+            "x": 54,
+            "y": 183,
+            "w": 220,
+            "h": 68,
+            "kind": "active"
+          },
+          {
+            "id": "heap",
+            "label": "allocated int",
+            "detail": "live • value = 42",
+            "x": 493,
+            "y": 183,
+            "w": 235,
+            "h": 68,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "owner",
+            "to": "heap",
+            "label": "owns"
+          }
+        ]
+      },
+      {
+        "title": "End the allocated lifetime",
+        "caption": "free ends the lifetime of the allocated int. The assignment that follows writes NULL to owned. A different slot that had copied the former pointer would have to stop using it.",
+        "nodes": [
+          {
+            "id": "owner",
+            "label": "main owned",
+            "detail": "automatic • NULL",
+            "x": 54,
+            "y": 123,
+            "w": 220,
+            "h": 68,
+            "kind": "active"
+          },
+          {
+            "id": "heap",
+            "label": "allocation ended",
+            "detail": "cannot be accessed",
+            "x": 493,
+            "y": 123,
+            "w": 235,
+            "h": 68,
+            "kind": "warning"
+          }
+        ],
+        "edges": []
+      }
+    ],
+    "notes": [
+      "The activation boxes are logical call frames. Rectangle positions do not predict actual memory addresses, stack growth, or whether a compiler retains a frame.",
+      "The static counter is shared across calls and remains after each return. Its name stays scoped to the function.",
+      "In the final two frames, the automatic pointer object and the dynamically allocated int have independent lifetimes."
+    ]
+  },
+  {
+    "id": "c-allocation-state-machine",
+    "title": "C allocation, resize, and invalidated aliases",
+    "summary": "Inspect initialized memory, failed resize preservation, successful replacement, and the difference between an empty owner and a dangling alias.",
+    "lessonId": "c-allocation-lifecycle",
+    "frames": [
+      {
+        "title": "Allocation does not imply initialization",
+        "caption": "In allocation_initialize.c the int block from malloc has three unwritten values. The unsigned char allocation from calloc begins with three zero values. Each pointer owns a separate block.",
+        "nodes": [
+          {
+            "id": "ints",
+            "label": "readings owner",
+            "detail": "malloc(three ints)",
+            "x": 42,
+            "y": 50,
+            "w": 200,
+            "h": 70,
+            "kind": "active"
+          },
+          {
+            "id": "imem",
+            "label": "int allocation",
+            "detail": "unwritten slots",
+            "x": 477,
+            "y": 50,
+            "w": 272,
+            "h": 70,
+            "kind": "warning"
+          },
+          {
+            "id": "flags",
+            "label": "flags owner",
+            "detail": "calloc(three bytes)",
+            "x": 42,
+            "y": 211,
+            "w": 200,
+            "h": 70,
+            "kind": "active"
+          },
+          {
+            "id": "fmem",
+            "label": "unsigned char allocation",
+            "detail": "0 • 0 • 0",
+            "x": 477,
+            "y": 211,
+            "w": 272,
+            "h": 70,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "ints",
+            "to": "imem",
+            "label": "owns"
+          },
+          {
+            "from": "flags",
+            "to": "fmem",
+            "label": "owns"
+          }
+        ]
+      },
+      {
+        "title": "Describe the live two-element state",
+        "caption": "The resize fixture starts with two initialized ints, 8 and 13. An additional borrowing pointer is shown for discussion. No second allocation exists merely because another arrow enters the same block.",
+        "nodes": [
+          {
+            "id": "owner",
+            "label": "samples • count=2",
+            "detail": "one owner",
+            "x": 42,
+            "y": 47,
+            "w": 204,
+            "h": 74,
+            "kind": "active"
+          },
+          {
+            "id": "borrow",
+            "label": "borrowed alias",
+            "detail": "refers to samples[1]",
+            "x": 42,
+            "y": 211,
+            "w": 204,
+            "h": 74,
+            "kind": "default"
+          },
+          {
+            "id": "heap",
+            "label": "allocation A",
+            "detail": "[8, 13]",
+            "x": 484,
+            "y": 129,
+            "w": 252,
+            "h": 74,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "owner",
+            "to": "heap",
+            "label": "owns"
+          },
+          {
+            "from": "borrow",
+            "to": "heap",
+            "label": "borrow"
+          }
+        ]
+      },
+      {
+        "title": "A failed nonzero resize leaves A live",
+        "caption": "The controlled allocator returns NULL into a temporary result. Keeping that result out of samples preserves both the owner and count. Reading the existing initialized second element is still allowed.",
+        "nodes": [
+          {
+            "id": "result",
+            "label": "replacement",
+            "detail": "returns NULL",
+            "x": 42,
+            "y": 31,
+            "w": 204,
+            "h": 70,
+            "kind": "warning"
+          },
+          {
+            "id": "owner",
+            "label": "samples • count=2",
+            "detail": "unchanged",
+            "x": 42,
+            "y": 130,
+            "w": 204,
+            "h": 70,
+            "kind": "active"
+          },
+          {
+            "id": "heap",
+            "label": "allocation A",
+            "detail": "still live • [8, 13]",
+            "x": 484,
+            "y": 130,
+            "w": 252,
+            "h": 70,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "owner",
+            "to": "heap",
+            "label": "owns"
+          }
+        ]
+      },
+      {
+        "title": "A successful resize publishes B",
+        "caption": "The old allocation lifetime ends. The new allocation preserves the common prefix. Two new positions must be written before reading them. A saved index can locate the same logical element after success; an old interior pointer cannot.",
+        "nodes": [
+          {
+            "id": "owner",
+            "label": "samples • count=4",
+            "detail": "new owner value",
+            "x": 41,
+            "y": 48,
+            "w": 213,
+            "h": 70,
+            "kind": "active"
+          },
+          {
+            "id": "replacement",
+            "label": "allocation B",
+            "detail": "[8, 13, ?, ?]",
+            "x": 495,
+            "y": 48,
+            "w": 239,
+            "h": 70,
+            "kind": "success"
+          },
+          {
+            "id": "borrow",
+            "label": "old alias",
+            "detail": "discard without reading",
+            "x": 41,
+            "y": 218,
+            "w": 213,
+            "h": 70,
+            "kind": "warning"
+          },
+          {
+            "id": "heap",
+            "label": "allocation A",
+            "detail": "lifetime ended",
+            "x": 495,
+            "y": 218,
+            "w": 239,
+            "h": 70,
+            "kind": "muted"
+          }
+        ],
+        "edges": [
+          {
+            "from": "owner",
+            "to": "replacement",
+            "label": "owns B"
+          }
+        ]
+      },
+      {
+        "title": "Release once and retire every reference",
+        "caption": "After writing the remaining elements and finishing the computation, release B through its owner. Resetting the owner slot to NULL makes its empty state explicit. A saved alias to B would not become null on its own.",
+        "nodes": [
+          {
+            "id": "owner",
+            "label": "samples",
+            "detail": "may reset to NULL",
+            "x": 41,
+            "y": 70,
+            "w": 213,
+            "h": 70,
+            "kind": "active"
+          },
+          {
+            "id": "borrow",
+            "label": "separate saved alias",
+            "detail": "cannot be used",
+            "x": 41,
+            "y": 209,
+            "w": 213,
+            "h": 70,
+            "kind": "warning"
+          },
+          {
+            "id": "replacement",
+            "label": "allocation B",
+            "detail": "lifetime ended",
+            "x": 495,
+            "y": 139,
+            "w": 239,
+            "h": 70,
+            "kind": "muted"
+          }
+        ],
+        "edges": []
+      }
+    ],
+    "notes": [
+      "A and B label allocation lifetimes. They can use the same numeric address in one implementation.",
+      "The failed resize uses a deterministic callback. It preserves A and does not depend on exhausting RAM.",
+      "An unwritten element is not a value ready to print. A stale alias is not used by the actual C17 fixtures.",
+      "A leak leaves a block live without proper cleanup. A dangling alias remains after the block’s lifetime ends."
+    ]
+  }
+]

@@ -7,6 +7,7 @@ import { catalogView } from './catalog.mjs';
 import { getProject, getProtocol } from './field-guides.mjs';
 import { getLayout } from './packet-tools.mjs';
 import { captureLibrary } from './capture-library.mjs';
+import { getVisual, trackEvidence } from './learning-evidence.mjs';
 import { SESSION_MAX_AGE_SECONDS } from './store.mjs';
 import { renderPage } from './views.mjs';
 
@@ -16,11 +17,15 @@ const bodyLimit = 65_536;
 const tokenPattern = /^[a-zA-Z0-9_-]{43}$/;
 const staticFiles = new Map([
   ['/app.css', ['text/css; charset=utf-8', '../public/app.css']],
+  ['/study.css', ['text/css; charset=utf-8', '../public/study.css']],
   ['/theme.js', ['text/javascript; charset=utf-8', '../public/theme.js']],
   ['/switch-lab.js', ['text/javascript; charset=utf-8', '../public/switch-lab.js']],
   ['/copy-code.js', ['text/javascript; charset=utf-8', '../public/copy-code.js']],
   ['/frame-size.js', ['text/javascript; charset=utf-8', '../public/frame-size.js']],
   ['/packet-tools.js', ['text/javascript; charset=utf-8', '../public/packet-tools.js']],
+  ['/lesson-visuals.js', ['text/javascript; charset=utf-8', '../public/lesson-visuals.js']],
+  ['/code-workspace.js', ['text/javascript; charset=utf-8', '../public/code-workspace.js']],
+  ['/study-controls.js', ['text/javascript; charset=utf-8', '../public/study-controls.js']],
   ['/labs/ospf/hello-sample.pcap', ['application/vnd.tcpdump.pcap', '../networking-labs/ospf-basics/hello-sample.pcap', 'hello-sample.pcap']],
   ...captureLibrary.map(entry => ['/captures/' + entry.id + '/download', [entry.type, entry.file, entry.filename]]),
 ]);
@@ -304,8 +309,23 @@ export function createApp({ store, origin, railwayIngress = false, mentor = null
         });
         if (path === '/standards') return page('standards', { search: (url.searchParams.get('q') ?? '').trim().slice(0, 80) });
         if (path === '/tools/osi') return page('osi-tool');
+        if (path === '/visuals') return page('visual-index');
+        if (path === '/coverage') return page('coverage-index');
+        const visualMatch = /^\/visuals\/([a-z0-9-]+)$/.exec(path);
+        if (visualMatch) {
+          const visual = getVisual(visualMatch[1]);
+          return visual ? page('visual', { visual, lesson: getLesson(visual.lessonId) }) : page('not-found', {}, 404);
+        }
+        const coverageMatch = /^\/tracks\/([a-z0-9-]+)\/coverage$/.exec(path);
+        if (coverageMatch) {
+          const evidence = trackEvidence(coverageMatch[1]);
+          return evidence ? page('track-coverage', { evidence }) : page('not-found', {}, 404);
+        }
         if (path === '/captures') return page('captures');
-        if (path === '/mentor') return page('mentor');
+        if (path === '/mentor') {
+          const mentorLesson = getLesson(url.searchParams.get('lesson'));
+          return page('mentor', { mentorLesson });
+        }
         const packetMatch = /^\/tools\/packet\/([a-z0-9-]+)$/.exec(path);
         if (packetMatch) {
           const layout = getLayout(packetMatch[1]);
@@ -396,24 +416,25 @@ export function createApp({ store, origin, railwayIngress = false, mentor = null
       if (!user) return redirect('/login');
       if (path === '/mentor') {
         const question = (form.get('question') ?? '').trim();
-        if (!mentor) return page('mentor', {}, 503);
+        const mentorLesson = getLesson(form.get('lesson'));
+        if (!mentor) return page('mentor', { mentorLesson }, 503);
         if (!question || question.length > 800) {
-          return page('mentor', { error: 'Enter a question between 1 and 800 characters.' }, 422);
+          return page('mentor', { mentorLesson, error: 'Enter a question between 1 and 800 characters.' }, 422);
         }
         if (activeMentorQuestions >= 2) {
           res.setHeader('Retry-After', '5');
-          return page('mentor', { question, error: 'The mentor is busy. Try again in a few seconds.' }, 503);
+          return page('mentor', { question, mentorLesson, error: 'The mentor is busy. Try again in a few seconds.' }, 503);
         }
         if (!store.allowAuthAttempt('mentor:' + user.id, 10)) {
           res.setHeader('Retry-After', '900');
-          return page('mentor', { question, error: 'Question limit reached. Try again in 15 minutes.' }, 429);
+          return page('mentor', { question, mentorLesson, error: 'Question limit reached. Try again in 15 minutes.' }, 429);
         }
         activeMentorQuestions += 1;
         try {
-          const response = await mentor.ask(question);
-          return page('mentor', { question, response });
+          const response = await mentor.ask(question, { lessonId: mentorLesson?.id });
+          return page('mentor', { question, mentorLesson, response });
         } catch {
-          return page('mentor', { question, error: 'The model is temporarily unavailable. Try again later.' }, 503);
+          return page('mentor', { question, mentorLesson, error: 'The model is temporarily unavailable. Try again later.' }, 503);
         } finally {
           activeMentorQuestions -= 1;
         }

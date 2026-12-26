@@ -1,0 +1,113 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { getLesson, getSyllabus, getTrack } from './curriculum.mjs';
+import { captureLibrary } from './capture-library.mjs';
+import { layouts } from './packet-tools.mjs';
+
+const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
+export const visualWidth = 800;
+export const visualHeight = 330;
+const kinds = new Set(['default', 'active', 'warning', 'muted', 'success']);
+const visualById = new Map();
+const inventoryByTrack = new Map();
+
+function check(condition, context, message) {
+  if (!condition) throw new Error('Learning evidence ' + context + ': ' + message);
+}
+
+function text(value) {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function entries(directory) {
+  const base = new URL('../curriculum/' + directory + '/', import.meta.url);
+  return readdirSync(base).filter(file => file.endsWith('.json')).sort().flatMap(file =>
+    JSON.parse(readFileSync(new URL(file, base), 'utf8')));
+}
+
+for (const diagram of entries('lesson-visuals')) {
+  const id = diagram.id;
+  check(slug.test(id) && !visualById.has(id) && getLesson(diagram.lessonId), id, 'expected a unique visual with a published lesson');
+  check(text(diagram.title) && text(diagram.summary), id, 'missing title or summary');
+  check(Array.isArray(diagram.frames) && diagram.frames.length >= 2, id, 'a walkthrough requires at least two steps');
+  check(Array.isArray(diagram.notes) && diagram.notes.length && diagram.notes.every(text), id, 'missing reading notes');
+  for (const [index, frame] of diagram.frames.entries()) {
+    const location = id + ' step ' + (index + 1);
+    check(text(frame.title) && text(frame.caption) && Array.isArray(frame.nodes) && frame.nodes.length, location, 'missing teaching content');
+    const ids = new Set();
+    for (const node of frame.nodes) {
+      check(text(node.id) && !ids.has(node.id) && text(node.label) && text(node.detail) &&
+        kinds.has(node.kind ?? 'default'), location, 'invalid diagram node');
+      check([node.x, node.y, node.w, node.h].every(Number.isFinite) &&
+        node.x >= 0 && node.y >= 0 && node.w >= 68 && node.h >= 40 &&
+        node.x + node.w <= visualWidth && node.y + node.h <= visualHeight, location, 'node outside diagram bounds');
+      ids.add(node.id);
+    }
+    check(Array.isArray(frame.edges) && frame.edges.every(edge => ids.has(edge.from) && ids.has(edge.to) &&
+      edge.from !== edge.to && (edge.label === undefined || text(edge.label))), location, 'edge must connect two existing nodes');
+  }
+  visualById.set(id, diagram);
+}
+
+export const lessonVisuals = Object.freeze([...visualById.values()]);
+export const getVisual = id => visualById.get(id);
+export const visualsForLesson = id => lessonVisuals.filter(visual => visual.lessonId === id);
+
+function validSource(reference) {
+  const url = URL.parse(reference?.url ?? '');
+  return text(reference?.title) && url?.protocol === 'https:' && !url.username && !url.password;
+}
+
+for (const inventory of entries('concepts')) {
+  const { trackId } = inventory;
+  const syllabus = getSyllabus(trackId);
+  check(syllabus && !inventoryByTrack.has(trackId), trackId, 'unknown or duplicate inventory');
+  check(Array.isArray(inventory.sources) && inventory.sources.length > 0 && inventory.sources.every(validSource), trackId, 'cite curriculum research sources');
+  check(Array.isArray(inventory.modules) && inventory.modules.length === syllabus.modules.length, trackId, 'inventory must cover every syllabus module');
+  const moduleIds = new Set();
+  for (const module of inventory.modules) {
+    const syllabusModule = syllabus.modules.find(entry => entry.id === module.moduleId);
+    const context = trackId + '/' + module.moduleId;
+    check(syllabusModule && !moduleIds.has(module.moduleId), context, 'unknown or duplicate module');
+    check(Array.isArray(module.concepts) && module.concepts.length > 0, context, 'missing tracked concepts');
+    const topics = new Set();
+    for (const concept of module.concepts) {
+      check(text(concept.title) && !topics.has(concept.title.toLowerCase()), context, 'missing or duplicate concept title');
+      check(concept.lessonId === undefined || getLesson(concept.lessonId)?.trackId === trackId, context, 'concept must link to a lesson in its course');
+      check(concept.source === undefined || validSource(concept.source), context, 'invalid concept source');
+      topics.add(concept.title.toLowerCase());
+    }
+    moduleIds.add(module.moduleId);
+  }
+  inventoryByTrack.set(trackId, inventory);
+}
+
+export function conceptStatus(concept) {
+  const lesson = getLesson(concept.lessonId);
+  return {
+    lesson,
+    researched: Boolean(concept.source || lesson?.references.some(ref => ref.accessed)),
+  };
+}
+
+export function trackEvidence(trackId) {
+  const inventory = inventoryByTrack.get(trackId);
+  if (!inventory) return null;
+  const track = getTrack(trackId);
+  const concepts = inventory.modules.flatMap(module => module.concepts);
+  const evidence = concepts.map(conceptStatus);
+  const visuals = lessonVisuals.filter(visual => getLesson(visual.lessonId).trackId === trackId);
+  return {
+    ...inventory,
+    track,
+    identified: concepts.length,
+    written: evidence.filter(item => item.lesson).length,
+    researched: evidence.filter(item => item.researched).length,
+    lessons: track.lessons.length,
+    visuals: visuals.length + (track.icon === 'network' ? layouts.length : 0),
+    examples: track.lessons.flatMap(lesson => lesson.body).filter(section => section.example).length,
+    exercises: track.lessons.filter(lesson => lesson.exercise).length,
+    questions: track.lessons.flatMap(lesson => lesson.questions).length,
+    references: new Set(track.lessons.flatMap(lesson => lesson.references).filter(ref => ref.accessed).map(ref => ref.url)).size,
+    captures: track.icon === 'network' ? captureLibrary.filter(entry => entry.runUrl) : [],
+  };
+}

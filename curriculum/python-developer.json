@@ -1804,6 +1804,192 @@
           "explanation": "Measure the application and storage separately because a lazy producer does not cap a transactional database's persistent work."
         }
       ]
+    },
+    {
+      "id": "python-generator-frame-visual",
+      "revision": 1,
+      "title": "Trace a generator from creation to cleanup",
+      "summary": "Step through a suspended generator, separate yielded values from retained state, and make cleanup observable.",
+      "skill": "Python execution model",
+      "level": "intermediate",
+      "minutes": 42,
+      "prerequisites": [
+        "python-functions",
+        "python-collections"
+      ],
+      "objectives": [
+        "Predict which statements execute on creation, next, exhaustion and close.",
+        "Explain why a suspended generator can keep referenced objects alive.",
+        "Build a pull-driven iterator with deterministic resource cleanup."
+      ],
+      "flow": {
+        "title": "Follow control across the yield boundary",
+        "steps": [
+          {
+            "label": "Create",
+            "detail": "Call the generator function and inspect its initial state."
+          },
+          {
+            "label": "Resume",
+            "detail": "Let the consumer request one item and run until yield."
+          },
+          {
+            "label": "Suspend",
+            "detail": "Keep the local state needed for the next request."
+          },
+          {
+            "label": "Finish",
+            "detail": "Exhaust or close the iterator and observe finally."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Draw the caller and suspended execution separately",
+          "text": "An ordinary function call runs its body immediately. Calling a generator function creates a generator object. The consumer controls later progress with next(), a for loop, or another iterator operation. In the diagram, the consumer owns a reference named stream, while the generator retains a position in its function and the local values required when it resumes. The boxes describe observable execution state. They do not prescribe a byte layout or a separate operating-system thread. A generator can be paused while the caller continues, but both can run on the same thread."
+        },
+        {
+          "title": "Observe the complete state transition",
+          "text": "Save this as generator_states.py and run python3 generator_states.py. inspect.getgeneratorstate gives the named states without executing the body. The try/finally makes the completion path visible. The first next reaches the first yield; the second resumes after that yield, increments index, and reaches the next one. The third next resumes once more, exits the while loop, runs finally, and raises StopIteration to the caller.",
+          "code": "from inspect import getgeneratorstate\n\ndef measured_steps():\n    index = 0\n    try:\n        while index < 2:\n            print(f\"produce {index}\")\n            yield index * 10\n            index += 1\n    finally:\n        print(\"cleanup\")\n\nstream = measured_steps()\nprint(getgeneratorstate(stream))\nprint(f\"first={next(stream)}\")\nprint(getgeneratorstate(stream))\nprint(f\"second={next(stream)}\")\ntry:\n    next(stream)\nexcept StopIteration:\n    print(\"exhausted\")\nprint(getgeneratorstate(stream))\n",
+          "example": {
+            "runtime": "python",
+            "filename": "generator_states.py",
+            "expected": "GEN_CREATED\nproduce 0\nfirst=0\nGEN_SUSPENDED\nproduce 1\nsecond=10\ncleanup\nexhausted\nGEN_CLOSED"
+          }
+        },
+        {
+          "title": "Read the first example line by line",
+          "text": "The import selects a diagnostic helper. def measured_steps registers the function; the yield expression makes its calls create generator objects. index is initialized when execution first enters the body. while tests the saved index. print is an observable effect before each yield, so it appears only when an item is requested. yield passes index * 10 to the caller and preserves the location to resume. index += 1 is after yield, so the increment belongs to the next resumption. finally runs as control leaves the protected block. The caller stores one iterator, prints its state, and consumes it twice. The final try catches normal iterator exhaustion. Calling next again on the closed generator would raise StopIteration again."
+        },
+        {
+          "title": "Close a suspended generator explicitly",
+          "text": "Stopping a loop with break leaves the iterator suspended when another reference to it remains. A generator can retain a file, a large buffer, or a database cursor. Choose an ownership boundary that closes the iterator when the consumer stops early. This second program closes the partially consumed generator in a finally block. close injects GeneratorExit into a suspended generator, which transfers execution into its cleanup path. A generator that yields while handling close is erroneous. Closing a generator that has never started does not execute its body or its internal finally block.",
+          "code": "def source():\n    try:\n        yield \"alpha\"\n        yield \"beta\"\n    finally:\n        print(\"released\")\n\nstream = source()\ntry:\n    print(next(stream))\nfinally:\n    stream.close()\nprint(list(stream))\n",
+          "example": {
+            "runtime": "python",
+            "filename": "generator_close.py",
+            "expected": "alpha\nreleased\n[]"
+          }
+        },
+        {
+          "title": "Trace data retention and memory costs",
+          "text": "Laziness changes when work occurs. It does not guarantee that every pipeline uses constant memory. A generator that receives a prebuilt million-element list still holds a reference to that list while it needs it. A consumer that appends every result to another list materializes output. To reason about retention, draw arrows from the caller to the iterator and from saved locals to objects. Mark an arrow removable only after the last needed reference is gone. Generator expressions over an open file also require the file to outlive consumption. Keep open() around the consuming loop or make the generator own the file with a context manager."
+        },
+        {
+          "title": "Use pull-driven traversal in a real workflow",
+          "text": "A log transformer can read one line, validate it, yield one record, and let a consumer batch database writes. The consumer can stop after ten useful records without parsing the rest. Decide which side owns I/O and errors. A parsing exception arises when the bad record is requested, so a try around generator construction misses it. Place the error boundary around iteration. Operations such as sorted(), list(), and joining all strings request the complete iterator and can change the space and latency profile. Benchmark the whole consumption boundary and include cleanup."
+        },
+        {
+          "title": "Debug a surprising output order",
+          "text": "Predict the print trace before running. If no produce line appears at creation, the iterator has not entered its body. If cleanup is delayed, inspect which variable still references the generator and whether early exit has a close path. If the second pass yields nothing, verify whether the same iterator was already consumed. Use a generator function to make a fresh iterator each time; storing one generator object supplies one traversal. To investigate a resource leak, test normal exhaustion, an exception from the consumer, and an explicit early stop. Keep diagnostic state inspection out of an application API unless callers need it."
+        }
+      ],
+      "exercise": "Extend measured_steps with a configurable upper bound and a visible consumer that stops after one item. Predict the exact trace for bounds 0, 1 and 3 before execution. Add a try/finally consumer that closes early and an exception fixture. Compare sum(x*x for x in range(10000)) with a version that materializes a list using tracemalloc, and record what allocations the chosen measurement includes. Explain why a retained source list can dominate memory even when the transform is lazy.",
+      "references": [
+        {
+          "title": "Python 3.11 language reference · Yield expressions and generator methods",
+          "url": "https://docs.python.org/3.11/reference/expressions.html#yield-expressions",
+          "organization": "Python Software Foundation",
+          "authority": "Defines suspension, resumption, close and generator iterator methods.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Python inspect · Generator state inspection",
+          "url": "https://docs.python.org/3/library/inspect.html#inspect.getgeneratorstate",
+          "organization": "Python Software Foundation",
+          "authority": "Documents named generator states used by the executable trace.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Python tutorial · Generators",
+          "url": "https://docs.python.org/3/tutorial/classes.html#generators",
+          "organization": "Python Software Foundation",
+          "authority": "Introduces iterator-based consumption and generator use.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication with two exact-output programs and a generator-state diagram.",
+      "questions": [
+        {
+          "id": "gen-body-start",
+          "difficulty": "beginner",
+          "prompt": "When does measured_steps first print produce 0?",
+          "options": [
+            "When next(stream) first resumes it",
+            "When def is evaluated",
+            "When the generator object is assigned",
+            "When getgeneratorstate is called"
+          ],
+          "answer": 0,
+          "explanation": "The call creates the iterator; requesting an item starts its body."
+        },
+        {
+          "id": "gen-after-yield",
+          "difficulty": "beginner",
+          "prompt": "Immediately after first=0, what state is stream in?",
+          "options": [
+            "GEN_CREATED",
+            "GEN_CLOSED",
+            "A second operating-system thread",
+            "GEN_SUSPENDED"
+          ],
+          "answer": 3,
+          "explanation": "It has reached yield and is waiting for another consumer operation."
+        },
+        {
+          "id": "gen-last-next",
+          "difficulty": "advanced",
+          "prompt": "Why is cleanup printed before exhausted?",
+          "options": [
+            "inspect closes generators",
+            "The final resumption exits the try block before StopIteration reaches the caller",
+            "The caller explicitly prints cleanup",
+            "Every yield runs finally first"
+          ],
+          "answer": 1,
+          "explanation": "finally executes on the generator exit path before the caller catches exhaustion."
+        },
+        {
+          "id": "gen-close-unstarted",
+          "difficulty": "advanced",
+          "prompt": "What happens if close is called before the generator has ever started?",
+          "options": [
+            "Its body is never entered",
+            "Its finally block always runs",
+            "It yields every remaining value",
+            "It must raise ValueError"
+          ],
+          "answer": 0,
+          "explanation": "The internal try block has not been entered, so its finally is not a cleanup mechanism for resources acquired outside the generator."
+        },
+        {
+          "id": "gen-retained-source",
+          "difficulty": "interview",
+          "prompt": "A generator iterates a list that the caller built eagerly. Why can memory stay high?",
+          "options": [
+            "Yield deletes the source list",
+            "Generators copy every source item automatically",
+            "Iterators have no locals",
+            "The generator can retain a reference to the existing list"
+          ],
+          "answer": 3,
+          "explanation": "Laziness avoids some new work and output storage; it does not erase already retained inputs."
+        },
+        {
+          "id": "gen-error-boundary",
+          "difficulty": "interview",
+          "prompt": "Where should a consumer catch a parsing error raised inside a generator?",
+          "options": [
+            "Only around the import statement",
+            "After deleting the iterator name",
+            "Around the iteration that requests the failing item",
+            "Only around generator construction"
+          ],
+          "answer": 2,
+          "explanation": "The body executes on demand, so its error is observed during consumption."
+        }
+      ]
     }
   ]
 }

@@ -1,5 +1,6 @@
-import { tracks } from './curriculum.mjs';
+import { getLesson, tracks } from './curriculum.mjs';
 import { projects, protocols, rfcReadingIndex } from './field-guides.mjs';
+import { lessonVisuals } from './learning-evidence.mjs';
 
 const maxQuestion = 800;
 const maxExcerpt = 950;
@@ -97,6 +98,15 @@ function buildIndex() {
     }
     add(guide.title + ': ' + guide.lab.title, url + '#guided-lab',
       [guide.lab.setup, ...guide.lab.tasks, ...guide.lab.expected].join('\n'), keywords);
+  }
+
+  for (const visual of lessonVisuals) {
+    const lesson = getLesson(visual.lessonId);
+    for (const frame of visual.frames) {
+      add(visual.title + ': ' + frame.title, '/visuals/' + visual.id,
+        [frame.caption, ...frame.nodes.map(node => node.label + ': ' + node.detail)].join('\n'),
+        lesson.title);
+    }
   }
 
   for (const project of projects) {
@@ -235,11 +245,12 @@ export function createMentor({ origin, model, fetcher = fetch } = {}) {
   const index = buildIndex();
 
   return Object.freeze({
-    async ask(question) {
+    async ask(question, { lessonId } = {}) {
       if (typeof question !== 'string' || question.length > maxQuestion || !question.trim()) {
         throw new RangeError('Enter a Mentor question between 1 and 800 characters.');
       }
-      const excerpts = retrieve(index, question);
+      const lesson = getLesson(lessonId);
+      const excerpts = retrieve(index, lesson ? lesson.title + ' ' + question : question);
       if (!excerpts.length) return insufficient();
 
       const schema = {
@@ -268,7 +279,7 @@ export function createMentor({ origin, model, fetcher = fetch } = {}) {
             options: { temperature: 0, num_ctx: 8192, num_predict: 600 },
             messages: [
               { role: 'system', content: tutorInstructions },
-              { role: 'user', content: JSON.stringify({ question: question.trim(), references }) },
+              { role: 'user', content: JSON.stringify({ question: question.trim(), lesson: lesson?.title, references }) },
             ],
           }),
         });

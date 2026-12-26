@@ -1,0 +1,937 @@
+[
+  {
+    "id": "javascript-closure-event-loop",
+    "title": "Closure and event-loop trace",
+    "summary": "Follow retained state and the scheduling order in the lesson.",
+    "lessonId": "js-event-loop-closure-trace",
+    "notes": [
+      "The diagram covers one browser-style task and its microtask checkpoint. Node has additional scheduling phases.",
+      "Each factory invocation creates its own count binding."
+    ],
+    "frames": [
+      {
+        "title": "Create two environments",
+        "caption": "Each call creates a new binding for count.",
+        "nodes": [
+          {
+            "id": "factory",
+            "label": "makeCounter()",
+            "detail": "Called twice",
+            "kind": "default",
+            "x": 35,
+            "y": 80,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "a",
+            "label": "Environment A",
+            "detail": "count = 0",
+            "kind": "active",
+            "x": 300,
+            "y": 25,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "b",
+            "label": "Environment B",
+            "detail": "count = 0",
+            "kind": "active",
+            "x": 300,
+            "y": 155,
+            "w": 200,
+            "h": 90
+          }
+        ],
+        "edges": [
+          {
+            "to": "a",
+            "from": "factory"
+          },
+          {
+            "to": "b",
+            "from": "factory"
+          }
+        ]
+      },
+      {
+        "title": "Return and call",
+        "caption": "The two functions refer to different bindings.",
+        "nodes": [
+          {
+            "id": "fnA",
+            "label": "Function a",
+            "detail": "increments A",
+            "kind": "default",
+            "x": 40,
+            "y": 35,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "envA",
+            "label": "Environment A",
+            "detail": "after a(), a(): 2",
+            "kind": "success",
+            "x": 330,
+            "y": 35,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "fnB",
+            "label": "Function b",
+            "detail": "increments B",
+            "kind": "default",
+            "x": 40,
+            "y": 180,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "envB",
+            "label": "Environment B",
+            "detail": "after b(): 1",
+            "kind": "success",
+            "x": 330,
+            "y": 180,
+            "w": 200,
+            "h": 90
+          }
+        ],
+        "edges": [
+          {
+            "to": "envA",
+            "from": "fnA"
+          },
+          {
+            "to": "envB",
+            "from": "fnB"
+          }
+        ]
+      },
+      {
+        "title": "Queue later work",
+        "caption": "The running script prints A then B. Promise reaction and timer callbacks wait.",
+        "nodes": [
+          {
+            "id": "script",
+            "label": "Script task",
+            "detail": "A then B",
+            "kind": "active",
+            "x": 40,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "micro",
+            "label": "Microtask",
+            "detail": "C: reaction",
+            "kind": "default",
+            "x": 300,
+            "y": 35,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "timer",
+            "label": "Timer task",
+            "detail": "D: timer",
+            "kind": "default",
+            "x": 300,
+            "y": 185,
+            "w": 200,
+            "h": 90
+          }
+        ],
+        "edges": [
+          {
+            "to": "micro",
+            "from": "script"
+          },
+          {
+            "to": "timer",
+            "from": "script"
+          }
+        ]
+      },
+      {
+        "title": "Checkpoint and timer",
+        "caption": "After the script, the promise reaction runs, then the eligible timer in this trace.",
+        "nodes": [
+          {
+            "id": "done",
+            "label": "Script ended",
+            "detail": "A, B",
+            "kind": "success",
+            "x": 40,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "micro",
+            "label": "Microtask",
+            "detail": "C: reaction",
+            "kind": "active",
+            "x": 300,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "timer",
+            "label": "Timer task",
+            "detail": "D: timer",
+            "kind": "default",
+            "x": 560,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          }
+        ],
+        "edges": [
+          {
+            "to": "micro",
+            "from": "done"
+          },
+          {
+            "to": "timer",
+            "from": "micro"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "typescript-type-narrowing",
+    "title": "Type narrowing and runtime checks",
+    "summary": "Follow unknown data through checks and into a typed result.",
+    "lessonId": "ts-narrowing-control-flow",
+    "notes": [
+      "Type annotations are erased. The guard conditions execute at runtime.",
+      "The diagram follows the example’s explicit object, null, property and number checks."
+    ],
+    "frames": [
+      {
+        "title": "Receive unknown",
+        "caption": "Before checks, the value can be any JavaScript value.",
+        "nodes": [
+          {
+            "id": "input",
+            "label": "Incoming value",
+            "detail": "unknown",
+            "kind": "active",
+            "x": 70,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "guard",
+            "label": "Runtime guards",
+            "detail": "object, null, property",
+            "kind": "default",
+            "x": 360,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          }
+        ],
+        "edges": [
+          {
+            "to": "guard",
+            "from": "input"
+          }
+        ]
+      },
+      {
+        "title": "Check object and property",
+        "caption": "A primitive, null or missing count exits with null.",
+        "nodes": [
+          {
+            "id": "input",
+            "label": "Unknown",
+            "detail": "inspect value",
+            "kind": "default",
+            "x": 50,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "guard",
+            "label": "Object check",
+            "detail": "count must exist",
+            "kind": "active",
+            "x": 300,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "reject",
+            "label": "Reject",
+            "detail": "return null",
+            "kind": "warning",
+            "x": 560,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          }
+        ],
+        "edges": [
+          {
+            "to": "guard",
+            "from": "input"
+          },
+          {
+            "to": "reject",
+            "from": "guard"
+          }
+        ]
+      },
+      {
+        "title": "Check the number",
+        "caption": "The property must be an integer at least zero.",
+        "nodes": [
+          {
+            "id": "count",
+            "label": "count",
+            "detail": "still unknown",
+            "kind": "default",
+            "x": 50,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "test",
+            "label": "Type and range",
+            "detail": "number, integer, ≥ 0",
+            "kind": "active",
+            "x": 300,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "reject",
+            "label": "Invalid",
+            "detail": "return null",
+            "kind": "warning",
+            "x": 560,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          }
+        ],
+        "edges": [
+          {
+            "to": "test",
+            "from": "count"
+          },
+          {
+            "to": "reject",
+            "from": "test"
+          }
+        ]
+      },
+      {
+        "title": "Use the result",
+        "caption": "The successful path returns a number and callers still handle null.",
+        "nodes": [
+          {
+            "id": "guard",
+            "label": "Passed checks",
+            "detail": "count is number",
+            "kind": "success",
+            "x": 50,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "return",
+            "label": "Return",
+            "detail": "number | null",
+            "kind": "default",
+            "x": 300,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "caller",
+            "label": "Caller",
+            "detail": "check null first",
+            "kind": "active",
+            "x": 560,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          }
+        ],
+        "edges": [
+          {
+            "to": "return",
+            "from": "guard"
+          },
+          {
+            "to": "caller",
+            "from": "return"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "html-document-rendering",
+    "title": "From HTML to an interactive page",
+    "summary": "Follow document parsing and a text update through the browser.",
+    "lessonId": "html-dom-rendering-trace",
+    "notes": [
+      "This is a simplified conceptual rendering model. Real browsers can do work incrementally.",
+      "The display:none paragraph remains present in the DOM."
+    ],
+    "frames": [
+      {
+        "title": "Decode and parse",
+        "caption": "HTML bytes are decoded and parsed into document nodes.",
+        "nodes": [
+          {
+            "id": "source",
+            "label": "HTML bytes",
+            "detail": "UTF-8 markup",
+            "kind": "default",
+            "x": 35,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "parser",
+            "label": "Parser",
+            "detail": "tokens and tree building",
+            "kind": "active",
+            "x": 300,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "dom",
+            "label": "DOM",
+            "detail": "main, p, button",
+            "kind": "default",
+            "x": 565,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          }
+        ],
+        "edges": [
+          {
+            "to": "parser",
+            "from": "source"
+          },
+          {
+            "to": "dom",
+            "from": "parser"
+          }
+        ]
+      },
+      {
+        "title": "Resolve styles",
+        "caption": "CSS rules and document nodes inform computed styles.",
+        "nodes": [
+          {
+            "id": "dom",
+            "label": "DOM",
+            "detail": "element relationships",
+            "kind": "default",
+            "x": 35,
+            "y": 35,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "css",
+            "label": "CSS rules",
+            "detail": "display and color",
+            "kind": "default",
+            "x": 35,
+            "y": 180,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "styles",
+            "label": "Resolved style",
+            "detail": "per-element values",
+            "kind": "active",
+            "x": 370,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          }
+        ],
+        "edges": [
+          {
+            "to": "styles",
+            "from": "dom"
+          },
+          {
+            "to": "styles",
+            "from": "css"
+          }
+        ]
+      },
+      {
+        "title": "Layout and paint",
+        "caption": "Visible boxes receive positions and are painted. The hidden DOM paragraph generates no visible box.",
+        "nodes": [
+          {
+            "id": "styles",
+            "label": "Resolved style",
+            "detail": "hidden element skipped",
+            "kind": "default",
+            "x": 35,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "layout",
+            "label": "Layout",
+            "detail": "sizes and positions",
+            "kind": "active",
+            "x": 300,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "paint",
+            "label": "Paint",
+            "detail": "draw visible content",
+            "kind": "default",
+            "x": 565,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          }
+        ],
+        "edges": [
+          {
+            "to": "layout",
+            "from": "styles"
+          },
+          {
+            "to": "paint",
+            "from": "layout"
+          }
+        ]
+      },
+      {
+        "title": "Update text",
+        "caption": "Clicking the button sets textContent. Affected rendering can update.",
+        "nodes": [
+          {
+            "id": "click",
+            "label": "Button click",
+            "detail": "native activation",
+            "kind": "default",
+            "x": 35,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "dom",
+            "label": "DOM text",
+            "detail": "Starting → Ready",
+            "kind": "active",
+            "x": 300,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "screen",
+            "label": "Visible status",
+            "detail": "Ready",
+            "kind": "success",
+            "x": 565,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          }
+        ],
+        "edges": [
+          {
+            "to": "dom",
+            "from": "click"
+          },
+          {
+            "to": "screen",
+            "from": "dom"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "css-flex-sizing",
+    "title": "Trace a 320px Flexbox row",
+    "summary": "Subtract the gap, distribute space and examine each border box.",
+    "lessonId": "css-flex-grid-sizing-trace",
+    "notes": [
+      "The example assumes two equal flex factors, zero basis, a 20px gap and no limiting minimum.",
+      "Each item uses border-box sizing and 10px padding plus 5px border per side."
+    ],
+    "frames": [
+      {
+        "title": "Measure container",
+        "caption": "The flex container’s content width is 320px.",
+        "nodes": [
+          {
+            "id": "container",
+            "label": "Flex row",
+            "detail": "320px content width",
+            "kind": "active",
+            "x": 80,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "items",
+            "label": "Two children",
+            "detail": "equal grow factors",
+            "kind": "default",
+            "x": 430,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          }
+        ],
+        "edges": [
+          {
+            "to": "items",
+            "from": "container"
+          }
+        ]
+      },
+      {
+        "title": "Reserve the gap",
+        "caption": "320 − 20 = 300px is available for the two items.",
+        "nodes": [
+          {
+            "id": "width",
+            "label": "Container",
+            "detail": "320px",
+            "kind": "default",
+            "x": 35,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "gap",
+            "label": "Gap",
+            "detail": "20px",
+            "kind": "warning",
+            "x": 300,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "space",
+            "label": "Available",
+            "detail": "300px",
+            "kind": "active",
+            "x": 565,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          }
+        ],
+        "edges": [
+          {
+            "to": "gap",
+            "from": "width"
+          },
+          {
+            "to": "space",
+            "from": "gap"
+          }
+        ]
+      },
+      {
+        "title": "Allocate the items",
+        "caption": "The two equal items each receive a 150px border box.",
+        "nodes": [
+          {
+            "id": "space",
+            "label": "Available",
+            "detail": "300px",
+            "kind": "default",
+            "x": 35,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "first",
+            "label": "First item",
+            "detail": "150px border box",
+            "kind": "active",
+            "x": 300,
+            "y": 30,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "second",
+            "label": "Second item",
+            "detail": "150px border box",
+            "kind": "active",
+            "x": 300,
+            "y": 170,
+            "w": 200,
+            "h": 90
+          }
+        ],
+        "edges": [
+          {
+            "to": "first",
+            "from": "space"
+          },
+          {
+            "to": "second",
+            "from": "space"
+          }
+        ]
+      },
+      {
+        "title": "Measure inside",
+        "caption": "150 − 20 padding − 10 borders = 120px content.",
+        "nodes": [
+          {
+            "id": "outer",
+            "label": "Border box",
+            "detail": "150px",
+            "kind": "default",
+            "x": 35,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "border",
+            "label": "Border + padding",
+            "detail": "10 + 20px total",
+            "kind": "warning",
+            "x": 300,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "content",
+            "label": "Content",
+            "detail": "120px",
+            "kind": "success",
+            "x": 565,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          }
+        ],
+        "edges": [
+          {
+            "to": "border",
+            "from": "outer"
+          },
+          {
+            "to": "content",
+            "from": "border"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "postgres-join-query-plan",
+    "title": "Trace a LEFT JOIN and query plan",
+    "summary": "Follow site rows through a filtered join and aggregate.",
+    "lessonId": "sql-join-index-plan-trace",
+    "notes": [
+      "This shows logical row behavior. PostgreSQL may choose a different physical plan.",
+      "Plans depend on table statistics, data size and the cost model."
+    ],
+    "frames": [
+      {
+        "title": "Read inputs",
+        "caption": "Three sites and three checks form the example.",
+        "nodes": [
+          {
+            "id": "sites",
+            "label": "Sites",
+            "detail": "east, west, north",
+            "kind": "default",
+            "x": 50,
+            "y": 35,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "checks",
+            "label": "Checks",
+            "detail": "east ok/fail; west ok",
+            "kind": "default",
+            "x": 50,
+            "y": 180,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "join",
+            "label": "LEFT JOIN",
+            "detail": "match failed checks",
+            "kind": "active",
+            "x": 390,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          }
+        ],
+        "edges": [
+          {
+            "to": "join",
+            "from": "sites"
+          },
+          {
+            "to": "join",
+            "from": "checks"
+          }
+        ]
+      },
+      {
+        "title": "Match the condition",
+        "caption": "Only the east failure matches the ON predicate.",
+        "nodes": [
+          {
+            "id": "east",
+            "label": "east",
+            "detail": "one failed check",
+            "kind": "success",
+            "x": 40,
+            "y": 30,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "west",
+            "label": "west",
+            "detail": "no failed match",
+            "kind": "default",
+            "x": 300,
+            "y": 30,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "north",
+            "label": "north",
+            "detail": "no checks",
+            "kind": "default",
+            "x": 560,
+            "y": 30,
+            "w": 200,
+            "h": 90
+          }
+        ],
+        "edges": []
+      },
+      {
+        "title": "Preserve sites",
+        "caption": "Unmatched right columns become NULL and the left rows remain.",
+        "nodes": [
+          {
+            "id": "east",
+            "label": "east",
+            "detail": "check site_id = 1",
+            "kind": "default",
+            "x": 40,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "west",
+            "label": "west",
+            "detail": "check site_id = NULL",
+            "kind": "warning",
+            "x": 300,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "north",
+            "label": "north",
+            "detail": "check site_id = NULL",
+            "kind": "warning",
+            "x": 560,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          }
+        ],
+        "edges": []
+      },
+      {
+        "title": "Group and count",
+        "caption": "COUNT(checks.site_id) ignores NULL and yields 1, 0, 0.",
+        "nodes": [
+          {
+            "id": "east",
+            "label": "east",
+            "detail": "failures = 1",
+            "kind": "success",
+            "x": 40,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "west",
+            "label": "west",
+            "detail": "failures = 0",
+            "kind": "success",
+            "x": 300,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          },
+          {
+            "id": "north",
+            "label": "north",
+            "detail": "failures = 0",
+            "kind": "success",
+            "x": 560,
+            "y": 100,
+            "w": 200,
+            "h": 90
+          }
+        ],
+        "edges": []
+      }
+    ]
+  }
+]

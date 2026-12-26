@@ -1428,6 +1428,192 @@
           "explanation": "An invalid record after valid work exercises the exact partial-output risk."
         }
       ]
+    },
+    {
+      "id": "cpp-raii-unwinding-visual",
+      "revision": 1,
+      "title": "See RAII transfer ownership and unwind a failed operation",
+      "summary": "Trace scoped owners, move a unique_ptr, and observe which constructed objects are destroyed after failure.",
+      "skill": "C++ resource lifetime",
+      "level": "intermediate",
+      "minutes": 44,
+      "prerequisites": [
+        "cpp-build-values",
+        "cpp-raii-streams"
+      ],
+      "objectives": [
+        "Read construction and destruction order on normal and exceptional paths.",
+        "Explain how unique_ptr transfers ownership without copying its pointee.",
+        "Distinguish a completed object from subobjects cleaned after a throwing constructor."
+      ],
+      "flow": {
+        "title": "Follow a resource owner through its scope",
+        "steps": [
+          {
+            "label": "Acquire",
+            "detail": "Construct a scoped owner and its resource."
+          },
+          {
+            "label": "Transfer",
+            "detail": "Move the owner and inspect the moved-from unique_ptr."
+          },
+          {
+            "label": "Throw",
+            "detail": "Leave the operation through an exception."
+          },
+          {
+            "label": "Unwind",
+            "detail": "Destroy completed owners in reverse construction order."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Put lifetime and allocation in different boxes",
+          "text": "An automatic local object has a lifetime tied to its scope. The object it owns can use dynamic storage. In the diagram, a local unique_ptr contains the ownership state and an arrow leads to the dynamically allocated Reading. Moving that unique_ptr transfers the arrow. It leaves the source unique_ptr empty and gives the destination responsibility for deletion. This is a model of ownership, independent of actual addresses, compiler register allocation, or small-object optimizations. A reference obtained with get() or operator* does not become an owner. Its validity still depends on the pointee staying alive."
+        },
+        {
+          "title": "Observe a move followed by stack unwinding",
+          "text": "Compile with c++ -std=c++17 -Wall -Wextra -Wconversion -Werror -pedantic raii_trace.cpp -o raii_trace. Each constructor and destructor prints a stable event. The try block supplies a handler boundary, so the exception leaves the inner scope through ordinary stack unwinding. The moved owner and the later guard leave before control reaches catch.",
+          "code": "#include <iostream>\n#include <memory>\n#include <stdexcept>\n#include <utility>\n\nstruct Reading {\n    int value;\n    explicit Reading(int initial) : value(initial) { std::cout << \"acquire \" << value << '\\n'; }\n    ~Reading() { std::cout << \"release \" << value << '\\n'; }\n};\n\nstruct Guard {\n    Guard() { std::cout << \"guard enter\\n\"; }\n    ~Guard() { std::cout << \"guard exit\\n\"; }\n};\n\nint main() {\n    try {\n        auto first = std::make_unique<Reading>(7);\n        auto second = std::move(first);\n        std::cout << \"first empty=\" << std::boolalpha << !first << '\\n';\n        Guard guard;\n        std::cout << \"read \" << second->value << '\\n';\n        throw std::runtime_error(\"invalid batch\");\n    } catch (const std::runtime_error& error) {\n        std::cout << \"caught \" << error.what() << '\\n';\n    }\n}\n",
+          "example": {
+            "runtime": "cpp",
+            "filename": "raii_trace.cpp",
+            "expected": "acquire 7\nfirst empty=true\nguard enter\nread 7\nguard exit\nrelease 7\ncaught invalid batch"
+          }
+        },
+        {
+          "title": "Read the ownership trace line by line",
+          "text": "The four includes supply output, scoped ownership, the exception type, and std::move. Reading acquires a conceptual resource in its constructor; its destructor logs release. Guard represents a later scoped cleanup obligation such as a lock. make_unique constructs one Reading and returns its owner. std::move is a cast that enables the move constructor of unique_ptr; the pointer class performs the actual transfer. !first checks the specified empty state after that transfer. The access second->value is valid while second owns the object. throw creates the failure path. Guard was constructed later, so guard exit appears first. Deleting the Reading occurs as second is destroyed. The catch binds a reference to the error and reports it."
+        },
+        {
+          "title": "A failed constructor has completed members to clean",
+          "text": "A containing object whose constructor throws never finishes construction. Its own destructor is not the cleanup hook for that failure. Members and base subobjects that finished construction still have lifetimes, and their destructors run. The second example makes that distinction visible. A real design should put each acquired handle into a member whose type already knows how to release it, so a later member failure cannot strand an earlier allocation.",
+          "code": "#include <iostream>\n#include <stdexcept>\n\nstruct Part {\n    const char* name;\n    explicit Part(const char* value) : name(value) { std::cout << \"construct \" << name << '\\n'; }\n    ~Part() { std::cout << \"destroy \" << name << '\\n'; }\n};\n\nstruct Device {\n    Part first{\"first\"};\n    Part second{\"second\"};\n    Device() { throw std::runtime_error(\"setup\"); }\n    ~Device() { std::cout << \"destroy device\\n\"; }\n};\n\nint main() {\n    try {\n        Device device;\n    } catch (const std::runtime_error&) {\n        std::cout << \"caught setup\\n\";\n    }\n}\n",
+          "example": {
+            "runtime": "cpp",
+            "filename": "partial_construction.cpp",
+            "expected": "construct first\nconstruct second\ndestroy second\ndestroy first\ncaught setup"
+          }
+        },
+        {
+          "title": "Relate reverse order to dependencies",
+          "text": "Declare and construct prerequisites before objects that depend on them. When a wrapper holds an input stream and a parser that refers to it, the parser must cease using the stream before the stream is destroyed. Members initialize in declaration order, even if an initializer list is written in another order. The second program declares first before second, so their construction and cleanup follow that relationship. For pointers returned from an API, document whether the caller owns the resource, borrows it, or shares it. Returning a raw pointer without that contract makes lifetime review harder."
+        },
+        {
+          "title": "Choose an exception guarantee and a commit point",
+          "text": "RAII preserves resource cleanup, while logical correctness needs a separate state plan. For a strong guarantee, prepare a replacement vector or report before publishing it. If parsing fails, the original state remains. A noexcept swap can become the commit point when the chosen types and allocators permit it. A destructor used during stack unwinding should not let another exception escape. A cleanup error may need an explicit close operation before destruction so the caller can handle it. Do not treat successful destruction as proof that an external write was durable."
+        },
+        {
+          "title": "Find dangling observers before testing a failure",
+          "text": "After second.reset(), any raw pointer or reference to its former pointee must stop being used. Setting an owner to empty cannot update arbitrary copies of observing addresses. Draw every observer arrow and mark which operation invalidates it. Use compiler warnings and AddressSanitizer for executed misuse cases, while code review covers paths a fixture does not run. Test normal scope exit, ownership transfer, early return, and a throw after each acquisition. A failure test should assert the original logical state and the expected cleanup events, rather than deliberately dereferencing a freed object."
+        }
+      ],
+      "exercise": "Run both exact traces. Add a third Part and predict cleanup after a throw in the constructor body. Then make the second Part constructor throw before it finishes and compare which destructor messages disappear. Build a small vector-based loader that validates into a temporary vector and swaps only after complete success. Test that a malformed final record leaves the caller’s original vector unchanged. Explain the lifetime of any string_view or pointer returned from that loader.",
+      "references": [
+        {
+          "title": "C++ working draft · Stack unwinding [except.ctor]",
+          "url": "https://eel.is/c++draft/except.ctor",
+          "organization": "ISO C++ working group draft",
+          "authority": "Specifies cleanup order and subobject behavior when construction fails.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "C++ working draft · Destructors [class.dtor]",
+          "url": "https://eel.is/c++draft/class.dtor",
+          "organization": "ISO C++ working group draft",
+          "authority": "Defines destructor invocation and object lifetime cleanup.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "cppreference · unique_ptr",
+          "url": "https://en.cppreference.com/w/cpp/memory/unique_ptr.html",
+          "organization": "cppreference contributors",
+          "authority": "Library reference on move-only ownership, observers and reset.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication with scoped-owner and partially constructed object traces.",
+      "questions": [
+        {
+          "id": "raii-move-source",
+          "difficulty": "beginner",
+          "prompt": "What owns Reading after auto second = std::move(first)?",
+          "options": [
+            "The raw integer value",
+            "second",
+            "Both owners share deletion",
+            "first"
+          ],
+          "answer": 1,
+          "explanation": "The unique_ptr move transfers ownership and leaves first empty."
+        },
+        {
+          "id": "raii-order",
+          "difficulty": "beginner",
+          "prompt": "Which event appears first after the throw in the first example?",
+          "options": [
+            "release 7",
+            "acquire 7",
+            "guard exit",
+            "caught invalid batch"
+          ],
+          "answer": 2,
+          "explanation": "The later constructed Guard is destroyed before the earlier owner."
+        },
+        {
+          "id": "raii-failed-complete",
+          "difficulty": "advanced",
+          "prompt": "Why does destroy device not appear in the second program?",
+          "options": [
+            "Its destructor was optimized out",
+            "Throwing skips every member destructor",
+            "Only heap objects have destructors",
+            "Device construction never completed"
+          ],
+          "answer": 3,
+          "explanation": "Completed members are cleaned, while the whole Device never becomes a completed object."
+        },
+        {
+          "id": "raii-move-cast",
+          "difficulty": "advanced",
+          "prompt": "What does std::move itself do?",
+          "options": [
+            "It deletes the source object",
+            "It copies the pointee bytes to the heap",
+            "It always invokes a move constructor immediately",
+            "It permits move-aware overload resolution by changing the expression category"
+          ],
+          "answer": 3,
+          "explanation": "The selected operation performs the transfer; std::move is a cast."
+        },
+        {
+          "id": "raii-state-guarantee",
+          "difficulty": "interview",
+          "prompt": "Why can RAII cleanup succeed while an import leaves incorrect application state?",
+          "options": [
+            "Cleanup and atomic publication are separate design concerns",
+            "Destructors can only manage memory",
+            "Exceptions always undo prior writes",
+            "unique_ptr automatically rolls back databases"
+          ],
+          "answer": 0,
+          "explanation": "Prepare-and-commit logic is needed in addition to resource ownership."
+        },
+        {
+          "id": "raii-observer",
+          "difficulty": "interview",
+          "prompt": "A raw pointer came from second.get(). What happens to that observer after second.reset()?",
+          "options": [
+            "It becomes a new owner",
+            "It extends the pointee lifetime",
+            "It no longer denotes a live pointee and must not be dereferenced",
+            "It automatically becomes null"
+          ],
+          "answer": 2,
+          "explanation": "A non-owning observer does not keep a unique_ptr-managed object alive."
+        }
+      ]
     }
   ]
 }

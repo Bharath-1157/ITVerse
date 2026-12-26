@@ -1410,6 +1410,192 @@
           "explanation": "Different boundaries include different overhead and should be reported distinctly."
         }
       ]
+    },
+    {
+      "id": "go-channel-handoff-visual",
+      "revision": 1,
+      "title": "Trace channel handoff, buffering, and sender shutdown",
+      "summary": "Observe a blocking rendezvous, publish data through a channel, and end a producer without leaving blocked sends.",
+      "skill": "Go concurrency",
+      "level": "intermediate",
+      "minutes": 43,
+      "prerequisites": [
+        "go-functions-and-errors",
+        "go-cancellable-channel"
+      ],
+      "objectives": [
+        "Explain what a send or receive waits for with zero and nonzero capacity.",
+        "Use directional channels and a single close owner.",
+        "Wait for producer termination after cancellation instead of assuming it exited."
+      ],
+      "flow": {
+        "title": "Follow one value across a channel",
+        "steps": [
+          {
+            "label": "Wait",
+            "detail": "An unbuffered send needs a receiving operation."
+          },
+          {
+            "label": "Transfer",
+            "detail": "The matching operations complete a handoff."
+          },
+          {
+            "label": "Signal",
+            "detail": "A consumer closes a separate stop channel."
+          },
+          {
+            "label": "Join",
+            "detail": "The consumer waits until the producer confirms exit."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Draw goroutines as independent progress paths",
+          "text": "A goroutine is a function execution managed by the Go runtime. Its lifetime continues until that function returns; starting it does not give it automatic cleanup when the caller stops caring. A channel connects send and receive operations, while a buffer is a bounded queue of values. The diagram uses separate lanes for main and producer. An unbuffered channel has no queued slot, so a send cannot complete without a matching receive. A buffer allows some sends to complete before a receiver runs. A blocked goroutine can retain its locals and everything reachable through them."
+        },
+        {
+          "title": "Make the rendezvous order observable",
+          "text": "Save channel_handoff.go and run go run channel_handoff.go. The producer sends one integer and waits for an acknowledgment on a different channel before printing. The acknowledgment deliberately orders the two diagnostic messages. The transfer channel carries values; the done channel only records worker completion. Using separate purposes keeps the ownership contract visible.",
+          "code": "package main\n\nimport \"fmt\"\n\nfunc main() {\n    values := make(chan int)\n    acknowledge := make(chan struct{})\n    done := make(chan struct{})\n    go func() {\n        defer close(done)\n        values <- 14\n        <-acknowledge\n        fmt.Println(\"producer complete\")\n    }()\n    value := <-values\n    fmt.Printf(\"consumer=%d\\n\", value)\n    close(acknowledge)\n    <-done\n    fmt.Println(\"joined\")\n}\n",
+          "example": {
+            "runtime": "go",
+            "filename": "channel_handoff.go",
+            "expected": "consumer=14\nproducer complete\njoined"
+          }
+        },
+        {
+          "title": "Read each synchronization point",
+          "text": "make(chan int) creates a channel with capacity zero. The two struct{} channels carry no data payload. go starts the anonymous producer function. defer close(done) makes termination observable when that function returns. values <- 14 pairs with the main receive and transfers the integer. The producer’s next receive waits until main closes acknowledge. main can therefore print consumer=14 first, then release the producer to print its message. Reading done waits for deferred close. There is no sleep, scheduling guess, or requirement that the producer run first. The channel operations provide the intended synchronization relationships."
+        },
+        {
+          "title": "Cancel an otherwise unbounded producer",
+          "text": "A consumer that receives only one item must provide an exit route for later sends. Select between sending and a stop signal. Closing stop asks the producer to return; reading done proves it did return. Cancellation can race a ready send, so a specification should allow work already in flight. Here values is unbuffered and main does not receive again after its first item. That makes the stop case the only ready branch once main closes stop.",
+          "code": "package main\n\nimport \"fmt\"\n\nfunc produce(stop <-chan struct{}, values chan<- int, done chan<- struct{}) {\n    defer close(done)\n    defer close(values)\n    for value := 0; ; value++ {\n        select {\n        case values <- value:\n        case <-stop:\n            return\n        }\n    }\n}\n\nfunc main() {\n    stop := make(chan struct{})\n    values := make(chan int)\n    done := make(chan struct{})\n    go produce(stop, values, done)\n    fmt.Printf(\"first=%d\\n\", <-values)\n    close(stop)\n    <-done\n    _, open := <-values\n    fmt.Printf(\"producer stopped; values open=%t\\n\", open)\n}\n",
+          "example": {
+            "runtime": "go",
+            "filename": "channel_shutdown.go",
+            "expected": "first=0\nproducer stopped; values open=false"
+          }
+        },
+        {
+          "title": "Use capacity as an explicit bound",
+          "text": "Changing values to make(chan int, 2) creates room for two queued values. A successful send then means the channel accepted a value, rather than the consumer processed it. A producer may enqueue items before it observes stop. Receiving from a closed buffered channel drains queued values first; only an empty closed channel returns the element’s zero value with ok false. The second fixture’s empty-and-closed assertion depends on its unbuffered channel. Write a separate buffered contract that tolerates bounded leftovers or explicitly drains them. Capacity is a resource bound, not a complete cancellation policy."
+        },
+        {
+          "title": "Close ownership and channel corner cases",
+          "text": "The producer is the only sender of values and therefore closes it after sending stops. The consumer closes the separate stop channel. Closing the same channel twice or sending after it is closed panics. A nil channel blocks both sends and receives; inside select, its case cannot proceed. An empty, open channel is different from a closed channel. Keep those states labeled in a diagram when diagnosing a hang. With several producers, use a coordinator that waits for all senders before closing the shared output."
+        },
+        {
+          "title": "Check liveness and shared object access",
+          "text": "Channel communication can publish data safely, while sending a pointer does not make all later mutations safe. Once a pointer is handed to a consumer, decide who may mutate the object or protect shared access separately. Run go test -race on real tests to detect executed data races. Race detection does not prove all goroutines terminate. Add a bounded fixture deadline and wait for every launched worker, including error paths. During a hang, a goroutine profile can reveal a producer stuck on chan send after its consumer returned. First inspect the shutdown contract before increasing channel capacity."
+        }
+      ],
+      "exercise": "Run both traces and explain every happens-before edge that orders output. Build a buffered variant with capacity two and make its test accept any correctly bounded in-flight values after stop. Add two producers and a WaitGroup coordinator, then prove the output channel closes only after both return. Include a context cancellation path for a private fake I/O function and wait for all workers under a test deadline. Compare channel capacity with the maximum number of active workers in your design.",
+      "references": [
+        {
+          "title": "Go specification · Channel types, send, receive and close",
+          "url": "https://go.dev/ref/spec#Channel_types",
+          "organization": "Go Project",
+          "authority": "Defines channel capacity and channel operation semantics.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "The Go memory model · Channel synchronization",
+          "url": "https://go.dev/ref/mem",
+          "organization": "Go Project",
+          "authority": "Defines ordering relationships established by sends, receives and close.",
+          "accessed": "2026-12-26"
+        },
+        {
+          "title": "Go concurrency patterns · Pipelines and cancellation",
+          "url": "https://go.dev/blog/pipelines",
+          "organization": "Go Project",
+          "authority": "Explains producer shutdown and signaling in streaming pipelines.",
+          "accessed": "2026-12-26"
+        }
+      ],
+      "revisionNotes": "First publication with two deterministic channel and shutdown traces.",
+      "questions": [
+        {
+          "id": "go-unbuffered",
+          "difficulty": "beginner",
+          "prompt": "When can an unbuffered send complete?",
+          "options": [
+            "Whenever the goroutine starts",
+            "After an implicit queue allocates",
+            "Only after close",
+            "When a matching receive participates in the handoff"
+          ],
+          "answer": 3,
+          "explanation": "There is no queued capacity for an unbuffered channel."
+        },
+        {
+          "id": "go-values-close",
+          "difficulty": "beginner",
+          "prompt": "Who closes values in the second program?",
+          "options": [
+            "Every receiver",
+            "The garbage collector",
+            "The producer after it stops sending",
+            "The consumer before cancellation"
+          ],
+          "answer": 2,
+          "explanation": "A single sender-side owner closes its output after all sends finish."
+        },
+        {
+          "id": "go-ordered-print",
+          "difficulty": "advanced",
+          "prompt": "What forces producer complete to print after consumer=14?",
+          "options": [
+            "The first send prints its value",
+            "fmt serializes whole goroutines",
+            "The producer waits for main to close acknowledge",
+            "Goroutines run in lexical order"
+          ],
+          "answer": 2,
+          "explanation": "The acknowledgment is an explicit ordering step after the consumer print."
+        },
+        {
+          "id": "go-buffer-close",
+          "difficulty": "advanced",
+          "prompt": "What does receiving from a closed, nonempty buffered channel do?",
+          "options": [
+            "It returns queued values before reporting the empty closed state",
+            "It discards every queued value",
+            "It always panics",
+            "It yields only the zero value immediately"
+          ],
+          "answer": 0,
+          "explanation": "Closing prevents new sends while existing buffered values remain readable."
+        },
+        {
+          "id": "go-stop-join",
+          "difficulty": "interview",
+          "prompt": "Why does main receive from done after closing stop?",
+          "options": [
+            "To stop garbage collection",
+            "To acknowledge each item twice",
+            "To prove the producer returned and completed its deferred cleanup",
+            "To allocate the channel buffer"
+          ],
+          "answer": 2,
+          "explanation": "A cancellation request by itself is not a completion confirmation."
+        },
+        {
+          "id": "go-pointer-race",
+          "difficulty": "interview",
+          "prompt": "A pointer is sent through a channel, then both goroutines mutate its object. What is still required?",
+          "options": [
+            "An ownership or synchronization rule for those later mutations",
+            "Nothing, because pointers sent through channels become immutable",
+            "Only a larger buffer",
+            "Only a nil check"
+          ],
+          "answer": 0,
+          "explanation": "The handoff orders specified actions but does not serialize arbitrary later shared mutations."
+        }
+      ]
     }
   ]
 }

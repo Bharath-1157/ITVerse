@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { getSyllabus, tracks } from '../src/curriculum.mjs';
 import { projects, protocols, rfcReadingIndex } from '../src/field-guides.mjs';
 import { layouts, osiModel } from '../src/packet-tools.mjs';
+import { trackEvidence } from '../src/learning-evidence.mjs';
 
 const entries = new Map();
 const rfcByNumber = new Map(rfcReadingIndex.map(record => [record.number, record]));
@@ -56,6 +57,14 @@ for (const track of tracks) {
   }
   for (const module of getSyllabus(track.id).modules) {
     for (const ref of module.references) register(ref, '/tracks/' + track.id + '#module-' + module.id);
+  }
+  const inventory = trackEvidence(track.id);
+  if (inventory) {
+    const location = '/tracks/' + track.id + '/coverage';
+    for (const ref of inventory.sources) register(ref, location);
+    for (const module of inventory.modules) {
+      for (const concept of module.concepts) if (concept.source) register(concept.source, location + '#' + module.moduleId);
+    }
   }
 }
 for (const guide of protocols) {
