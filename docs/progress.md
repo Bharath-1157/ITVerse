@@ -1,5 +1,11 @@
 # ITVerse progress
 
+## 0.2.0 expanded catalog and hosting setup
+
+- Added starter paths for C, C++, Java, JavaScript, TypeScript, HTML, CSS, SQL, Bash, Go, and Rust. Learners can browse all 13 paths, choose one as a goal, and track lesson progress and quizzes.
+- Added a Railway Docker deployment configuration with a required persistent volume and a public health check.
+- Added a privacy page, bounded concurrent password verification, and persisted the form protection key across server restarts.
+
 ## 0.1.0 local MVP
 
 The initial development phase covers the first learner journey on one application instance.

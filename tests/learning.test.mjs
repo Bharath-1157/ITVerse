@@ -72,6 +72,7 @@ test('learner can study, save progress, take a quiz and manage their account', a
   assert.equal(packetCapture.status, 200);
   assert.equal(packetCapture.headers.get('content-disposition'), 'attachment; filename="hello-sample.pcap"');
   assert.equal((await learner.get('/learn')).status, 200);
+  assert.equal((await learner.get('/privacy')).status, 200);
   assert.equal((await learner.get('/tracks/' + python.id)).status, 200);
   assert.equal((await learner.get('/lessons/missing')).status, 404);
   assert.equal((await learner.get(path)).status, 200);
@@ -121,6 +122,7 @@ test('learner can study, save progress, take a quiz and manage their account', a
 
   const reopened = openStore(database);
   try {
+    assert.deepEqual(reopened.getCsrfKey(), store.getCsrfKey());
     const saved = await reopened.authenticate(account.email, password);
     const learning = reopened.getLearning(saved.id);
     assert.equal(learning.goal, python.id);

@@ -1,0 +1,227 @@
+{
+  "id": "java-developer",
+  "position": 22,
+  "title": "Java Programming",
+  "shortTitle": "Java",
+  "icon": "code",
+  "description": "Build Java programs, protect class invariants, and count or group data with collections.",
+  "lessons": [
+    {
+      "id": "java-build-methods",
+      "revision": 1,
+      "title": "Compile Java and call your first method",
+      "summary": "Use the JDK, trace a loop, and separate a calculation from its display.",
+      "minutes": 17,
+      "skill": "Java fundamentals",
+      "body": [
+        {
+          "title": "Build and run",
+          "text": "Install a Java Development Kit such as OpenJDK if javac is missing. Save the program as Main.java and run javac Main.java, then java Main. javac compiles the source to JVM bytecode. The java launcher starts a JVM and runs the class. Use the same capitalization for the filename and the public class."
+        },
+        {
+          "title": "Start with a typed method",
+          "text": "The JVM launcher calls main in this example. The static method totalMinutes belongs to the class and can run without a Main instance. The enhanced for loop visits each item in the int array in order. The program prints Total: 45 minutes.",
+          "code": "public class Main {\n    static int totalMinutes(int[] durations) {\n        int total = 0;\n        for (int minutes : durations) {\n            total += minutes;\n        }\n        return total;\n    }\n\n    public static void main(String[] args) {\n        int[] durations = {15, 20, 10};\n        System.out.println(\"Total: \" + totalMinutes(durations) + \" minutes\");\n    }\n}"
+        },
+        {
+          "title": "Trace edge cases",
+          "text": "With an empty array, the loop body does not run, so the result is the initial zero. An int has a fixed range, so summing very large counts calls for a larger numeric type or a checked operation such as Math.addExact. For ordinary small lesson durations the int sum is adequate."
+        }
+      ],
+      "exercise": "Write countLongSessions(int[] durations, int minimum) that counts entries at least minimum. With {15, 20, 10} and 15, expect 2. Repeat with an empty array and expect 0.",
+      "references": [
+        {
+          "title": "Dev.java · Your first steps in Java",
+          "url": "https://dev.java/learn/getting-started/"
+        }
+      ],
+      "questions": [
+        {
+          "id": "compiler-javac",
+          "difficulty": "beginner",
+          "prompt": "Which command produces Main.class from Main.java?",
+          "options": [
+            "java Main.class",
+            "javac Main.java",
+            "java --class Main",
+            "gradle java Main"
+          ],
+          "answer": 1,
+          "explanation": "javac compiles .java files to class files. The java launcher can run the compiled class by name."
+        },
+        {
+          "id": "empty-array",
+          "difficulty": "advanced",
+          "prompt": "What does totalMinutes(new int[0]) return?",
+          "options": [
+            "An array bound exception",
+            "null",
+            "0",
+            "1"
+          ],
+          "answer": 2,
+          "explanation": "The enhanced for loop has no elements to visit and returns the initial total."
+        },
+        {
+          "id": "integer-overflow",
+          "difficulty": "interview",
+          "prompt": "A production version must detect int addition overflow rather than silently continue. Which option fits?",
+          "options": [
+            "Use Math.addExact to perform checked int addition",
+            "Cast the final int result to double after every addition is done",
+            "Read the result as a String",
+            "Put the sum in an instance field"
+          ],
+          "answer": 0,
+          "explanation": "Math.addExact throws ArithmeticException if the mathematical sum does not fit the return type."
+        }
+      ]
+    },
+    {
+      "id": "java-classes-invariants",
+      "revision": 1,
+      "title": "Protect data with a class",
+      "summary": "Use private fields and a constructor that keeps invalid records out of the program.",
+      "minutes": 19,
+      "skill": "Java classes and objects",
+      "body": [
+        {
+          "title": "Name the condition that must hold",
+          "text": "A study session should have a topic and a positive duration. That rule is the object’s invariant. Check the arguments in the constructor before you assign the fields. Private fields restrict direct access; final fields can be assigned only once."
+        },
+        {
+          "title": "Provide useful behavior",
+          "text": "Save and compile the following example as Main.java. The nested class keeps this example in a single file. Its summary method gets the fields from the object on which it was called. Constructing a record of zero minutes throws an IllegalArgumentException before the caller receives an object.",
+          "code": "public class Main {\n    static final class StudySession {\n        private final String topic;\n        private final int minutes;\n\n        StudySession(String topic, int minutes) {\n            if (topic == null || topic.isBlank()) {\n                throw new IllegalArgumentException(\"Topic is required\");\n            }\n            if (minutes <= 0) {\n                throw new IllegalArgumentException(\"Minutes must be positive\");\n            }\n            this.topic = topic;\n            this.minutes = minutes;\n        }\n\n        String summary() {\n            return topic + \": \" + minutes + \" minutes\";\n        }\n    }\n\n    public static void main(String[] args) {\n        StudySession session = new StudySession(\"Java classes\", 25);\n        System.out.println(session.summary());\n    }\n}"
+        },
+        {
+          "title": "Separate construction from input handling",
+          "text": "This example targets Java 17 or later. The constructor enforces the rules for every caller. A user interface should catch the invalid-input exception where it can explain the problem meaningfully. Keep reporting and other presentation decisions out of the data class."
+        }
+      ],
+      "exercise": "Add a boolean meetsGoal(int goalMinutes) method. For 25 minutes, expect true for a goal of 25 and false for 30. Try constructing a session with a blank topic and confirm that validation fails.",
+      "references": [
+        {
+          "title": "Dev.java · Classes and objects",
+          "url": "https://dev.java/learn/classes-objects/"
+        }
+      ],
+      "questions": [
+        {
+          "id": "constructor-name",
+          "difficulty": "beginner",
+          "prompt": "How does Java identify the StudySession constructor?",
+          "options": [
+            "It has the same name as the class and declares no return type",
+            "It is the method that returns String",
+            "It is always called main",
+            "It must return StudySession explicitly"
+          ],
+          "answer": 0,
+          "explanation": "Constructors use the class name and omit a return type."
+        },
+        {
+          "id": "short-circuit-null",
+          "difficulty": "advanced",
+          "prompt": "Why does topic.isBlank() not throw when topic is null in topic == null || topic.isBlank()?",
+          "options": [
+            "String methods accept null receivers",
+            "isBlank() always returns false for null",
+            "|| skips its right operand when the left operand is true",
+            "The final field replaces the null value first"
+          ],
+          "answer": 2,
+          "explanation": "The left operand is true for null, so Java does not evaluate the method call on the right."
+        },
+        {
+          "id": "central-invariant",
+          "difficulty": "interview",
+          "prompt": "Several screens and batch jobs all create StudySession objects. Where should the minimum-duration rule live?",
+          "options": [
+            "Only on the first screen",
+            "In the constructor, with callers handling the failure where appropriate",
+            "In a print statement after saving the object",
+            "In an optional mutable flag that callers set"
+          ],
+          "answer": 1,
+          "explanation": "Every creation path uses the constructor, which gives the rule consistent enforcement."
+        }
+      ]
+    },
+    {
+      "id": "java-maps-input-errors",
+      "revision": 1,
+      "title": "Count with maps and handle input errors",
+      "summary": "Accumulate counts by topic and distinguish malformed input from valid records.",
+      "minutes": 22,
+      "skill": "Java collections and exceptions",
+      "body": [
+        {
+          "title": "Represent counts by key",
+          "text": "A Map<String, Integer> associates each topic with a count. LinkedHashMap preserves the insertion order used in this example. The Map interface supports getOrDefault so a new topic can start at zero. Map keys cannot repeat as distinct entries, but assigning a value for an existing key updates its mapping."
+        },
+        {
+          "title": "Validate at the parsing boundary",
+          "text": "Each line is topic:minutes. Process the records one at a time, skip malformed input, and keep all valid counts. split(\":\", 2) limits splitting to two parts. parseInt throws NumberFormatException if the numeric part is invalid. The sample outputs two Java sessions and one SQL session, preserving their first occurrence order.",
+          "code": "import java.util.LinkedHashMap;\nimport java.util.Map;\n\npublic class Main {\n    static Map<String, Integer> countSessions(String[] rows) {\n        Map<String, Integer> counts = new LinkedHashMap<>();\n        for (String row : rows) {\n            String[] fields = row.split(\":\", 2);\n            if (fields.length != 2 || fields[0].isBlank()) {\n                continue;\n            }\n            try {\n                if (Integer.parseInt(fields[1].strip()) <= 0) {\n                    continue;\n                }\n            } catch (NumberFormatException error) {\n                continue;\n            }\n            String topic = fields[0].strip();\n            counts.put(topic, counts.getOrDefault(topic, 0) + 1);\n        }\n        return counts;\n    }\n\n    public static void main(String[] args) {\n        String[] rows = {\"Java:20\", \"SQL:15\", \"Java:30\", \"SQL:bad\"};\n        countSessions(rows).forEach((topic, count) ->\n            System.out.println(topic + \": \" + count));\n    }\n}"
+        },
+        {
+          "title": "Separate parsing failures from application failures",
+          "text": "Silently skipping rows is the rule of this small program. For an import tool, report invalid rows after processing so the user can fix them. Catch the specific parsing exception near the conversion because an unrelated exception may indicate a bug that should be surfaced. This example targets Java 17 or later."
+        }
+      ],
+      "exercise": "Modify the function to return total minutes per topic instead of the count. The sample should produce Java: 50 and SQL: 15. Add records Java:0, :5, and Java: 10 and verify that only the final one changes a total.",
+      "references": [
+        {
+          "title": "Java 21 API · Map",
+          "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Map.html"
+        },
+        {
+          "title": "Java 21 API · Integer.parseInt",
+          "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Integer.html#parseInt(java.lang.String)"
+        }
+      ],
+      "questions": [
+        {
+          "id": "map-distinct-keys",
+          "difficulty": "beginner",
+          "prompt": "What happens when put stores a value for a key that is already in the map?",
+          "options": [
+            "The map adds a second entry under that key",
+            "The old mapping for that key is replaced",
+            "The map always throws an exception",
+            "The map converts the key to a number"
+          ],
+          "answer": 1,
+          "explanation": "Each key has at most one mapping. put replaces the value associated with an existing key."
+        },
+        {
+          "id": "map-first-topic",
+          "difficulty": "advanced",
+          "prompt": "Why does counts.getOrDefault(topic, 0) return 0 the first time a topic is processed?",
+          "options": [
+            "Map always stores zero for each new key at construction",
+            "LinkedHashMap changes a null key to zero",
+            "The topic has no mapping yet, so the method returns the supplied default",
+            "parseInt initializes the map entry"
+          ],
+          "answer": 2,
+          "explanation": "The default is returned for an absent mapping. The following put stores the first count."
+        },
+        {
+          "id": "handle-bad-rows",
+          "difficulty": "interview",
+          "prompt": "A batch importer must continue after a malformed amount and report which rows need correction. Which design fits?",
+          "options": [
+            "Catch every Exception around the entire file",
+            "Stop at the first row and hide its line number",
+            "Replace every invalid amount with zero without reporting it",
+            "Catch NumberFormatException at conversion, record the row identifier, and continue according to the import rules"
+          ],
+          "answer": 3,
+          "explanation": "A specific failure report is actionable and lets unexpected failures stay visible."
+        }
+      ]
+    }
+  ]
+}

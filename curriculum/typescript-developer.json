@@ -1,0 +1,223 @@
+{
+  "id": "typescript-developer",
+  "position": 24,
+  "title": "TypeScript Developer",
+  "shortTitle": "TypeScript",
+  "icon": "code",
+  "description": "Catch shape mismatches, model explicit application states, and reuse code without giving up types.",
+  "lessons": [
+    {
+      "id": "ts-types-objects",
+      "revision": 1,
+      "title": "Types and object shapes",
+      "summary": "Use inference and annotations to check values passed between functions.",
+      "minutes": 18,
+      "skill": "TypeScript fundamentals",
+      "body": [
+        {
+          "title": "Run the checker",
+          "text": "Start with a JavaScript function you understand. To check the example, save it as progress.ts and run tsc --strict --noEmit progress.ts using the TypeScript compiler. The checker can report errors before you run the program."
+        },
+        {
+          "title": "Describe the input",
+          "text": "TypeScript infers many local variable types from their initializers. An annotation describes what another part of the program can rely on. Here the function requires a title and a number of completed lessons. With strict checking, the optional target may be undefined, so the function supplies a default.",
+          "code": "type Progress = {\n  title: string;\n  completed: number;\n  target?: number;\n};\n\nfunction describeProgress(progress: Progress): string {\n  const target = progress.target ?? 10;\n  return progress.title + \": \" + progress.completed + \"/\" + target;\n}\n\nconst summary = describeProgress({ title: \"JavaScript\", completed: 3 });\nconsole.log(summary);"
+        },
+        {
+          "title": "Check values that come from outside",
+          "text": "Types help you check code. They do not verify an incoming JSON payload at runtime. Read and validate the actual fields before treating the payload as a Progress object."
+        }
+      ],
+      "exercise": "Add an optional note to Progress and include it in the returned string only when present. Check a record without a note and one with a note. Then temporarily pass completed: \"3\" and confirm the compiler reports the mismatch.",
+      "references": [
+        {
+          "title": "TypeScript handbook · Everyday types",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "type-inference",
+          "difficulty": "beginner",
+          "prompt": "What type does TypeScript infer from let count = 3?",
+          "options": [
+            "string",
+            "unknown",
+            "never",
+            "number"
+          ],
+          "answer": 3,
+          "explanation": "The initializer is a number, so the variable is inferred as a mutable number binding."
+        },
+        {
+          "id": "optional-default",
+          "difficulty": "advanced",
+          "prompt": "Why does progress.target ?? 10 preserve an explicit target of 0?",
+          "options": [
+            "It defaults only for null or undefined",
+            "It accepts all falsy values as undefined",
+            "It converts 0 to the string \"0\"",
+            "An optional property cannot be 0"
+          ],
+          "answer": 0,
+          "explanation": "Nullish coalescing checks for null or undefined. A defined numeric zero remains zero."
+        },
+        {
+          "id": "api-runtime-check",
+          "difficulty": "interview",
+          "prompt": "An API promises to return a number, yet it sometimes sends text. Which action handles the actual mismatch?",
+          "options": [
+            "Add a number type assertion to the response",
+            "Rename the response variable",
+            "Inspect and validate the response field at runtime",
+            "Remove compiler strictness"
+          ],
+          "answer": 2,
+          "explanation": "Annotations and assertions are used by the checker. Runtime validation inspects data the program actually receives."
+        }
+      ]
+    },
+    {
+      "id": "ts-narrowing-state",
+      "revision": 1,
+      "title": "Union types and narrowing",
+      "summary": "Represent loading, success, and error as separate states with distinct fields.",
+      "minutes": 20,
+      "skill": "TypeScript state modeling",
+      "body": [
+        {
+          "title": "Give each state its own shape",
+          "text": "A union describes a value that can take one of several types. Each shape below defines kind with a different string literal. A switch on that field narrows the union so only the matching branch uses fields specific to that state."
+        },
+        {
+          "title": "Check that all cases are handled",
+          "text": "Run tsc --strict --noEmit state.ts after saving the example. The never assignment in the default branch lets the checker flag any new variant that lacks its own branch.",
+          "code": "type LoadState =\n  | { kind: \"loading\" }\n  | { kind: \"success\"; titles: string[] }\n  | { kind: \"error\"; message: string };\n\nfunction statusText(state: LoadState): string {\n  switch (state.kind) {\n    case \"loading\":\n      return \"Loading lessons\";\n    case \"success\":\n      return \"Lessons: \" + state.titles.join(\", \");\n    case \"error\":\n      return \"Error: \" + state.message;\n    default: {\n      const unhandled: never = state;\n      return unhandled;\n    }\n  }\n}\n\nconsole.log(statusText({ kind: \"success\", titles: [\"Functions\", \"Arrays\"] }));"
+        },
+        {
+          "title": "Use the narrowest useful check",
+          "text": "A field existence check, typeof comparison, or short branch can establish what values are possible. A truthiness check can drop valid values such as an empty string. Compare to the value you actually need to exclude."
+        }
+      ],
+      "exercise": "Add an empty state with kind: \"empty\" and no additional properties. Run the checker before editing statusText to observe the exhaustiveness error. Then add a branch that returns \"No lessons yet\" and check it again.",
+      "references": [
+        {
+          "title": "TypeScript handbook · Narrowing",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "discriminant",
+          "difficulty": "beginner",
+          "prompt": "Which property identifies a member of the LoadState union in the example?",
+          "options": [
+            "titles",
+            "kind",
+            "message",
+            "statusText"
+          ],
+          "answer": 1,
+          "explanation": "Each shape gives kind a distinct literal value."
+        },
+        {
+          "id": "narrowed-fields",
+          "difficulty": "advanced",
+          "prompt": "Inside case \"error\", which additional field can the function use safely?",
+          "options": [
+            "message",
+            "titles",
+            "completed",
+            "target"
+          ],
+          "answer": 0,
+          "explanation": "The check narrows state to the error shape, which contains message."
+        },
+        {
+          "id": "avoid-invalid-loading-state",
+          "difficulty": "interview",
+          "prompt": "Which model makes it harder to represent a request as both loading and failed at once?",
+          "options": [
+            "Separate loading and failed booleans with optional fields",
+            "A string annotation on every field",
+            "A type assertion at every call",
+            "A discriminated union with one variant for each state"
+          ],
+          "answer": 3,
+          "explanation": "One discriminant represents one current state and makes that variant's fields available to the checker."
+        }
+      ]
+    },
+    {
+      "id": "ts-generics",
+      "revision": 1,
+      "title": "Generics and reusable functions",
+      "summary": "Preserve useful relationships between function inputs and outputs.",
+      "minutes": 20,
+      "skill": "TypeScript generics",
+      "body": [
+        {
+          "title": "Keep the element type",
+          "text": "A type parameter describes a relationship that works across many types. firstOr chooses the first element when one exists and a fallback otherwise. The signature accepts a read-only array so the caller need not provide permission to modify it."
+        },
+        {
+          "title": "Connect two values with one type parameter",
+          "text": "Save as first.ts and run tsc --strict --noEmit first.ts. The first call uses strings and the second uses numbers. The same body works for both cases.",
+          "code": "function firstOr<T>(items: readonly T[], fallback: T): T {\n  for (const item of items) {\n    return item;\n  }\n  return fallback;\n}\n\nconst nextTitle = firstOr<string>([\"Arrays\", \"Objects\"], \"No lesson\");\nconst nextScore = firstOr<number>([], 0);\nconsole.log(nextTitle, nextScore);"
+        },
+        {
+          "title": "Use a constraint when the body needs it",
+          "text": "A generic implementation can only rely on operations available to the type parameter. Adding a constraint such as T extends { id: string } lets the body read id and still preserves extra fields on the returned value."
+        }
+      ],
+      "exercise": "Write a lastOr<T>(items: readonly T[], fallback: T): T function that returns the last item when the input is nonempty. Test it with numbers and strings, then check that lastOr<number>([], \"none\") produces a type error.",
+      "references": [
+        {
+          "title": "TypeScript handbook · Generics",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/generics.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "type-parameter",
+          "difficulty": "beginner",
+          "prompt": "What does T connect in firstOr?",
+          "options": [
+            "The array's length and the console output",
+            "The element, fallback and return types",
+            "The first item and its index",
+            "The variable name and its scope"
+          ],
+          "answer": 1,
+          "explanation": "A call chooses a type for T. Every use of T in the signature refers to that same type."
+        },
+        {
+          "id": "generic-constraint",
+          "difficulty": "advanced",
+          "prompt": "Why would you constrain T to { id: string }?",
+          "options": [
+            "So every record is converted to its id at runtime",
+            "To require arrays to have just one item",
+            "So the function can access id and preserve the caller's exact record type",
+            "To make id optional"
+          ],
+          "answer": 2,
+          "explanation": "The constraint guarantees id exists without replacing the input type with a less specific object type."
+        },
+        {
+          "id": "generic-over-any",
+          "difficulty": "interview",
+          "prompt": "A helper returns the same object it receives. Why prefer <T>(value: T): T over (value: any): any?",
+          "options": [
+            "The generic validates all properties at runtime",
+            "The generic preserves the caller's type information",
+            "any accepts only primitive values",
+            "The generic necessarily runs faster"
+          ],
+          "answer": 1,
+          "explanation": "The generic lets the compiler connect return and argument types without discarding the object's known shape."
+        }
+      ]
+    }
+  ]
+}

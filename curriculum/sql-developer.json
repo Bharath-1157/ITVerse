@@ -1,0 +1,167 @@
+{
+  "id": "sql-developer",
+  "position": 27,
+  "title": "SQL Developer",
+  "shortTitle": "SQL",
+  "icon": "code",
+  "description": "Query relational data, combine tables, and calculate summaries using a disposable SQLite database.",
+  "lessons": [
+    {
+      "id": "sql-select-filter",
+      "revision": 1,
+      "title": "Select and filter rows",
+      "summary": "Filter a table with predicates and make output order explicit.",
+      "minutes": 18,
+      "skill": "SQL querying",
+      "body": [
+        {
+          "title": "Work in a disposable database",
+          "text": "Run sqlite3 :memory: in a terminal. Paste the following statements into the prompt. Each statement ends in a semicolon. The example database disappears when you exit this SQLite session.",
+          "code": "CREATE TABLE study_sessions (\n  id INTEGER PRIMARY KEY,\n  topic TEXT NOT NULL,\n  minutes INTEGER NOT NULL CHECK (minutes > 0),\n  completed_on TEXT\n);\n\nINSERT INTO study_sessions (id, topic, minutes, completed_on) VALUES\n  (1, 'SQL', 20, '2026-03-10'),\n  (2, 'Shell', 15, NULL),\n  (3, 'SQL', 25, NULL),\n  (4, 'Go', 25, '2026-03-11');"
+        },
+        {
+          "title": "Name the data you need",
+          "text": "SELECT names the output columns and WHERE chooses which rows qualify. A comparison to NULL does not evaluate to true. Use IS NULL to find missing values. This query returns IDs 3 and 2 in that order.",
+          "code": "SELECT id, topic, minutes\nFROM study_sessions\nWHERE completed_on IS NULL\nORDER BY minutes DESC, id ASC;"
+        },
+        {
+          "title": "Set order before limiting rows",
+          "text": "A result without ORDER BY has no guaranteed row order. A unique final sort key gives ties a stable order. Here ID 3 wins the tie for longest session because its ID precedes ID 4.",
+          "code": "SELECT id, topic, minutes\nFROM study_sessions\nORDER BY minutes DESC, id ASC\nLIMIT 1;"
+        }
+      ],
+      "exercise": "Find the completed sessions that took at least 20 minutes. Return only the topic and minutes, sorted by shortest first. Expect SQL at 20 minutes and Go at 25 minutes. Add an ID tie-breaker and explain when it would matter.",
+      "references": [
+        {
+          "title": "SQLite SELECT documentation",
+          "url": "https://www.sqlite.org/lang_select.html"
+        },
+        {
+          "title": "SQLite expressions and operators",
+          "url": "https://www.sqlite.org/lang_expr.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "missing-date",
+          "difficulty": "beginner",
+          "prompt": "Which expression selects rows with no completion date?",
+          "options": [
+            "completed_on = NULL",
+            "completed_on IS NULL",
+            "completed_on > NULL",
+            "completed_on = 'NULL'"
+          ],
+          "answer": 1,
+          "explanation": "IS NULL checks whether the stored value is missing. The string 'NULL' is ordinary text."
+        },
+        {
+          "id": "limit-order",
+          "difficulty": "advanced",
+          "prompt": "Which ORDER BY clause puts the longest session first and prefers the smaller ID for ties?",
+          "options": [
+            "ORDER BY minutes, id",
+            "ORDER BY id, minutes DESC",
+            "ORDER BY minutes DESC, id DESC",
+            "ORDER BY minutes DESC, id ASC"
+          ],
+          "answer": 3,
+          "explanation": "Descending minutes puts longer durations first. Ascending ID is applied only when durations tie."
+        },
+        {
+          "id": "deterministic-report",
+          "difficulty": "interview",
+          "prompt": "A report lets learners page through sessions. What should you add so sessions with equal minutes have a specified order within an unchanged dataset?",
+          "options": [
+            "A unique final ORDER BY key",
+            "A second LIMIT",
+            "A second SELECT column with no ORDER BY",
+            "A NULL completion date"
+          ],
+          "answer": 0,
+          "explanation": "A unique tie-breaker orders rows even when the preceding sort values match. Changing data between pages is a separate pagination concern."
+        }
+      ]
+    },
+    {
+      "id": "sql-joins-grouping",
+      "revision": 1,
+      "title": "Join tables and count related rows",
+      "summary": "Use a left join and an aggregate to show related rows, including groups with no matches.",
+      "minutes": 22,
+      "skill": "SQL joins and aggregation",
+      "body": [
+        {
+          "title": "Describe the relationship",
+          "text": "Open a new sqlite3 :memory: session. Each lesson belongs to a track through track_id. Multiple lessons can refer to the same track. Enabling foreign keys on this connection makes SQLite reject a lesson whose track does not exist.",
+          "code": "PRAGMA foreign_keys = ON;\nCREATE TABLE tracks (id INTEGER PRIMARY KEY, title TEXT NOT NULL);\nCREATE TABLE lessons (\n  id INTEGER PRIMARY KEY,\n  track_id INTEGER NOT NULL REFERENCES tracks(id),\n  title TEXT NOT NULL,\n  published INTEGER NOT NULL CHECK (published IN (0, 1))\n);\n\nINSERT INTO tracks VALUES (1, 'SQL'), (2, 'Rust'), (3, 'Go');\nINSERT INTO lessons VALUES\n  (10, 1, 'Filtering', 1),\n  (11, 1, 'Joining', 1),\n  (12, 2, 'Ownership draft', 0);"
+        },
+        {
+          "title": "Keep every track",
+          "text": "An INNER JOIN keeps matched rows. A LEFT JOIN also keeps each unmatched row from its left input, with NULLs on the right. Restrict the matches in the ON clause to published lessons. COUNT(lessons.id) skips NULL values. The output is SQL 2, Rust 0, Go 0.",
+          "code": "SELECT tracks.title, COUNT(lessons.id) AS published_lessons\nFROM tracks\nLEFT JOIN lessons\n  ON lessons.track_id = tracks.id\n AND lessons.published = 1\nGROUP BY tracks.id, tracks.title\nORDER BY tracks.id;"
+        },
+        {
+          "title": "Apply the filter at the right step",
+          "text": "WHERE filters the joined rows before grouping. Moving lessons.published = 1 from ON to WHERE would remove the NULL placeholder rows created for Go and Rust. HAVING filters groups after aggregation, such as HAVING COUNT(lessons.id) >= 2."
+        }
+      ],
+      "exercise": "Adapt the query to show only tracks with zero published lessons. Use HAVING and verify Rust and Go appear. Publish the Rust lesson with UPDATE lessons SET published = 1 WHERE id = 12 and rerun your query. Only Go should remain.",
+      "references": [
+        {
+          "title": "SQLite SELECT processing and join semantics",
+          "url": "https://www.sqlite.org/lang_select.html"
+        },
+        {
+          "title": "SQLite aggregate functions",
+          "url": "https://www.sqlite.org/lang_aggfunc.html"
+        },
+        {
+          "title": "SQLite foreign key support",
+          "url": "https://www.sqlite.org/foreignkeys.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "include-empty-tracks",
+          "difficulty": "beginner",
+          "prompt": "Which join preserves a track that has no matching lessons?",
+          "options": [
+            "INNER JOIN",
+            "LEFT JOIN with tracks on the left",
+            "CROSS JOIN to the lessons table",
+            "INNER JOIN with ORDER BY"
+          ],
+          "answer": 1,
+          "explanation": "A left join emits a row for an unmatched track, with NULL on the lesson side."
+        },
+        {
+          "id": "count-matches",
+          "difficulty": "advanced",
+          "prompt": "In the example left join, what would COUNT(*) return for Go?",
+          "options": [
+            "0",
+            "NULL",
+            "1",
+            "An error"
+          ],
+          "answer": 2,
+          "explanation": "COUNT(*) counts the placeholder row itself. COUNT(lessons.id) skips the NULL right-side ID and returns zero."
+        },
+        {
+          "id": "filter-matches",
+          "difficulty": "interview",
+          "prompt": "A report must keep every track and count only published lessons. Where should you put the published condition?",
+          "options": [
+            "In ORDER BY",
+            "In WHERE after the join",
+            "In LIMIT",
+            "In the LEFT JOIN's ON condition"
+          ],
+          "answer": 3,
+          "explanation": "Filtering the match in ON allows the join to retain tracks with no published lesson. Filtering the joined result in WHERE would discard their NULL placeholders."
+        }
+      ]
+    }
+  ]
+}

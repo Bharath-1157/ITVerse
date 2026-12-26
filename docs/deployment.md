@@ -7,3 +7,15 @@ Run one application instance with a durable local volume for the database. `ITVE
 The current app applies account and source address limits to auth requests. Behind a reverse proxy the app sees the proxy address, so configure appropriate request limits at the edge before a multi-user launch. Add appropriate account recovery, service monitoring, and tested restore procedures before a public learner rollout.
 
 The repository can be public independently of the web deployment. The app health endpoint is `GET /healthz`.
+
+## Deploy a single instance on Railway
+
+Use a Railway workspace that permits public networking and persistent volumes. Review the [Free plan limits](https://docs.railway.com/pricing/free-plan) before opening registration. The free plan can sleep when idle or suspend when its resource allowance is used.
+
+1. Create an empty Railway project and add a service named `itverse`.
+2. Attach a [persistent volume](https://docs.railway.com/volumes/reference) at `/app/data`. Set the service variables `PORT=3000` and `RAILWAY_RUN_UID=0`. The entry point creates a private directory on the mounted volume and drops to the unprivileged Docker user before opening the database or serving requests.
+3. Generate a [public service domain](https://docs.railway.com/networking/domains/working-with-domains) targeting port 3000. Railway supplies the HTTPS hostname and volume mount path. The app uses these settings for Secure cookies and durable records.
+4. Deploy the repository using the Dockerfile and `railway.toml`. For a CLI deployment from a clean checkout, link the Railway project and service, then run `railway up --service itverse`.
+5. Confirm that the public `/healthz` returns 200. Register a test account, save progress, log out and back in, and delete the test account after verification.
+
+Railway deployments require a volume to start. Keep one replica and schedule backups appropriate to your plan. Manage account recovery expectations in the registration form until email verification and password recovery ship.

@@ -1,0 +1,164 @@
+{
+  "id": "go-developer",
+  "position": 29,
+  "title": "Go Developer",
+  "shortTitle": "Go",
+  "icon": "code",
+  "description": "Build small Go programs with typed functions, explicit errors, slices, and maps.",
+  "lessons": [
+    {
+      "id": "go-functions-and-errors",
+      "revision": 1,
+      "title": "Functions, types, and explicit errors",
+      "summary": "Use two return values to separate a result from a recoverable error.",
+      "minutes": 20,
+      "skill": "Go functions and errors",
+      "body": [
+        {
+          "title": "Run a small Go program",
+          "text": "Check go version. Save the program as main.go and run go run main.go. A runnable Go program uses package main and defines main. The studyMinutes function declares two int parameters and returns both an int and an error.",
+          "code": "package main\n\nimport \"fmt\"\n\nfunc studyMinutes(lessons int, perLesson int) (int, error) {\n\tif lessons < 0 || perLesson <= 0 {\n\t\treturn 0, fmt.Errorf(\"lessons must be nonnegative and minutes per lesson must be positive\")\n\t}\n\treturn lessons * perLesson, nil\n}\n\nfunc main() {\n\ttotal, err := studyMinutes(4, 15)\n\tif err != nil {\n\t\tfmt.Println(err)\n\t\treturn\n\t}\n\tfmt.Printf(\"Study time: %d minutes\\n\", total)\n}"
+        },
+        {
+          "title": "Handle the error before using the result",
+          "text": "A nil error indicates success in this function. The function returns 0 on invalid inputs, but 0 is also valid when there are no lessons. The caller must check err to distinguish the two outcomes. This sample uses small lesson counts. A general function that accepts arbitrarily large ints should check for overflow before multiplying."
+        },
+        {
+          "title": "Use the right assignment form",
+          "text": "The statement total, err := ... declares local variables using the types inferred from the return values. When both variables already exist in the same scope, use = to assign to them again. A := declaration must introduce at least one new non-blank variable."
+        }
+      ],
+      "exercise": "Call studyMinutes with (0, 15) and (-1, 15). Confirm that the first case succeeds with zero minutes and the second reports an error. Add a third case with (2, 0), then explain why a consumer cannot use a zero total as its only error check.",
+      "references": [
+        {
+          "title": "Go specification · Short variable declarations",
+          "url": "https://go.dev/ref/spec#Short_variable_declarations"
+        },
+        {
+          "title": "fmt package · Errorf",
+          "url": "https://pkg.go.dev/fmt#Errorf"
+        }
+      ],
+      "questions": [
+        {
+          "id": "multiple-results",
+          "difficulty": "beginner",
+          "prompt": "What does the return signature (int, error) declare?",
+          "options": [
+            "One optional int",
+            "Two values returned by the same function",
+            "Two independent functions",
+            "An int parameter followed by an error parameter"
+          ],
+          "answer": 1,
+          "explanation": "Go functions can return multiple results. Here they are a total and an error."
+        },
+        {
+          "id": "valid-zero",
+          "difficulty": "advanced",
+          "prompt": "Which return pair means no lessons were planned and the inputs were valid?",
+          "options": [
+            "0, nil",
+            "0, an error",
+            "-1, nil",
+            "nil, 0"
+          ],
+          "answer": 0,
+          "explanation": "Zero lessons is a permitted input, so the result is 0 with a nil error."
+        },
+        {
+          "id": "validation-boundary",
+          "difficulty": "interview",
+          "prompt": "When a library caller receives a total plus an error, what should it do before storing the total?",
+          "options": [
+            "Convert any error to a string and ignore it",
+            "Check whether the total is zero",
+            "Treat all results as valid because the types compile",
+            "Check the error and handle failure through the caller's own policy"
+          ],
+          "answer": 3,
+          "explanation": "The caller decides whether to return, report, or recover from an error. It should use the total only after confirming the call succeeded."
+        }
+      ]
+    },
+    {
+      "id": "go-slices-and-maps",
+      "revision": 1,
+      "title": "Group data with slices and maps",
+      "summary": "Count occurrences in a slice and produce a report with deterministic key order.",
+      "minutes": 20,
+      "skill": "Go collections",
+      "body": [
+        {
+          "title": "Build a count for each topic",
+          "text": "A slice describes a sequence backed by an array. A map associates keys with values. The example starts with a slice of topic strings and allocates a map. Reading a missing key in a map of int values yields zero, so counts[topic]++ starts a new topic at one.",
+          "code": "package main\n\nimport (\n\t\"fmt\"\n\t\"sort\"\n)\n\nfunc main() {\n\ttopics := []string{\"sql\", \"go\", \"go\", \"bash\"}\n\tcounts := make(map[string]int)\n\tfor _, topic := range topics {\n\t\tcounts[topic]++\n\t}\n\n\tnames := make([]string, 0, len(counts))\n\tfor name := range counts {\n\t\tnames = append(names, name)\n\t}\n\tsort.Strings(names)\n\tfor _, name := range names {\n\t\tfmt.Printf(\"%s: %d\\n\", name, counts[name])\n\t}\n}"
+        },
+        {
+          "title": "Set the output order yourself",
+          "text": "Go does not specify the iteration order of a map. Sort the keys before output when you need a stable snapshot or comparison. The program prints bash: 1, go: 2, and sql: 1 on separate lines."
+        },
+        {
+          "title": "Separate absence from zero",
+          "text": "Use value, ok := counts[\"rust\"] to distinguish a missing topic from a topic whose stored count is zero. A zero value is convenient for counting. The presence result matters when zero itself is a meaningful value."
+        }
+      ],
+      "exercise": "Add the topics rust, sql, and bash. Confirm bash and sql each have two hits. Then change the program to print only topics with at least two hits while keeping alphabetical order. Predict the effect of passing an empty topics slice.",
+      "references": [
+        {
+          "title": "Go specification · Slice types",
+          "url": "https://go.dev/ref/spec#Slice_types"
+        },
+        {
+          "title": "Go specification · Map types",
+          "url": "https://go.dev/ref/spec#Map_types"
+        },
+        {
+          "title": "Go specification · For statements",
+          "url": "https://go.dev/ref/spec#For_statements"
+        }
+      ],
+      "questions": [
+        {
+          "id": "missing-count",
+          "difficulty": "beginner",
+          "prompt": "What value does a missing string key return when read from a map[string]int?",
+          "options": [
+            "-1",
+            "nil",
+            "0",
+            "It always panics"
+          ],
+          "answer": 2,
+          "explanation": "A missing map entry gives the element type's zero value. For int that value is 0."
+        },
+        {
+          "id": "order-keys",
+          "difficulty": "advanced",
+          "prompt": "What makes this report consistently alphabetical?",
+          "options": [
+            "Using make for the map",
+            "Collecting and sorting the keys",
+            "The order of map allocation",
+            "Appending counts to the map"
+          ],
+          "answer": 1,
+          "explanation": "Map iteration order is unspecified. A sorted key slice is an explicit sequence."
+        },
+        {
+          "id": "explicit-zero",
+          "difficulty": "interview",
+          "prompt": "A quota service needs to tell an explicit stored zero apart from a missing entry. Which lookup supports that distinction?",
+          "options": [
+            "quota[key] == 0",
+            "len(quota) == 0",
+            "Formatting quota[key] as text",
+            "value, exists := quota[key]"
+          ],
+          "answer": 3,
+          "explanation": "The second result reports whether the map contains the key, including when the stored value is 0."
+        }
+      ]
+    }
+  ]
+}

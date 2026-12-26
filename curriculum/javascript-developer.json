@@ -1,0 +1,223 @@
+{
+  "id": "javascript-developer",
+  "position": 23,
+  "title": "JavaScript Developer",
+  "shortTitle": "JavaScript",
+  "icon": "code",
+  "description": "Build small JavaScript programs, transform collections, and coordinate asynchronous work.",
+  "lessons": [
+    {
+      "id": "js-values-functions",
+      "revision": 1,
+      "title": "Values and functions",
+      "summary": "Run JavaScript with Node.js and use functions to turn inputs into outputs.",
+      "minutes": 16,
+      "skill": "JavaScript fundamentals",
+      "body": [
+        {
+          "title": "Run your first script",
+          "text": "Install Node.js and check it with node --version. Save the example as minutes.mjs, then run node minutes.mjs. Node runs JavaScript in a terminal. A browser can run the same JavaScript expressions, and also provides tools for interacting with a page."
+        },
+        {
+          "title": "Choose a value and a binding",
+          "text": "The number 3 and the string \"3\" carry different types. The plus operator adds two numbers and can concatenate strings. Use === when checking both value and type without a conversion. Declare a binding with const when you will keep the same assigned value, or let when you need to reassign it."
+        },
+        {
+          "title": "Check input before calculating",
+          "text": "A parameter gives the function a name for its input. A return statement hands a value back to the caller. This function rejects invalid or negative counts before calculating a result. The example prints 75.",
+          "code": "function studyMinutes(lessonCount, minutesPerLesson) {\n  if (!Number.isInteger(lessonCount) || lessonCount < 0) {\n    throw new Error(\"Lesson count must be a nonnegative integer\");\n  }\n  if (!Number.isFinite(minutesPerLesson) || minutesPerLesson < 0) {\n    throw new Error(\"Minutes per lesson must be nonnegative\");\n  }\n  return lessonCount * minutesPerLesson;\n}\n\nconst plannedMinutes = studyMinutes(5, 15);\nconsole.log(plannedMinutes);"
+        }
+      ],
+      "exercise": "Write breakMinutes(studyBlocks) to return five minutes per block. Check that 0 returns 0, 3 returns 15, and -1 throws an error. Call it with the string \"3\" and explain why the check rejects it.",
+      "references": [
+        {
+          "title": "MDN JavaScript Guide",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide"
+        }
+      ],
+      "questions": [
+        {
+          "id": "strict-equality",
+          "difficulty": "beginner",
+          "prompt": "What does 3 === \"3\" evaluate to?",
+          "options": [
+            "true",
+            "false",
+            "\"3\"",
+            "undefined"
+          ],
+          "answer": 1,
+          "explanation": "A number and a string are different types. Strict equality does not convert them."
+        },
+        {
+          "id": "const-array",
+          "difficulty": "advanced",
+          "prompt": "What happens when const numbers = [1] is followed by numbers.push(2)?",
+          "options": [
+            "The operation creates a new binding",
+            "An exception occurs because every const value is immutable",
+            "The array stays [1]",
+            "The array becomes [1, 2]"
+          ],
+          "answer": 3,
+          "explanation": "const prevents reassigning the binding. A mutable array assigned to it can still change."
+        },
+        {
+          "id": "validate-conversion",
+          "difficulty": "interview",
+          "prompt": "A command receives a lesson count as text. What should it do before calling studyMinutes?",
+          "options": [
+            "Check the text and convert it at the input boundary",
+            "Pass the text directly and let multiplication handle every input",
+            "Convert the returned result to text twice",
+            "Use a global variable to avoid checking the argument"
+          ],
+          "answer": 0,
+          "explanation": "An explicit boundary keeps the calculation and its expected input type clear. An empty string, for example, needs deliberate handling because Number(\"\") produces 0."
+        }
+      ]
+    },
+    {
+      "id": "js-array-objects",
+      "revision": 1,
+      "title": "Arrays and objects",
+      "summary": "Represent a set of records, then select, transform, and summarize it.",
+      "minutes": 18,
+      "skill": "JavaScript data transformations",
+      "body": [
+        {
+          "title": "Represent a record",
+          "text": "An object holds related properties. An array holds a sequence of values. Here each record has a title, a duration, and a completion flag. An index is useful for a position and a property name is useful for a field."
+        },
+        {
+          "title": "Make a data pipeline",
+          "text": "Use filter to retain matching elements and map to transform elements. Use reduce when you want a single result such as a total. Provide an initial accumulator so the empty case is defined. This program prints ['Arrays', 'Promises'], then 35.",
+          "code": "const lessons = [\n  { title: \"Values\", minutes: 10, complete: true },\n  { title: \"Arrays\", minutes: 15, complete: false },\n  { title: \"Promises\", minutes: 20, complete: false }\n];\n\nconst pending = lessons.filter(lesson => !lesson.complete);\nconst titles = pending.map(lesson => lesson.title);\nconst totalMinutes = pending.reduce((sum, lesson) => sum + lesson.minutes, 0);\n\nconsole.log(titles);\nconsole.log(totalMinutes);"
+        },
+        {
+          "title": "Watch what is shared",
+          "text": "filter returns a new array. If its elements are objects, the new array still refers to the same objects as the original. Create a new object when you want to edit top-level fields without changing the previous record."
+        }
+      ],
+      "exercise": "Make a function that returns titles of lessons lasting at least 15 minutes. Test the example list and an empty list. Add a 15-minute lesson and verify the boundary is included.",
+      "references": [
+        {
+          "title": "ECMAScript specification · Array objects",
+          "url": "https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array-objects"
+        }
+      ],
+      "questions": [
+        {
+          "id": "array-map",
+          "difficulty": "beginner",
+          "prompt": "Which method makes a new array containing the title of each object?",
+          "options": [
+            "push",
+            "includes",
+            "map",
+            "join"
+          ],
+          "answer": 2,
+          "explanation": "map uses the return value of its callback to build each output element."
+        },
+        {
+          "id": "empty-reduce",
+          "difficulty": "advanced",
+          "prompt": "What is the result of [].reduce((sum, n) => sum + n, 0)?",
+          "options": [
+            "undefined",
+            "0",
+            "NaN",
+            "A TypeError"
+          ],
+          "answer": 1,
+          "explanation": "The call returns its initial accumulator because there are no elements to process."
+        },
+        {
+          "id": "array-sharing",
+          "difficulty": "interview",
+          "prompt": "Changing pending[0].complete also changes the record in lessons. Why?",
+          "options": [
+            "The objects in both arrays are shared",
+            "filter changes the original array length",
+            "const causes both variables to be the same binding",
+            "map makes every later object mutable"
+          ],
+          "answer": 0,
+          "explanation": "Array filtering copies references to selected objects. Updating one property changes the object viewed through either array."
+        }
+      ]
+    },
+    {
+      "id": "js-promises",
+      "revision": 1,
+      "title": "Promises and async functions",
+      "summary": "Predict when async work finishes and handle failures where you await the result.",
+      "minutes": 20,
+      "skill": "JavaScript asynchronous programming",
+      "body": [
+        {
+          "title": "Reason about the caller",
+          "text": "An async function returns a promise. It fulfills with a returned value or rejects when the function throws. await pauses its surrounding async function until an awaited promise settles. Other work can run while that function waits."
+        },
+        {
+          "title": "Handle success and rejection",
+          "text": "Save as summary.mjs and run node summary.mjs. The timer simulates a slow read. The first message is Request started, followed by completed: 8. Calling loadCount(false) instead exercises the rejection path.",
+          "code": "function loadCount(available) {\n  return new Promise((resolve, reject) => {\n    setTimeout(() => {\n      if (available) resolve(8);\n      else reject(new Error(\"Count unavailable\"));\n    }, 50);\n  });\n}\n\nasync function showSummary() {\n  try {\n    const completed = await loadCount(true);\n    console.log(\"completed:\", completed);\n  } catch (error) {\n    console.log(\"Could not load:\", error.message);\n  }\n}\n\nconst summary = showSummary();\nconsole.log(\"Request started\");\nawait summary;"
+        },
+        {
+          "title": "Wait for independent work together",
+          "text": "When two operations do not depend on each other, start both and await Promise.all. It fulfills with results in input order, even if the operations complete in a different order. It rejects when an input rejects and does not cancel the other operations."
+        }
+      ],
+      "exercise": "Call loadCount for two independent sections using Promise.all and print the sum. Expect 16 when both calls use true. Make the second fail and print a fallback message from catch.",
+      "references": [
+        {
+          "title": "ECMAScript specification · Promise objects",
+          "url": "https://tc39.es/ecma262/multipage/control-abstraction-objects.html#sec-promise-objects"
+        }
+      ],
+      "questions": [
+        {
+          "id": "async-return",
+          "difficulty": "beginner",
+          "prompt": "What does calling an async function return?",
+          "options": [
+            "A timer ID",
+            "The final value immediately in every case",
+            "A thread",
+            "A promise"
+          ],
+          "answer": 3,
+          "explanation": "An async function immediately gives its caller a promise. Use await or a promise handler to get its result."
+        },
+        {
+          "id": "promise-order",
+          "difficulty": "advanced",
+          "prompt": "Promise.all receives [slowA, fastB], and both fulfill. What order are the output values in?",
+          "options": [
+            "B followed by A",
+            "A followed by B",
+            "The order changes depending on the timer",
+            "Only B appears"
+          ],
+          "answer": 1,
+          "explanation": "Promise.all preserves input order in its fulfilled result array."
+        },
+        {
+          "id": "async-independent",
+          "difficulty": "interview",
+          "prompt": "Two independent requests each must finish before showing the dashboard. How can you avoid waiting for one to finish before starting the other?",
+          "options": [
+            "Await the first and then make the second",
+            "Use a timer with a delay equal to the first request",
+            "Start both and await Promise.all with both promises",
+            "Read each promise as though it were the result"
+          ],
+          "answer": 2,
+          "explanation": "Starting both before awaiting allows their waits to overlap. Handle rejection in the caller or choose another aggregation strategy if partial results are useful."
+        }
+      ]
+    }
+  ]
+}

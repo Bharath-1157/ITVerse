@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { isIP } from 'node:net';
 import { tracks, getTrack, getLesson } from './curriculum.mjs';
 import { SESSION_MAX_AGE_SECONDS } from './store.mjs';
 import { renderPage } from './views.mjs';
@@ -175,7 +176,7 @@ function learningStreak(learning, time) {
   return streak;
 }
 
-export function createApp({ store, origin, now = Date.now } = {}) {
+export function createApp({ store, origin, railwayIngress = false, now = Date.now } = {}) {
   const configured = origin ? new URL(origin) : null;
   if (configured && (configured.origin !== configured.href.slice(0, -1) || !['https:', 'http:'].includes(configured.protocol))) {
     throw new Error('ITVERSE_ORIGIN must be an http or https origin without a path.');
@@ -184,9 +185,20 @@ export function createApp({ store, origin, now = Date.now } = {}) {
   const prefix = secure ? '__Host-' : '';
   const sessionName = prefix + 'itverse_session';
   const csrfName = prefix + 'itverse_browser';
-  const csrfKey = randomBytes(32);
+  const csrfKey = store.getCsrfKey();
+  let passwordChecks = 0;
   const assets = new Map([...staticFiles].map(([route, [type, file, filename]]) =>
     [route, { type, filename, data: readFileSync(new URL(file, import.meta.url)) }]));
+
+  async function checkPassword(work) {
+    if (passwordChecks >= 4) throw new RequestError(503, 'Sign-in is busy. Try again in a few seconds.');
+    passwordChecks += 1;
+    try {
+      return await work();
+    } finally {
+      passwordChecks -= 1;
+    }
+  }
 
   const server = createServer(async (req, res) => {
     setHeaders(res, secure);
@@ -208,6 +220,12 @@ export function createApp({ store, origin, now = Date.now } = {}) {
 
     try {
       const host = req.headers.host;
+      if (railwayIngress && host === 'healthcheck.railway.app' && req.url === '/healthz' &&
+          ['GET', 'HEAD'].includes(req.method)) {
+        res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end(req.method === 'HEAD' ? undefined : 'ok\n');
+        return;
+      }
       const port = server.address()?.port;
       const allowedLocal = new Set(['127.0.0.1:' + port, 'localhost:' + port, '[::1]:' + port]);
       if (configured ? host !== configured.host : !allowedLocal.has(host)) {
@@ -254,7 +272,8 @@ export function createApp({ store, origin, now = Date.now } = {}) {
 
       if (req.method !== 'POST') {
         if (path === '/') return page('home');
-        if (path === '/learn') return page('learn');
+        if (path === '/learn') return page('learn', { learning: user ? store.getLearning(user.id) : null });
+        if (path === '/privacy') return page('privacy');
         if (path === '/login' || path === '/register') return user ? redirect('/dashboard') : page(path.slice(1));
         if (path === '/dashboard' || path === '/profile') {
           if (!user) return redirect('/login');
@@ -297,12 +316,14 @@ export function createApp({ store, origin, now = Date.now } = {}) {
             (registering && (!name || name.length > 80 || /\p{Cc}/u.test(name)))) {
           return page(view, { error: registering ? 'Enter a name, a valid email address and a password of 12–128 characters.' : 'Enter a valid email address and password.' }, 422);
         }
-        const address = req.socket.remoteAddress ?? 'unknown';
+        const forwarded = railwayIngress && req.headers['x-real-ip'];
+        const address = forwarded && isIP(forwarded) ? forwarded : req.socket.remoteAddress ?? 'unknown';
         if (!store.allowAuthAttempt('address:' + address, 60) || !store.allowAuthAttempt('identity:' + email)) {
           res.setHeader('Retry-After', '900');
           return page(view, { error: 'Too many attempts. Try again in 15 minutes.' }, 429);
         }
-        const account = registering ? await store.register(email, password, name) : await store.authenticate(email, password);
+        const account = await checkPassword(() => registering ?
+          store.register(email, password, name) : store.authenticate(email, password));
         if (!account) return page(view, { error: registering ? 'Unable to create an account with these details. Try signing in.' : 'The email or password was incorrect.' }, 422);
         setCookie(res, sessionName, store.createSession(account.id), SESSION_MAX_AGE_SECONDS, secure);
         return redirect('/dashboard');
@@ -317,7 +338,7 @@ export function createApp({ store, origin, now = Date.now } = {}) {
       if (path === '/profile/delete') {
         const password = form.get('password');
         if (!store.allowAuthAttempt('identity:' + user.email) || !isValidPassword(password, 1) ||
-            !(await store.authenticate(user.email, password))) {
+            !(await checkPassword(() => store.authenticate(user.email, password)))) {
           return page('profile', { learning: store.getLearning(user.id), error: 'Unable to confirm your password. Try again later.' }, 422);
         }
         store.deleteAccount(user.id);
@@ -365,6 +386,7 @@ export function createApp({ store, origin, now = Date.now } = {}) {
       return page('result', { track, lesson, difficulty, result });
     } catch (error) {
       if (error instanceof RequestError) {
+        if (error.status === 503) res.setHeader('Retry-After', '5');
         if (error.status === 413) {
           res.setHeader('Connection', 'close');
           req.resume();

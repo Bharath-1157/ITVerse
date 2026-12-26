@@ -1,0 +1,235 @@
+{
+  "id": "cpp-developer",
+  "position": 21,
+  "title": "C++ Programming",
+  "shortTitle": "C++",
+  "icon": "code",
+  "description": "Use modern C++ values, standard containers, algorithms, and automatic resource cleanup.",
+  "lessons": [
+    {
+      "id": "cpp-build-values",
+      "revision": 1,
+      "title": "Compile C++ and pass values clearly",
+      "summary": "Build a C++17 program with initialized values, strings, and a read-only reference parameter.",
+      "minutes": 17,
+      "skill": "C++ fundamentals",
+      "body": [
+        {
+          "title": "Build and run",
+          "text": "Save the example as progress.cpp. On macOS or Linux, run clang++ -std=c++17 -Wall -Wextra -pedantic progress.cpp -o progress, then ./progress. g++ is an equivalent compiler driver when GCC is installed. The C++ compiler driver brings in the C++ standard library at link time."
+        },
+        {
+          "title": "Use a value to carry data",
+          "text": "The function builds and returns a new string, which owns its text. It receives the input string by const reference, so it borrows the existing value for this call and cannot modify it through that reference. Passing a small int by value gives the function its own copy.",
+          "code": "#include <iostream>\n#include <string>\n\nstd::string progress_label(const std::string& topic, int lessons) {\n    return topic + \": \" + std::to_string(lessons) + \" lessons\";\n}\n\nint main() {\n    const std::string topic{\"C++\"};\n    const int lessons{3};\n    std::cout << progress_label(topic, lessons) << '\\n';\n}"
+        },
+        {
+          "title": "Choose parameter types by purpose",
+          "text": "Use a reference when the function needs to work with an existing object. Use a const reference when the caller’s object should stay unchanged. A plain non-const reference expresses that a call may mutate the object. For small numbers, copying by value is clear and usually inexpensive."
+        }
+      ],
+      "exercise": "Extend progress_label to take a second count for completed lessons. For the topic C++, 2 completed, and 3 total, print C++: 2 of 3 complete. Then test the result for 0 of 3.",
+      "references": [
+        {
+          "title": "Clang command guide · Language selection",
+          "url": "https://clang.llvm.org/docs/CommandGuide/clang.html#language-selection-and-mode-options"
+        },
+        {
+          "title": "C++ Core Guidelines · Functions",
+          "url": "https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines#S-functions"
+        }
+      ],
+      "questions": [
+        {
+          "id": "driver-cpp",
+          "difficulty": "beginner",
+          "prompt": "Which Clang command is the C++ compiler driver?",
+          "options": [
+            "clang++",
+            "java",
+            "ld -C",
+            "clang-script"
+          ],
+          "answer": 0,
+          "explanation": "clang++ selects the C++ driver behavior, including linkage to the C++ standard library."
+        },
+        {
+          "id": "const-ref-guarantee",
+          "difficulty": "advanced",
+          "prompt": "What does const std::string& permit through that reference?",
+          "options": [
+            "Appending characters to the caller’s string",
+            "Transferring ownership of the caller’s string",
+            "Reading the existing string without copying it for the parameter",
+            "Saving the reference forever after the caller’s string is destroyed"
+          ],
+          "answer": 2,
+          "explanation": "The parameter aliases a live object without allowing ordinary writes through the reference."
+        },
+        {
+          "id": "return-string-value",
+          "difficulty": "interview",
+          "prompt": "A formatter creates a local std::string and needs to hand the text to its caller. What is the right return type?",
+          "options": [
+            "std::string& referencing the local",
+            "std::string by value",
+            "const char* from the local string’s c_str()",
+            "void with an undeclared global buffer"
+          ],
+          "answer": 1,
+          "explanation": "A returned string value safely carries the text to the caller. References or pointers into the local string would outlive it."
+        }
+      ]
+    },
+    {
+      "id": "cpp-vectors-algorithms",
+      "revision": 1,
+      "title": "Work with vectors and standard algorithms",
+      "summary": "Choose a growable sequence and express the operation with standard algorithms.",
+      "minutes": 20,
+      "skill": "C++ containers and algorithms",
+      "body": [
+        {
+          "title": "Choose an owning sequence",
+          "text": "std::vector<int> owns a growable sequence of integers stored contiguously. push_back appends an item. The vector manages capacity independently of size and may move its elements when it needs more room. A std::vector iterator can become invalid after growth if the backing allocation changes."
+        },
+        {
+          "title": "Use a half-open range",
+          "text": "Algorithms take the first iterator and the one-past-the-end iterator. Sorting the range changes the vector itself. count_if counts only values that make the predicate true. The threshold is captured by value in the lambda so the check uses a copy of the required number.",
+          "code": "#include <algorithm>\n#include <iostream>\n#include <vector>\n\nint main() {\n    std::vector<int> minutes{25, 10, 18};\n    minutes.push_back(20);\n    std::sort(minutes.begin(), minutes.end());\n    int threshold{18};\n    const auto count = std::count_if(minutes.begin(), minutes.end(),\n        [threshold](int value) { return value >= threshold; });\n    std::cout << count << \" sessions of at least \" << threshold << \" minutes\\n\";\n    for (int value : minutes) {\n        std::cout << value << '\\n';\n    }\n}"
+        },
+        {
+          "title": "Make mutation deliberate",
+          "text": "The example reports three qualifying sessions and prints 10, 18, 20, 25 in order. Sorting is unnecessary when you only need the count. If you must preserve the original order as well as display a sorted version, sort a separate copy. For indexed access, at() checks bounds and throws std::out_of_range on an invalid index."
+        }
+      ],
+      "exercise": "Change the program to report the number of sessions strictly shorter than 20 minutes without sorting them first. For {25, 10, 18, 20}, expect 2. Repeat with an empty vector and expect 0.",
+      "references": [
+        {
+          "title": "C++ standard draft · vector",
+          "url": "https://eel.is/c++draft/vector"
+        },
+        {
+          "title": "C++ standard draft · Count operations",
+          "url": "https://eel.is/c++draft/alg.count"
+        }
+      ],
+      "questions": [
+        {
+          "id": "vector-append",
+          "difficulty": "beginner",
+          "prompt": "Which member appends an int to a std::vector<int>?",
+          "options": [
+            "length()",
+            "push_back()",
+            "append_element()",
+            "begin()"
+          ],
+          "answer": 1,
+          "explanation": "push_back adds a new element at the end of the vector."
+        },
+        {
+          "id": "growth-reallocation",
+          "difficulty": "advanced",
+          "prompt": "What can happen to an iterator into a vector after push_back grows its backing allocation?",
+          "options": [
+            "It can become invalid",
+            "It always remains usable",
+            "It becomes the capacity",
+            "It turns into an owning reference"
+          ],
+          "answer": 0,
+          "explanation": "A reallocation moves the elements to different storage and invalidates iterators and references to the old storage."
+        },
+        {
+          "id": "count-without-sort",
+          "difficulty": "interview",
+          "prompt": "A learner’s session order must stay unchanged. How should you count sessions above a threshold?",
+          "options": [
+            "Sort descending and count until the first miss",
+            "Sort a copy even if order never matters for the count",
+            "Call std::count_if on the original range with a comparison predicate",
+            "Append a threshold sentinel and search beyond the end"
+          ],
+          "answer": 2,
+          "explanation": "Counting only reads the range and makes one pass. It does not require sorting or copying."
+        }
+      ]
+    },
+    {
+      "id": "cpp-raii-streams",
+      "revision": 1,
+      "title": "Own resources with RAII",
+      "summary": "Open a local file with a stream object, handle input errors, and release the resource automatically.",
+      "minutes": 22,
+      "skill": "C++ resource management",
+      "body": [
+        {
+          "title": "Let the object own its resource",
+          "text": "Resource acquisition is initialization ties a resource to the lifetime of an object. The file stream keeps track of the open file and closes it when the stream is destroyed. Destruction occurs when control leaves the scope, including early returns. A standard container applies the same idea to its allocated storage."
+        },
+        {
+          "title": "Check the state after opening and reading",
+          "text": "Save as report.cpp and build with the same C++17 flags. Before running it, create study.txt in the same directory with “vectors lists” on the first line and “files” on the second line. The program prints 3 topic names. A missing file reports an open error. Formatted string extraction skips whitespace and reads one token at a time.",
+          "code": "#include <fstream>\n#include <iostream>\n#include <string>\n\nint main() {\n    std::ifstream input{\"study.txt\"};\n    if (!input) {\n        std::cerr << \"Cannot open study.txt\\n\";\n        return 1;\n    }\n    std::size_t count{0};\n    std::string topic;\n    while (input >> topic) {\n        ++count;\n    }\n    if (input.bad() || !input.eof()) {\n        std::cerr << \"Could not read study.txt completely\\n\";\n        return 1;\n    }\n    std::cout << count << \" topic names\\n\";\n}"
+        },
+        {
+          "title": "Distinguish ownership from borrowing",
+          "text": "The function’s local input stream owns the file. A helper accepting std::istream& can borrow it for parsing and also accept a test stream backed by a string. The caller remains responsible for opening the resource and keeping it in scope during the call."
+        }
+      ],
+      "exercise": "Extract the token-reading loop into a function that accepts std::istream& and returns the count. Keep the open and read-state checks in main. Verify three cases: a file with three tokens, an empty file, and a missing file.",
+      "references": [
+        {
+          "title": "C++ Core Guidelines · Resource management",
+          "url": "https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines#S-resource"
+        },
+        {
+          "title": "C++ standard draft · Input file streams",
+          "url": "https://eel.is/c++draft/ifstream"
+        }
+      ],
+      "questions": [
+        {
+          "id": "stream-lifetime",
+          "difficulty": "beginner",
+          "prompt": "What closes the file in the example when main exits normally?",
+          "options": [
+            "The std::ifstream destructor",
+            "The while statement",
+            "The string destructor",
+            "The first successful read"
+          ],
+          "answer": 0,
+          "explanation": "The stream owns the file and closes it when its lifetime ends."
+        },
+        {
+          "id": "read-then-count",
+          "difficulty": "advanced",
+          "prompt": "Why does while (input >> topic) guard the increment?",
+          "options": [
+            "It checks that the file is exactly three lines long",
+            "It ensures the count changes only after a successful extraction",
+            "It resets the file after each read",
+            "It prevents the destructor from running"
+          ],
+          "answer": 1,
+          "explanation": "The loop condition performs the attempted read and checks stream state before counting the token."
+        },
+        {
+          "id": "borrow-stream",
+          "difficulty": "interview",
+          "prompt": "A parsing function must work on both a file and a test string. Which parameter is the best fit?",
+          "options": [
+            "A mutable global filename",
+            "An std::ifstream by value only",
+            "An int holding a hard-coded file descriptor",
+            "An std::istream& borrowed from the caller"
+          ],
+          "answer": 3,
+          "explanation": "Both file streams and string streams can be accessed through the base stream interface without transferring ownership."
+        }
+      ]
+    }
+  ]
+}

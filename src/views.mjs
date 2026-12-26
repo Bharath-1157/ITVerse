@@ -11,6 +11,7 @@ const pageTitles = {
   login: 'Log in',
   register: 'Create an account',
   profile: 'Your account',
+  privacy: 'Privacy',
   'not-found': 'Page missing',
   error: 'Something went wrong',
 };
@@ -90,7 +91,7 @@ function siteFooter() {
     <div class="container site-footer-inner">
       ${brand()}
       <p>An open source project for people learning IT.</p>
-      <a href="https://github.com/Bharath-1157/ITVerse">ITVerse on GitHub ${arrow()}</a>
+      <div class="footer-links"><a href="/privacy">Privacy</a><a href="https://github.com/Bharath-1157/ITVerse">ITVerse on GitHub ${arrow()}</a></div>
     </div>
   </footer>`;
 }
@@ -117,7 +118,13 @@ function trackCards(tracks, learning) {
   }).join('')}</div>`;
 }
 
+function featuredTracks(tracks) {
+  return ['python-developer', 'networking-engineer'].map(id => tracks.find(track => track.id === id)).filter(Boolean);
+}
+
 function home(model) {
+  const featured = featuredTracks(model.tracks);
+  const more = model.tracks.filter(track => !featured.includes(track));
   return `<section class="hero">
     <div class="container hero-inner">
       <div class="hero-copy">
@@ -145,7 +152,10 @@ function home(model) {
   </section>
   <section class="container section">
     <div class="section-heading"><h2>Choose a learning path</h2><a class="text-link" href="/learn">All paths ${arrow()}</a></div>
-    ${trackCards(model.tracks)}
+    ${trackCards(featured)}
+    ${more.length ? `<nav class="path-links" aria-label="More programming paths">
+      ${more.map(track => `<a href="${trackUrl(track)}">${escapeHtml(track.shortTitle)}</a>`).join('')}
+    </nav>` : ''}
   </section>
   <section class="container section section--last">
     <div class="callout panel">
@@ -163,9 +173,18 @@ function progressBar(value, total, label) {
 }
 
 function learn(model) {
+  const programming = model.tracks.filter(track => track.icon !== 'network');
+  const networking = model.tracks.filter(track => track.icon === 'network');
   return `<div class="container page-shell">
     <div class="page-head"><h1>Learning paths</h1><p class="lede">Pick a path to see its lessons, exercises, and topic quizzes.</p>${alerts(model)}</div>
-    ${trackCards(model.tracks, model.learning)}
+    <section aria-labelledby="programming-paths"><div class="section-heading">
+      <h2 id="programming-paths">Programming and development</h2></div>
+      ${trackCards(programming, model.learning)}
+    </section>
+    ${networking.length ? `<section class="section" aria-labelledby="networking-paths"><div class="section-heading">
+      <h2 id="networking-paths">Networking</h2></div>
+      ${trackCards(networking, model.learning)}
+    </section>` : ''}
   </div>`;
 }
 
@@ -397,7 +416,10 @@ function dashboard(model) {
         </form>
       </section>
     </div>
-    <section class="section"><h2>Learning paths</h2>${trackCards(tracks, learning)}</section>
+    <section class="section"><div class="section-heading"><h2>Learning paths</h2>
+      <a class="text-link" href="/learn">All paths ${arrow()}</a></div>
+      ${trackCards(currentTrack ? [currentTrack] : featuredTracks(tracks), learning)}
+    </section>
     <div class="dashboard-grid section">
       <section class="panel content-panel">
         <h2>Interview readiness</h2><p class="muted">Scores reflect the quizzes you’ve taken for each skill.</p>
@@ -441,12 +463,28 @@ function authPage(page, model) {
         <input id="email" name="email" type="email" autocomplete="email" autocapitalize="none" maxlength="254" required>
         <label for="password">Password</label>
         <input id="password" name="password" type="password" autocomplete="${isNew ? 'new' : 'current'}-password"${isNew ? ' minlength="12" maxlength="128" aria-describedby="password-help"' : ''} required>
-        ${isNew ? '<p class="small muted" id="password-help">Use at least 12 characters.</p>' : ''}
+        ${isNew ? '<p class="small muted" id="password-help">Use at least 12 characters. Password recovery is not available yet.</p>' : ''}
         <button class="button button--primary" type="submit">${isNew ? 'Create account' : 'Log in'}</button>
       </form>
+      ${isNew ? '<p class="small muted">See how ITVerse stores and uses your data in <a href="/privacy">Privacy</a>.</p>' : ''}
       <p class="auth-switch">${isNew ? 'Already have an account? <a href="/login">Log in</a>' : 'New to ITVerse? <a href="/register">Create an account</a>'}</p>
     </section>
   </div>`;
+}
+
+function privacyPage() {
+  return `<article class="container narrow page-shell">
+    <div class="page-head"><h1>Privacy</h1></div>
+    <section class="lesson-section">
+      <h2>What ITVerse stores</h2>
+      <p>ITVerse stores your display name, sign-in email address, a password hash, and your course activity. Your progress, quiz scores, bookmarks, and notes are available from your account.</p>
+      <p>ITVerse uses cookies to keep you signed in and protect forms. The theme picker saves your display preference in your browser.</p>
+    </section>
+    <section class="lesson-section">
+      <h2>Manage your data</h2>
+      <p>You can change or remove your notes from the lesson page. To delete your account and its learning records, sign in and open <a href="/profile">Account</a>. Hosting backups may retain older records until those backups expire.</p>
+    </section>
+  </article>`;
 }
 
 function profile(model) {
@@ -493,6 +531,7 @@ function renderBody(page, model) {
     case 'login':
     case 'register': return authPage(page, model);
     case 'profile': return profile(model);
+    case 'privacy': return privacyPage();
     default: return missingPage(page, model);
   }
 }

@@ -1,0 +1,231 @@
+{
+  "id": "c-developer",
+  "position": 20,
+  "title": "C Programming",
+  "shortTitle": "C",
+  "icon": "code",
+  "description": "Compile C17 programs, pass arrays safely, and manage memory explicitly.",
+  "lessons": [
+    {
+      "id": "c-build-functions",
+      "revision": 1,
+      "title": "Compile a program and write a function",
+      "summary": "Build a C17 executable and keep the computation separate from printing.",
+      "minutes": 17,
+      "skill": "C fundamentals",
+      "body": [
+        {
+          "title": "Build and run",
+          "text": "Save the example as study.c. On macOS or Linux with Clang installed, run clang -std=c17 -Wall -Wextra -pedantic study.c -o study and then ./study. You can use gcc with the same flags on systems where GCC is installed. The compiler and linker produce the executable; run the build again after changing the source."
+        },
+        {
+          "title": "Separate values from output",
+          "text": "The program prints 40 minutes. A function declared with int parameters expects integers and returns an integer here. printf consumes a format string, and %d describes an int argument. Keep the calculation in its own function so it can be tested without checking console output.",
+          "code": "#include <stdio.h>\n\nstatic int total_minutes(int blocks, int minutes_per_block) {\n    return blocks * minutes_per_block;\n}\n\nint main(void) {\n    const int total = total_minutes(4, 10);\n    printf(\"Total: %d minutes\\n\", total);\n    return 0;\n}"
+        },
+        {
+          "title": "Choose numeric types before dividing",
+          "text": "Division of two ints truncates a fractional result toward zero. If 40 minutes is split across 3 blocks, 40 / 3 evaluates to 13. Convert an operand before dividing to retain the fractional part, and choose a policy for a count of zero. A static function defined at file scope is available only within that translation unit."
+        }
+      ],
+      "exercise": "Make a function that totals practice minutes from study blocks and review breaks. For 3 study blocks of 12 minutes and 2 breaks of 5 minutes, expect 46. Calculate the average across five intervals with floating-point division and print 9.2.",
+      "references": [
+        {
+          "title": "Clang command guide · Compilation stages",
+          "url": "https://clang.llvm.org/docs/CommandGuide/clang.html#stage-selection-options"
+        },
+        {
+          "title": "WG14 C11 committee draft N1570 · Language and library clauses",
+          "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf"
+        }
+      ],
+      "questions": [
+        {
+          "id": "function-result-type",
+          "difficulty": "beginner",
+          "prompt": "What does the first int in static int total_minutes(...) describe?",
+          "options": [
+            "The number of parameters",
+            "The function’s return type",
+            "The printed output width",
+            "The executable name"
+          ],
+          "answer": 1,
+          "explanation": "The type before the function name tells a caller what type of result to expect."
+        },
+        {
+          "id": "integer-first",
+          "difficulty": "advanced",
+          "prompt": "Which expression yields a fractional result for 5 divided by 2?",
+          "options": [
+            "(double)(5 / 2)",
+            "5 / 2",
+            "(double)5 / 2",
+            "5 / (int)2.0"
+          ],
+          "answer": 2,
+          "explanation": "Convert an operand before division. Converting the already truncated result produces 2.0."
+        },
+        {
+          "id": "separate-calculation",
+          "difficulty": "interview",
+          "prompt": "A library must calculate a duration for both a CLI and a graphical app. Which interface best shares the calculation?",
+          "options": [
+            "Print it inside the function and parse the output",
+            "Use the same executable name for both apps",
+            "Put the duration in a global string",
+            "Return a typed result and let each caller format it"
+          ],
+          "answer": 3,
+          "explanation": "A return value keeps the business rule usable independently of either presentation layer."
+        }
+      ]
+    },
+    {
+      "id": "c-arrays-pointers",
+      "revision": 1,
+      "title": "Pass arrays with an explicit length",
+      "summary": "Use pointer and length pairs, choose valid bounds, and preserve string terminators.",
+      "minutes": 20,
+      "skill": "C arrays and pointers",
+      "body": [
+        {
+          "title": "The length is part of the interface",
+          "text": "An array stores a fixed number of contiguous elements. In this call, the array expression supplies a pointer to its first element. The pointer alone does not carry the element count, so the function takes the count separately. Derive the count with sizeof while the array is still an array, then pass it along."
+        },
+        {
+          "title": "Read the range instead of guessing",
+          "text": "With values of 10, 30, and 20, the function finds two sessions of at least 20 minutes. const int * prevents writes to the elements through that pointer. The first valid index is zero; i < count stops before the one-past position.",
+          "code": "#include <stddef.h>\n#include <stdio.h>\n\nstatic size_t count_at_least(const int *minutes, size_t count, int threshold) {\n    size_t matches = 0;\n    for (size_t i = 0; i < count; ++i) {\n        if (minutes[i] >= threshold) {\n            ++matches;\n        }\n    }\n    return matches;\n}\n\nint main(void) {\n    const int sessions[] = {10, 30, 20};\n    const size_t count = sizeof sessions / sizeof sessions[0];\n    printf(\"%zu qualifying sessions\\n\", count_at_least(sessions, count, 20));\n    return 0;\n}"
+        },
+        {
+          "title": "Recognize where a C string ends",
+          "text": "A C string ends at its first zero-valued character. For char label[] = \"OSPF\", sizeof label is 5 because the array contains four visible characters plus the terminator. A char array without a terminator can store bytes, but it is not a valid argument for operations that expect a C string."
+        }
+      ],
+      "exercise": "Replace the threshold check with a function that counts values strictly below a threshold. With {10, 30, 20} and 20, expect 1. Call it with a count of 0 and verify that it never reads an element and returns 0.",
+      "references": [
+        {
+          "title": "WG14 C11 committee draft N1570 · Language and library clauses",
+          "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf"
+        },
+        {
+          "title": "C array declaration and array-to-pointer conversion",
+          "url": "https://en.cppreference.com/c/language/array"
+        }
+      ],
+      "questions": [
+        {
+          "id": "valid-index-range",
+          "difficulty": "beginner",
+          "prompt": "Which indices can you access in an array of three elements?",
+          "options": [
+            "1, 2, 3",
+            "0, 1, 2, 3",
+            "0, 1, 2",
+            "Only 0 and 1"
+          ],
+          "answer": 2,
+          "explanation": "The final accessible index is length minus one. Accessing index 3 reads beyond the three elements."
+        },
+        {
+          "id": "size-in-callee",
+          "difficulty": "advanced",
+          "prompt": "Can sizeof minutes / sizeof minutes[0] inside count_at_least recover the caller’s array length?",
+          "options": [
+            "Yes, if minutes points at a const value",
+            "No, minutes has pointer type within the function",
+            "Yes, if compiled with optimization disabled",
+            "Yes, for arrays on the stack"
+          ],
+          "answer": 1,
+          "explanation": "sizeof on a pointer yields the pointer representation size. The caller has the array type and supplies its count."
+        },
+        {
+          "id": "bytes-vs-string",
+          "difficulty": "interview",
+          "prompt": "A device sends four characters without a trailing zero byte. How should the program pass them to a routine that requires a C string?",
+          "options": [
+            "Pass the four bytes directly and hope the next byte is zero",
+            "Cast the bytes to const char *",
+            "Put a zero in the last data byte",
+            "Copy into space for five bytes and append a zero terminator"
+          ],
+          "answer": 3,
+          "explanation": "The copy preserves all four data bytes and supplies the terminator required by C string operations."
+        }
+      ]
+    },
+    {
+      "id": "c-structs-ownership",
+      "revision": 1,
+      "title": "Model records and manage allocated memory",
+      "summary": "Group related fields in a struct and carry ownership through success and error paths.",
+      "minutes": 22,
+      "skill": "C memory and ownership",
+      "body": [
+        {
+          "title": "Group data that moves together",
+          "text": "A struct represents a record with named fields. Use a Session when both the minutes and completion flag describe the same entry. A count known at compile time can often use an ordinary array. Choose dynamic allocation when a collection genuinely needs a lifetime beyond the current scope or a size decided at runtime."
+        },
+        {
+          "title": "Give allocated storage one owner",
+          "text": "This example allocates zeroed storage for two integer-field records and prints 25 completed minutes. calloc takes an element count and an element size. A null result means the allocation failed here. The function that owns the returned allocation is responsible for calling free once after the last use.",
+          "code": "#include <stdio.h>\n#include <stdlib.h>\n\ntypedef struct {\n    int minutes;\n    int complete;\n} Session;\n\nint main(void) {\n    const size_t count = 2;\n    Session *sessions = calloc(count, sizeof *sessions);\n    if (sessions == NULL) {\n        fputs(\"Unable to allocate sessions\\n\", stderr);\n        return EXIT_FAILURE;\n    }\n    sessions[0] = (Session){25, 1};\n    sessions[1] = (Session){15, 0};\n    int completed = 0;\n    for (size_t i = 0; i < count; ++i) {\n        if (sessions[i].complete) {\n            completed += sessions[i].minutes;\n        }\n    }\n    printf(\"%d completed minutes\\n\", completed);\n    free(sessions);\n    return EXIT_SUCCESS;\n}"
+        },
+        {
+          "title": "Describe what callers may do",
+          "text": "A borrowed pointer can access a live object and depends on the owner to keep it alive. A function returning owned memory should tell the caller how to release it and which value indicates failure. Returning a pointer to a local automatic variable is invalid because that variable’s lifetime ends when the function returns."
+        }
+      ],
+      "exercise": "Extract the summation into a function taking const Session * and a count. Mark both sessions complete and expect 40. Add an early exit for a failed validation after allocation and make sure that path also releases the storage.",
+      "references": [
+        {
+          "title": "WG14 C11 committee draft N1570 · Language and library clauses",
+          "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf"
+        }
+      ],
+      "questions": [
+        {
+          "id": "struct-purpose",
+          "difficulty": "beginner",
+          "prompt": "What does a struct give these related session values?",
+          "options": [
+            "A record with named members",
+            "A growable array automatically",
+            "A runtime garbage collector",
+            "A function that calculates the total"
+          ],
+          "answer": 0,
+          "explanation": "The record names its fields and lets code pass the data as one value."
+        },
+        {
+          "id": "element-size",
+          "difficulty": "advanced",
+          "prompt": "Why use sizeof *sessions as the second calloc argument?",
+          "options": [
+            "It dereferences the null pointer at runtime",
+            "It equals the element count",
+            "It requests the size of a Session and follows the pointer’s element type",
+            "It requests the size of the pointer"
+          ],
+          "answer": 2,
+          "explanation": "The non-VLA sizeof operand is not evaluated. Its type is Session, so each slot has space for a full record."
+        },
+        {
+          "id": "returning-ownership",
+          "difficulty": "interview",
+          "prompt": "A helper must return a dynamically allocated array to its caller. What contract is clearest?",
+          "options": [
+            "Return a local array and let the caller keep it indefinitely",
+            "Return the pointer and count, document null on failure, and say the caller frees successful results",
+            "Free the array in the helper just before returning the pointer",
+            "Always return a pointer and make the caller infer the count from sizeof"
+          ],
+          "answer": 1,
+          "explanation": "Explicit ownership, count, and failure behavior keep responsibility for the allocated storage clear."
+        }
+      ]
+    }
+  ]
+}

@@ -82,6 +82,10 @@ export function openStore(filename) {
 }
 
 function prepareStore(database) {
+  const createAppSecret = database.prepare(`
+    INSERT INTO app_secrets VALUES (?, ?) ON CONFLICT (name) DO NOTHING
+  `);
+  const readAppSecret = database.prepare('SELECT secret FROM app_secrets WHERE name = ?');
   const insertUser = database.prepare(`
     INSERT INTO users (id, email, name, password_scheme, password_salt, password_digest)
     VALUES (?, ?, ?, ?, ?, ?)
@@ -136,6 +140,13 @@ function prepareStore(database) {
   let lastAuthPurge = 0;
 
   return {
+    getCsrfKey() {
+      const existing = readAppSecret.get('csrf-v1');
+      if (existing) return Buffer.from(existing.secret);
+      createAppSecret.run('csrf-v1', randomBytes(32));
+      return Buffer.from(readAppSecret.get('csrf-v1').secret);
+    },
+
     async register(email, password, name) {
       if (!validPasswordInput(password)) throw new TypeError('Invalid password length');
       const salt = randomBytes(16);

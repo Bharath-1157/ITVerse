@@ -2,11 +2,14 @@
 
 **Your Complete IT Learning Universe**
 
-ITVerse is an open source learning platform for IT careers. The first release connects lessons, practice, assessments, and progress for two career paths.
+ITVerse is an open source learning platform for IT careers. It connects lessons, practice, assessments, and progress across programming and networking paths.
 
 | Path | What you can study |
 | --- | --- |
-| Python Developer | Python fundamentals, data structures, testing, and backend foundations |
+| Python | Python fundamentals, data structures, testing, and backend foundations |
+| C, C++, and Java | Language fundamentals, memory and ownership, collections, and object oriented programming |
+| JavaScript, TypeScript, HTML, and CSS | Language and browser fundamentals, structured pages, types, and responsive layouts |
+| SQL, Bash, Go, and Rust | Data queries, shell automation, and foundations for systems programming |
 | Networking Engineer | Packet flow, Ethernet, IPv4, transport, network services, OSPF, BGP, and SONiC fundamentals |
 
 Browse lessons as a visitor. Create an account to choose a career goal, take assessments, save private notes and bookmarks, and track progress. Your dashboard recommends the next lesson or a topic to review, and shows readiness based on recent practice.
@@ -43,4 +46,4 @@ node --test
 - [First networking lab](networking-labs/ospf-basics/README.md)
 - [Contributing](CONTRIBUTING.md) and [MIT license](LICENSE)
 
-The initial web release supports local learning accounts and built-in assessments. The networking lab runs separately on a learner's lab host. Hosted labs, an AI Mentor, a sandboxed coding playground, and the larger curriculum are tracked in the roadmap.
+The web app supports individual learner accounts and built-in assessments. The networking lab runs separately on a learner's lab host. Hosted labs, an AI Mentor, a sandboxed coding playground, and the larger curriculum are tracked in the roadmap.

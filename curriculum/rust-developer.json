@@ -1,0 +1,164 @@
+{
+  "id": "rust-developer",
+  "position": 30,
+  "title": "Rust Developer",
+  "shortTitle": "Rust",
+  "icon": "code",
+  "description": "Write small Rust programs around ownership, borrowing, and recoverable errors.",
+  "lessons": [
+    {
+      "id": "rust-ownership-and-borrowing",
+      "revision": 1,
+      "title": "Ownership and string borrowing",
+      "summary": "Pass a borrowed string slice to read a value while the caller retains ownership.",
+      "minutes": 22,
+      "skill": "Rust ownership",
+      "body": [
+        {
+          "title": "Run a Rust program",
+          "text": "Verify rustc --version. Save the code as main.rs and compile it with rustc main.rs. Run ./main on macOS or Linux, or .\\main.exe on Windows. A String owns its text. An &str borrows text, so the function can read it without taking ownership.",
+          "code": "fn label_bytes(label: &str) -> usize {\n    label.len()\n}\n\nfn main() {\n    let title = String::from(\"Network lab\");\n    let bytes = label_bytes(&title);\n    println!(\"{title} uses {bytes} bytes\");\n}"
+        },
+        {
+          "title": "Choose ownership to match intent",
+          "text": "If label_bytes took a String and you called it with title, the function would take ownership. The original variable could no longer be used afterward. Borrowing solves that problem here, and accepting &str also lets the function take a string literal."
+        },
+        {
+          "title": "Name what length means",
+          "text": "String and string slice len() report bytes. The text café uses five bytes in UTF-8. If you want to count Unicode scalar values instead, use chars().count(). A user-visible character can contain more than one scalar value, so even that count is not always the display length."
+        }
+      ],
+      "exercise": "Replace Network lab with café. Confirm the function returns five bytes. Add a second function that counts Unicode scalar values and prints four. Pass both a String borrow and a string literal to the functions.",
+      "references": [
+        {
+          "title": "The Rust Programming Language · What is ownership?",
+          "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html"
+        },
+        {
+          "title": "The Rust Programming Language · References and borrowing",
+          "url": "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html"
+        },
+        {
+          "title": "Rust standard library · str::len",
+          "url": "https://doc.rust-lang.org/std/primitive.str.html#method.len"
+        }
+      ],
+      "questions": [
+        {
+          "id": "read-borrowed",
+          "difficulty": "beginner",
+          "prompt": "Which function parameter type lets the function read borrowed string text?",
+          "options": [
+            "String",
+            "usize",
+            "bool",
+            "&str"
+          ],
+          "answer": 3,
+          "explanation": "&str is a shared reference to a string slice. A String parameter passed by value would take ownership of that String."
+        },
+        {
+          "id": "count-bytes",
+          "difficulty": "advanced",
+          "prompt": "What does \"café\".len() return in Rust?",
+          "options": [
+            "4",
+            "5",
+            "6",
+            "The result varies by terminal width"
+          ],
+          "answer": 1,
+          "explanation": "Rust string text uses UTF-8. The three ASCII letters each use one byte and é uses two."
+        },
+        {
+          "id": "borrow-api",
+          "difficulty": "interview",
+          "prompt": "A utility prints a label from several caller-owned String values and string literals. Which API keeps those callers' ownership simple?",
+          "options": [
+            "Accept &str and only read it",
+            "Accept String and ask callers to clone each label",
+            "Accept a mutable String even for printing",
+            "Constrain labels to a single global string"
+          ],
+          "answer": 0,
+          "explanation": "A borrow fits a read-only operation and works with both literals and borrowed String text."
+        }
+      ]
+    },
+    {
+      "id": "rust-result-and-input",
+      "revision": 1,
+      "title": "Validate input with Result",
+      "summary": "Propagate a parse error, reject an invalid range, and handle success and failure explicitly.",
+      "minutes": 23,
+      "skill": "Rust error handling",
+      "body": [
+        {
+          "title": "Represent failure in the return type",
+          "text": "A Result<T, E> is either Ok with a T value or Err with an E value. Reading a number from text can fail. The example converts parse errors to a user-friendly message, then checks whether the parsed minute count fits the allowed range.",
+          "code": "fn parse_minutes(raw: &str) -> Result<u16, &'static str> {\n    let value = raw\n        .trim()\n        .parse::<u16>()\n        .map_err(|_| \"enter a whole number of minutes\")?;\n\n    if !(1..=240).contains(&value) {\n        return Err(\"minutes must be between 1 and 240\");\n    }\n\n    Ok(value)\n}\n\nfn main() {\n    for raw in [\" 30 \", \"0\", \"break\"] {\n        match parse_minutes(raw) {\n            Ok(minutes) => println!(\"Planned: {minutes} minutes\"),\n            Err(message) => println!(\"Input {raw:?}: {message}\"),\n        }\n    }\n}"
+        },
+        {
+          "title": "Propagate one kind of error",
+          "text": "The ? operator takes the value from Ok so execution can continue. On Err, it returns the compatible error from the surrounding function. The call to map_err changes the integer parser's error to the error type chosen for our function."
+        },
+        {
+          "title": "Keep parsing separate from presentation",
+          "text": "The function returns an error without deciding where to show it. The caller matches the two cases and chooses how to present the result. That separation also lets you test parsing and range checks without comparing printed text."
+        }
+      ],
+      "exercise": "Test the function with inputs 1, 240, 241, and 3.5. The first two should succeed. Confirm that 241 reports a range error and 3.5 reports a whole-number error. Change the allowed maximum to 120 and rerun your checks with the new boundary.",
+      "references": [
+        {
+          "title": "The Rust Programming Language · Recoverable errors with Result",
+          "url": "https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html"
+        },
+        {
+          "title": "Rust standard library · Result::map_err",
+          "url": "https://doc.rust-lang.org/std/result/enum.Result.html#method.map_err"
+        }
+      ],
+      "questions": [
+        {
+          "id": "success-case",
+          "difficulty": "beginner",
+          "prompt": "Which variant carries the parsed value when validation succeeds?",
+          "options": [
+            "Err",
+            "None",
+            "Ok",
+            "Some"
+          ],
+          "answer": 2,
+          "explanation": "Ok is the success variant of Result. Some belongs to Option."
+        },
+        {
+          "id": "propagate-parse-error",
+          "difficulty": "advanced",
+          "prompt": "What happens when parse::<u16>() fails and the converted error reaches ? in this function?",
+          "options": [
+            "The function continues with zero",
+            "The function returns Err before evaluating the range",
+            "The program silently skips one input",
+            "The compiler converts the invalid string into a float"
+          ],
+          "answer": 1,
+          "explanation": "The ? operator returns early on Err, so the range test runs only on a successfully parsed value."
+        },
+        {
+          "id": "caller-controls-policy",
+          "difficulty": "interview",
+          "prompt": "Several callers need to validate minutes, but one writes errors to a log and another shows them in a form. Which design fits?",
+          "options": [
+            "Print the error inside the parser for every caller",
+            "Panic on ordinary invalid input",
+            "Return zero for every error and print nothing",
+            "Return Result and let each caller handle the error"
+          ],
+          "answer": 3,
+          "explanation": "Validation logic can return the failure while callers decide how to report or recover from it."
+        }
+      ]
+    }
+  ]
+}

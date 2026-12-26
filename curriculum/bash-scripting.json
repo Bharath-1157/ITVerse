@@ -1,0 +1,153 @@
+{
+  "id": "bash-scripting",
+  "position": 28,
+  "title": "Bash Scripting",
+  "shortTitle": "Bash",
+  "icon": "code",
+  "description": "Use the Bash shell to write predictable scripts that preserve arguments and process text.",
+  "lessons": [
+    {
+      "id": "bash-arguments-and-quoting",
+      "revision": 1,
+      "title": "Arguments and quoting",
+      "summary": "Preserve spaces and wildcards when you pass user arguments through a script.",
+      "minutes": 16,
+      "skill": "Bash quoting",
+      "body": [
+        {
+          "title": "Read a script's arguments",
+          "text": "Run bash --version to confirm Bash is available. Save this script as show-args.sh, then run bash show-args.sh 'two words' '*.txt'. The quotes in the calling command preserve the space and literal asterisk before the script even starts.",
+          "code": "#!/usr/bin/env bash\n\nif (( $# == 0 )); then\n  printf 'Usage: bash show-args.sh VALUE...\\n' >&2\n  exit 2\nfi\n\nfor value in \"$@\"; do\n  printf '<%s>\\n' \"$value\"\ndone"
+        },
+        {
+          "title": "Quote expansions used as arguments",
+          "text": "$# is the number of positional arguments. The expansion \"$@\" gives the loop one item per original argument, including an empty argument. Unquoted expansions may be split into words and expanded as filenames in ordinary command arguments. The sample prints <two words> and <*.txt> on separate lines."
+        },
+        {
+          "title": "Pass text as data",
+          "text": "printf uses its first argument as a format. Give printf a constant format, then supply argument text as data. If the incoming value is 100%, the format '<%s>\\n' displays the percent sign literally. The usage message is sent to standard error by >&2."
+        }
+      ],
+      "exercise": "Add a counter so each output line begins with its one-based position. Verify that bash show-args.sh 'two words' '' '100%' prints three rows and displays an empty pair of angle brackets on row two. Run without arguments and inspect the status immediately with printf '%s\\n' \"$?\".",
+      "references": [
+        {
+          "title": "GNU Bash Reference Manual",
+          "url": "https://www.gnu.org/software/bash/manual/bash.pdf"
+        }
+      ],
+      "questions": [
+        {
+          "id": "argument-count",
+          "difficulty": "beginner",
+          "prompt": "Which expansion gives the count of arguments supplied to a script?",
+          "options": [
+            "$@",
+            "$#",
+            "$0",
+            "$?"
+          ],
+          "answer": 1,
+          "explanation": "$# is the number of positional parameters. $0 is the name used to invoke the script."
+        },
+        {
+          "id": "empty-argument",
+          "difficulty": "advanced",
+          "prompt": "What is preserved by a loop over \"$@\"?",
+          "options": [
+            "Each argument as a separate item, including empty arguments",
+            "One item made by joining all arguments",
+            "Only arguments without spaces",
+            "All positional arguments plus the script name"
+          ],
+          "answer": 0,
+          "explanation": "Double-quoted \"$@\" preserves argument boundaries. It expands to zero items when there are no arguments."
+        },
+        {
+          "id": "format-string",
+          "difficulty": "interview",
+          "prompt": "A report script prints a value received from another program. Which command safely prints its literal text as one line?",
+          "options": [
+            "printf \"$value\"",
+            "echo $value",
+            "printf '%s\\n' \"$value\"",
+            "printf %s $value"
+          ],
+          "answer": 2,
+          "explanation": "A constant format interprets only its own format directives. Quoting the value keeps it together as one argument."
+        }
+      ]
+    },
+    {
+      "id": "bash-read-input-and-status",
+      "revision": 1,
+      "title": "Read lines and return useful status",
+      "summary": "Use standard input, preserve whitespace, and send a clear usage or input error to the caller.",
+      "minutes": 18,
+      "skill": "Bash input and exit status",
+      "body": [
+        {
+          "title": "Read standard input one line at a time",
+          "text": "Save the script as count-topic.sh. Pass one search string as its argument. The while loop reads lines from standard input. Set IFS to an empty string for read so that leading and trailing spaces are preserved. Use -r so a backslash stays literal.",
+          "code": "#!/usr/bin/env bash\n\nif (( $# != 1 )); then\n  printf 'Usage: bash count-topic.sh TOPIC < INPUT\\n' >&2\n  exit 2\nfi\n\ntopic=$1\ncount=0\nwhile IFS= read -r line || [[ -n \"$line\" ]]; do\n  if [[ \"$line\" == \"$topic\" ]]; then\n    count=$((count + 1))\n  fi\ndone\n\nprintf '%s\\n' \"$count\""
+        },
+        {
+          "title": "Test the boundary cases",
+          "text": "Paste this command into Bash from the same directory. The final SQL has no newline. read returns nonzero after reaching the end, but it still assigns the text it found. The second test in the loop condition allows that final line to be processed. The command prints 2.",
+          "code": "printf '%s\\n%s\\n%s' SQL Bash SQL | bash count-topic.sh SQL"
+        },
+        {
+          "title": "Give callers a dependable result",
+          "text": "The script prints the count on standard output and sends an incorrect-usage message to standard error. Zero matches are a successful count. Inside [[ ... ]], quoting the right side of == makes it literal. That matters if a topic contains an asterisk."
+        }
+      ],
+      "exercise": "Try a topic containing a literal asterisk as well as a topic with spaces on both ends. Confirm that they match only the exact input line. Then modify the script so it prints the count and exits 1 when no lines match. Use it in an if statement and check both outcomes.",
+      "references": [
+        {
+          "title": "GNU Bash Reference Manual",
+          "url": "https://www.gnu.org/software/bash/manual/bash.pdf"
+        }
+      ],
+      "questions": [
+        {
+          "id": "literal-backslashes",
+          "difficulty": "beginner",
+          "prompt": "Which read option preserves literal backslashes in each line?",
+          "options": [
+            "-n",
+            "-a",
+            "-r",
+            "-s"
+          ],
+          "answer": 2,
+          "explanation": "read -r disables backslash escape handling, so input is treated as data."
+        },
+        {
+          "id": "last-line",
+          "difficulty": "advanced",
+          "prompt": "Why does the loop also test [[ -n \"$line\" ]]?",
+          "options": [
+            "To reject every line ending in a newline",
+            "To process a nonempty final line that lacks a newline",
+            "To split the line into words",
+            "To limit the script to one line"
+          ],
+          "answer": 1,
+          "explanation": "read can assign the final text and still return nonzero at end of file. The extra test handles that case."
+        },
+        {
+          "id": "predictable-composition",
+          "difficulty": "interview",
+          "prompt": "Another script needs the numeric count. Which separation lets it capture the output reliably?",
+          "options": [
+            "Print both usage and count on standard output",
+            "Write counts only to standard error",
+            "Return the count as an exit status",
+            "Write the count to standard output and diagnostics to standard error"
+          ],
+          "answer": 3,
+          "explanation": "Standard output is the data channel. Standard error carries diagnostics and an exit status reports success or failure."
+        }
+      ]
+    }
+  ]
+}
