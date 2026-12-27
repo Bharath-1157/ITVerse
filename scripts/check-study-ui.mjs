@@ -82,9 +82,12 @@ try {
   }
   assert.equal(await diagramMotion(), 0);
   await mobile.page.setViewportSize({ width: 320, height: 800 });
-  const left = await lab.locator('[data-conversion-after-result]').boundingBox();
-  const right = await lab.locator('[data-conversion-before-result]').boundingBox();
-  assert.ok(left.x < right.x && Math.abs(left.y - right.y) <= 1);
+  for (const numerator of ['3', '-7', '9', '8']) {
+    await lab.getByLabel('Example operands').selectOption(numerator);
+    const left = await lab.locator('[data-conversion-after-result]').boundingBox();
+    const right = await lab.locator('[data-conversion-before-result]').boundingBox();
+    assert.ok(left.x < right.x && Math.abs(left.y - right.y) <= 1, 'Results must align on narrow screens for ' + numerator + ' / 8');
+  }
   assert.equal(await mobile.page.evaluate(() => document.documentElement.scrollWidth), 320);
   await mobile.page.setViewportSize({ width: 390, height: 800 });
   await mobile.page.emulateMedia({ reducedMotion: 'no-preference' });

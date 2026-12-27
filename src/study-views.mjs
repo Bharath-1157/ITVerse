@@ -38,7 +38,9 @@ function edgePoint(node, other) {
 function figure(frame, id, inspectable = false) {
   const byId = new Map(frame.nodes.map(node => [node.id, node]));
   const nodeIndex = new Map(frame.nodes.map((node, index) => [node.id, index]));
-  return `<div class="visual-viewport" tabindex="0" aria-label="Diagram canvas"><svg viewBox="0 0 ${visualWidth} ${visualHeight}" aria-hidden="true" class="lesson-diagram">
+  const top = inspectable ? Math.max(0, Math.min(...frame.nodes.map(node => node.y)) - 30) : 0;
+  const bottom = inspectable ? Math.min(visualHeight, Math.max(...frame.nodes.map(node => node.y + node.h)) + 30) : visualHeight;
+  return `<div class="visual-viewport" tabindex="0" aria-label="Diagram canvas"><svg viewBox="0 ${top} ${visualWidth} ${bottom - top}" aria-hidden="true" class="lesson-diagram">
     <defs><marker id="${id}-arrow" viewBox="0 0 10 10" markerWidth="7" markerHeight="7" refX="9" refY="5" orient="auto"><path d="M0 0L10 5 0 10z" class="visual-arrowhead"/></marker></defs>
     ${frame.edges.map(edge => {
       const a = byId.get(edge.from);
