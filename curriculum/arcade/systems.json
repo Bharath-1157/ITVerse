@@ -1,0 +1,1321 @@
+[
+  {
+    "id": "c-before-the-divide",
+    "lesson": "c-types-conversions",
+    "level": "beginner",
+    "format": "predict",
+    "title": "Before the divide",
+    "objective": "Trace arithmetic types before a fractional result is lost.",
+    "rounds": [
+      {
+        "kind": "text",
+        "prompt": "Enter the two fields the program prints, including the space.",
+        "answer": "0.000 0.625",
+        "hint": "Decide which operand types the division sees in each expression.",
+        "explanation": "In the first field two ints produce 0 before the cast. In the second field the left operand is double, so division preserves 5/8.",
+        "code": "printf(\"%.3f %.3f\\n\", (double)(5 / 8), (double)5 / 8);",
+        "trace": [
+          "5 / 8 computes int 0.",
+          "(double)0 becomes 0.000 when printed.",
+          "Casting 5 first gives a floating quotient of 0.625."
+        ]
+      },
+      {
+        "kind": "choice",
+        "prompt": "Which edit preserves the exact ratio for 5 completed out of 8 while avoiding a zero divisor?",
+        "answer": 1,
+        "hint": "A valid zero ratio and a missing denominator require different handling.",
+        "explanation": "Checking the denominator prevents the invalid operation. Casting an operand affects the expression before division, preserving the fraction.",
+        "choices": [
+          "Cast the quotient after dividing. Skip the check because cast handles zero.",
+          "Check if assigned is zero, then divide (double)completed by assigned.",
+          "Convert both numbers to unsigned and divide them.",
+          "Multiply the integer quotient by 100.0 and then test if it is zero."
+        ],
+        "fixture": {
+          "filename": "progress.c"
+        },
+        "corrected": "if (assigned != 0) {\n               double ratio = (double)completed / assigned;\n               printf(\"%.3f\\n\", ratio);\n           }"
+      },
+      {
+        "kind": "match",
+        "prompt": "Match the check to the issue it prevents.",
+        "answer": [
+          1,
+          2,
+          0
+        ],
+        "hint": "The first two guard the input contract. The cast controls expression evaluation.",
+        "explanation": "Each step handles a separate condition. The cast controls fractional arithmetic, while input checks define which ratios are meaningful.",
+        "choices": [
+          "Fraction discarded by integer division",
+          "Division has no valid denominator",
+          "An inconsistent count yields above 100%"
+        ],
+        "slots": [
+          "assigned == 0",
+          "completed > assigned",
+          "Cast one operand before division"
+        ],
+        "fixture": {
+          "filename": "division.c"
+        }
+      }
+    ]
+  },
+  {
+    "id": "c-grid-dispatch",
+    "lesson": "c-matrix-layout-and-strides",
+    "level": "intermediate",
+    "format": "memory",
+    "title": "Grid dispatch",
+    "objective": "Translate row and column positions into a valid flat-grid access.",
+    "rounds": [
+      {
+        "kind": "text",
+        "prompt": "A flat grid has four rows of five integers. Enter the zero-based element index of grid[2][3].",
+        "answer": "13",
+        "hint": "Skip two complete rows before taking three steps within the selected row.",
+        "explanation": "The stride is five elements. Two rows advance by ten, then column three brings the index to 13.",
+        "trace": [
+          "Row stride = 5 elements.",
+          "Index = 2 × 5 + 3 = 13.",
+          "The first valid index is 0 and the last is 19."
+        ]
+      },
+      {
+        "kind": "match",
+        "prompt": "Match each representation to the correct indexing contract.",
+        "answer": [
+          1,
+          0,
+          2
+        ],
+        "hint": "A pointer table stores pointer values. A true 2D array stores the integer rows directly.",
+        "explanation": "The array-of-arrays's second dimension determines row width. A flat buffer needs explicit stride arithmetic. A pointer table follows each row pointer separately.",
+        "choices": [
+          "Element at buffer[row * width + col]",
+          "Array of arrays with five contiguous ints per row",
+          "Pointer table whose row allocations have no guaranteed adjacency"
+        ],
+        "slots": [
+          "int cells[4][5]",
+          "int *buffer with a checked row stride",
+          "int *rows[4] with each row allocated independently"
+        ],
+        "fixture": {
+          "filename": "matrix_rows.c"
+        }
+      },
+      {
+        "kind": "order",
+        "prompt": "Put the steps for accessing a runtime-sized flat grid in order. The checks validate both the size arithmetic and the indices.",
+        "answer": [
+          2,
+          1,
+          0
+        ],
+        "hint": "Prove the dimensions are usable before multiplying or indexing.",
+        "explanation": "Dimension checks make the size relationship meaningful. Valid indices then let the row-major calculation land within the allocated storage.",
+        "choices": [
+          "Read the element at the selected offset.",
+          "Compute the checked row-major offset.",
+          "Validate the shape, allocation extent and indices."
+        ],
+        "fixture": {
+          "filename": "flat_grid.c"
+        }
+      }
+    ]
+  },
+  {
+    "id": "c-staging-detective",
+    "lesson": "c-binary-streams-and-publication",
+    "level": "advanced",
+    "format": "detective",
+    "title": "Staging detective",
+    "objective": "Separate a complete read or write from eligibility to publish new contents.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "An exact four-byte reader is checking a single candidate. Match each observation to its outcome.",
+        "answer": [
+          1,
+          3,
+          0,
+          2
+        ],
+        "hint": "Check transport success, then use the byte count and format to classify the result.",
+        "explanation": "An exact candidate requires all four bytes and no trailing payload. An I/O failure remains its own category and takes precedence over a short-count interpretation.",
+        "choices": [
+          "Trailing input",
+          "Candidate is eligible",
+          "I/O failure",
+          "Truncated payload"
+        ],
+        "slots": [
+          "Header and fields valid, four payload bytes delivered, then verified EOF",
+          "Only three payload bytes delivered and EOF",
+          "Four valid payload bytes followed by a fifth payload byte",
+          "The underlying read reports a file I/O error"
+        ],
+        "fixture": {
+          "filename": "staged_readback.c"
+        }
+      },
+      {
+        "kind": "order",
+        "prompt": "Order a conservative update. The temporary file lives beside the public file on the same filesystem so the final rename can publish it atomically.",
+        "answer": [
+          1,
+          2,
+          0
+        ],
+        "hint": "The public name should change only after all candidate checks pass.",
+        "explanation": "Write or validation failure leaves the previous public file in place. The final rename publishes only the new checked candidate.",
+        "choices": [
+          "Rename the checked temporary file to the public path.",
+          "Open and write a new temporary file.",
+          "Read back and validate the complete new document after checking write and close success."
+        ],
+        "trace": [
+          "Write candidate to temporary path.",
+          "Verify file contents and successful writes.",
+          "Expose the complete file with the final rename."
+        ]
+      },
+      {
+        "kind": "choice",
+        "prompt": "An update-mode stream has just read one byte successfully. What portable operation lets you overwrite that same byte next?",
+        "answer": 1,
+        "hint": "A successful input read advances the position. Switching direction here also needs positioning.",
+        "explanation": "A checked positioning operation between input and output is appropriate. Seeking back by one byte in a binary stream targets the byte just read.",
+        "choices": [
+          "Immediately call fputc because the stream was opened with +.",
+          "Call fseek with a checked offset of -1 from the current position, then write.",
+          "Call fflush on the stream and write without repositioning.",
+          "Call clearerr and assume the position moves back one byte."
+        ],
+        "fixture": {
+          "filename": "stream_update.c"
+        }
+      }
+    ]
+  },
+  {
+    "id": "c-deliver-or-discard",
+    "lesson": "c-network-file-capstone",
+    "level": "professional",
+    "format": "boss",
+    "title": "Deliver or discard",
+    "objective": "Trace a framed local transfer, validate fields and protect the previous published report.",
+    "rounds": [
+      {
+        "kind": "text",
+        "prompt": "Encode the header for version 1 plus the text id=12 followed by LF, then count=0 followed by LF. Enter three two-digit uppercase hexadecimal bytes separated by spaces.",
+        "answer": "01 00 0E",
+        "hint": "Count both line feeds. The two-byte length field is big-endian.",
+        "explanation": "The first line is five printable bytes plus LF. The second is seven printable bytes plus LF. Fourteen in hex is 0E, so its two-byte big-endian representation is 00 0E.",
+        "trace": [
+          "id=12 + LF = 6 bytes.",
+          "count=0 + LF = 8 bytes.",
+          "Version 01 plus length 00 0E."
+        ],
+        "fixture": {
+          "filename": "capstone_success.c"
+        },
+        "accept": [
+          "01 00 0e"
+        ]
+      },
+      {
+        "kind": "order",
+        "prompt": "Order the checks in the lesson's receiver for a frame accepted only after the writer closes its output.",
+        "answer": [
+          1,
+          2,
+          0,
+          3
+        ],
+        "hint": "An input length is useful only after validation. A parse needs a complete body.",
+        "explanation": "Header checks bound the body read. This receiver then verifies the end of the stream before parsing and staging the candidate.",
+        "choices": [
+          "Verify there is no trailing data before exposing the staged report.",
+          "Read the complete header and validate version and length.",
+          "Read exactly the declared payload into bounded storage.",
+          "Parse and validate the report text, then stage it."
+        ],
+        "fixture": {
+          "filename": "capstone_failures.c"
+        }
+      },
+      {
+        "kind": "match",
+        "prompt": "A previous report is live. Match each new candidate to its outcome.",
+        "answer": [
+          3,
+          0,
+          2,
+          1
+        ],
+        "hint": "The same previous report survives each failure, but each failure is discovered at a different check.",
+        "explanation": "An exact byte count and valid text are separate requirements. Extra data is rejected after the expected body; only the final candidate establishes every required condition.",
+        "choices": [
+          "Reject as invalid text and keep the previous report",
+          "Accept the new report as eligible",
+          "Reject as trailing data and keep the previous report",
+          "Reject as truncated and keep the previous report"
+        ],
+        "slots": [
+          "A length of 14 followed by 13 delivered bytes and EOF",
+          "All 14 body bytes arrive, but the count field uses an invalid spelling",
+          "A valid header and body followed by one extra byte",
+          "A valid header, complete valid body, and clean end after that body"
+        ],
+        "fixture": {
+          "filename": "capstone_failures.c"
+        }
+      }
+    ]
+  },
+  {
+    "id": "cpp-copy-or-view",
+    "lesson": "cpp-build-values",
+    "level": "beginner",
+    "format": "predict",
+    "title": "Copy or view",
+    "objective": "Distinguish a copied string, a borrowed view and a value parameter.",
+    "rounds": [
+      {
+        "kind": "text",
+        "prompt": "Enter the two printed words in order, separated by one space.",
+        "answer": "rack rack-a",
+        "hint": "A copy has its own state. A reference keeps naming the original string.",
+        "explanation": "The append changes original. The const view sees that change, while copy still owns its initial text.",
+        "code": "std::string original = \"rack\";\n          const std::string copy = original;\n          const std::string& view = original;\n          original += \"-a\";\n          std::cout << copy << ' ' << view << '\\n';",
+        "trace": [
+          "original and copy start equal.",
+          "The append changes only original.",
+          "view reads original after the append."
+        ],
+        "fixture": {
+          "filename": "value_or_alias.cpp"
+        }
+      },
+      {
+        "kind": "match",
+        "prompt": "Match each parameter to the call contract.",
+        "answer": [
+          2,
+          1,
+          0
+        ],
+        "hint": "A value without & is its own parameter object.",
+        "explanation": "Pass the small number by value. Read text through a const reference, or use a mutable reference when the function needs to update the caller's string.",
+        "choices": [
+          "Borrowed mutable access",
+          "Borrowed read access through this parameter",
+          "An independent numeric value"
+        ],
+        "slots": [
+          "int count",
+          "const std::string& label",
+          "std::string& label"
+        ],
+        "fixture": {
+          "filename": "progress.cpp"
+        }
+      },
+      {
+        "kind": "choice",
+        "prompt": "format takes const std::string& label and returns a new std::string. Why can the result remain usable after label's owner is gone?",
+        "answer": 1,
+        "hint": "Separate what goes into the call from what comes back.",
+        "explanation": "format creates a returned string value. It does not need the borrowed input once it has finished building that value.",
+        "choices": [
+          "The label reference automatically becomes an owner.",
+          "The result is an independently owned string.",
+          "A const reference permanently extends every source object's lifetime.",
+          "std::string never uses resources."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cpp-iterator-recovery",
+    "lesson": "cpp-container-choice-and-iterators",
+    "level": "intermediate",
+    "format": "debug",
+    "title": "Iterator recovery",
+    "objective": "Choose the right index and keep traversal valid after a storage change.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Match the required operation to a suitable container contract.",
+        "answer": [
+          2,
+          1,
+          0
+        ],
+        "hint": "A sorted threshold lookup needs ordering. A label lookup only needs equality.",
+        "explanation": "An ordered map provides lower_bound, a hash-based map supports direct equality lookup, and a vector owns contiguous values in sequence order.",
+        "choices": [
+          "std::vector",
+          "std::unordered_map",
+          "std::map"
+        ],
+        "slots": [
+          "Find the first threshold at or above 14",
+          "Look up a named rack without ordering its labels",
+          "Keep sensor samples in arrival order with contiguous storage"
+        ],
+        "fixture": {
+          "filename": "cpp_index_choices.cpp"
+        }
+      },
+      {
+        "kind": "choice",
+        "prompt": "With values [10, 20, 30, 40], the iterator points to 20. What should the code use to continue with 30 after erasing 20?",
+        "answer": 2,
+        "hint": "erase shifts later elements and returns the next valid position.",
+        "explanation": "For this vector erase invalidates iterators at and after the removed entry. The returned iterator identifies the logical successor and can equal end.",
+        "choices": [
+          "Use the old iterator unchanged.",
+          "Increment the invalidated iterator.",
+          "Assign the iterator returned by erase.",
+          "Compare the former address against the new end."
+        ],
+        "fixture": {
+          "filename": "cpp_iterator_pipeline.cpp"
+        },
+        "corrected": "it = values.erase(it);"
+      },
+      {
+        "kind": "order",
+        "prompt": "The vector may grow. Follow one stable record ID across that operation.",
+        "answer": [
+          1,
+          2,
+          3,
+          0
+        ],
+        "hint": "Keep identity across the change, then acquire a new storage position.",
+        "explanation": "An ID represented independently of storage remains useful after vector reallocation. Reacquire the iterator, then handle the case where the ID is absent.",
+        "choices": [
+          "Use the new lookup result only if it differs from end().",
+          "Store the record ID as a value, separate from the vector iterator.",
+          "Perform the operation that may grow the vector.",
+          "Find the preserved ID in the updated vector."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cpp-forwarding-lab",
+    "lesson": "cpp-specialization-and-forwarding",
+    "level": "advanced",
+    "format": "logic",
+    "title": "Forwarding lab",
+    "objective": "Recover caller reference categories and reason about selected template definitions.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "A wrapper takes T&& with T deduced. Match the arguments to the type deduced for T.",
+        "answer": [
+          2,
+          1,
+          0
+        ],
+        "hint": "An lvalue argument contributes its reference and const qualification to deduction here.",
+        "explanation": "Mutable and const lvalues deduce lvalue reference types. A temporary deduces the value type that lets the parameter become an rvalue reference.",
+        "choices": [
+          "Job",
+          "const Job&",
+          "Job&"
+        ],
+        "slots": [
+          "A named mutable Job value",
+          "A named const Job value",
+          "A temporary Job{}"
+        ],
+        "fixture": {
+          "filename": "cpp_forward_boundary.cpp"
+        }
+      },
+      {
+        "kind": "choice",
+        "prompt": "The wrapper receives Job{}. With three inspect overloads for Job&, const Job&, and Job&&, which overloads do these two calls select?",
+        "answer": 2,
+        "hint": "A named parameter expression is an lvalue even when its declared type is an rvalue reference.",
+        "explanation": "The first call uses the named lvalue. std::forward<T> recovers the deduced caller category, selecting Job&& for the temporary.",
+        "choices": [
+          "Job&& then Job&&",
+          "const Job& then Job&&",
+          "Job& then Job&&",
+          "Job& then Job&"
+        ],
+        "code": "template <class T>\n           void relay(T&& item) {\n               inspect(item);\n               inspect(std::forward<T>(item));\n           }",
+        "fixture": {
+          "filename": "cpp_forward_boundary.cpp"
+        }
+      },
+      {
+        "kind": "order",
+        "prompt": "Arrange the steps for selecting and using a class template specialization.",
+        "answer": [
+          2,
+          1,
+          0
+        ],
+        "hint": "Template argument selection comes before generating the concrete class from the chosen definition.",
+        "explanation": "The compiler compares the requested arguments to the available specializations. It uses the appropriate specialization, or the primary template if no specialization applies.",
+        "choices": [
+          "Instantiate the selected class definition when the use requires it.",
+          "Check whether a specialization matches the requested arguments.",
+          "Start with the concrete template arguments from the use site."
+        ],
+        "fixture": {
+          "filename": "cpp_specialized_shapes.cpp"
+        }
+      }
+    ]
+  },
+  {
+    "id": "cpp-worker-handoff",
+    "lesson": "cpp-worker-queues-and-publication",
+    "level": "professional",
+    "format": "boss",
+    "title": "Worker handoff",
+    "objective": "Trace draining, establish a snapshot publication edge and classify worker failure.",
+    "rounds": [
+      {
+        "kind": "order",
+        "prompt": "A producer owns the final close while the consumer can make progress concurrently. Order the shutdown milestones for a successful drain.",
+        "answer": [
+          1,
+          2,
+          0
+        ],
+        "hint": "Closed can still have queued work. A final report needs completion evidence.",
+        "explanation": "Close makes producer completion observable. The worker can drain everything already admitted before returning. Join then gives the caller the final result.",
+        "choices": [
+          "Join the finished consumer and read its final report.",
+          "Stop accepting new jobs by closing the queue after the final send.",
+          "The consumer observes closed and empty after processing every admitted job."
+        ],
+        "fixture": {
+          "filename": "cpp_bounded_queue.cpp"
+        }
+      },
+      {
+        "kind": "order",
+        "prompt": "Order a single-writer publication of an ordinary two-field snapshot. The reader sees true from the writer's release store.",
+        "answer": [
+          2,
+          3,
+          0,
+          1
+        ],
+        "hint": "Use the direction of the happens-before relation from producer operations to consumer operations.",
+        "explanation": "The earlier field writes precede the release store. The matching acquire load synchronizes with it, so the reader may inspect the published payload.",
+        "choices": [
+          "Reader observes true with an acquire load.",
+          "Reader reads both ordinary fields.",
+          "Writer sets both ordinary fields.",
+          "Writer stores true with release semantics."
+        ],
+        "fixture": {
+          "filename": "cpp_atomic_snapshot.cpp"
+        }
+      },
+      {
+        "kind": "match",
+        "prompt": "Separate work availability, closure and worker result delivery.",
+        "answer": [
+          1,
+          0,
+          2
+        ],
+        "hint": "Closure answers whether more work can arrive. A future answers how one submitted job ended.",
+        "explanation": "Closing the queue preserves existing items until drained. An empty closed queue terminates the consumer. The job error belongs to its result boundary.",
+        "choices": [
+          "End the wait and finish",
+          "Drain the admitted work",
+          "Report the task failure through the future"
+        ],
+        "slots": [
+          "Queue contains three jobs and is closed",
+          "Queue is closed and empty",
+          "A job's computation throws before producing a value"
+        ],
+        "fixture": {
+          "filename": "cpp_task_result.cpp"
+        }
+      }
+    ]
+  },
+  {
+    "id": "python-route-the-review",
+    "lesson": "python-control-flow",
+    "level": "beginner",
+    "format": "logic",
+    "title": "Route the review",
+    "objective": "Choose the first matching branch and track which loop values contribute.",
+    "rounds": [
+      {
+        "kind": "order",
+        "prompt": "Order the cases for a function that returns excellent at 90 or higher, passing at 70 or higher, and practice otherwise.",
+        "answer": [
+          2,
+          1,
+          0
+        ],
+        "hint": "A value that meets the higher threshold also meets the lower threshold.",
+        "explanation": "Check the more specific high range first because returning from a matching branch ends the function.",
+        "choices": [
+          "Return practice for the remaining scores.",
+          "Test score >= 70 and return passing.",
+          "Test score >= 90 and return excellent."
+        ],
+        "fixture": {
+          "filename": "score_bands.py"
+        }
+      },
+      {
+        "kind": "text",
+        "prompt": "This function skips blocks below 25. Enter the qualifying count and total minutes separated by a space for [27, 24, 25, 0].",
+        "answer": "2 52",
+        "hint": "Use the threshold inclusively. A continue skips the count and total update.",
+        "explanation": "27 qualifies, 24 is skipped, 25 qualifies, and 0 is skipped. Add 27 + 25 to get 52.",
+        "code": "def summarize(blocks):\n    count = total = 0\n    for minutes in blocks:\n        if minutes < 25:\n            continue\n        count += 1\n        total += minutes\n    return count, total",
+        "trace": [
+          "27 → count 1, total 27.",
+          "24 → unchanged.",
+          "25 → count 2, total 52.",
+          "0 → unchanged."
+        ],
+        "fixture": {
+          "filename": "review_blocks.py"
+        }
+      },
+      {
+        "kind": "choice",
+        "prompt": "The review loop receives an empty list. What should it return when both counters start at zero?",
+        "answer": 0,
+        "hint": "An empty iterable never enters the loop body.",
+        "explanation": "Neither initialized counter changes. A valid empty result is different from an exception.",
+        "choices": [
+          "(0, 0)",
+          "(1, 0)",
+          "(0, 25)",
+          "It raises because minutes is not set."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "python-generator-resume",
+    "lesson": "python-generator-frame-visual",
+    "level": "intermediate",
+    "format": "predict",
+    "title": "Generator resume",
+    "objective": "Predict which code runs on creation, next and explicit close.",
+    "rounds": [
+      {
+        "kind": "order",
+        "prompt": "Order the observable events for one next call and then close on this generator.",
+        "answer": [
+          1,
+          2,
+          3,
+          0
+        ],
+        "hint": "A generator call creates the object. Requesting a value executes its body.",
+        "explanation": "The first next enters the try and suspends at yield. close exits that suspended generator and executes finally.",
+        "choices": [
+          "The finally block emits release.",
+          "The generator object is constructed, with no body output.",
+          "next enters the body and it emits acquire.",
+          "next returns the yielded 5."
+        ],
+        "code": "def item():\n    try:\n        print(\"acquire\")\n        yield 5\n    finally:\n        print(\"release\")",
+        "fixture": {
+          "filename": "generator_close.py"
+        }
+      },
+      {
+        "kind": "match",
+        "prompt": "Match the observable generator state to each point.",
+        "answer": [
+          1,
+          2,
+          0
+        ],
+        "hint": "The frame has three different points here. The suspended point is the one that can resume.",
+        "explanation": "GEN_CREATED means the body has not been entered. GEN_SUSPENDED follows yield. Successful close ends this generator.",
+        "choices": [
+          "GEN_CLOSED",
+          "GEN_CREATED",
+          "GEN_SUSPENDED"
+        ],
+        "slots": [
+          "After calling item() with no next call yet",
+          "After next yields 5",
+          "After close returns from an actively suspended generator"
+        ],
+        "fixture": {
+          "filename": "generator_states.py"
+        }
+      },
+      {
+        "kind": "choice",
+        "prompt": "The caller cares about releasing the generator's acquired resource immediately after reading one result. Which design makes that explicit?",
+        "answer": 2,
+        "hint": "A boundary at a known program point is easier to verify than collection timing.",
+        "explanation": "Explicit close lets the generator's cleanup run even if later caller work raises. The caller can test that cleanup deterministically.",
+        "choices": [
+          "Rely on scope exit or eventual collection.",
+          "Call next again without handling the result.",
+          "Close the suspended generator in a finally block.",
+          "Read its function name to check it has stopped."
+        ],
+        "fixture": {
+          "filename": "generator_close.py"
+        },
+        "corrected": "stream = item()\n           try:\n               first = next(stream)\n           finally:\n               stream.close()"
+      }
+    ]
+  },
+  {
+    "id": "python-mro-investigation",
+    "lesson": "python-classes-mro-and-dunders",
+    "level": "advanced",
+    "format": "detective",
+    "title": "MRO investigation",
+    "objective": "Trace cooperative method resolution and recognize separate object contracts.",
+    "rounds": [
+      {
+        "kind": "order",
+        "prompt": "Order the methods that run when Report().show([]) is called. Each mixin appends its label before using super().",
+        "answer": [
+          2,
+          0,
+          1
+        ],
+        "hint": "super follows the runtime class's MRO, even when it starts inside a mixin.",
+        "explanation": "The runtime MRO places Source before Stamp, then Finish. Inside Source, super finds Stamp rather than jumping directly to Finish.",
+        "choices": [
+          "Stamp.show",
+          "Finish.show",
+          "Source.show"
+        ],
+        "code": "class Finish:\n    def show(self, out):\n        return out + [\"finish\"]\n\nclass Source(Finish):\n    def show(self, out):\n        return super().show(out + [\"source\"])\n\nclass Stamp(Finish):\n    def show(self, out):\n        return super().show(out + [\"stamp\"])\n\nclass Report(Source, Stamp):\n    pass",
+        "fixture": {
+          "filename": "report_mro.py"
+        }
+      },
+      {
+        "kind": "text",
+        "prompt": "Reverse the two base classes of Report without changing the mixins. Enter the resulting labels separated by one space.",
+        "answer": "stamp source finish",
+        "hint": "Base order changes cooperative dispatch, and the shared tail is still visited once.",
+        "explanation": "The class now resolves Stamp before Source. Both still use the same Finish implementation once.",
+        "trace": [
+          "Report(Stamp, Source) begins with Stamp.",
+          "Stamp's super follows to Source.",
+          "Source's super follows to Finish."
+        ],
+        "fixture": {
+          "filename": "report_mro.py"
+        }
+      },
+      {
+        "kind": "match",
+        "prompt": "Match each object contract to the evidence that tests it.",
+        "answer": [
+          1,
+          0,
+          2
+        ],
+        "hint": "Storage rules, attribute binding and hashing answer different questions.",
+        "explanation": "Each operation uses a separate object protocol. Equality and hashing must agree for valid dictionary keys.",
+        "choices": [
+          "Check the bound method's __self__",
+          "Check that assignment raises the documented exception",
+          "Verify equal objects have equal hashes and both locate the entry"
+        ],
+        "slots": [
+          "A descriptor rejects invalid assignment",
+          "A method is bound to one instance",
+          "Two equal custom instances should retrieve the same dict entry"
+        ],
+        "fixture": {
+          "filename": "object_contract.py"
+        }
+      }
+    ]
+  },
+  {
+    "id": "python-commit-or-rollback",
+    "lesson": "python-sqlite-transactions-and-rest-boundaries",
+    "level": "professional",
+    "format": "boss",
+    "title": "Commit or rollback",
+    "objective": "Separate HTTP validation, transactional changes and response publication.",
+    "rounds": [
+      {
+        "kind": "order",
+        "prompt": "Order a successful creation when the domain promises that 201 means the write committed.",
+        "answer": [
+          1,
+          2,
+          3,
+          0
+        ],
+        "hint": "Reject invalid input before persistence. Publish success only after the database confirms the write.",
+        "explanation": "Validation, execution, commit and response are separate operations. If committing fails, the handler cannot send the success response.",
+        "choices": [
+          "Return 201 and serialize the response.",
+          "Decode and validate content, size and the value.",
+          "Run the parameterized statement in a transaction.",
+          "Commit the successful write."
+        ],
+        "fixture": {
+          "filename": "check_intake.py"
+        }
+      },
+      {
+        "kind": "match",
+        "prompt": "Apply the endpoint's policy to four independent requests.",
+        "answer": [
+          2,
+          0,
+          3,
+          1
+        ],
+        "hint": "Python treats bool as an int subclass, so an integer-only contract needs a check that excludes it.",
+        "explanation": "Duplicate data conflicts with the store. Wrong media type and oversized body fail independently. A boolean is rejected by the exact integer value check.",
+        "choices": [
+          "415",
+          "400",
+          "409",
+          "413"
+        ],
+        "slots": [
+          "Valid JSON repeats the current unique key",
+          "Content-Type is text/plain",
+          "The measured body exceeds the byte cap",
+          "Valid JSON contains boolean true in the integer-only value field"
+        ],
+        "fixture": {
+          "filename": "check_intake.py"
+        }
+      },
+      {
+        "kind": "text",
+        "prompt": "The database already contains one committed row. A new transaction inserts a second row, but its next insert violates a CHECK constraint. The exception leaves the transaction context and the connection rolls it back. Enter the number of rows visible from a fresh connection.",
+        "answer": "1",
+        "hint": "Treat the two new inserts as one transaction and keep the earlier commit separate.",
+        "explanation": "The rollback discards the transaction's pending work, including the successful first insert. It does not roll back a prior committed transaction.",
+        "trace": [
+          "Earlier transaction commits row 1.",
+          "New transaction inserts one row tentatively.",
+          "Second insert fails and the entire new transaction rolls back."
+        ],
+        "fixture": {
+          "filename": "batch_store.py"
+        }
+      }
+    ]
+  },
+  {
+    "id": "java-call-boundary",
+    "lesson": "java-build-methods",
+    "level": "beginner",
+    "format": "predict",
+    "title": "Call boundary",
+    "objective": "Follow a source build and distinguish parameter reassignment from shared-array mutation.",
+    "rounds": [
+      {
+        "kind": "order",
+        "prompt": "Put the steps from saved source to the program's printed total in execution order.",
+        "answer": [
+          2,
+          1,
+          3,
+          0
+        ],
+        "hint": "The compiler generates a class. Running it supplies the actual array values.",
+        "explanation": "Compilation precedes launching. main constructs the array, and the later method call runs the loop.",
+        "choices": [
+          "The loop adds each duration.",
+          "The launcher invokes main in the JVM.",
+          "javac compiles Main.java to class bytes.",
+          "main passes a populated array to totalMinutes."
+        ],
+        "fixture": {
+          "filename": "Main.java"
+        }
+      },
+      {
+        "kind": "text",
+        "prompt": "Enter the caller's first element after rebind, then after update. Separate the two values by a space.",
+        "answer": "8 3",
+        "hint": "Java copies each reference value into a parameter. Both copied and original references initially name the same array.",
+        "explanation": "rebind only changes the local parameter. update writes an element in the caller's array, so the caller sees 3.",
+        "code": "static void rebind(int[] values) { values = new int[] {99}; }\n          static void update(int[] values) { values[0] = 3; }\n\n          // In main:\n          int[] values = {8};\n          rebind(values);\n          System.out.print(values[0] + \" \");\n          update(values);\n          System.out.println(values[0]);",
+        "fixture": {
+          "filename": "ArrayReference.java"
+        }
+      },
+      {
+        "kind": "choice",
+        "prompt": "A static method totalMinutes(int[] minutes) sums every int and returns the result. Which call supplies the required array?",
+        "answer": 1,
+        "hint": "The declared parameter is a single int array.",
+        "explanation": "The array expression creates one argument whose type matches int[]. The other calls pass different argument types or counts.",
+        "choices": [
+          "totalMinutes(3, 4)",
+          "totalMinutes(new int[] {3, 4})",
+          "totalMinutes(3)",
+          "totalMinutes(\"3,4\")"
+        ],
+        "fixture": {
+          "filename": "Main.java"
+        },
+        "corrected": "int total = totalMinutes(new int[] {3, 4});"
+      }
+    ]
+  },
+  {
+    "id": "java-wildcard-switchboard",
+    "lesson": "java-generics-collections-contracts",
+    "level": "intermediate",
+    "format": "build",
+    "title": "Wildcard switchboard",
+    "objective": "Choose Java collection interfaces that preserve typed reads, writes and ordering.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Match the use inside a generic appendAll<T> to its list reference type.",
+        "answer": [
+          1,
+          2,
+          0
+        ],
+        "hint": "A producer supplies elements; a consumer accepts them.",
+        "explanation": "An extends wildcard is a source of values usable as T. A super wildcard accepts T. A list with exactly T supports both.",
+        "choices": [
+          "List<T>",
+          "List<? extends T>",
+          "List<? super T>"
+        ],
+        "slots": [
+          "Read each source element as T",
+          "Add an existing T into the target",
+          "Read and add T in the very same list"
+        ],
+        "fixture": {
+          "filename": "WildcardCopy.java"
+        }
+      },
+      {
+        "kind": "choice",
+        "prompt": "Which destination can receive Integer items while preserving its declared element type?",
+        "answer": 2,
+        "hint": "The actual destination element type must be able to hold Integer.",
+        "explanation": "A Number list accepts Integer. The extends wildcard leaves the actual element type unknown, which could be Double.",
+        "choices": [
+          "List<String>",
+          "List<Double>",
+          "List<Number>",
+          "List<? extends Number> with an unknown element type"
+        ],
+        "fixture": {
+          "filename": "WildcardCopy.java"
+        }
+      },
+      {
+        "kind": "match",
+        "prompt": "Match each event to the contract used by a registry of port records.",
+        "answer": [
+          2,
+          0,
+          1
+        ],
+        "hint": "Decide whether you need uniqueness, association or a removal order.",
+        "explanation": "Set membership handles uniqueness. A map preserves key-to-value association. Adding at one end and removing at the other gives FIFO behavior.",
+        "choices": [
+          "HashMap key lookup",
+          "FIFO ArrayDeque traversal",
+          "HashSet uniqueness"
+        ],
+        "slots": [
+          "An equal Port label should count once",
+          "Retrieve one count using an equivalent key",
+          "Serve items in the order they were admitted after ranking"
+        ],
+        "fixture": {
+          "filename": "CollectionContracts.java"
+        }
+      }
+    ]
+  },
+  {
+    "id": "java-initialization-detective",
+    "lesson": "java-class-initialization",
+    "level": "advanced",
+    "format": "detective",
+    "title": "Initialization detective",
+    "objective": "Follow the first active use of a class while separating metadata and constants from it.",
+    "rounds": [
+      {
+        "kind": "order",
+        "prompt": "In a fresh JVM, order the messages produced by this sequence as written in main.",
+        "answer": [
+          2,
+          1,
+          3,
+          0
+        ],
+        "hint": "Probe.class and the primitive compile-time constant are different from new Probe().",
+        "explanation": "Reading class metadata and the constant prints the first two lines without running the static block. Instantiation initializes the class, then calls the instance constructor.",
+        "choices": [
+          "construct",
+          "ready 4",
+          "type Probe",
+          "initialize"
+        ],
+        "code": "static class Probe {\n              static final int SIZE = 4;\n              static { System.out.println(\"initialize\"); }\n              Probe() { System.out.println(\"construct\"); }\n          }\n\n          // In main:\n          System.out.println(\"type \" + Probe.class.getSimpleName());\n          System.out.println(\"ready \" + Probe.SIZE);\n          new Probe();",
+        "fixture": {
+          "filename": "ClassLiteralTrace.java"
+        }
+      },
+      {
+        "kind": "match",
+        "prompt": "Which action first requires initialization of an uninitialized Settings in a fresh JVM?",
+        "answer": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "hint": "A static final reference value is different from a primitive compile-time constant.",
+        "explanation": "The primitive int constant is a constant variable. The boxed Integer is initialized by code, and its first field read triggers initialization. An invoked static method also triggers it.",
+        "choices": [
+          "Requires Settings initialization",
+          "Does not itself require Settings initialization"
+        ],
+        "slots": [
+          "Read static final int DEFAULT_LIMIT = 4",
+          "Read Settings.class",
+          "Read static final Integer BOXED_LIMIT = 7",
+          "Call Settings.limit()"
+        ],
+        "fixture": {
+          "filename": "ClassInitTrace.java"
+        }
+      },
+      {
+        "kind": "choice",
+        "prompt": "A developer wants to see whether javac generated a method instruction for Settings.limit while using a literal for DEFAULT_LIMIT. Which command answers that?",
+        "answer": 1,
+        "hint": "Look at instructions in the compiled class file.",
+        "explanation": "javap with -c disassembles method bytecode, and -p includes private members. This is static evidence separate from the order printed at runtime.",
+        "choices": [
+          "java -version",
+          "javap -c -p ClassInitTrace",
+          "jar tf ClassInitTrace.class",
+          "javac --help"
+        ],
+        "fixture": {
+          "filename": "ClassInitTrace.java"
+        }
+      }
+    ]
+  },
+  {
+    "id": "java-optimistic-commit",
+    "lesson": "java-versioned-inventory-capstone",
+    "level": "professional",
+    "format": "boss",
+    "title": "Optimistic commit",
+    "objective": "Defend a versioned snapshot against stale revisions and shared mutable input.",
+    "rounds": [
+      {
+        "kind": "order",
+        "prompt": "Order a successful append to the versioned inventory after validating the item itself.",
+        "answer": [
+          2,
+          1,
+          0,
+          3
+        ],
+        "hint": "Validation makes a candidate usable. Commit is a separate operation that must account for other writers.",
+        "explanation": "The optimistic update first identifies a concrete predecessor. Only the atomic comparison can publish the candidate against that predecessor.",
+        "choices": [
+          "Attempt compareAndSet against the exact revision originally read.",
+          "Create the next immutable revision from the copied entries plus the new item.",
+          "Read the current revision and confirm it matches the client's expected version.",
+          "Report that the new revision was applied."
+        ],
+        "fixture": {
+          "filename": "VersionedInventory.java"
+        }
+      },
+      {
+        "kind": "text",
+        "prompt": "Version 12 is live. Two valid clients both use expected version 12, with no retries. At least one update wins. Enter the number of successes and the final version, separated by a space.",
+        "answer": "1 13",
+        "hint": "Either one client sees a stale version before the commit attempt, or its compare-and-set loses at the commit.",
+        "explanation": "Only one can replace revision 12, moving the published version to 13. The other request returns a stale/conflict outcome.",
+        "trace": [
+          "Both clients carry expected version 12.",
+          "One compare-and-set publishes version 13.",
+          "The second cannot replace the already superseded state."
+        ],
+        "fixture": {
+          "filename": "VersionedInventory.java"
+        }
+      },
+      {
+        "kind": "match",
+        "prompt": "Match the practice to its guarantee in the snapshot design.",
+        "answer": [
+          1,
+          0,
+          2
+        ],
+        "hint": "Protect the list, publication point and client decision as separate contracts.",
+        "explanation": "Snapshot contents need an immutable representation of these String elements. An atomic replacement protects the publication edge. Rejecting a stale request preserves its requested precondition.",
+        "choices": [
+          "The single publication replaces only the version this operation inspected.",
+          "An older snapshot cannot be altered by appending to the original input list.",
+          "The caller retains the choice whether to retry against a different state."
+        ],
+        "slots": [
+          "List.copyOf in a revision that contains Strings",
+          "compareAndSet(before, next)",
+          "A stale expected version is rejected without retrying with a new one"
+        ],
+        "fixture": {
+          "filename": "SnapshotIsolation.java"
+        }
+      }
+    ]
+  },
+  {
+    "id": "cs-queue-and-stack-desk",
+    "lesson": "c-linked-lists-stacks-and-queues",
+    "level": "beginner",
+    "format": "logic",
+    "title": "Queue and stack desk",
+    "objective": "Trace which stored item a FIFO queue or LIFO stack removes next.",
+    "rounds": [
+      {
+        "kind": "text",
+        "prompt": "Start with an empty queue. Enqueue 4, enqueue 9, dequeue, enqueue 2, then dequeue twice. Enter the three removed values separated by spaces.",
+        "answer": "4 9 2",
+        "hint": "Enqueue admits at the back. Dequeue removes the oldest remaining item.",
+        "explanation": "The first removal returns 4. Enqueuing 2 places it after 9. The remaining removals return 9 then 2.",
+        "trace": [
+          "[4, 9] → remove 4.",
+          "[9, 2] → remove 9.",
+          "[2] → remove 2."
+        ],
+        "fixture": {
+          "filename": "queue_trace.c"
+        }
+      },
+      {
+        "kind": "text",
+        "prompt": "Start with an empty stack of capacity two. Push 4, push 9, then attempt to push 2. A full stack rejects a push without changing its contents. Enter the two values popped afterward, separated by one space.",
+        "answer": "9 4",
+        "hint": "The rejected value never joins the stack. Pop removes the newest retained value.",
+        "explanation": "The first two pushes fill the stack. The third is rejected, so the newest remaining value is 9, followed by 4.",
+        "trace": [
+          "Push 4 and 9.",
+          "Reject 2 at capacity.",
+          "Pop 9, then 4."
+        ],
+        "fixture": {
+          "filename": "stack_trace.c"
+        }
+      },
+      {
+        "kind": "match",
+        "prompt": "Choose the removal policy the application actually needs.",
+        "answer": [
+          0,
+          1,
+          0
+        ],
+        "hint": "Ask which admitted item should be removed first when several are waiting.",
+        "explanation": "The support and printing examples require FIFO. Undo needs LIFO so the most recent operation is reversed first.",
+        "choices": [
+          "Remove oldest first",
+          "Remove newest first"
+        ],
+        "slots": [
+          "Handle support cases in arrival order",
+          "Undo the most recent accepted edit first",
+          "Keep pending print jobs in submission order"
+        ]
+      }
+    ],
+    "area": "computer-science"
+  },
+  {
+    "id": "cs-stable-dispatch-sort",
+    "lesson": "cpp-ranges-invalidation",
+    "level": "intermediate",
+    "format": "detective",
+    "title": "Stable dispatch sort",
+    "objective": "Choose a ranking rule, prove the result and keep the meaning of ties clear.",
+    "rounds": [
+      {
+        "kind": "order",
+        "prompt": "Sort these tickets by ascending priority, keeping arrival order for ties. The list is shown in arrival order.",
+        "answer": [
+          1,
+          3,
+          2,
+          4,
+          0
+        ],
+        "hint": "Priorities determine groups. Inside one group keep the original pairwise order.",
+        "explanation": "The priority-1 group is A1 then B2, the priority-2 group is M8 then G5, and K4 follows.",
+        "choices": [
+          "K4 priority 3",
+          "A1 priority 1",
+          "M8 priority 2",
+          "B2 priority 1",
+          "G5 priority 2"
+        ],
+        "trace": [
+          "Priority 1 → A1, B2.",
+          "Priority 2 → M8, G5.",
+          "Priority 3 → K4."
+        ],
+        "fixture": {
+          "filename": "ticket-order.cpp"
+        }
+      },
+      {
+        "kind": "match",
+        "prompt": "Match each request for equal-priority tickets to a sorting policy.",
+        "answer": [
+          1,
+          0,
+          2
+        ],
+        "hint": "A sort key and stability are separate design decisions.",
+        "explanation": "Stability preserves existing order for ties. A second key gives a deliberate tie order. When ties have no requirement, the project can choose an algorithm with no stability guarantee.",
+        "choices": [
+          "Sort by priority and then ID",
+          "Stable sort by priority only",
+          "Sort by priority without claiming stability"
+        ],
+        "slots": [
+          "Keep their arrival order",
+          "Place their IDs alphabetically",
+          "No required tie order for this report"
+        ],
+        "fixture": {
+          "filename": "ticket-order.cpp"
+        }
+      },
+      {
+        "kind": "choice",
+        "prompt": "Which tiny input exposes the difference between a stable priority sort and explicitly sorting tied IDs alphabetically?",
+        "answer": 1,
+        "hint": "Use equal keys whose arrival order disagrees with alphabetical order.",
+        "explanation": "The stable version keeps B2 ahead of A1. A secondary alphabetical key reverses them, making the policies observably different.",
+        "choices": [
+          "A1 priority 1, B2 priority 2",
+          "B2 priority 1, A1 priority 1",
+          "A1 priority 1",
+          "A1 priority 1, B2 priority 1"
+        ]
+      }
+    ],
+    "area": "computer-science"
+  },
+  {
+    "id": "cs-offset-mapping",
+    "lesson": "c-pointer-address-walk",
+    "level": "advanced",
+    "format": "memory",
+    "title": "Offset mapping",
+    "objective": "Translate element distance into byte diagrams and distinguish legal boundary markers.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "A drawing models one array of four elements, each occupying exactly four bytes. The first byte is at offset 0. Match each pointer to its byte offset from that base.",
+        "answer": [
+          2,
+          1,
+          3,
+          0
+        ],
+        "hint": "Adding one to this typed pointer advances by one element, whose width is four bytes in the model.",
+        "explanation": "The offsets are 0, 4, 12 and 16. The one-past location is useful as an end marker, and it is outside the storage for the four elements.",
+        "choices": [
+          "16 bytes",
+          "4 bytes",
+          "0 bytes",
+          "12 bytes"
+        ],
+        "slots": [
+          "base + 0",
+          "base + 1",
+          "base + 3",
+          "base + 4 (one past the array)"
+        ],
+        "fixture": {
+          "filename": "walk_values.c"
+        }
+      },
+      {
+        "kind": "text",
+        "prompt": "In the same array, first points to element 1 and last points one past element 3. Enter last - first in element units.",
+        "answer": "3",
+        "hint": "Pointer subtraction within one array returns an element distance.",
+        "explanation": "The end marker is position 4 and first is position 1, so the distance is three elements.",
+        "trace": [
+          "first = index 1.",
+          "last = index 4.",
+          "4 − 1 = 3 elements."
+        ],
+        "fixture": {
+          "filename": "walk_values.c"
+        }
+      },
+      {
+        "kind": "match",
+        "prompt": "Match each operation to the required contract.",
+        "answer": [
+          2,
+          0,
+          1
+        ],
+        "hint": "A boundary marker can help stop a traversal without itself naming a readable element.",
+        "explanation": "Use only existing elements for reads. The marker is valid for comparisons within the array. Array-relative subtraction requires pointers into the same array or its one-past boundary.",
+        "choices": [
+          "Allowed within the same array without reading its one-past marker",
+          "Requires refusing this operation as an array-distance calculation",
+          "Allowed if last points to a live initialized element"
+        ],
+        "slots": [
+          "Read the value at the last valid position",
+          "Compare a traversal position with the one-past marker",
+          "Compute distance between pointers to unrelated arrays"
+        ],
+        "fixture": {
+          "filename": "select_position.c"
+        }
+      }
+    ],
+    "area": "computer-science"
+  }
+]

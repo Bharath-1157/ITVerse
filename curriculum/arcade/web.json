@@ -1,0 +1,1246 @@
+[
+  {
+    "id": "js-value-counter",
+    "lesson": "js-ecmascript-values-and-hosts",
+    "level": "beginner",
+    "format": "predict",
+    "title": "The type counter",
+    "objective": "Predict how everyday values combine and select a fallback that preserves a valid zero.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Match each expression to its value. Strings are shown with quotes.",
+        "answer": [
+          2,
+          0,
+          3,
+          1
+        ],
+        "hint": "For +, compare the operand types before computing. Strict equality does not convert types.",
+        "explanation": "The first operation concatenates. Explicit conversion makes the second add. Strict equality sees different types. Nullish coalescing preserves zero.",
+        "choices": [
+          "6",
+          "0",
+          "\"42\"",
+          "false"
+        ],
+        "slots": [
+          "\"4\" + 2",
+          "Number(\"4\") + 2",
+          "\"4\" === 4",
+          "0 ?? 8"
+        ],
+        "trace": [
+          "String plus number selects concatenation.",
+          "Number plus number selects addition.",
+          "Strict equality compares type and value.",
+          "Zero is neither null nor undefined."
+        ],
+        "fixture": {
+          "filename": "values_trace.mjs"
+        }
+      },
+      {
+        "kind": "text",
+        "prompt": "Fill the missing operator so zero remains zero, and null or undefined falls back to 8.",
+        "answer": "??",
+        "hint": "The repair should react only to null and undefined.",
+        "explanation": "The nullish coalescing operator uses its right operand only when the left operand is null or undefined.",
+        "code": "const selected = reading __ 8;",
+        "trace": [
+          "reading = 0 → 0",
+          "reading = null → 8",
+          "reading = undefined → 8"
+        ],
+        "corrected": "const selected = reading ?? 8;",
+        "diagnostic": "With ||, a legitimate zero triggers the fallback."
+      }
+    ]
+  },
+  {
+    "id": "js-event-path-desk",
+    "lesson": "js-dom-delegation-and-defaults",
+    "level": "intermediate",
+    "format": "detective",
+    "title": "The missing click",
+    "objective": "Use the event path to explain why an added control still works and show when a submit action is canceled.",
+    "rounds": [
+      {
+        "kind": "order",
+        "prompt": "Arrange what happens when a click lands on the alpha span in the lesson fixture.",
+        "answer": [
+          2,
+          0,
+          1,
+          3
+        ],
+        "hint": "The capture listener runs on the ancestor. The only direct listener is on the alpha span.",
+        "explanation": "The event travels into the target, runs the target listener, and bubbles back to the controls listener. That listener finds the button and updates the view.",
+        "choices": [
+          "Record phase 2 from the span listener",
+          "Run the controls bubble listener",
+          "Record phase 1 from the controls capture listener",
+          "Use closest and update the selected text"
+        ],
+        "trace": [
+          "Capture 1 → target 2 → bubble 3.",
+          "Target is span. The current listener owner is controls."
+        ]
+      },
+      {
+        "kind": "match",
+        "prompt": "Match each interaction to the observed result.",
+        "answer": [
+          2,
+          1,
+          0
+        ],
+        "hint": "The new beta span has no direct listener. Keyboard activation focuses and clicks the button.",
+        "explanation": "Delegation covers the newly added element. Keyboard activation has a different target shape and still reaches the same ancestor. Canceling submit leaves the local preview in place.",
+        "choices": [
+          "Saved: <sample> | prevented=true",
+          "capture 1 | bubble 3 | target=button owner=controls",
+          "capture 1 | bubble 3 | target=span owner=controls"
+        ],
+        "slots": [
+          "Click newly added beta’s nested label",
+          "Press Enter while alpha’s button is focused",
+          "Submit the entered text <sample>"
+        ]
+      },
+      {
+        "kind": "text",
+        "prompt": "Write the one statement on the event variable that cancels form navigation in the submit handler.",
+        "answer": "event.preventDefault();",
+        "hint": "Use the event API that cancels an applicable default action.",
+        "explanation": "For this cancelable submit event, preventDefault suppresses the browser’s normal form navigation. Stopping traversal alone would leave the default action available.",
+        "code": "form.addEventListener('submit', event => {\n  // fill in the statement\n  renderNote();\n});",
+        "corrected": "event.preventDefault();",
+        "accept": [
+          "event.preventDefault()"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "js-replacement-dispatch",
+    "lesson": "js-fetch-json-replacement",
+    "level": "advanced",
+    "format": "debug",
+    "title": "Race at the results desk",
+    "objective": "Separate HTTP outcomes from network failure, then prevent obsolete completion from replacing the current view.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Classify each result at its earliest verified boundary.",
+        "answer": [
+          1,
+          2,
+          0,
+          3
+        ],
+        "hint": "A 404 can be a completed HTTP response. Body parsing only happens after the response checks.",
+        "explanation": "Fetch rejects for a transport abort. A normal HTTP response can still carry a 404, an unacceptable type, or malformed JSON.",
+        "choices": [
+          "Rejected request",
+          "Unacceptable HTTP status",
+          "Unacceptable response type",
+          "JSON syntax failure"
+        ],
+        "slots": [
+          "The server returns 404",
+          "A 200 response says text/plain when JSON is required",
+          "The fixture deliberately aborts the request",
+          "JSON content type with an unmatched brace"
+        ],
+        "fixture": {
+          "filename": "fetch_contract.mjs"
+        }
+      },
+      {
+        "kind": "order",
+        "prompt": "Prove that the abort signal alone cannot enforce result ownership. Order this controlled test.",
+        "answer": [
+          1,
+          3,
+          0,
+          2
+        ],
+        "hint": "A only becomes stale after B starts. Resolve B before allowing A to finish.",
+        "explanation": "The older source ignores the abort request. A generation check keeps its late completion from mutating the newer outcome.",
+        "choices": [
+          "Resolve B to west",
+          "Start A and leave it pending",
+          "Reject A and assert west is still visible",
+          "Start B and confirm A received an abort request"
+        ],
+        "trace": [
+          "A generation 1 → B generation 2.",
+          "B commits west while current.",
+          "A settles after B. Its generation is obsolete."
+        ],
+        "fixture": {
+          "filename": "replacement_guard.mjs"
+        }
+      },
+      {
+        "kind": "text",
+        "prompt": "Complete the guard with only the Boolean expression. mine is this request’s generation. generation is the newest request’s generation.",
+        "answer": "mine !== generation",
+        "hint": "The early return should happen only when this request has lost ownership.",
+        "explanation": "A dismissed request may still settle. The equality of the saved and current generations gives the view contract an explicit owner.",
+        "code": "if (__) return;\nview = { status: 'ready', value };",
+        "corrected": "if (mine !== generation) return;",
+        "diagnostic": "Checking signal.aborted alone ties correctness to the signal policy.",
+        "accept": [
+          "generation !== mine"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "js-byte-assembly",
+    "lesson": "js-node-utf8-stream-tests",
+    "level": "professional",
+    "format": "boss",
+    "title": "The split-byte incident",
+    "objective": "Diagnose corrupted text and mutated views by tracing UTF-8 decoder state and buffer ownership.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "The fixture’s input is A🙂B. Match each measurement to its value.",
+        "answer": [
+          2,
+          1,
+          0
+        ],
+        "hint": "A and B consume one UTF-8 byte each. The emoji uses four bytes and two UTF-16 code units.",
+        "explanation": "The same visible sequence has three Unicode code points, four JavaScript string code units and six UTF-8 bytes.",
+        "choices": [
+          "3",
+          "4",
+          "6"
+        ],
+        "slots": [
+          "Code points from string iteration",
+          "JavaScript string length",
+          "UTF-8 byte count"
+        ],
+        "trace": [
+          "ASCII A = 1 byte and 1 code unit.",
+          "🙂 = 4 bytes and 2 code units.",
+          "ASCII B = 1 byte and 1 code unit."
+        ],
+        "fixture": {
+          "filename": "utf8_chunks.mjs"
+        }
+      },
+      {
+        "kind": "order",
+        "prompt": "Put these operations in order for decoding two Buffer chunks split inside an emoji. The decoder starts fresh.",
+        "answer": [
+          3,
+          1,
+          0,
+          2
+        ],
+        "hint": "Keep the same decoder across the chunks and deliver an end-of-input operation.",
+        "explanation": "StringDecoder buffers an incomplete UTF-8 sequence. It can reassemble the code point on the next write, and end finalizes the stream’s decoder state.",
+        "choices": [
+          "Write the second chunk to the same decoder",
+          "Write the first chunk, retaining any incomplete character bytes",
+          "Call end and collect any final output",
+          "Create one UTF-8 StringDecoder"
+        ],
+        "fixture": {
+          "filename": "utf8_chunks.mjs"
+        }
+      },
+      {
+        "kind": "text",
+        "prompt": "Complete copy = Buffer.from(__) with the variable that makes a defensive copy of the currently selected bytes.",
+        "answer": "view",
+        "hint": "The selected byte range is already represented by a separate view variable.",
+        "explanation": "Buffer.from(Buffer) allocates a copy of the view’s contents. Mutating the original storage then changes view while copy retains the previous bytes.",
+        "code": "const owns = Buffer.from([1, 2, 3]);\nconst view = owns.subarray(1);\nconst copy = Buffer.from(__);\nview[0] = 9;",
+        "trace": [
+          "Initial selected bytes are 2,3.",
+          "View writes through to owns.",
+          "Copied bytes still read 2,3."
+        ],
+        "corrected": "const copy = Buffer.from(view);"
+      }
+    ]
+  },
+  {
+    "id": "ts-narrow-status",
+    "lesson": "ts-narrowing-state",
+    "level": "beginner",
+    "format": "logic",
+    "title": "One status at a time",
+    "objective": "Use a discriminated union and a presence check to make only supported properties available.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Match each state to the message from the lesson fixture.",
+        "answer": [
+          1,
+          2,
+          0
+        ],
+        "hint": "The discriminant selects a branch before that branch reads its payload.",
+        "explanation": "The loading branch has no lesson list. The ready branch has lesson titles. The error branch receives a message.",
+        "choices": [
+          "Error: Unavailable",
+          "Loading lessons",
+          "Lessons: Functions, Arrays"
+        ],
+        "slots": [
+          "loading",
+          "ready with Functions and Arrays",
+          "error with Unavailable"
+        ],
+        "fixture": {
+          "filename": "load-state.ts"
+        }
+      },
+      {
+        "kind": "text",
+        "prompt": "Write the full if condition without if or parentheses. Keep the empty string as a present value.",
+        "answer": "value !== undefined",
+        "hint": "A truthiness check skips the empty string as well as undefined.",
+        "explanation": "An explicit undefined comparison narrows a string | undefined to string and preserves empty string.",
+        "code": "declare const value: string | undefined;\nif (__) console.log(value.length);",
+        "corrected": "if (value !== undefined) console.log(value.length);",
+        "fixture": {
+          "filename": "presence.ts"
+        },
+        "accept": [
+          "undefined !== value",
+          "typeof value !== 'undefined'",
+          "typeof value !== \"undefined\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ts-projected-field",
+    "lesson": "ts-generic-key-projections",
+    "level": "intermediate",
+    "format": "build",
+    "title": "The property receipt",
+    "objective": "Carry the selected key’s actual value type through a generic helper and distinguish reusable shape from fixed output.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Given the displayed Reading type, match the operation to the static result.",
+        "answer": [
+          2,
+          0,
+          1,
+          3
+        ],
+        "hint": "keyof gathers possible keys. Indexed access with one key returns just that field’s type.",
+        "explanation": "Selecting one property yields its declared type. The keys form a literal union. A projection records only the named properties.",
+        "code": "type Reading = { device: string; latency: number; active: boolean };",
+        "choices": [
+          "number",
+          "\"device\" | \"latency\" | \"active\"",
+          "string",
+          "{ active: boolean }"
+        ],
+        "slots": [
+          "Reading[\"device\"]",
+          "Reading[\"latency\"]",
+          "keyof Reading",
+          "Pick<Reading, \"active\">"
+        ],
+        "fixture": {
+          "filename": "read-fields.ts"
+        }
+      },
+      {
+        "kind": "text",
+        "prompt": "Fill the return type so it names the value type of the actual requested key.",
+        "answer": "T[K]",
+        "hint": "Indexed access reads a property type by its key type.",
+        "explanation": "K can only name a key of T. Returning T[K] preserves the relationship so a device selection is string and a latency selection is number.",
+        "code": "function select<T, K extends keyof T>(record: T, key: K): __ {\n  return record[key];\n}",
+        "corrected": "function select<T, K extends keyof T>(record: T, key: K): T[K] {\n  return record[key];\n}",
+        "diagnostic": "Returning T[keyof T] could widen an exact selected field to the union of every field value."
+      }
+    ]
+  },
+  {
+    "id": "ts-event-designer",
+    "lesson": "ts-derived-event-contracts",
+    "level": "advanced",
+    "format": "logic",
+    "title": "The event contract",
+    "objective": "Derive legal event names from one model and keep callbacks tied to the correct payload.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Match the allowed event or callback to the expected static contract.",
+        "answer": [
+          2,
+          1,
+          0
+        ],
+        "hint": "An event name should carry the type from its source property.",
+        "explanation": "The string property generates a string callback and the numeric property generates a numeric callback. A name absent from the source model is rejected.",
+        "code": "type Settings = { label: string; refreshSeconds: number };\ntype Events<T> = { [K in keyof T & string as `${K}Changed`]: (value: T[K]) => void };",
+        "choices": [
+          "Property error",
+          "(value: number) => void",
+          "(value: string) => void"
+        ],
+        "slots": [
+          "Events<Settings>['labelChanged']",
+          "Events<Settings>['refreshSecondsChanged']",
+          "Events<Settings>['internalEnabledChanged']"
+        ],
+        "fixture": {
+          "filename": "settings_events.ts"
+        }
+      },
+      {
+        "kind": "order",
+        "prompt": "Put an event API’s type derivation in order.",
+        "answer": [
+          2,
+          0,
+          3,
+          1
+        ],
+        "hint": "Start with one source model. Derive a public event name from each eligible key after extracting keys.",
+        "explanation": "A model defines the original property types. Key derivation finds eligible names. Remapping creates event names, and indexed lookup supplies the corresponding callback value.",
+        "choices": [
+          "Take string keys from keyof T",
+          "Use T[K] as the callback payload",
+          "Define the source shape T",
+          "Remap each key with a template literal type"
+        ],
+        "trace": [
+          "Source key refreshSeconds has number.",
+          "refreshSeconds remaps to refreshSecondsChanged.",
+          "The callback still receives number."
+        ]
+      },
+      {
+        "kind": "text",
+        "prompt": "Fill the generic parameter’s constraint after extends. K is used inside a template literal and symbol keys should be omitted.",
+        "answer": "keyof T & string",
+        "hint": "Select the intersection of the type’s key names and string.",
+        "explanation": "Intersecting with string keeps names that can participate in this template-literal event naming convention. The indexed payload still comes from the original key.",
+        "code": "type Changed<T, K extends __> = `${K}Changed`;",
+        "accept": [
+          "string & keyof T",
+          "Extract<keyof T, string>",
+          "Extract<keyof T,string>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ts-release-diagnosis",
+    "lesson": "ts-module-package-and-declarations",
+    "level": "professional",
+    "format": "boss",
+    "title": "Package release desk",
+    "objective": "Diagnose errors in an installed ESM package by separating source checking, declarations and runtime exports.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Match the missing artifact to the earliest failure it can explain in the described strict package consumer.",
+        "answer": [
+          2,
+          0,
+          1
+        ],
+        "hint": "The checker reads declarations. Node imports executable files and validates their named exports.",
+        "explanation": "A missing declaration prevents the strict consumer typing from resolving. A missing runtime file causes resolution failure. A named export missing from an existing runtime module fails module linking.",
+        "choices": [
+          "Node cannot resolve the executable entry",
+          "Node reports that reset is not exported",
+          "The strict TypeScript consumer cannot obtain the package declaration"
+        ],
+        "slots": [
+          "The declarations entry is absent and only JavaScript ships",
+          "The package runtime path points to a missing file",
+          "The declarations list reset, but installed dist/index.js never exports reset"
+        ],
+        "trace": [
+          "Exact consumer test: keep declarations and remove runtime reset → tsc status 0, Node status 1."
+        ]
+      },
+      {
+        "kind": "order",
+        "prompt": "Arrange the release checks so the consumer tests what it will receive.",
+        "answer": [
+          3,
+          1,
+          0,
+          2
+        ],
+        "hint": "The consumer should resolve the packaged artifacts from a fresh installation.",
+        "explanation": "Build matching executable and declaration artifacts first. Archive those artifacts and the manifest. Unpack into a fresh consumer and run checker and runtime checks there.",
+        "choices": [
+          "Extract into a fresh consumer’s node_modules",
+          "Package package.json and dist",
+          "Type-check and run the consumer",
+          "Build strict JavaScript and declarations"
+        ]
+      },
+      {
+        "kind": "text",
+        "prompt": "Fill the relative module specifier, including quotes. The TypeScript source becomes counter.js in a NodeNext ESM package.",
+        "answer": "\"./counter.js\"",
+        "hint": "The emitted Node ESM program will resolve the same specifier.",
+        "explanation": "NodeNext can resolve the .js specifier back to counter.ts in checked source. The runtime follows the preserved .js specifier after compilation.",
+        "code": "export { reading } from __;",
+        "corrected": "export { reading } from \"./counter.js\";",
+        "accept": [
+          "'./counter.js'"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "html-readable-outline",
+    "lesson": "html-document-structure",
+    "level": "beginner",
+    "format": "build",
+    "title": "A useful document map",
+    "objective": "Build a navigable document whose headings, landmarks and link targets survive without CSS.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Match each requirement to the smallest suitable element.",
+        "answer": [
+          3,
+          1,
+          0,
+          2
+        ],
+        "hint": "Metadata lives in the head. A specific heading in the body organizes the readable outline.",
+        "explanation": "The title names the browser tab. Main identifies the unique page content. A heading gives a section its readable name, and a link moves to a destination.",
+        "choices": [
+          "<h2>",
+          "<main>",
+          "<a href=\"#review\">",
+          "<title>"
+        ],
+        "slots": [
+          "Name the browser tab",
+          "Mark the page’s unique central content",
+          "Title the first topic under the page heading",
+          "Navigate to that topic"
+        ],
+        "trace": [
+          "Tab uses title text.",
+          "The page uses h1 for its name and h2 for its first topic.",
+          "A matching id anchors internal navigation."
+        ]
+      },
+      {
+        "kind": "text",
+        "prompt": "Fill the link’s href value, including quotes, to use the documented matching section ID.",
+        "answer": "\"#review\"",
+        "hint": "The destination is within the same document and has id=review.",
+        "explanation": "A fragment starts with # and names the unique target ID. The link navigates to the section even when scripts are unavailable.",
+        "code": "<a href=__>Go to review topics</a>\n<section id=\"review\" aria-labelledby=\"review-heading\">…</section>",
+        "corrected": "<a href=\"#review\">Go to review topics</a>",
+        "accept": [
+          "'#review'",
+          "#review"
+        ],
+        "fixture": {
+          "filename": "study.html"
+        }
+      }
+    ]
+  },
+  {
+    "id": "html-validation-flight",
+    "lesson": "html-form-constraint-flow",
+    "level": "intermediate",
+    "format": "detective",
+    "title": "The form checkpoint",
+    "objective": "Trace managed validation and repair a label or form value without relying on visual styling.",
+    "rounds": [
+      {
+        "kind": "order",
+        "prompt": "Arrange the failed-submit path in the custom managed form. It uses novalidate and begins with the user’s submit action.",
+        "answer": [
+          2,
+          0,
+          3,
+          1
+        ],
+        "hint": "The handler prevents navigation before it branches on native validity.",
+        "explanation": "The lesson intentionally allows the submit event. Its handler stops navigation, checks the input, then exposes feedback and focuses the invalid control.",
+        "choices": [
+          "Prevent normal navigation",
+          "Set the inline error and focus the field",
+          "Dispatch submit to the managed form handler",
+          "Read the input’s ValidityState"
+        ],
+        "trace": [
+          "Empty field → validity.valid is false.",
+          "The handler sets aria-invalid and focuses the field.",
+          "Entering east clears the invalid marker on the successful path."
+        ]
+      },
+      {
+        "kind": "match",
+        "prompt": "Match each markup feature to its concrete role.",
+        "answer": [
+          2,
+          0,
+          3,
+          1
+        ],
+        "hint": "The field may look labeled while a mismatch prevents the browser from associating the nodes.",
+        "explanation": "The label connects to the control’s unique ID. Its name identifies the submitted value. Minimum length constrains the entered text. A fieldset legend names grouped options.",
+        "choices": [
+          "Key for a successful control’s submitted value",
+          "Visible name for the entire group",
+          "Associate a visible label with the input",
+          "Declare a minimum input length"
+        ],
+        "slots": [
+          "label for=\"site\"",
+          "input name=\"site\"",
+          "minlength=\"3\"",
+          "legend inside the radio group"
+        ]
+      },
+      {
+        "kind": "text",
+        "prompt": "Fill the for value, including quotes, so this visible label targets the input.",
+        "answer": "\"site\"",
+        "hint": "The label points to the control’s id. The provided name is a different string.",
+        "explanation": "Matching for and id gives the input a native programmatic label. name can independently describe the key in submitted data.",
+        "code": "<label for=__>Site name</label>\n<input id=\"site\" name=\"reportSite\" required>",
+        "corrected": "<label for=\"site\">Site name</label>",
+        "accept": [
+          "'site'",
+          "site"
+        ],
+        "fixture": {
+          "filename": "report-validation.html"
+        }
+      }
+    ]
+  },
+  {
+    "id": "html-slot-placement",
+    "lesson": "html-custom-elements",
+    "level": "advanced",
+    "format": "logic",
+    "title": "A component gets its note",
+    "objective": "Distinguish author-provided content, an inert template and what a shadow slot presents.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Match each version of the component to the rendered note body. Assume registration succeeds unless specified.",
+        "answer": [
+          2,
+          0,
+          1
+        ],
+        "hint": "The host’s light DOM is present before upgrade. The fallback belongs to the registered template slot.",
+        "explanation": "Assigned text appears at the slot. An unassigned slot displays its fallback. With no registration, plain author content remains usable and the shadow decoration is absent.",
+        "choices": [
+          "Nothing supplied, rendered in the shadow slot",
+          "Plain Review CSS without the shadow decoration",
+          "Review CSS, rendered through the shadow slot"
+        ],
+        "slots": [
+          "<study-note>Review CSS</study-note> after upgrade",
+          "<study-note></study-note> after upgrade",
+          "<study-note>Review CSS</study-note> with scripts unavailable"
+        ],
+        "trace": [
+          "The template does not render in its original location.",
+          "Each upgraded host gets a clone.",
+          "A slot associates host children without moving them out of the light DOM."
+        ]
+      },
+      {
+        "kind": "order",
+        "prompt": "Arrange the component’s initialization. Everything in the last step applies only once the component has a shadow tree.",
+        "answer": [
+          2,
+          3,
+          0,
+          1
+        ],
+        "hint": "Registration triggers upgrade. The constructor needs an attached root before appending the cloned template.",
+        "explanation": "The source declares an inert template. Registration upgrades the existing host. The constructor attaches and populates a shadow root, then light content or fallback appears at the slot.",
+        "choices": [
+          "Attach a shadow root and append the imported template clone",
+          "Present assigned children or fallback content at the slot",
+          "Parse the inert template and the host",
+          "Register study-note and upgrade the existing host"
+        ],
+        "fixture": {
+          "filename": "component.html"
+        }
+      }
+    ]
+  },
+  {
+    "id": "html-parser-verdict",
+    "lesson": "html-validate-rendered-documents",
+    "level": "professional",
+    "format": "boss",
+    "title": "The page survived. Did the source?",
+    "objective": "Separate parsed DOM recovery, deliberate navigation paths and independent document evidence.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Match each observation to the strongest evidence for it.",
+        "answer": [
+          3,
+          2,
+          0,
+          1
+        ],
+        "hint": "Source rules and recovery are checked from different views of the document.",
+        "explanation": "The checker tests source rules. DOM inspection shows repaired structure. Navigation is tested by comparing real locations. Keyboard focus is observable by walking the rendered interface.",
+        "choices": [
+          "Compare the resolved navigation targets",
+          "Tab through the rendered document",
+          "Inspect the Elements tree",
+          "Run a source conformance checker"
+        ],
+        "slots": [
+          "A section violates source nesting rules inside a p",
+          "Parser recovery placed section next to its paragraph",
+          "A relative URL resolves differently with a trailing slash",
+          "The keyboard reaches each control in a useful order"
+        ]
+      },
+      {
+        "kind": "choice",
+        "prompt": "In a standards-mode browser, what relationship does the diagnostic fragment produce between the first paragraph and section?",
+        "answer": 1,
+        "hint": "Starting a section in this context closes an open paragraph.",
+        "explanation": "The section becomes a sibling. The stray closing </p> can create an additional empty paragraph. Visible rendering alone does not validate the source.",
+        "code": "<p id=\"intro\">Overview<section id=\"details\">Details</section></p>",
+        "choices": [
+          "The section remains a child of intro",
+          "The section follows intro as a sibling",
+          "The browser refuses to render the whole document",
+          "The browser discards the section and its text"
+        ],
+        "trace": [
+          "Parser opens p.",
+          "section start logically closes p.",
+          "The section is inserted at the same level."
+        ]
+      },
+      {
+        "kind": "text",
+        "prompt": "Write the CSS selector that matches a section immediately following the paragraph whose ID is intro.",
+        "answer": "#intro + section",
+        "hint": "Use the adjacent sibling combinator.",
+        "explanation": "The plus combinator tests the relationship the lesson verifies in the rendered DOM.",
+        "corrected": "<p id=\"intro\">Overview</p>\n<section id=\"details\">Details</section>",
+        "accept": [
+          "#intro+section",
+          "p#intro+section",
+          "p#intro + section"
+        ],
+        "fixture": {
+          "filename": "parser-repair.html"
+        }
+      }
+    ]
+  },
+  {
+    "id": "css-selector-control",
+    "lesson": "css-selector-cascade-contracts",
+    "level": "beginner",
+    "format": "memory",
+    "title": "The style decision",
+    "objective": "Identify state selectors and decide a color conflict by applying cascade layers before specificity.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Match each selector or notation to its role in the example.",
+        "answer": [
+          1,
+          3,
+          0,
+          2
+        ],
+        "hint": "A selector can match a state, create a decorative generated box, or use a specificity rule.",
+        "explanation": "An ID selector matches one ID. :where() gives itself and its arguments zero specificity. :invalid selects the input in its invalid state. ::before makes a generated box.",
+        "choices": [
+          "Match a form control whose value is invalid",
+          "Select by exact ID",
+          "Create a generated box associated with the hint",
+          "Apply a match with zero specificity from this selector"
+        ],
+        "slots": [
+          "#contact-title",
+          ":where(#contact-title)",
+          ".field:invalid",
+          ".hint::before"
+        ]
+      },
+      {
+        "kind": "choice",
+        "prompt": "The first normal author layer sets a heading maroon with its ID. The later normal author layer sets it blue via :where(). Which wins?",
+        "answer": 1,
+        "hint": "Layer order is considered before selector specificity for these declarations.",
+        "explanation": "Blue wins through the later normal author layer. If moved into the same layer, the maroon ID declaration wins on specificity.",
+        "choices": [
+          "Maroon because an ID always wins",
+          "Blue because its layer has higher priority",
+          "Both alternate using source order",
+          "Neither because :where is invalid"
+        ]
+      },
+      {
+        "kind": "text",
+        "prompt": "Fill the suffix that applies the rule only while this form control is invalid.",
+        "answer": ":invalid",
+        "hint": "Use a form validity pseudo-class and include its colon.",
+        "explanation": "The selector updates as native validity changes, letting styles reinforce the independent field label and feedback.",
+        "code": ".field__ { border-color: maroon; }",
+        "corrected": ".field:invalid { border-color: maroon; }",
+        "fixture": {
+          "filename": "state_selectors.html"
+        }
+      }
+    ]
+  },
+  {
+    "id": "css-track-calculator",
+    "lesson": "css-flex-grid-sizing-trace",
+    "level": "intermediate",
+    "format": "predict",
+    "title": "The missing 20 pixels",
+    "objective": "Calculate used flex and grid sizes by deducting the fixed gap and applying each sizing rule.",
+    "rounds": [
+      {
+        "kind": "order",
+        "prompt": "Determine the content width of each equal flex box. Arrange the calculations.",
+        "answer": [
+          3,
+          1,
+          0,
+          2
+        ],
+        "hint": "Only one gap separates two items. The outer item size includes two borders and two padding areas.",
+        "explanation": "A 320px content row minus 20px leaves 300px. Equal growth from zero gives 150px outer widths. Subtract 30px of padding and borders to get 120px content widths.",
+        "choices": [
+          "Split 300px equally to get 150px per item",
+          "Deduct the single 20px gap",
+          "Subtract both 10px paddings and both 5px borders",
+          "Start from the row’s 320px content width"
+        ],
+        "trace": [
+          "320 - 20 = 300.",
+          "300 / 2 = 150.",
+          "150 - 2×10 - 2×5 = 120."
+        ]
+      },
+      {
+        "kind": "match",
+        "prompt": "Match the computed grid or flex measurement to its width. The grid is 320px with one 20px gap and 1fr/2fr columns.",
+        "answer": [
+          2,
+          0,
+          3,
+          1
+        ],
+        "hint": "Grid tracks sum to 300px once the gap is deducted.",
+        "explanation": "The first grid track has one third of the remaining space and the second has two thirds. The flex content and border widths differ because of padding and border.",
+        "choices": [
+          "100px",
+          "120px",
+          "150px",
+          "200px"
+        ],
+        "slots": [
+          "Flex item border box",
+          "First grid track",
+          "Second grid track",
+          "Flex item content box"
+        ],
+        "fixture": {
+          "filename": "grid-sizing.html"
+        }
+      }
+    ]
+  },
+  {
+    "id": "css-container-investigation",
+    "lesson": "css-cascade-container-trace",
+    "level": "advanced",
+    "format": "detective",
+    "title": "The width that matters",
+    "objective": "Identify the query container that activates a rule and separate conditional applicability from cascade precedence.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Match each controlled change to the computed layout or color outcome in the lesson fixtures.",
+        "answer": [
+          1,
+          2,
+          0,
+          3
+        ],
+        "hint": "Use the shell’s inline size, not the viewport width. The unmodified layer order is base, components.",
+        "explanation": "A 320px shell stays below the threshold. A 420px shell crosses it, yielding two 205px tracks after the gap. The later normal author layer wins unless the declaration order of the layers is reversed.",
+        "choices": [
+          "Color from components, rgb(0, 90, 60)",
+          "One 320px track",
+          "Two 205px tracks",
+          "Color from base, rgb(160, 0, 0)"
+        ],
+        "slots": [
+          "Shell remains 320px",
+          "Shell reaches 420px",
+          "Original base, components layer order",
+          "Layer order reversed"
+        ],
+        "trace": [
+          "420 - 10 = 410px.",
+          "Equal tracks use 205px each.",
+          "Layer order and the query are independent decisions."
+        ]
+      },
+      {
+        "kind": "text",
+        "prompt": "Fill the container-type value to let a descendant query the ancestor’s inline size.",
+        "answer": "inline-size",
+        "hint": "The fixture responds to available width along the inline axis.",
+        "explanation": "An inline-size query container exposes the relevant inline dimension for descendant size queries. The changing rule then targets the child cards.",
+        "code": ".shell { container-type: __; }",
+        "corrected": ".shell { container-type: inline-size; }"
+      },
+      {
+        "kind": "choice",
+        "prompt": "The page is now wider, but .shell stays 320px. What experience should this isolated fixture show?",
+        "answer": 3,
+        "hint": "Only the queried ancestor’s size changed the rule in the measured case.",
+        "explanation": "The container rule does not activate while the shell remains below its threshold. A viewport change can leave component allocation unchanged.",
+        "choices": [
+          "Two columns because the browser window grew",
+          "One 420px track",
+          "Three equal tracks",
+          "One 320px track"
+        ],
+        "fixture": {
+          "filename": "container-cards.html"
+        }
+      }
+    ]
+  },
+  {
+    "id": "css-overflow-evidence",
+    "lesson": "css-debug-layout-evidence",
+    "level": "professional",
+    "format": "boss",
+    "title": "The overflowing release card",
+    "objective": "Collect computed layout evidence, distinguish track shrinkage from text wrapping, and verify the fallback.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Match the observed issue or release requirement to the focused check.",
+        "answer": [
+          3,
+          1,
+          2,
+          0
+        ],
+        "hint": "A layout check uses actual measurements. The fallback is the base branch before enhancement.",
+        "explanation": "scrollWidth compared with clientWidth detects a box overflow. Inspect the computed track and its minimum. Wrap long tokens explicitly. The base layout must survive with enhancements disabled.",
+        "choices": [
+          "Disable the feature-query block and inspect the base flow",
+          "Inspect computed grid-template-columns and change one track minimum",
+          "Inspect overflow-wrap and confirm the identifier can break",
+          "Compare scrollWidth with clientWidth"
+        ],
+        "slots": [
+          "Find which box actually overflows",
+          "Test whether intrinsic track sizing is holding a minimum",
+          "Keep a long token readable inside a shrunken track",
+          "Verify the page without the grid enhancement"
+        ],
+        "trace": [
+          "Record viewport and data first.",
+          "Keep the architectural cause separate from the symptom.",
+          "Recheck the failing size, zoom and keyboard focus."
+        ]
+      },
+      {
+        "kind": "text",
+        "prompt": "Replace 1fr with a Grid sizing function that keeps the flexible maximum but permits a zero track minimum.",
+        "answer": "minmax(0, 1fr)",
+        "hint": "In this horizontal fixture, the minimum should not be automatically derived from the long token.",
+        "explanation": "minmax(0, 1fr) prevents the intrinsic track minimum from forcing extra width. The child still needs a suitable wrapping policy if its literal text has no normal break.",
+        "code": ".tiles { grid-template-columns: __ 7rem; }",
+        "corrected": ".tiles { grid-template-columns: minmax(0, 1fr) 7rem; }",
+        "accept": [
+          "minmax(0,1fr)",
+          "minmax(0px, 1fr)",
+          "minmax(0px,1fr)"
+        ]
+      },
+      {
+        "kind": "order",
+        "prompt": "The failure is already reproducible. Arrange a controlled regression investigation.",
+        "answer": [
+          2,
+          0,
+          3,
+          1
+        ],
+        "hint": "Capture the failing baseline before changing one declaration. End by checking user-facing regression cases.",
+        "explanation": "Preserving the baseline lets you attribute changes to one adjustment. Compare the same metrics after toggling it, then recheck fallback, zoom and keyboard use.",
+        "choices": [
+          "Toggle exactly one track or wrapping declaration",
+          "Check base fallback, zoom and keyboard navigation",
+          "Record the failing viewport, token and computed widths",
+          "Measure the same boxes again and compare"
+        ],
+        "fixture": {
+          "filename": "layout-debug.html"
+        }
+      }
+    ]
+  },
+  {
+    "id": "cs-ready-queue",
+    "lesson": "go-gc-profiles-and-runtime-metrics",
+    "level": "advanced",
+    "format": "logic",
+    "title": "Six CPU slices",
+    "objective": "Compute an idealized round-robin schedule and distinguish the model from measured Go runtime behavior.",
+    "rounds": [
+      {
+        "kind": "order",
+        "prompt": "All jobs arrive at time 0 to one CPU, queued A, B, C. A needs 5 units, B needs 3, C needs 1. Time quantum is 2. Unfinished jobs rejoin the end of the queue. Order the half-open execution intervals.",
+        "answer": [
+          3,
+          0,
+          5,
+          1,
+          4,
+          2
+        ],
+        "hint": "After A’s first slice, B and C are still waiting. C completes after one unit.",
+        "explanation": "A runs 0–2, B 2–4, C 4–5, A 5–7, B 7–8, A 8–9. Jobs use only their remaining work if it is less than a full quantum.",
+        "choices": [
+          "B runs 2–4",
+          "A runs 5–7",
+          "A runs 8–9",
+          "A runs 0–2",
+          "B runs 7–8",
+          "C runs 4–5"
+        ],
+        "trace": [
+          "After t=2: B, C, A. A has 3 remaining.",
+          "After t=4: C, A, B. B has 1 remaining.",
+          "After t=5: A, B. C is complete.",
+          "After t=8: A. B is complete."
+        ]
+      },
+      {
+        "kind": "match",
+        "prompt": "Match job to its waiting time. No context-switch overhead or blocked I/O. Waiting equals completion time minus its required CPU service since all arrivals are at time 0.",
+        "answer": [
+          0,
+          1,
+          0
+        ],
+        "hint": "Completion times are A=9, B=8, C=5. Subtract each service demand separately.",
+        "explanation": "A waited 9−5=4 units. B waited 8−3=5 units. C waited 5−1=4 units.",
+        "choices": [
+          "4 units",
+          "5 units",
+          "3 units"
+        ],
+        "slots": [
+          "A",
+          "B",
+          "C"
+        ]
+      },
+      {
+        "kind": "match",
+        "prompt": "Match a real Go performance question to the tool that gives the first useful evidence.",
+        "answer": [
+          2,
+          0,
+          1
+        ],
+        "hint": "The simulated schedule is useful for verifying an algorithm. Real runtime behavior needs measurements.",
+        "explanation": "A sampled CPU profile attributes observed CPU time, a goroutine dump shows current states, and benchmem counts allocations per measured operation.",
+        "choices": [
+          "Goroutine profile",
+          "Benchmark with -benchmem",
+          "CPU profile"
+        ],
+        "slots": [
+          "Which functions consume CPU under load?",
+          "Which goroutines are currently blocked?",
+          "How many allocs/op does the benchmark report?"
+        ],
+        "fixture": {
+          "filename": "heap_metrics.go"
+        }
+      }
+    ],
+    "area": "computer-science"
+  },
+  {
+    "id": "cs-process-handoff",
+    "lesson": "c-posix-process-and-signals",
+    "level": "intermediate",
+    "format": "detective",
+    "title": "Who owns the pipe?",
+    "objective": "Follow a child process through fork, descriptor setup, exec and status collection.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Match each call to its purpose in the process pipe fixture.",
+        "answer": [
+          1,
+          3,
+          0,
+          2
+        ],
+        "hint": "One call creates a process. A different call replaces a program inside an existing process.",
+        "explanation": "fork starts a child, dup2 installs the pipe writer as standard output, execl replaces the child image, and waitpid collects termination state.",
+        "choices": [
+          "Replace the child’s program image",
+          "Create a child process",
+          "Collect the child’s termination state",
+          "Route descriptor 1 to the pipe writer"
+        ],
+        "slots": [
+          "fork()",
+          "dup2(pipe_writer, STDOUT_FILENO)",
+          "execl(...)",
+          "waitpid(child, &status, 0)"
+        ],
+        "fixture": {
+          "filename": "process_pipe.c"
+        }
+      },
+      {
+        "kind": "order",
+        "prompt": "Arrange the child branch’s actions before sending a helper line. Include the fallback only if exec fails.",
+        "answer": [
+          1,
+          2,
+          3,
+          0
+        ],
+        "hint": "Remove the unused read end. Install stdout before closing an extra writer descriptor.",
+        "explanation": "The child closes its read end, duplicates the write descriptor to stdout, closes the redundant writer, and executes the helper. On exec failure it exits with a failure code.",
+        "choices": [
+          "Execute the helper, or exit 127 on exec failure",
+          "Close the child’s read end",
+          "Duplicate the writer to stdout",
+          "Close the redundant writer if it differs from stdout"
+        ],
+        "trace": [
+          "The parent separately closes its write end.",
+          "EOF arrives only after all live writer descriptors close.",
+          "The collected child exit status certifies termination separately from pipe bytes."
+        ],
+        "fixture": {
+          "filename": "process_pipe.c"
+        }
+      },
+      {
+        "kind": "text",
+        "prompt": "Name the wait macro that must be true before reading this child’s normal exit code. Enter the macro name only.",
+        "answer": "WIFEXITED",
+        "hint": "The macro tests that the child terminated through exit rather than being killed by a signal.",
+        "explanation": "WIFEXITED distinguishes normal completion from signal termination. Only then is WEXITSTATUS the appropriate normal exit-code accessor.",
+        "code": "if (__(status)) { outcome = WEXITSTATUS(status); }",
+        "corrected": "if (WIFEXITED(status)) { outcome = WEXITSTATUS(status); }"
+      }
+    ],
+    "area": "computer-science"
+  },
+  {
+    "id": "cs-pathname-delivery",
+    "lesson": "bash-portable-text-and-filename-pipelines",
+    "level": "beginner",
+    "format": "debug",
+    "title": "Three filenames, three arguments",
+    "objective": "Keep spaces, line breaks and leading dashes inside genuine pathname arguments.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Match each shell or command boundary to the behavior you can rely on.",
+        "answer": [
+          2,
+          0,
+          1
+        ],
+        "hint": "A pathname can include a newline. It cannot contain a zero byte.",
+        "explanation": "find writes NUL-delimited paths, xargs -0 interprets the delimiter, and quoted $@ passes each argument unchanged to the downstream program.",
+        "choices": [
+          "Read until NUL for each input item",
+          "Forward one word per positional argument",
+          "Produce one NUL following each matched path"
+        ],
+        "slots": [
+          "find . -name '*.log' -print0",
+          "xargs -0 with a NUL-delimited input",
+          "A helper expands quoted \"$@\""
+        ],
+        "fixture": {
+          "filename": "enumerate_logs.sh"
+        }
+      },
+      {
+        "kind": "text",
+        "prompt": "Fill the single option token so xargs consumes the exact format this producer emits.",
+        "answer": "-0",
+        "hint": "The token names the delimiter through a digit.",
+        "explanation": "NUL-delimited input preserves spaces, line breaks, quotes and leading dashes as data. The command receives each complete pathname.",
+        "code": "find ./logs -type f -name '*.log' -print0 | xargs __ printf '<%s>\\n'",
+        "trace": [
+          "west wing.log → one argument.",
+          "The name with a line break → one argument.",
+          "./logs/-edge.log arrives as a path."
+        ],
+        "corrected": "find ./logs -type f -name '*.log' -print0 | xargs -0 printf '<%s>\\n'",
+        "diagnostic": "Default xargs splits on whitespace and interprets quotes and backslashes.",
+        "fixture": {
+          "filename": "enumerate_logs.sh"
+        },
+        "accept": [
+          "--null"
+        ]
+      },
+      {
+        "kind": "choice",
+        "prompt": "How can an older find/xargs toolchain pass safe filename arguments without any text delimiter?",
+        "answer": 2,
+        "hint": "A find action can execute a helper with each complete name already in argv.",
+        "explanation": "find -exec with {} + supplies complete pathnames in argument batches without serializing them to a line stream.",
+        "choices": [
+          "Pass default find output into default xargs",
+          "Sort the paths first",
+          "Use find -exec helper {} +",
+          "Replace spaces with hyphens before walking"
+        ]
+      }
+    ],
+    "area": "computer-science"
+  }
+]

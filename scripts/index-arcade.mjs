@@ -1,0 +1,56 @@
+import { writeFileSync } from 'node:fs';
+import { arcadeAreas, arcadeFixture, arcadeFormats, arcadeGames, arcadeLevels } from '../src/arcade.mjs';
+import { getLesson, tracks } from '../src/curriculum.mjs';
+
+const site = 'https://itverse-production.up.railway.app';
+const escapeCell = value => String(value).replaceAll('|', '\\|').replaceAll('\n', ' ');
+const row = cells => '| ' + cells.map(escapeCell).join(' | ') + ' |';
+const levels = arcadeLevels.map(level => level[0].toUpperCase() + level.slice(1));
+const programming = tracks.filter(track => track.icon !== 'network');
+const allRounds = arcadeGames.reduce((sum, game) => sum + game.rounds.length, 0);
+const labels = [...programming.map(track => [track.shortTitle, track.id]), ['Networking', 'networking-engineer'],
+  ['Computer science', 'computer-science']];
+const categoryCounts = labels.map(([label, group]) => {
+  const games = arcadeGames.filter(game => game.group === group);
+  return row([label, ...arcadeLevels.map(level => games.filter(game => game.level === level).length),
+    new Set(games.map(game => game.lessonId)).size]);
+});
+const coverageSections = Object.entries(arcadeAreas).map(([area, label]) => {
+  const selected = arcadeGames.filter(game => game.area === area);
+  return [
+    '## ' + label,
+    '',
+    row(['Mission', 'Objective', 'Lesson', 'Difficulty', 'Format', 'Reference fixtures']),
+    row(['---', '---', '---', '---', '---', '---']),
+    ...selected.map(game => {
+      const lesson = getLesson(game.lessonId);
+      const linked = game.rounds.map(round => arcadeFixture(round, lesson)).filter(Boolean);
+      const filenames = [...new Set(linked.map(item => item.example?.filename ?? item.filename))];
+      return row([
+        '[' + game.title + '](' + site + '/arcade/' + game.id + ')',
+        game.objective,
+        '[' + lesson.title + '](' + site + '/lessons/' + lesson.id + ')',
+        levels[arcadeLevels.indexOf(game.level)], arcadeFormats[game.format],
+        filenames.length ? filenames.map(name => '`' + name + '`').join(', ') : 'Lesson trace or modeled case',
+      ]);
+    }),
+  ].join('\n');
+});
+const content = [
+  '# Arcade mission-to-concept coverage',
+  '',
+  'The catalog contains **' + arcadeGames.length + ' missions** and **' + allRounds + ' rounds**. Each mission links to the exact published lesson that teaches its objective.',
+  'Each verified reference points to a published fixture or a standalone reference checked by the Arcade fixture runner.',
+  'Modeled cases describe their assumptions and give a worked answer.',
+  '',
+  row(['Path', ...levels, 'Linked lessons']),
+  row(['---', '---:', '---:', '---:', '---:', '---:']),
+  ...categoryCounts,
+  '',
+  'This matrix tracks the playable launch catalog. The wider [lesson quality benchmark](ARCADE_DESIGN.md) and [programming completion matrix](CURRICULUM_COMPLETION_MATRIX.md) track the rest of the curriculum.',
+  '',
+  coverageSections.join('\n\n'),
+  '',
+].join('\n');
+writeFileSync(new URL('../docs/ARCADE_COVERAGE.md', import.meta.url), content);
+console.log(arcadeGames.length + ' missions and ' + allRounds + ' rounds indexed.');

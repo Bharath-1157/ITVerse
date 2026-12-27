@@ -1,0 +1,418 @@
+[
+  {
+    "id": "network-most-specific-handoff",
+    "lesson": "network-vlan-routing-fib",
+    "level": "intermediate",
+    "format": "logic",
+    "title": "Most-specific handoff",
+    "objective": "Match destinations against a synthetic forwarding table and distinguish route selection from neighbor resolution.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Use the IPv4 forwarding table to choose an exit for each destination. All table entries are installed and usable.",
+        "answer": [
+          0,
+          3,
+          2,
+          1
+        ],
+        "hint": "Count the matching leading bits. Consider the default only when there is no longer match.",
+        "explanation": "The /26 covers 192.0.2.192 through 192.0.2.255 and wins for .211. The /25 wins for .130, .7 matches only the /24 beyond default, and 203.0.113.15 matches the default.",
+        "choices": [
+          "Lab",
+          "Default",
+          "West",
+          "East"
+        ],
+        "slots": [
+          "192.0.2.211",
+          "192.0.2.130",
+          "192.0.2.7",
+          "203.0.113.15"
+        ],
+        "code": "192.0.2.192/26  Lab\n          192.0.2.128/25  East\n          192.0.2.0/24    West\n          0.0.0.0/0       Default",
+        "trace": [
+          "192.0.2.211 matches /26, /25, /24 and /0.",
+          "192.0.2.130 matches /25, /24 and /0.",
+          "192.0.2.7 matches /24 and /0.",
+          "203.0.113.15 matches only /0."
+        ]
+      },
+      {
+        "kind": "choice",
+        "prompt": "The /26 route is withdrawn from this forwarding table. Which exit now handles 192.0.2.211?",
+        "answer": 1,
+        "hint": "After removal, repeat the same longest-prefix lookup against active entries.",
+        "explanation": "The removed /26 is no longer usable. The still-matching /25 is longer than /24 and /0, so East wins. This is a forwarding-table decision, independent of how its entries were learned.",
+        "choices": [
+          "West",
+          "East",
+          "Lab",
+          "Default"
+        ]
+      },
+      {
+        "kind": "order",
+        "prompt": "Order these checks in a worksheet for why a selected route failed to transmit on Ethernet. Assume the appropriate table has already been chosen.",
+        "answer": [
+          1,
+          2,
+          0
+        ],
+        "hint": "Work from destination lookup toward link output.",
+        "explanation": "The forwarding table gives the outgoing link and next hop. Link-level neighbor reachability is a subsequent condition that can fail even with a valid route.",
+        "choices": [
+          "For that link, check whether the chosen next-hop IP resolves to a usable neighbor entry.",
+          "Find the longest matching destination prefix in the forwarding table.",
+          "Read the outgoing interface and next-hop IP from that matched route."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "network-vlan-tag-audit",
+    "lesson": "network-vlan-trunks",
+    "level": "intermediate",
+    "format": "detective",
+    "title": "VLAN tag audit",
+    "objective": "Decode an 802.1Q tag and identify the precise port fault that isolates a VLAN.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Decode the fields of this single C-tag. TCI uses the standard top three PCP bits, one DEI bit and twelve low VID bits.",
+        "answer": [
+          2,
+          3,
+          1,
+          0
+        ],
+        "hint": "Split the TCI word into 3, 1 and 12 bits before converting each field.",
+        "explanation": "The TPID is 0x8100. TCI 0xA078 is 1010 0000 0111 1000 in binary. PCP is 101 (5), DEI is 0, and the twelve-bit VLAN ID is 0x078 (120).",
+        "choices": [
+          "120",
+          "0",
+          "0x8100",
+          "5"
+        ],
+        "slots": [
+          "TPID",
+          "PCP",
+          "DEI",
+          "VID"
+        ],
+        "code": "After source MAC:\n          81 00  A0 78  08 00\n          TPID   TCI    inner EtherType",
+        "trace": [
+          "0x8100 identifies a customer tag.",
+          "101|0|000001111000 partitions the TCI.",
+          "The following 0x0800 remains the payload EtherType."
+        ]
+      },
+      {
+        "kind": "choice",
+        "prompt": "Two switches carry explicitly tagged traffic for VLANs 110 and 120. Left allows {110,120}; right allows {110}. Right is configured to drop tagged ingress outside this list. Which repair restores 120 with the existing tag policy?",
+        "answer": 1,
+        "hint": "The right-hand ingress drops the exact VLAN that is missing.",
+        "explanation": "Symmetric admission for VLAN 120 fixes the stated fault. A tag leaving one side is useful only if its peer admits the same tag.",
+        "choices": [
+          "Remove the tag on the left and leave the right unchanged.",
+          "Add VLAN 120 to the right-hand trunk allow list.",
+          "Change 120's IP subnet mask.",
+          "Remove VLAN 110 from both lists."
+        ],
+        "corrected": "Left authorized tags: 110, 120\nRight authorized tags: 110, 120"
+      },
+      {
+        "kind": "order",
+        "prompt": "Trace one admitted VLAN 120 frame from a left access host to a right access host. Both access ports map untagged frames to VLAN 120. Both trunk ports transmit VLAN 120 tagged.",
+        "answer": [
+          1,
+          3,
+          2,
+          0
+        ],
+        "hint": "VLAN membership and on-wire tagging are separate decisions at each step.",
+        "explanation": "The frame belongs to VLAN 120 across both bridges. The access segments use untagged encoding and this explicitly configured trunk uses tagged encoding.",
+        "choices": [
+          "Right access port transmits the frame without the VLAN tag.",
+          "Left access ingress classifies the untagged frame into VLAN 120.",
+          "Right trunk ingress admits and classifies the tag as VLAN 120.",
+          "Left trunk egress transmits a VLAN 120 tag."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "network-tcp-byte-clock",
+    "lesson": "network-tcp-flow-loss",
+    "level": "advanced",
+    "format": "predict",
+    "title": "TCP byte clock",
+    "objective": "Follow SYN sequence consumption, byte-range acknowledgments, and directional receive windows.",
+    "rounds": [
+      {
+        "kind": "order",
+        "prompt": "Order a plain handshake without SYN data. The client starts at sequence 1000 and the server starts at 7000.",
+        "answer": [
+          1,
+          2,
+          0
+        ],
+        "hint": "The SYN flag consumes one position in the sender's sequence space.",
+        "explanation": "The client and server each acknowledge the other's SYN with its initial sequence plus one. The final pure ACK does not itself consume sequence space.",
+        "choices": [
+          "Client ACK, SEQ 1001 ACK 7001",
+          "Client SYN, SEQ 1000",
+          "Server SYN+ACK, SEQ 7000 ACK 1001"
+        ]
+      },
+      {
+        "kind": "text",
+        "prompt": "The client then sends five in-order bytes starting at sequence 1001. With all five bytes received, enter the next cumulative acknowledgment number from the server.",
+        "answer": "1006",
+        "hint": "The acknowledgment is the next expected byte position, not the last delivered position.",
+        "explanation": "Positions 1001 through 1005 are present, so the next expected sequence position is 1006.",
+        "trace": [
+          "Client initial sequence = 1000.",
+          "SYN consumes one position, making the first data sequence 1001.",
+          "Receiving five bytes advances ACK to 1006."
+        ]
+      },
+      {
+        "kind": "match",
+        "prompt": "The peers successfully negotiate window scaling. The server advertises a scale shift of 3, with a raw window field of 128 in both the SYN+ACK and a later ACK. Match each field to its meaning.",
+        "answer": [
+          1,
+          2,
+          0
+        ],
+        "hint": "RFC 7323 excludes SYN-bearing segments from window scaling. Each side advertises its own receive capacity.",
+        "explanation": "The SYN+ACK remains unscaled, and the later 128 field means 128 shifted left by 3, or 1024. The server's advertised receive limit applies to client-sent data in that direction. The client's congestion limit remains separate.",
+        "choices": [
+          "Client data in the client-to-server direction",
+          "128 bytes",
+          "1024 bytes"
+        ],
+        "slots": [
+          "Raw window 128 in the server's SYN+ACK",
+          "Raw window 128 in a later server ACK",
+          "The server's resulting advertised receive window applies to"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "network-ospf-neighbor-desk",
+    "lesson": "network-ospf",
+    "level": "advanced",
+    "format": "detective",
+    "title": "OSPF neighbor desk",
+    "objective": "Trace OSPFv2 Hello and database exchange, and separate normal 2-Way from a stalled adjacency.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "All interfaces run OSPFv2. Match each observation to its best interpretation.",
+        "answer": [
+          2,
+          1,
+          0
+        ],
+        "hint": "First distinguish one-way Hello receipt from bidirectional membership. Then apply the network type's adjacency rule.",
+        "explanation": "A receiving B's Hello with no A in the neighbor list can be in Init. On broadcast, two DROthers do not need a Full adjacency with each other. A point-to-point adjacency becomes Full after database synchronization.",
+        "choices": [
+          "Full is the result",
+          "2-Way is normal for their relationship",
+          "A sees the neighbor, but bidirectionality is unconfirmed"
+        ],
+        "slots": [
+          "B's valid Hello reaches A but its neighbor list does not name A",
+          "A and B are bidirectional DROthers on the same healthy broadcast segment",
+          "Both sides of a point-to-point adjacency have completed database exchange and loading"
+        ],
+        "trace": [
+          "Hello without local Router ID → one-way evidence.",
+          "Bidirectional DROther/DROther → 2-Way can be correct.",
+          "Point-to-point and synchronized → Full."
+        ]
+      },
+      {
+        "kind": "order",
+        "prompt": "Trace a healthy point-to-point OSPFv2 adjacency in which the routers discover missing LSAs and use Loading.",
+        "answer": [
+          2,
+          3,
+          0,
+          4,
+          1
+        ],
+        "hint": "Hellos establish bidirectionality before adjacency-specific database exchange starts.",
+        "explanation": "The Hello relationship leads to ExStart, then Exchange. Missing information is requested in Loading, and synchronization allows Full.",
+        "choices": [
+          "Work through Database Description exchange.",
+          "Reach Full after the missing information has arrived.",
+          "Use Hellos to verify two-way communication.",
+          "Negotiate the initial database exchange sequence in ExStart.",
+          "Request and receive missing LSAs during Loading."
+        ]
+      },
+      {
+        "kind": "choice",
+        "prompt": "Both ends exchange valid Hellos on a point-to-point link, but the adjacency stalls during database description handling. A accepts at most 1400-byte IP packets on that interface. B's Database Description advertises interface MTU 1500. Which observation best explains the stall under RFC 2328?",
+        "answer": 0,
+        "hint": "Use the packet type at the failure point. Database Description carries Interface MTU.",
+        "explanation": "The standard's database-description receive check rejects an advertised MTU larger than the receiver can accept on that interface without fragmentation. That can stall database exchange even after Hello bidirectionality.",
+        "choices": [
+          "A can reject B's Database Description because the advertised MTU exceeds what it can accept.",
+          "The area must be stub because Hello works.",
+          "The route with lowest TCP port wins.",
+          "The smaller MTU forces a Designated Router election."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "network-bgp-policy-eligibility",
+    "lesson": "network-bgp",
+    "level": "professional",
+    "format": "boss",
+    "title": "BGP policy and eligibility",
+    "objective": "Separate import policy, reachable next hop and actual route publication.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Apply this route selection policy to three paths for the same destination prefix. Among eligible paths, higher LOCAL_PREF wins.",
+        "answer": [
+          1,
+          2,
+          0
+        ],
+        "hint": "The largest preference value cannot make a path eligible.",
+        "explanation": "A is denied before selection. B cannot participate until its next hop resolves. C is the only candidate left, even though it has the smallest LOCAL_PREF.",
+        "choices": [
+          "Eligible and selected",
+          "Excluded by import policy",
+          "Excluded because the next hop is unresolved"
+        ],
+        "slots": [
+          "A · import denied · LOCAL_PREF 250 · reachable NEXT_HOP",
+          "B · import accepted · LOCAL_PREF 200 · unresolved NEXT_HOP",
+          "C · import accepted · LOCAL_PREF 100 · reachable NEXT_HOP"
+        ],
+        "code": "Destination: 203.0.113.0/24\n          A NEXT_HOP 192.0.2.10\n          B NEXT_HOP 192.0.2.20\n          C NEXT_HOP 192.0.2.30"
+      },
+      {
+        "kind": "text",
+        "prompt": "For the same three paths, A stays denied and B's NEXT_HOP becomes reachable. No other constraints or attributes differ. Enter the selected next-hop IPv4 address.",
+        "answer": "192.0.2.20",
+        "hint": "Recompute only from the now eligible candidates, then apply the preference comparison.",
+        "explanation": "B and C are both eligible, so the higher LOCAL_PREF of B wins. The selected path preserves its NEXT_HOP 192.0.2.20.",
+        "trace": [
+          "Import excludes A.",
+          "Reachability now admits B and C.",
+          "200 is greater than 100, so select B."
+        ]
+      },
+      {
+        "kind": "order",
+        "prompt": "Place these troubleshooting checks from control-plane input to forwarding. The peer is already Established.",
+        "answer": [
+          1,
+          2,
+          0
+        ],
+        "hint": "An established connection proves session state. Walk the announcement into forwarding evidence.",
+        "explanation": "A live session can carry zero usable routes. Verify the update and policy, confirm next-hop eligibility and the selected route, then inspect its actual forwarding state.",
+        "choices": [
+          "Confirm the selected route installs and resolve the forwarding adjacency.",
+          "Confirm the peer advertised the expected prefix and that local import policy admitted it.",
+          "Resolve the route's NEXT_HOP and compare the usable candidates."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "network-vxlan-evpn-handoff",
+    "lesson": "network-underlay-overlay-evpn",
+    "level": "professional",
+    "format": "boss",
+    "title": "VXLAN and EVPN handoff",
+    "objective": "Follow known unicast across an overlay and diagnose mismatched route, tunnel and segment evidence.",
+    "rounds": [
+      {
+        "kind": "order",
+        "prompt": "Order a known-unicast frame's forwarding across a VXLAN L2 overlay using EVPN-learned reachability. Local and remote VTEPs map this segment to VNI 10120.",
+        "answer": [
+          1,
+          3,
+          4,
+          2,
+          0
+        ],
+        "hint": "The inner frame needs an overlay decision before there can be an outer packet to route.",
+        "explanation": "The destination MAC and segment find the remote endpoint. That choice determines the outer destination. The underlay forwards the encapsulated packet, and the remote VTEP uses the VNI to select the segment.",
+        "choices": [
+          "Remote VTEP validates the VNI, decapsulates and forwards the inner frame on the local segment.",
+          "Ingress VTEP classifies the frame in its L2 segment.",
+          "Underlay forwards the outer IP packet toward the remote VTEP.",
+          "Ingress VTEP looks up the destination MAC in that segment and selects a remote VTEP.",
+          "Ingress VTEP adds the VXLAN, UDP and outer IP headers."
+        ],
+        "code": "Ingress VTEP 192.0.2.10\n          Destination MAC 02:00:00:00:12:02\n          EVPN MAC reachability → remote VTEP 192.0.2.20\n          L2 VNI 10120",
+        "trace": [
+          "Overlay lookup key uses the segment and inner destination MAC.",
+          "Outer destination IP is 192.0.2.20.",
+          "Remote VTEP receives VNI 10120 and recovers the Ethernet frame."
+        ]
+      },
+      {
+        "kind": "match",
+        "prompt": "Match each piece of evidence to what it records in an EVPN deployment using VXLAN and configured BUM replication.",
+        "answer": [
+          2,
+          3,
+          0,
+          1
+        ],
+        "hint": "MAC and replication advertisements describe different overlay decisions. A route to the remote VTEP belongs to the underlay.",
+        "explanation": "The MAC/IP advertisement supports known reachability. The Inclusive Multicast Ethernet Tag route supports broadcast, unknown-unicast and multicast delivery membership. The VNI marks the segment in the data plane.",
+        "choices": [
+          "Reachability of the remote VTEP IP across the underlay",
+          "The overlay segment of the encapsulated frame",
+          "MAC reachability and an optional IP address",
+          "Membership evidence for the segment's BUM distribution"
+        ],
+        "slots": [
+          "EVPN Route Type 2",
+          "EVPN Route Type 3",
+          "Underlay route to 192.0.2.20",
+          "VNI 10120 in the VXLAN header"
+        ]
+      },
+      {
+        "kind": "text",
+        "prompt": "Count the bytes an untagged outer Ethernet header, plain IPv4 header, UDP header and VXLAN header add before the inner frame. Exclude FCS, preamble and any IP options. Enter the added byte count.",
+        "answer": "50",
+        "hint": "Use four header lengths. Inner frame fields are already present.",
+        "explanation": "The added bytes are Ethernet 14, IPv4 20, UDP 8 and VXLAN 8, totaling 50. Outer VLAN tags or a different outer IP family change this budget.",
+        "trace": [
+          "Outer Ethernet header = 14.",
+          "Outer plain IPv4 header = 20.",
+          "UDP + VXLAN = 8 + 8.",
+          "Total added = 50."
+        ]
+      },
+      {
+        "kind": "choice",
+        "prompt": "A Type 2 route maps the destination MAC to the remote VTEP, and the outer packet reaches it. The remote VTEP has no segment mapped to received VNI 10120. Where is the first confirmed fault?",
+        "answer": 2,
+        "hint": "Receiving the outer packet clears the underlay reachability check for this observation.",
+        "explanation": "The known unicast decision and delivery of the outer packet are present. The receiving VTEP cannot classify the inner frame into the intended local segment without the matching VNI mapping.",
+        "choices": [
+          "Local VTEP cannot learn the destination MAC.",
+          "Underlay cannot route to the remote VTEP.",
+          "VXLAN segment mapping at the receiving VTEP.",
+          "The source MAC must be the remote VTEP's IP."
+        ]
+      }
+    ]
+  }
+]

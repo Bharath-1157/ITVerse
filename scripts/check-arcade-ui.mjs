@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { chromium } from 'playwright';
+import { createApp } from '../src/app.mjs';
+import { openStore } from '../src/store.mjs';
+
+const store = openStore(':memory:');
+const server = createApp({ store });
+let browser;
+try {
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  browser = await chromium.launch();
+  const context = await browser.newContext({ reducedMotion: 'reduce', colorScheme: 'dark' });
+  const page = await context.newPage();
+  page.setDefaultTimeout(6000);
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 820 });
+    await page.goto(origin + '/arcade?area=programming');
+    assert.ok(await page.getByRole('heading', { name: 'ITVerse Arcade', exact: true }).isVisible());
+    assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]), [width, width]);
+    await page.goto(origin + '/arcade/js-assemble-reading-report');
+    assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]), [width, width]);
+  }
+
+  await page.setViewportSize({ width: 390, height: 820 });
+  await page.goto(origin + '/arcade/js-assemble-reading-report');
+  await page.getByRole('button', { name: 'Start mission' }).press('Enter');
+  await page.getByLabel('Step 1', { exact: true }).selectOption('3');
+  await page.getByLabel('Step 2', { exact: true }).selectOption('2');
+  await page.getByLabel('Step 3', { exact: true }).selectOption('0');
+  await page.getByLabel('Step 4', { exact: true }).selectOption('1');
+  await page.getByRole('button', { name: 'Move step 2 up', exact: true }).press('Enter');
+  assert.equal(await page.getByLabel('Step 1', { exact: true }).inputValue(), '2');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'arcade-slot-0');
+  await page.getByRole('button', { name: 'Check answer' }).press('Enter');
+  await page.getByRole('heading', { name: 'Round solved' }).waitFor();
+  await page.getByText('Run your assembled program', { exact: true }).click();
+  await page.getByRole('button', { name: 'Run JavaScript', exact: true }).click();
+  await page.getByText('Output matches the reference.', { exact: true }).waitFor();
+  assert.equal((await page.getByLabel('Browser program output').innerText()).trim(), '7');
+  await page.getByRole('button', { name: 'Next round' }).click();
+  await page.getByLabel('Your answer').fill('0');
+  await page.getByRole('button', { name: 'Check answer' }).click();
+  await page.getByRole('button', { name: 'Finish mission' }).click();
+  await page.getByRole('heading', { name: 'Mastery demonstrated' }).waitFor();
+
+  await page.goto(origin + '/arcade/c-bounds-sprint');
+  await page.getByLabel('Practice pace').selectOption('timed');
+  await page.getByRole('button', { name: 'Start mission' }).click();
+  await page.getByText(/\d+s left/).waitFor();
+  const sound = page.getByRole('button', { name: 'Sound off' });
+  await sound.click();
+  assert.equal(await page.getByRole('button', { name: 'Sound on' }).getAttribute('aria-pressed'), 'true');
+  await page.getByRole('button', { name: 'Sound on' }).click();
+  await page.getByRole('button', { name: 'Get a hint' }).click();
+  assert.ok(await page.getByText('Rearrange the condition', { exact: false }).isVisible());
+
+  await page.goto(origin + '/learn?mode=traditional');
+  assert.equal(await page.getByText('Learn and play', { exact: true }).count(), 0);
+  await page.getByRole('link', { name: 'Combined', exact: true }).click();
+  assert.ok(await page.getByRole('link', { name: 'Browse Arcade missions' }).isVisible());
+  await page.goto(origin + '/lessons/c-types-conversions');
+  await page.getByLabel('Data model', { exact: true }).selectOption('LLP64');
+  assert.equal(await page.locator('[data-c-model="LP64"]:visible').count(), 0);
+  assert.ok(await page.getByRole('columnheader', { name: 'LLP64', exact: true }).isVisible());
+  assert.equal(await page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'long', exact: true }) })
+    .locator('[data-c-model="LLP64"]').innerText(), '4');
+  assert.deepEqual(pageErrors, []);
+
+  const simple = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 320, height: 780 } });
+  try {
+    const basic = await simple.newPage();
+    await basic.goto(origin + '/arcade/js-assemble-reading-report');
+    await basic.getByRole('button', { name: 'Start mission' }).click();
+    for (const [n, value] of [2, 3, 0, 1].entries()) {
+      await basic.getByLabel('Step ' + (n + 1), { exact: true }).selectOption(String(value));
+    }
+    await basic.getByRole('button', { name: 'Check answer' }).click();
+    await basic.getByRole('heading', { name: 'Round solved' }).waitFor();
+  } finally {
+    await simple.close();
+  }
+  console.log('PASS Arcade layouts, keyboard reordering, assembled worker run, timer, hints, modes, C model table and script-free forms');
+} finally {
+  await browser?.close();
+  if (server.listening) await new Promise(resolve => server.close(resolve));
+  store.close();
+}

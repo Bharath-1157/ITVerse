@@ -1,0 +1,456 @@
+[
+  {
+    "id": "net-layer-switchboard",
+    "lesson": "network-osi-troubleshooting",
+    "level": "beginner",
+    "format": "logic",
+    "title": "Trace the fault to its layer",
+    "objective": "Use evidence to distinguish a link problem, a route problem and a service problem.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "A help desk has four independent observations. Match each to the layer whose behavior was directly observed.",
+        "answer": [
+          0,
+          1,
+          3,
+          4
+        ],
+        "hint": "Match the operation in the observation. A rejected TCP connection and a DNS response come from different layers.",
+        "explanation": "Carrier is physical. Learning a source MAC is a data-link function. A SYN followed by a TCP reset is transport evidence. A DNS response is an application message.",
+        "slots": [
+          "Switch interface reports loss of carrier",
+          "A switch learns a source MAC address",
+          "A SYN reaches a destination and receives RST",
+          "A resolver returns NXDOMAIN"
+        ],
+        "choices": [
+          "Physical · L1",
+          "Data link · L2",
+          "Network · L3",
+          "Transport · L4",
+          "Application · L7"
+        ],
+        "trace": [
+          "Loss of carrier prevents frame transmission.",
+          "MAC learning describes forwarding inside a link domain.",
+          "The TCP reset describes a transport outcome.",
+          "NXDOMAIN concerns resolution of a name."
+        ]
+      },
+      {
+        "kind": "order",
+        "prompt": "Arrange the sender’s encapsulation for this plain HTTP request over TCP, IPv4 and Ethernet.",
+        "answer": [
+          2,
+          3,
+          0,
+          1
+        ],
+        "hint": "Start with the data produced by the application and work outward.",
+        "explanation": "TCP carries the HTTP bytes. IPv4 carries the TCP segment. The interface sends the packet in an Ethernet frame.",
+        "choices": [
+          "IP adds source and destination IP addresses",
+          "Ethernet addresses the next hop and transmits a frame",
+          "The application writes HTTP request bytes",
+          "TCP adds port and sequence fields"
+        ],
+        "trace": [
+          "HTTP bytes",
+          "TCP segment",
+          "IPv4 packet",
+          "Ethernet frame"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "net-arp-next-hop",
+    "lesson": "network-packet-journey",
+    "level": "beginner",
+    "format": "memory",
+    "title": "Resolve the next-hop MAC address",
+    "objective": "Track destination IP and link destination through a routed Ethernet hop.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Match what changes and what stays the same as a host sends to a remote destination. Its ARP cache starts empty.",
+        "answer": [
+          0,
+          1,
+          0,
+          2
+        ],
+        "hint": "The IPv4 destination and the destination on this local Ethernet link can identify different machines.",
+        "explanation": "The selected next hop is the router. The host uses ARP for the router IP and sends to the router MAC while keeping the remote destination IPv4 address.",
+        "code": "Host 192.0.2.4/24\nDefault gateway 192.0.2.1, MAC 02:00:00:00:00:01\nDestination 198.51.100.8",
+        "slots": [
+          "IPv4 destination in the outgoing packet",
+          "Destination in the ARP query payload",
+          "IPv4 destination inside the frame",
+          "Destination MAC of the resulting unicast frame"
+        ],
+        "choices": [
+          "198.51.100.8",
+          "192.0.2.1",
+          "02:00:00:00:00:01"
+        ],
+        "trace": [
+          "198.51.100.8 falls outside 192.0.2.0/24.",
+          "The route selects 192.0.2.1 as next hop.",
+          "ARP supplies the Ethernet address used on this hop."
+        ]
+      },
+      {
+        "kind": "order",
+        "prompt": "Arrange these events for an uncached Ethernet/IPv4 neighbor entry on the same network.",
+        "answer": [
+          1,
+          3,
+          0,
+          2
+        ],
+        "hint": "The host must learn a usable link-layer destination before it transmits the unicast data frame.",
+        "explanation": "The sender recognizes an on-link next hop, asks for its Ethernet address, learns from the neighbor reply and then transmits.",
+        "choices": [
+          "Neighbor returns its sender IP and MAC binding",
+          "Host selects the on-link destination as next hop",
+          "Host sends the data frame to the learned MAC",
+          "Host broadcasts an ARP request on this link"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "net-prefix-sprint",
+    "lesson": "network-ipv4",
+    "level": "beginner",
+    "format": "speed",
+    "title": "Find the IPv4 subnet boundary",
+    "objective": "Calculate network and broadcast addresses and explain the binary mask.",
+    "rounds": [
+      {
+        "kind": "text",
+        "prompt": "For 192.0.2.138/26, enter the network and broadcast IPv4 addresses, one per line.",
+        "answer": "192.0.2.128\n192.0.2.191",
+        "hint": "A /26 leaves six host bits. Look for a block starting at a multiple of 64.",
+        "explanation": "The last octet places 138 in the 128–191 block. Clearing all six host bits yields 128 and setting them yields 191.",
+        "trace": [
+          "/26 mask is 255.255.255.192.",
+          "138 AND 192 is 128.",
+          "128 OR 63 is 191."
+        ]
+      },
+      {
+        "kind": "match",
+        "prompt": "A /28 subnet starts at 198.51.100.32. Match each derived result to its purpose.",
+        "answer": [
+          2,
+          0,
+          3,
+          1
+        ],
+        "hint": "A /28 has four host bits. Ordinary network and broadcast addresses sit just outside the endpoint range.",
+        "explanation": "The block has 16 addresses from .32 through .47. Ordinary usable addresses are .33 through .46 for this Ethernet subnet.",
+        "slots": [
+          "Address count",
+          "First ordinary usable address",
+          "Last ordinary usable address",
+          "Broadcast address"
+        ],
+        "choices": [
+          "198.51.100.33",
+          "198.51.100.47",
+          "16",
+          "198.51.100.46"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "net-dns-resolution",
+    "lesson": "network-services",
+    "level": "intermediate",
+    "format": "build",
+    "title": "Follow a DNS cache miss",
+    "objective": "Arrange an iterative lookup and decide which component answers each question.",
+    "rounds": [
+      {
+        "kind": "order",
+        "prompt": "Assume a cold recursive resolver with root hints, an unsigned delegation and an A lookup that requires no CNAME. Arrange the simplified steps.",
+        "answer": [
+          2,
+          4,
+          1,
+          3,
+          0
+        ],
+        "hint": "Only the client asks the resolver for recursion. Follow delegations until an authoritative server answers.",
+        "explanation": "A root server supplies the TLD delegation, the TLD supplies the zone delegation and the zone authority supplies the A record. The recursive resolver can cache results subject to TTL.",
+        "choices": [
+          "Resolver returns the answer to the client",
+          "Resolver asks the TLD and learns the zone delegation",
+          "Stub asks its configured recursive resolver",
+          "Resolver asks the zone authority and receives the A record",
+          "Resolver asks a root server and learns the TLD delegation"
+        ],
+        "trace": [
+          "Stub → recursive resolver",
+          "Root and TLD refer the recursive resolver onward",
+          "Authoritative answer → recursive cache → stub"
+        ]
+      },
+      {
+        "kind": "match",
+        "prompt": "Match each observation to its strongest conclusion. Assume no stale serve policy.",
+        "answer": [
+          2,
+          0,
+          1
+        ],
+        "hint": "A valid negative DNS response is observable evidence; silence alone is ambiguous.",
+        "explanation": "A live cached record can answer directly. An NXDOMAIN return is a DNS name error. A timeout reports lack of a response before the deadline.",
+        "slots": [
+          "A cached A record retains 15 seconds of TTL",
+          "The authoritative answer says NXDOMAIN",
+          "The client deadline passes without a DNS response"
+        ],
+        "choices": [
+          "DNS reported a nonexistent name",
+          "The reason for missing response still needs investigation",
+          "The resolver can reuse the valid cached A record"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "net-frame-budget",
+    "lesson": "network-l2-mtu-qinq",
+    "level": "advanced",
+    "format": "logic",
+    "title": "Calculate the tagged frame budget",
+    "objective": "Keep link overhead, VLAN tags and IP packet length separate when validating a trunk.",
+    "rounds": [
+      {
+        "kind": "text",
+        "prompt": "An Ethernet frame carries an IPv4 packet of 1500 bytes and uses two VLAN tags of 4 bytes each. Give the total from destination MAC through FCS in bytes.",
+        "answer": "1526",
+        "hint": "A conventional Ethernet frame has a 14-byte base header and a 4-byte FCS.",
+        "explanation": "14 base Ethernet header bytes + 8 tag bytes + 1500 packet bytes + 4 FCS bytes = 1526 bytes.",
+        "trace": [
+          "Ethernet header and tags consume 22 bytes.",
+          "The IP packet still consumes 1500 bytes.",
+          "FCS adds 4 bytes. Preamble and interframe gap are outside this count."
+        ]
+      },
+      {
+        "kind": "match",
+        "prompt": "Match each measurement to its expected size for a 1500-byte IP packet. Assume no padding and the stated capture behavior.",
+        "answer": [
+          2,
+          0,
+          1
+        ],
+        "hint": "Capture software can omit bytes that are present on the wire.",
+        "explanation": "The untagged wire frame is 1518 bytes. A single tag adds four bytes. A capture retaining that tag but omitting the FCS shows 1518, while a double-tagged wire frame is 1526.",
+        "slots": [
+          "Untagged wire frame including FCS",
+          "Single-tagged capture retaining the tag and omitting the FCS",
+          "Double-tagged wire frame including FCS"
+        ],
+        "choices": [
+          "1518 bytes in the capture",
+          "1526 bytes on the wire",
+          "1518 bytes on the wire"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "net-transport-evidence",
+    "lesson": "network-capture-failure-triage",
+    "level": "professional",
+    "format": "boss",
+    "title": "Defend a connection-failure diagnosis",
+    "objective": "Use a bounded capture and server evidence to choose the next action without overclaiming a root cause.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Match each independent observation to the strongest supported conclusion.",
+        "answer": [
+          1,
+          2,
+          0
+        ],
+        "hint": "A packet capture establishes which messages you observed at a capture point. Application logs answer a different question.",
+        "explanation": "An immediate RST supports refusal or active rejection. Silence only shows no response at this capture point. An HTTP 503 requires a completed exchange through the responding HTTP endpoint.",
+        "slots": [
+          "Repeated client SYNs with no visible response",
+          "TCP connects; application receives HTTP 503",
+          "Client SYN followed immediately by RST,ACK related to the same flow"
+        ],
+        "choices": [
+          "Connection was rejected by a responding endpoint or middlebox",
+          "No reply observed; request path and return path need checking",
+          "Transport worked for this exchange; inspect HTTP or dependency health"
+        ]
+      },
+      {
+        "kind": "order",
+        "prompt": "You have approval to diagnose your own lab service. Arrange an evidence-first investigation after receiving a reset for port 8443.",
+        "answer": [
+          2,
+          1,
+          3,
+          0
+        ],
+        "hint": "First verify the observed connection. Then look for the expected server listener before changing configuration.",
+        "explanation": "Correlate the real tuple and capture direction. Inspect the listening socket and namespace. Apply one justified fix in the lab and compare a healthy baseline.",
+        "choices": [
+          "Retest the same client transaction and compare capture and status",
+          "Inspect server binding, namespace and owning process for port 8443",
+          "Confirm response direction and the protocol, addresses and ports",
+          "Correct the proven listener configuration in the isolated lab and record it"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "c-bounds-sprint",
+    "lesson": "c-types-conversions",
+    "level": "beginner",
+    "format": "speed",
+    "title": "Write a constant-time addition guard",
+    "objective": "Prove a signed int sum is representable using a fixed number of comparisons.",
+    "rounds": [
+      {
+        "kind": "text",
+        "prompt": "For b > 0, supply the expression that completes if (a > ___) to reject signed int overflow.",
+        "answer": "INT_MAX - b",
+        "hint": "Rearrange the condition a + b > INT_MAX without computing the potentially overflowing sum.",
+        "explanation": "When b is positive, INT_MAX - b is representable. Comparing with that limit uses constant work and rejects the case before addition.",
+        "accept": [
+          "(INT_MAX - b)",
+          "INT_MAX-b"
+        ],
+        "code": "if (b > 0 && a > ___) {\n    return false;\n}",
+        "fixture": {
+          "filename": "checked_add.c"
+        },
+        "trace": [
+          "b > 0 selects the upper bound.",
+          "Large positive a is rejected before a + b.",
+          "At the boundary, equality is representable."
+        ]
+      },
+      {
+        "kind": "text",
+        "prompt": "For b < 0, supply the expression that completes if (a < ___) to reject signed int underflow.",
+        "answer": "INT_MIN - b",
+        "hint": "Check the lower bound by subtracting the negative addend from it.",
+        "explanation": "INT_MIN - b is representable when b is negative. Computing a + b first would defeat the guard.",
+        "accept": [
+          "(INT_MIN - b)",
+          "INT_MIN-b"
+        ],
+        "code": "if (b < 0 && a < ___) {\n    return false;\n}",
+        "fixture": {
+          "filename": "checked_add.c"
+        }
+      }
+    ]
+  },
+  {
+    "id": "js-assemble-reading-report",
+    "lesson": "js-array-objects",
+    "level": "intermediate",
+    "format": "build",
+    "title": "Assemble a reading report",
+    "objective": "Put data, filtering, reduction and output in dependency order, then execute the assembled program.",
+    "rounds": [
+      {
+        "kind": "order",
+        "prompt": "Arrange the four JavaScript statements. Each declaration must exist when a later statement reads it.",
+        "choices": [
+          "const sum = eligible.reduce((total, value) => total + value, 0);",
+          "console.log(sum);",
+          "const readings = [3, 1, 4];",
+          "const eligible = readings.filter(value => value >= 3);"
+        ],
+        "answer": [
+          2,
+          3,
+          0,
+          1
+        ],
+        "hint": "Start with the readings. Derive the eligible values before reducing them.",
+        "explanation": "The filter keeps 3 and 4. The reducer begins at 0 and produces 7. The console sees that value after sum is initialized.",
+        "trace": [
+          "Input array: [3, 1, 4]",
+          "Eligible values: [3, 4]",
+          "Accumulator: 0 → 3 → 7"
+        ],
+        "fixture": {
+          "filename": "reading_report.mjs",
+          "runtime": "javascript",
+          "code": "const readings = [3, 1, 4];\nconst eligible = readings.filter(value => value >= 3);\nconst sum = eligible.reduce((total, value) => total + value, 0);\nconsole.log(sum);",
+          "expected": "7",
+          "browser": true
+        }
+      },
+      {
+        "kind": "text",
+        "prompt": "The input changes to [1, 2]. Enter the one line printed by the same program.",
+        "answer": "0",
+        "hint": "No entries reach the reducer. Its second argument supplies the starting value.",
+        "explanation": "The filtered array is empty. With 0 provided as an initial value, the reducer still returns 0.",
+        "code": "const readings = [1, 2];\nconst eligible = readings.filter(value => value >= 3);\nconst sum = eligible.reduce((total, value) => total + value, 0);\nconsole.log(sum);",
+        "fixture": {
+          "filename": "reading_report_empty.mjs",
+          "runtime": "javascript",
+          "code": "const readings = [1, 2];\nconst eligible = readings.filter(value => value >= 3);\nconst sum = eligible.reduce((total, value) => total + value, 0);\nconsole.log(sum);",
+          "expected": "0"
+        }
+      }
+    ]
+  },
+  {
+    "id": "c-format-detective",
+    "lesson": "c-types-conversions",
+    "level": "beginner",
+    "format": "detective",
+    "title": "Fix a format mismatch",
+    "objective": "Use a genuine compiler diagnostic to repair a printf call that displays size_t.",
+    "rounds": [
+      {
+        "kind": "choice",
+        "prompt": "A strict Clang build rejected this program. Select the statement that violates printf’s contract.",
+        "choices": [
+          "int main(void) {",
+          "size_t units = 4;",
+          "printf(\"%d\\n\", units);",
+          "return 0;"
+        ],
+        "answer": 2,
+        "code": "#include <stddef.h>\n#include <stdio.h>\n\nint main(void) {\n    size_t units = 4;\n    printf(\"%d\\n\", units);\n    return 0;\n}",
+        "diagnostic": "format specifies type 'int' but the argument has type 'size_t' (aka 'unsigned long') [-Werror,-Wformat]",
+        "hint": "The declaration tells you the type of the variadic argument. The format string describes a different type.",
+        "explanation": "The %d conversion expects int. units has type size_t. Using a correct conversion specifier keeps the argument and format aligned."
+      },
+      {
+        "kind": "text",
+        "prompt": "Enter the format specifier for size_t, including the percent sign.",
+        "answer": "%zu",
+        "hint": "The z length modifier applies to size_t conversions. Display an unsigned integer.",
+        "corrected": "#include <stddef.h>\n#include <stdio.h>\n\nint main(void) {\n    size_t units = 4;\n    printf(\"%zu\\n\", units);\n    return 0;\n}",
+        "explanation": "The z modifier with u requests a size_t argument. The repaired program prints 4 and a newline.",
+        "fixture": {
+          "filename": "size_output.c",
+          "runtime": "c",
+          "code": "#include <stddef.h>\n#include <stdio.h>\n\nint main(void) {\n    size_t units = 4;\n    printf(\"%zu\\n\", units);\n    return 0;\n}",
+          "expected": "4"
+        }
+      }
+    ]
+  }
+]

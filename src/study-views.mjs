@@ -215,6 +215,32 @@ ${html(section.code)}</textarea></div>
   </section>`;
 }
 
+export function cTypeModels() {
+  const models = ['ILP32', 'LP64', 'LLP64'];
+  const sizes = [
+    ['char', [1, 1, 1], 'Character data and byte-sized storage'],
+    ['short', [2, 2, 2], 'Small signed integers'],
+    ['int', [4, 4, 4], 'General signed integers'],
+    ['long', [4, 8, 4], 'Large signed values where the ABI permits'],
+    ['long long', [8, 8, 8], 'Signed integers with the C minimum long long range'],
+    ['void *', [4, 8, 8], 'A generic object pointer'],
+    ['float', [4, 4, 4], 'Common single-precision arithmetic'],
+    ['double', [8, 8, 8], 'Common double-precision arithmetic'],
+  ];
+  return `<section class="lesson-section" data-c-type-models id="type-models"><h2>Compare common C data models</h2>
+    <p>The table describes common ABI choices with eight-bit bytes. Compile the native probe below to check your compiler, including its ranges and alignment.</p>
+    <div data-type-model-control hidden><label for="c-type-model">Data model</label>
+      <select id="c-type-model"><option value="">Compare all models</option>${models.map(model =>
+      `<option>${model}</option>`).join('')}</select></div>
+    <div class="wire-overflow" role="region" aria-label="C data model example table" tabindex="0">
+    <table><caption>Typical object sizes in bytes</caption><thead><tr><th scope="col">Type</th>
+      ${models.map(model => `<th scope="col" data-c-model="${model}">${model}</th>`).join('')}
+      <th scope="col">Common use</th></tr></thead>
+    <tbody>${sizes.map(([name, widths, use]) => `<tr><th scope="row"><code>${html(name)}</code></th>
+      ${widths.map((width, index) => `<td data-c-model="${models[index]}">${width}</td>`).join('')}<td>${html(use)}</td></tr>`).join('')}</tbody>
+    </table></div><script src="/c-type-models.js" defer></script></section>`;
+}
+
 export function visualIndex() {
   const groups = new Map();
   for (const visual of lessonVisuals) {

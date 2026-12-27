@@ -143,6 +143,27 @@ function prepareStore(database) {
     INSERT INTO attempts (user_id, lesson_id, score, max_score, difficulty, skill, revision, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `);
+  const readArcadeProgress = database.prepare('SELECT game_id AS gameId, state FROM arcade_progress WHERE user_id = ?');
+  const readArcadeState = database.prepare('SELECT state FROM arcade_progress WHERE user_id = ? AND game_id = ?');
+  const upsertArcadeState = database.prepare(`
+    INSERT INTO arcade_progress VALUES (?, ?, ?)
+    ON CONFLICT (user_id, game_id) DO UPDATE SET state = excluded.state
+  `);
+  const readArcadeActivity = database.prepare('SELECT game_id AS gameId, day FROM arcade_activity WHERE user_id = ?');
+  const insertArcadeActivity = database.prepare('INSERT INTO arcade_activity VALUES (?, ?, ?) ON CONFLICT DO NOTHING');
+  const readArcadePreferences = database.prepare('SELECT mode, public, alias FROM arcade_preferences WHERE user_id = ?');
+  const upsertArcadePreferences = database.prepare(`
+    INSERT INTO arcade_preferences VALUES (?, coalesce(?, 'combined'), coalesce(?, 0), ?)
+    ON CONFLICT (user_id) DO UPDATE SET mode = coalesce(?, arcade_preferences.mode),
+      public = coalesce(?, arcade_preferences.public)
+  `);
+  const readArcadeRankings = database.prepare(`
+    WITH active_missions AS (SELECT key AS game_id, value AS revision FROM json_each(?))
+    SELECT alias, SUM(json_extract(state, '$.xp')) AS xp
+    FROM arcade_preferences JOIN arcade_progress USING (user_id) JOIN active_missions USING (game_id)
+    WHERE public = 1 AND json_extract(state, '$.revision') = revision
+    GROUP BY user_id HAVING xp > 0 ORDER BY xp DESC, alias LIMIT 20
+  `);
   const deleteUser = database.prepare('DELETE FROM users WHERE id = ?');
   let lastAuthPurge = 0;
 
@@ -246,6 +267,35 @@ function prepareStore(database) {
 
     saveAttempt(userId, { lessonId, score, maxScore, difficulty, skill, revision = '1' }) {
       insertAttempt.run(userId, lessonId, score, maxScore, difficulty, skill, String(revision), new Date().toISOString());
+    },
+
+    getArcade(userId) {
+      return transaction(database, 'BEGIN', () => ({
+        progress: readArcadeProgress.all(userId).map(({ gameId, state }) => ({ gameId, state: JSON.parse(state) })),
+        activity: readArcadeActivity.all(userId),
+        preferences: readArcadePreferences.get(userId),
+      }));
+    },
+
+    updateArcade(userId, gameId, day, update) {
+      return transaction(database, 'BEGIN IMMEDIATE', () => {
+        const prior = readArcadeState.get(userId, gameId)?.state;
+        const result = update(prior ? JSON.parse(prior) : null);
+        if (!result) return null;
+        upsertArcadeState.run(userId, gameId, JSON.stringify(result.state));
+        if (result.activity) insertArcadeActivity.run(userId, gameId, day);
+        return result;
+      });
+    },
+
+    setArcadePreferences(userId, { mode = null, publicRank = null }) {
+      const alias = 'Player ' + randomBytes(7).toString('hex').toUpperCase();
+      const visible = publicRank === null ? null : Number(publicRank);
+      upsertArcadePreferences.run(userId, mode, visible, alias, mode, visible);
+    },
+
+    getArcadeRankings(revisions) {
+      return readArcadeRankings.all(JSON.stringify(revisions));
     },
 
     deleteAccount(userId) {

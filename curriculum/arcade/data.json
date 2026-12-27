@@ -1,0 +1,1154 @@
+[
+  {
+    "id": "sql-empty-measurements",
+    "lesson": "sql-grouping-null-and-having",
+    "level": "beginner",
+    "format": "predict",
+    "title": "Missing Readings",
+    "objective": "Count recorded rows and measured values separately before deciding which groups qualify.",
+    "rounds": [
+      {
+        "kind": "choice",
+        "prompt": "Site east has two rows and both readings are NULL. Which pair comes back for COUNT(*) and COUNT(value)?",
+        "answer": 1,
+        "hint": "Check which count takes a column argument.",
+        "explanation": "COUNT(*) counts the two existing east rows. COUNT(value) counts non-NULL readings and returns zero.",
+        "trace": [
+          "east has two stored rows.",
+          "The non-NULL reading set is empty.",
+          "The published fixture prints east|2|0|0|missing."
+        ],
+        "choices": [
+          "0 and 2",
+          "2 and 0",
+          "2 and 2",
+          "NULL and NULL"
+        ],
+        "code": "SELECT site, COUNT(*), COUNT(value)\nFROM readings\nGROUP BY site;",
+        "fixture": {
+          "filename": "measurement_groups.sql"
+        }
+      },
+      {
+        "kind": "order",
+        "prompt": "Put the logical stages in order for this query. West has three non-NULL readings and east has zero.",
+        "answer": [
+          2,
+          0,
+          3,
+          1
+        ],
+        "hint": "HAVING needs an aggregate value calculated for a group.",
+        "explanation": "Group formation follows input selection. HAVING then evaluates the count for each group, leaving west.",
+        "trace": [
+          "FROM supplies both sites.",
+          "GROUP BY forms east and west.",
+          "HAVING retains west because 3 is at least 2.",
+          "The final projection produces west|3."
+        ],
+        "choices": [
+          "Group the rows by site",
+          "Return the selected columns",
+          "Read the readings",
+          "Keep groups with at least two measured values"
+        ],
+        "code": "SELECT site, COUNT(value) FROM readings\nGROUP BY site HAVING COUNT(value) >= 2;",
+        "fixture": {
+          "filename": "measurement_groups.sql"
+        }
+      }
+    ]
+  },
+  {
+    "id": "sql-ticket-fanout",
+    "lesson": "sql-join-cardinality-and-row-preservation",
+    "level": "intermediate",
+    "format": "detective",
+    "title": "The Six-Row Ticket",
+    "objective": "Recover one row per ticket when comments and labels both repeat the join key.",
+    "rounds": [
+      {
+        "kind": "text",
+        "prompt": "One ticket has three comments and two labels. Joining both detail tables on ticket_id alone, how many rows represent that ticket before grouping?",
+        "answer": "6",
+        "hint": "Each comment is paired with every label belonging to the ticket.",
+        "explanation": "Three independent comments paired with two labels yield six rows. A plain count of either detail key over those rows returns six.",
+        "trace": [
+          "Comment 1 matches two labels.",
+          "Comments 2 and 3 each match two more.",
+          "The intermediate join has 3 × 2 = 6 rows."
+        ],
+        "accept": [
+          "six",
+          "6 rows"
+        ],
+        "fixture": {
+          "filename": "fanout_fix.sql"
+        }
+      },
+      {
+        "kind": "match",
+        "prompt": "Match each report requirement to its query change. A change can be used more than once.",
+        "answer": [
+          1,
+          1,
+          0
+        ],
+        "hint": "Reduce each repeating detail table to the grain of the result before combining them.",
+        "explanation": "Separate aggregates prevent fan-out. LEFT JOIN keeps the empty ticket, after which COALESCE turns absent detail totals into zero.",
+        "trace": [
+          "Comment counts produce at most one record per ticket.",
+          "Label counts produce at most one record per ticket.",
+          "The fixture returns per ticket|1|3|2 and per ticket|2|0|0."
+        ],
+        "choices": [
+          "LEFT JOIN detail totals and COALESCE missing counts",
+          "GROUP BY ticket_id within the detail table",
+          "Use a CROSS JOIN between the two detail tables"
+        ],
+        "slots": [
+          "Count comments independently",
+          "Count labels independently",
+          "Include an empty ticket as 0 and 0"
+        ],
+        "fixture": {
+          "filename": "fanout_fix.sql"
+        }
+      }
+    ]
+  },
+  {
+    "id": "sql-index-plan-review",
+    "lesson": "sql-measured-plans-and-selective-indexes",
+    "level": "advanced",
+    "format": "logic",
+    "title": "One Index, Same Rows",
+    "objective": "Defend a partial covering index with measured plan evidence and unchanged query results.",
+    "rounds": [
+      {
+        "kind": "choice",
+        "prompt": "The fixture records 20 actual rows before and after creating the index. Which conclusion is supported by that measurement alone?",
+        "answer": 2,
+        "hint": "An actual row count records instances emitted at that plan node.",
+        "explanation": "Both runs emit 20 rows at the measured node. Node types, timing and buffers can address separate questions about the work spent.",
+        "trace": [
+          "Before creating the index, the fixture emits before|20|true.",
+          "After the index, it emits after|20|true.",
+          "Inspect the plan and buffers to measure changes in the work."
+        ],
+        "choices": [
+          "The planner used an index only scan",
+          "The index made execution faster",
+          "The measured result cardinality remained 20",
+          "The query read zero heap pages"
+        ],
+        "fixture": {
+          "filename": "measured_index.sql"
+        }
+      },
+      {
+        "kind": "match",
+        "prompt": "Match the proposed index or query observation to what it can help with.",
+        "answer": [
+          2,
+          0,
+          1
+        ],
+        "hint": "An included column travels with an index entry without becoming a search key.",
+        "explanation": "The predicate limits indexed rows to active observations. The key order can support the matching site's sequence order, while the included column supplies reading to an eligible index-only scan.",
+        "trace": [
+          "A query implying active may be eligible for the partial index.",
+          "Fixing site=4 leaves sequence ordered within that key prefix.",
+          "The plan may still check the heap for visibility."
+        ],
+        "choices": [
+          "Seek by site and retain sequence order within that site",
+          "Carry the projected reading in the index",
+          "Keep only active observations in the index"
+        ],
+        "slots": [
+          "WHERE active on the index",
+          "(site, sequence) as index keys",
+          "INCLUDE (reading)"
+        ],
+        "code": "CREATE INDEX obs_active_by_site\nON observations(site, sequence) INCLUDE(reading)\nWHERE active;",
+        "fixture": {
+          "filename": "measured_index.sql"
+        }
+      }
+    ]
+  },
+  {
+    "id": "sql-reservation-retry",
+    "lesson": "sql-row-locks-and-retry-workflows",
+    "level": "professional",
+    "format": "boss",
+    "title": "The Last Sensor",
+    "objective": "Keep a limited reservation consistent through concurrent writes and transaction retries.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Match three PostgreSQL outcomes to their SQLSTATE.",
+        "answer": [
+          1,
+          2,
+          0
+        ],
+        "hint": "An explicit NOWAIT lock refusal happens immediately, before any deadlock cycle is needed.",
+        "explanation": "55P03 is lock_not_available, 40P01 is deadlock_detected, and 40001 is serialization_failure. A retry policy should account for the difference.",
+        "trace": [
+          "NOWAIT refuses to wait on a conflicting row lock.",
+          "A deadlock is a cycle waiting on locks.",
+          "Serialization failure means the execution could not be ordered as a valid serial history."
+        ],
+        "choices": [
+          "40001",
+          "55P03",
+          "40P01"
+        ],
+        "slots": [
+          "Immediate NOWAIT conflict",
+          "Deadlock victim",
+          "Serialization failure"
+        ]
+      },
+      {
+        "kind": "order",
+        "prompt": "A reservation transaction gets 40001 before commit. Put the complete retry path in order.",
+        "answer": [
+          1,
+          3,
+          0,
+          2
+        ],
+        "hint": "Earlier reads were part of the failed attempt and need to run against a fresh transaction.",
+        "explanation": "Roll back any open failed transaction, make a bounded fresh attempt under the same request identity, re-read and perform the guarded write, then expose success only after commit.",
+        "trace": [
+          "Clear the failed transaction.",
+          "A retry starts with a fresh snapshot and the same request identity.",
+          "The guarded update can return zero rows for sold-out stock.",
+          "Publish success only for a committed reservation."
+        ],
+        "choices": [
+          "Read fresh state and run the guarded write",
+          "Clear the failed transaction",
+          "Commit before reporting a successful reservation",
+          "Start a new attempt under retry policy"
+        ],
+        "fixture": {
+          "filename": "prepared_stock.sql"
+        }
+      }
+    ]
+  },
+  {
+    "id": "bash-three-arguments",
+    "lesson": "bash-arguments-and-quoting",
+    "level": "beginner",
+    "format": "predict",
+    "title": "Pass the Empty Argument",
+    "objective": "Forward argument boundaries, including literal spaces and an empty value.",
+    "rounds": [
+      {
+        "kind": "choice",
+        "prompt": "The function receives three arguments, 'two words', an empty string, and '100%'. Which form forwards all three boundaries exactly?",
+        "answer": 2,
+        "hint": "The quoted form with the at sign expands once per original parameter.",
+        "explanation": "Inside double quotes, \"$@\" passes each parameter as an argument. \"$*\" joins the values using the first character of IFS.",
+        "trace": [
+          "Slot 1 holds the string two words.",
+          "Slot 2 exists even though it has no characters.",
+          "Slot 3 passes 100% as data."
+        ],
+        "choices": [
+          "show \"$*\"",
+          "show $@",
+          "show \"$@\"",
+          "show \"$1\" \"$3\""
+        ],
+        "corrected": "show \"$@\"",
+        "fixture": {
+          "filename": "argument_boundaries.sh"
+        }
+      },
+      {
+        "kind": "match",
+        "prompt": "Match each argument vector to its displayed count and values. Assume the default IFS.",
+        "answer": [
+          2,
+          0
+        ],
+        "hint": "Two adjacent spaces can represent the separators on both sides of the empty argument.",
+        "explanation": "The separate form preserves the three arguments. The joined form receives one value containing two adjacent separators.",
+        "trace": [
+          "The separate call prints argc=3.",
+          "The joined call prints argc=1.",
+          "The separators sit adjacent where the empty value contributes zero characters."
+        ],
+        "choices": [
+          "1 argument: <two words  100%>",
+          "2 arguments: <two words> <100%>",
+          "3 arguments: <two words> <> <100%>"
+        ],
+        "slots": [
+          "show \"$@\"",
+          "show \"$*\""
+        ],
+        "fixture": {
+          "filename": "argument_boundaries.sh"
+        }
+      }
+    ]
+  },
+  {
+    "id": "bash-partial-pipeline",
+    "lesson": "bash-pipeline-stage-status",
+    "level": "intermediate",
+    "format": "detective",
+    "title": "Two Rows and a Failure",
+    "objective": "Distinguish usable output from successful execution and capture each pipeline stage status.",
+    "rounds": [
+      {
+        "kind": "choice",
+        "prompt": "A producer prints two lines and exits 7. A consumer counts two lines and exits 0. What aggregate statuses does Bash report, first with its default policy and then with pipefail?",
+        "answer": 0,
+        "hint": "A pipe transports the written bytes even when the writer later exits unsuccessfully.",
+        "explanation": "The default status is 0 from the rightmost stage. With pipefail, Bash returns the rightmost nonzero status, here 7.",
+        "trace": [
+          "Two lines reach a successful consumer.",
+          "The stage statuses are 7,0 in both executions.",
+          "The aggregate changes from 0 to 7."
+        ],
+        "choices": [
+          "0 then 7",
+          "7 then 0",
+          "7 then 7",
+          "0 then 0"
+        ],
+        "fixture": {
+          "filename": "pipeline_status.sh"
+        }
+      },
+      {
+        "kind": "text",
+        "prompt": "For this three-stage pipeline with pipefail, enter the aggregate status as an integer.",
+        "answer": "10",
+        "hint": "Scan the stage statuses from right to left for the first nonzero value.",
+        "explanation": "The last stage returns 0, so the preceding status 10 is the rightmost nonzero result. Read PIPESTATUS in the immediate status capture because a subsequent simple command can replace it.",
+        "trace": [
+          "Stage statuses are 9, 10 and 0.",
+          "The status 10 is the rightmost failure.",
+          "The fixture prints aggregate=10 stages=9,10,0."
+        ],
+        "code": "set -o pipefail\n(exit 9) | (exit 10) | (exit 0)",
+        "fixture": {
+          "filename": "pipeline_multiple_status.sh"
+        }
+      }
+    ]
+  },
+  {
+    "id": "bash-stage-publish-review",
+    "lesson": "bash-traps-atomic-output",
+    "level": "advanced",
+    "format": "build",
+    "title": "Publish Only a Good Report",
+    "objective": "Stage output beside the target and preserve the worker's exit status during cleanup.",
+    "rounds": [
+      {
+        "kind": "order",
+        "prompt": "Put the success path in order when replacing an existing report.",
+        "answer": [
+          2,
+          0,
+          3,
+          1
+        ],
+        "hint": "The final pathname should change after the staging file is complete.",
+        "explanation": "Create private staging on the same filesystem, write and check a complete report, rename it into place, then release the staging directory.",
+        "trace": [
+          "Staging is created under the target's parent.",
+          "The final path still names the old report while work runs.",
+          "The successful same-filesystem rename switches the file.",
+          "Cleanup removes the now-empty staging directory."
+        ],
+        "choices": [
+          "Write and check a complete staging file",
+          "Remove staging leftovers",
+          "Create private staging beside the target",
+          "Rename the complete file over the target"
+        ],
+        "fixture": {
+          "filename": "publish_report.sh"
+        }
+      },
+      {
+        "kind": "choice",
+        "prompt": "The worker exits 9 before rename and cleanup removes the staging file successfully. What should the caller observe?",
+        "answer": 1,
+        "hint": "Capture the failure status when cleanup starts.",
+        "explanation": "Exit 9 remains the worker outcome. The publication never reached rename, so the previous report stays in place.",
+        "trace": [
+          "The failure branch precedes mv.",
+          "The exit trap releases only owned staging files.",
+          "The caller receives status 9 and can still read the old report."
+        ],
+        "choices": [
+          "Status 0 and the new report",
+          "Status 9 and the old report",
+          "Status 9 and a missing report",
+          "Status 0 and an empty report"
+        ],
+        "fixture": {
+          "filename": "publish_report.sh"
+        }
+      }
+    ]
+  },
+  {
+    "id": "bash-idempotent-publisher",
+    "lesson": "bash-schedule-idempotent-publication",
+    "level": "professional",
+    "format": "boss",
+    "title": "The Overlapping Job",
+    "objective": "Operate a scheduled publisher through duplicate output, lock contention and validation failures.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Pair each invocation with the scenario-specific outcome in the lesson fixture.",
+        "answer": [
+          2,
+          1,
+          3,
+          0
+        ],
+        "hint": "A duplicate input is handled as a successful no-op; a busy lock and a bad report return their own distinct statuses.",
+        "explanation": "Valid work can publish new data or finish without a replacement. A busy publisher returns 75 in this contract. A validation failure returns 3 and preserves the last good data.",
+        "trace": [
+          "The first valid invocation publishes.",
+          "The duplicate invocation reports unchanged.",
+          "An existing lock prevents overlap.",
+          "A malformed report leaves the previous file in place."
+        ],
+        "choices": [
+          "Status 3, previous report preserved",
+          "Success, unchanged",
+          "Success, published",
+          "Status 75, publisher busy"
+        ],
+        "slots": [
+          "First valid invocation",
+          "Identical validated report",
+          "Another publisher owns the lock",
+          "Failed validation"
+        ],
+        "fixture": {
+          "filename": "publish_status.sh"
+        }
+      },
+      {
+        "kind": "order",
+        "prompt": "An invocation has obtained its exclusive lock. Order the remaining operations before another invocation can publish.",
+        "answer": [
+          1,
+          3,
+          0,
+          2
+        ],
+        "hint": "A validated file can be compared with the last good report under the same publication lock.",
+        "explanation": "Allocate private staging, validate the input while generating a complete candidate, then compare it with the last good report and replace only if changed. Clean up and release the lock.",
+        "trace": [
+          "The lock protects decisions about the current report.",
+          "Validation precedes any destination update.",
+          "Unchanged content skips rename.",
+          "The lock becomes available after processing ends."
+        ],
+        "choices": [
+          "Compare and replace only if the report changed",
+          "Allocate a private staging file",
+          "Remove owned staging and release the lock",
+          "Validate input while generating the complete candidate"
+        ],
+        "fixture": {
+          "filename": "publish_status.sh"
+        }
+      }
+    ]
+  },
+  {
+    "id": "go-slice-view-desk",
+    "lesson": "go-slices-and-maps",
+    "level": "beginner",
+    "format": "memory",
+    "title": "A Window Into the Slice",
+    "objective": "Track mutations across slice views and identify whether a map key exists.",
+    "rounds": [
+      {
+        "kind": "choice",
+        "prompt": "Which value does fmt.Println(base) print after the write through view?",
+        "answer": 3,
+        "hint": "The first position of view maps to the second position of base.",
+        "explanation": "A slice expression creates a view over the existing backing array. Setting view[0] overwrites base[1].",
+        "trace": [
+          "base starts at [10 20 30].",
+          "view[0] addresses the element holding 20.",
+          "After the write, base prints [10 25 30]."
+        ],
+        "choices": [
+          "[10 20 30]",
+          "[25 20 30]",
+          "[10 20 25]",
+          "[10 25 30]"
+        ],
+        "code": "base := []int{10, 20, 30}\nview := base[1:3]\nview[0] = 25",
+        "fixture": {
+          "filename": "slice_alias.go"
+        }
+      },
+      {
+        "kind": "match",
+        "prompt": "Match each key lookup to (value, ok). The map is map[string]int{\"go\": 0}.",
+        "answer": [
+          2,
+          0
+        ],
+        "hint": "An absent key produces the zero value for the map's value type.",
+        "explanation": "Both lookups have numeric value 0. The second result marks whether the map contains the key.",
+        "trace": [
+          "Lookup go finds a stored zero and true.",
+          "Lookup sql finds no entry and false.",
+          "Keep the boolean to distinguish those cases."
+        ],
+        "choices": [
+          "(0, false)",
+          "(1, true)",
+          "(0, true)"
+        ],
+        "slots": [
+          "go",
+          "sql"
+        ],
+        "fixture": {
+          "filename": "slice_alias.go"
+        }
+      }
+    ]
+  },
+  {
+    "id": "go-single-value-stream",
+    "lesson": "go-strict-stream-contracts",
+    "level": "intermediate",
+    "format": "debug",
+    "title": "One Value, Whole Input",
+    "objective": "Validate the entire input before treating decoded or scanned records as complete.",
+    "rounds": [
+      {
+        "kind": "order",
+        "prompt": "Put the decoder's checks in order for reading exactly one domain record from an io.Reader.",
+        "answer": [
+          2,
+          1,
+          3,
+          0
+        ],
+        "hint": "The first Decode can succeed even if extra bytes form a second valid value.",
+        "explanation": "Set the unknown-field policy first, decode the main value, require io.EOF from the next decode, then enforce domain bounds.",
+        "trace": [
+          "Configure the decoder before reading fields.",
+          "Decode the expected record.",
+          "A second valid value violates the one-value contract.",
+          "A structurally valid record still needs domain validation."
+        ],
+        "choices": [
+          "Validate name and sample bounds",
+          "Decode the typed record",
+          "Disallow unknown fields",
+          "Decode once more and require io.EOF"
+        ],
+        "fixture": {
+          "filename": "decode_reading.go"
+        }
+      },
+      {
+        "kind": "choice",
+        "prompt": "The scanner has a sixteen-byte maximum and reads one short record followed by a twenty-byte record. What does the published count function return?",
+        "answer": 2,
+        "hint": "Its return implements whole-input success and inspects scanner.Err after the loop.",
+        "explanation": "The first record can increment the local counter. Scan stops at the oversized record and the error path returns zero and a wrapped error.",
+        "trace": [
+          "First row advances the local count to one.",
+          "The next token exceeds the configured scanner buffer.",
+          "Scanner.Err identifies failure so no accepted count is returned."
+        ],
+        "choices": [
+          "1 and nil",
+          "2 and nil",
+          "0 and an error",
+          "1 and an error"
+        ],
+        "fixture": {
+          "filename": "scan_limit.go"
+        }
+      }
+    ]
+  },
+  {
+    "id": "go-cancel-and-join",
+    "lesson": "go-channel-handoff-visual",
+    "level": "advanced",
+    "format": "build",
+    "title": "The Last Channel Handoff",
+    "objective": "Assign closure ownership and prove a producer has stopped before reading its final state.",
+    "rounds": [
+      {
+        "kind": "order",
+        "prompt": "Order the fixture's shutdown after receiving its first unbuffered value.",
+        "answer": [
+          2,
+          0,
+          3,
+          1
+        ],
+        "hint": "Deferred functions run in reverse registration order and signal completion after values closes.",
+        "explanation": "The consumer closes stop. The producer's deferred actions close values and then done. Once the consumer observes done, reading values returns with open=false.",
+        "trace": [
+          "The next unbuffered send has no waiting receiver.",
+          "The ready stop case lets the producer return.",
+          "The producer closes values before signaling done.",
+          "A receive from the closed empty values channel returns open=false."
+        ],
+        "choices": [
+          "Producer closes values",
+          "Consumer checks that values is closed",
+          "Consumer closes stop",
+          "Producer closes done and the consumer's wait returns"
+        ],
+        "fixture": {
+          "filename": "channel_shutdown.go"
+        }
+      },
+      {
+        "kind": "match",
+        "prompt": "Match each action to the goroutine responsible for it in the fixture.",
+        "answer": [
+          1,
+          0,
+          0
+        ],
+        "hint": "A goroutine that owns outgoing values can close that channel when its send loop has ended.",
+        "explanation": "The consumer requests shutdown via stop. The producer closes the outbound data channel and the completion channel, which lets the consumer prove shutdown finished.",
+        "trace": [
+          "stop carries a request.",
+          "values carries data until its sole sender stops.",
+          "done is the sender's acknowledgment."
+        ],
+        "choices": [
+          "Producer",
+          "Consumer"
+        ],
+        "slots": [
+          "Close stop",
+          "Close values",
+          "Close done"
+        ],
+        "fixture": {
+          "filename": "channel_shutdown.go"
+        }
+      }
+    ]
+  },
+  {
+    "id": "go-bounded-loopback",
+    "lesson": "go-http-client-deadlines-and-streams",
+    "level": "professional",
+    "format": "boss",
+    "title": "Bounded Loopback Client",
+    "objective": "Classify response failures and verify cancellation against a real local HTTP exchange.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Match each fixture route to the reported result.",
+        "answer": [
+          1,
+          2,
+          0
+        ],
+        "hint": "The client checks status before content validation and reads one byte beyond the accepted limit.",
+        "explanation": "The plain-text body ready is within the limit. Nine bytes exceed the cap of eight. A 503 response fails the status check before body processing.",
+        "trace": [
+          "GET /healthy returns the short valid body.",
+          "GET /over delivers the ninth byte and triggers the cap.",
+          "GET /busy returns HTTP 503."
+        ],
+        "choices": [
+          "Unexpected status 503",
+          "Success with ready",
+          "Response exceeds 8 bytes"
+        ],
+        "slots": [
+          "/healthy",
+          "/over",
+          "/busy"
+        ],
+        "fixture": {
+          "filename": "loopback_summary.go"
+        }
+      },
+      {
+        "kind": "text",
+        "prompt": "For an eight-byte limit, what maximum byte count is passed to io.LimitReader so the client can distinguish eight bytes from a longer body?",
+        "answer": "9",
+        "hint": "Read one byte beyond the valid size to detect oversized inputs.",
+        "explanation": "A nine-byte read ceiling lets exactly eight bytes succeed and gives a distinguishable length when there are at least nine.",
+        "trace": [
+          "At eight bytes, len(data) <= 8.",
+          "At nine bytes, len(data) > 8.",
+          "The function rejects the oversized response."
+        ],
+        "code": "const maximum = 8\ndata, err := io.ReadAll(io.LimitReader(response.Body, maximum+1))",
+        "accept": [
+          "nine",
+          "9 bytes"
+        ],
+        "fixture": {
+          "filename": "loopback_summary.go"
+        }
+      },
+      {
+        "kind": "choice",
+        "prompt": "The client test waits until the handler has entered its work before canceling the request. Which observation verifies cancellation propagation on both sides?",
+        "answer": 1,
+        "hint": "The request carries a context and the handler has access to its own request context.",
+        "explanation": "The client receives context.Canceled and the local handler observes cancellation through r.Context().Done. Synchronizing on handler entry avoids canceling before the request reaches the handler.",
+        "trace": [
+          "The handler announces it started.",
+          "The client cancels the attached context.",
+          "Both client and handler report confirmed cancellation."
+        ],
+        "choices": [
+          "The handler responds with 404",
+          "The client reports cancellation and the handler's context closes",
+          "The client returns an empty body with nil error",
+          "The body reader returns a ninth byte"
+        ],
+        "fixture": {
+          "filename": "loopback_cancel.go"
+        }
+      }
+    ]
+  },
+  {
+    "id": "rust-borrow-or-move",
+    "lesson": "rust-ownership-and-borrowing",
+    "level": "beginner",
+    "format": "memory",
+    "title": "Who Owns the Label?",
+    "objective": "Follow a String through temporary borrowing, ownership transfer and the end of its lifetime.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Classify each call as passing a shared borrow or transferring ownership.",
+        "answer": [
+          1,
+          0
+        ],
+        "hint": "Check whether the parameter accepts &str or requires a String.",
+        "explanation": "A reference provides shared access without ownership transfer. Passing String by value transfers ownership of that value to give_label.",
+        "trace": [
+          "describe receives a borrowed view of the string.",
+          "give_label consumes the String.",
+          "After the consuming call, the old binding can no longer be read."
+        ],
+        "choices": [
+          "Move the String",
+          "Shared borrow"
+        ],
+        "slots": [
+          "describe(&label)",
+          "give_label(label)"
+        ],
+        "fixture": {
+          "filename": "borrow_and_move.rs"
+        }
+      },
+      {
+        "kind": "choice",
+        "prompt": "The program must print the original label after giving an owned String to give_label. Call signatures must stay fixed. Which call gives the function its own String while retaining label?",
+        "answer": 2,
+        "hint": "An owned String does not have Copy semantics. Duplicate it explicitly when that is part of the design.",
+        "explanation": "String::clone creates a separate owned value. give_label can consume that value while the original binding remains valid.",
+        "trace": [
+          "Before the call, label owns edge-1.",
+          "clone constructs a separate String.",
+          "The function consumes the clone and label remains usable."
+        ],
+        "choices": [
+          "give_label(label)",
+          "give_label(&label)",
+          "give_label(label.clone())",
+          "give_label(label.as_str())"
+        ],
+        "code": "let label = String::from(\"edge-1\");\ngive_label(label);\nprintln!(\"{label}\");",
+        "corrected": "let label = String::from(\"edge-1\");\ngive_label(label.clone());\nprintln!(\"{label}\");",
+        "diagnostic": "Using label after moving its String produces a borrow-of-moved-value diagnostic."
+      }
+    ]
+  },
+  {
+    "id": "rust-classify-parse-errors",
+    "lesson": "rust-typed-error-boundaries",
+    "level": "intermediate",
+    "format": "detective",
+    "title": "The Error Behind the Message",
+    "objective": "Route syntax, conversion, and domain errors using typed variants and error sources.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Map each record to the exact typed error it causes.",
+        "answer": [
+          3,
+          0,
+          2,
+          1
+        ],
+        "hint": "First split the line. Only a nonempty label reaches numeric parsing and range validation.",
+        "explanation": "A missing comma is a shape error. EmptyLabel precedes parsing. A nonnumeric count keeps the parse error, and a valid u16 above 1000 becomes OutOfRange.",
+        "trace": [
+          "queue has no separator.",
+          ",4 has a separator and an empty label.",
+          "queue,nope fails conversion.",
+          "queue,1001 converts successfully and fails policy."
+        ],
+        "choices": [
+          "EmptyLabel",
+          "OutOfRange",
+          "InvalidCount",
+          "MissingSeparator"
+        ],
+        "slots": [
+          "\"queue\"",
+          "\",4\"",
+          "\"queue,nope\"",
+          "\"queue,1001\""
+        ],
+        "fixture": {
+          "filename": "typed_record_errors.rs"
+        }
+      },
+      {
+        "kind": "text",
+        "prompt": "Which ParseError variant exposes an underlying error through Error::source? Enter its variant name.",
+        "answer": "InvalidCount",
+        "hint": "One variant stores the original ParseIntError.",
+        "explanation": "InvalidCount wraps ParseIntError, so the source implementation returns Some(cause) for that variant.",
+        "trace": [
+          "parse::<u16>() supplies the original error.",
+          "map_err wraps it in InvalidCount.",
+          "The source method returns the wrapped cause."
+        ],
+        "accept": [
+          "ParseError::InvalidCount"
+        ],
+        "fixture": {
+          "filename": "typed_record_errors.rs"
+        }
+      }
+    ]
+  },
+  {
+    "id": "rust-scoped-partitions",
+    "lesson": "rust-shared-state-and-thread-lifetimes",
+    "level": "advanced",
+    "format": "logic",
+    "title": "Two Workers, One Array",
+    "objective": "Borrow disjoint regions in scoped threads and apply backpressure without dropping owned input.",
+    "rounds": [
+      {
+        "kind": "choice",
+        "prompt": "Starting with [1, 2, 3, 4], the two scoped workers multiply their side as in the code. Which joined totals are correct?",
+        "answer": 1,
+        "hint": "Each worker mutates a distinct two-element slice.",
+        "explanation": "The left thread doubles [1, 2] to [2, 4], totaling 6. The right thread triples [3, 4] to [9, 12], totaling 21. Joining makes both results available.",
+        "trace": [
+          "split_at_mut gives nonoverlapping regions.",
+          "Left contributes 2+4.",
+          "Right contributes 9+12.",
+          "The joined totals are 6 and 21."
+        ],
+        "choices": [
+          "3 and 7",
+          "6 and 21",
+          "9 and 14",
+          "6 and 12"
+        ],
+        "code": "let (left, right) = values.split_at_mut(2);\n// Scoped workers multiply left by 2 and right by 3.",
+        "fixture": {
+          "filename": "scoped_partitions.rs"
+        }
+      },
+      {
+        "kind": "order",
+        "prompt": "The fixture's one-slot channel already holds 2. Order the steps that preserve the unsent 3 and finish the worker.",
+        "answer": [
+          1,
+          3,
+          0,
+          2
+        ],
+        "hint": "TrySendError::Full gives the item back to the sender.",
+        "explanation": "Recover 3 from Full. Start the receiver so the original 2 can be consumed, submit 3, then drop the sender and join so the worker can finish.",
+        "trace": [
+          "The occupied channel returns Full(3).",
+          "A receiver frees the existing slot.",
+          "The caller sends the recovered 3.",
+          "Dropping the sender lets the worker finish after receiving both items."
+        ],
+        "choices": [
+          "Send the retained item",
+          "Recover 3 from Full",
+          "Drop the sender and join the worker",
+          "Start the draining worker"
+        ],
+        "fixture": {
+          "filename": "shared_pipeline.rs"
+        }
+      }
+    ]
+  },
+  {
+    "id": "rust-poll-ready-or-drop",
+    "lesson": "rust-future-polling-and-pinning",
+    "level": "professional",
+    "format": "boss",
+    "title": "Wake, Poll, Release",
+    "objective": "Trace a pinned future through suspension, notification, completion and cancellation.",
+    "rounds": [
+      {
+        "kind": "order",
+        "prompt": "Order the successful gate trace starting before the first poll.",
+        "answer": [
+          3,
+          0,
+          2,
+          1
+        ],
+        "hint": "Returning Pending leaves the executor with a waker that can request another poll.",
+        "explanation": "Pin the gate before polling. The first poll stores a waker and returns Pending. Completion inserts the result and wakes, and a subsequent poll returns Ready(42).",
+        "trace": [
+          "Box::pin holds the gate at a stable address.",
+          "The state has no value at the first poll.",
+          "Completing with 42 triggers one wake request.",
+          "The next poll takes the stored value."
+        ],
+        "choices": [
+          "Poll returns Pending and remembers a waker",
+          "Poll again and get Ready(42)",
+          "Store 42 and signal the waker",
+          "Pin the future"
+        ],
+        "fixture": {
+          "filename": "polled_gate.rs"
+        }
+      },
+      {
+        "kind": "choice",
+        "prompt": "A pinned future in pending_scope.rs has started, returned Pending, and holds a guard for a local resource. What trace demonstrates cancellation by dropping it?",
+        "answer": 3,
+        "hint": "Cancellation here stops further polling and drops state that has already been constructed.",
+        "explanation": "The started future owns its guard across suspension. Dropping the owned pinned future releases that guard without producing a Ready result.",
+        "trace": [
+          "The first poll begins the body.",
+          "Pending preserves the initialized guard.",
+          "Dropping the pending future prints release pending before pending dropped."
+        ],
+        "choices": [
+          "Ready is printed after the drop",
+          "The guard runs before the first poll",
+          "The guard stays live after the future is dropped",
+          "The guard releases as the pending future is dropped"
+        ],
+        "fixture": {
+          "filename": "pending_scope.rs"
+        }
+      }
+    ]
+  },
+  {
+    "id": "cs-site-port-normalization",
+    "lesson": "sql-relational-invariants",
+    "level": "beginner",
+    "format": "logic",
+    "title": "The Site Name That Changed Twice",
+    "objective": "Normalize site and port relations around their dependencies and enforce one port key per site.",
+    "rounds": [
+      {
+        "kind": "choice",
+        "prompt": "The original table stores site_code, port_label, site_name and speed. Site name depends only on site_code. Port labels repeat between sites. Which schema prevents conflicting names for a site?",
+        "answer": 1,
+        "hint": "Store each site-level fact once under the key that determines it.",
+        "explanation": "Store the site name in Site with a site_code key. Port uses (site_code, port_label) as its key and references the Site record. Renaming a site then changes one row.",
+        "trace": [
+          "(site_code, port_label) identifies a port.",
+          "site_code determines site_name independently of the port.",
+          "Move site_name to a Site relation and retain the foreign key from Port."
+        ],
+        "choices": [
+          "Port(port_label, site_name, speed) with port_label as global key",
+          "Site(site_code, site_name) and Port(site_code, port_label, speed)",
+          "Port(site_code, port_label, site_name, speed) with a UNIQUE constraint on speed",
+          "Site(site_name) and Port(site_name, speed)"
+        ],
+        "fixture": {
+          "filename": "relational_keys.sql"
+        }
+      },
+      {
+        "kind": "match",
+        "prompt": "Assume east and west are registered sites and both already have port p1. Map each new operation to its key result.",
+        "answer": [
+          1,
+          0,
+          2
+        ],
+        "hint": "The primary key applies to the pair and the site code must also exist in Site.",
+        "explanation": "west can add another label. An existing east p1 violates the composite key. north is rejected by the foreign key until a north site exists.",
+        "trace": [
+          "(west,p2) is a new pair with an existing site.",
+          "(east,p1) repeats both parts of an existing key.",
+          "(north,p1) has no referenced site."
+        ],
+        "choices": [
+          "Composite key violation",
+          "Allowed",
+          "Foreign key violation"
+        ],
+        "slots": [
+          "Insert west,p2",
+          "Insert east,p1 again",
+          "Insert north,p1 without a north site"
+        ]
+      }
+    ],
+    "area": "computer-science"
+  },
+  {
+    "id": "cs-scheduler-worker-ownership",
+    "lesson": "bash-own-and-reap-background-jobs",
+    "level": "intermediate",
+    "format": "logic",
+    "title": "Two Workers, Two Outcomes",
+    "objective": "Separate operating-system scheduling from process supervision and completion status.",
+    "rounds": [
+      {
+        "kind": "choice",
+        "prompt": "Edge starts first, then core starts. The parent waits for edge's PID before inspecting core. What property can the parent actually rely on?",
+        "answer": 1,
+        "hint": "A wait follows a chosen child identity. The operating system can schedule a different child first.",
+        "explanation": "The parent can choose the order in which it reports statuses by waiting for explicit PIDs. The operating system decides how to interleave the two workers.",
+        "trace": [
+          "Each background launch provides a PID.",
+          "Core can finish while the parent still waits for edge.",
+          "Reports follow the parent's explicit reporting order, edge then core."
+        ],
+        "choices": [
+          "Edge always executes every instruction before core begins",
+          "Outcome collection is associated with each saved PID",
+          "The last launched process must complete last",
+          "A nonempty output file proves its process succeeded"
+        ],
+        "fixture": {
+          "filename": "collect_workers.sh"
+        }
+      },
+      {
+        "kind": "order",
+        "prompt": "Put the supervision steps for one worker in order.",
+        "answer": [
+          1,
+          2,
+          0,
+          3
+        ],
+        "hint": "Capture the PID before another asynchronous launch changes $!.",
+        "explanation": "Launch the worker asynchronously, save its PID, use wait on that identity, then trust or withhold the written data according to its exit status.",
+        "trace": [
+          "The shell starts an asynchronous child.",
+          "$! identifies the most recent background launch.",
+          "wait collects that child's status.",
+          "A partial file from core is withheld because its status is 7."
+        ],
+        "choices": [
+          "Wait for the saved PID",
+          "Launch the worker in the background",
+          "Save the worker PID",
+          "Publish or withhold its data using the status"
+        ],
+        "fixture": {
+          "filename": "collect_workers.sh"
+        }
+      }
+    ],
+    "area": "computer-science"
+  },
+  {
+    "id": "cs-interpreter-resolution",
+    "lesson": "bash-expansion-and-glob-boundaries",
+    "level": "beginner",
+    "format": "detective",
+    "title": "Who Runs That Command?",
+    "objective": "Follow a command line through shell expansion and name resolution.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Assume the fixture has defined itverse_probe as a function and installed an executable of the same name in PATH. Classify each command.",
+        "answer": [
+          2,
+          0,
+          1
+        ],
+        "hint": "The command builtin can bypass a same-name function when executing its argument.",
+        "explanation": "printf resolves to a Bash builtin. A bare itverse_probe calls the function in this fixture. command itverse_probe skips the function and finds the executable on PATH.",
+        "trace": [
+          "type -t reports builtin for printf.",
+          "A bare call prints function run.",
+          "The command-prefixed call prints external run."
+        ],
+        "choices": [
+          "Shell function",
+          "Executable found on PATH",
+          "Shell builtin"
+        ],
+        "slots": [
+          "printf",
+          "itverse_probe",
+          "command itverse_probe"
+        ],
+        "fixture": {
+          "filename": "find_command.sh"
+        }
+      },
+      {
+        "kind": "choice",
+        "prompt": "The working directory contains \"api west.log\" and \"db.log\". A logging function receives show *.log. How many arguments does the wildcard contribute?",
+        "answer": 1,
+        "hint": "Filename expansion supplies a word for each matching pathname.",
+        "explanation": "The unquoted wildcard expands to two pathnames. The space in \"api west.log\" stays within that matched pathname.",
+        "trace": [
+          "The shell parses an unquoted wildcard word.",
+          "Filename expansion finds two matches.",
+          "The function sees two argument boundaries."
+        ],
+        "choices": [
+          "One argument containing '*.log'",
+          "Two arguments, one per matched file",
+          "Three arguments because one filename contains a space",
+          "Zero arguments because matching runs inside the function"
+        ],
+        "fixture": {
+          "filename": "trace_argv.sh"
+        }
+      }
+    ],
+    "area": "computer-science"
+  }
+]

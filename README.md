@@ -16,6 +16,12 @@ Browse lessons as a visitor. Create an account to choose a career goal, take ass
 
 [Browse the live ITVerse curriculum](https://itverse-production.up.railway.app/learn) · [Create a learner account](https://itverse-production.up.railway.app/register) · [Programming expansion and validation](docs/PROGRAMMING_EXPANSION_STATUS.md)
 
+## ITVerse Arcade
+
+Choose traditional lessons, game-based learning, or a combined path. Each mission links to an existing lesson and its evidence. Guests can practice, and signed-in learners build a private skill tree with saved progress. The leaderboard uses opt-in aliases.
+
+[Open ITVerse Arcade](https://itverse-production.up.railway.app/arcade) · [Mission-to-concept matrix](docs/ARCADE_COVERAGE.md) · [Game design and scoring](docs/ARCADE_DESIGN.md)
+
 ## Run locally
 
 Requires Node.js 24 or later. There are no third-party runtime packages.

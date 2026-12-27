@@ -3,8 +3,10 @@ import { getProtocol, projectLevels, projects, protocols, rfcReadingIndex, stage
 import { layouts, osiModel, packetSegments } from './packet-tools.mjs';
 import { captureLibrary } from './capture-library.mjs';
 import { escapeHtml } from './html.mjs';
+import { arcadeGamePage, arcadeLeaderboard, arcadePage, learningModes } from './arcade-views.mjs';
+import { gamesForLesson } from './arcade.mjs';
 import { lessonVisuals, trackEvidence, visualsForLesson } from './learning-evidence.mjs';
-import { codeWorkspace, coverageIndex, coveragePage, visualIndex, visualPreview, walkthrough } from './study-views.mjs';
+import { cTypeModels, codeWorkspace, coverageIndex, coveragePage, visualIndex, visualPreview, walkthrough } from './study-views.mjs';
 
 const difficultyLabels = {
   beginner: 'Beginner',
@@ -25,6 +27,8 @@ const pageTitles = {
   'visual-index': 'Visual walkthroughs',
   'coverage-index': 'Curriculum coverage',
   practice: 'Programming projects',
+  arcade: 'ITVerse Arcade',
+  'arcade-leaderboard': 'Arcade leaderboard',
   dashboard: 'Dashboard',
   login: 'Log in',
   register: 'Create an account',
@@ -107,6 +111,7 @@ function siteHeader(page, model) {
         <a href="/visuals"${['visual-index', 'visual'].includes(page) ? ' data-active' : ''}${page === 'visual-index' ? ' aria-current="page"' : ''}>Visuals</a>
         <a href="/protocols"${['protocols', 'protocol'].includes(page) ? ' data-active' : ''}${page === 'protocols' ? ' aria-current="page"' : ''}>Networking</a>
         <a href="/practice"${['practice', 'project'].includes(page) ? ' data-active' : ''}${page === 'practice' ? ' aria-current="page"' : ''}>Projects</a>
+        <a href="/arcade"${page.startsWith('arcade') ? ' data-active' : ''}${page === 'arcade' ? ' aria-current="page"' : ''}>Arcade</a>
         ${model.mentorAvailable ? `<a href="/mentor"${page === 'mentor' ? ' data-active aria-current="page"' : ''}>Mentor</a>` : ''}
         ${model.user ? `<a href="/dashboard"${page === 'dashboard' ? ' data-active aria-current="page"' : ''}>Dashboard</a>` : ''}
       </nav>
@@ -244,10 +249,12 @@ function learn(model) {
   const programming = courses.filter(track => track.icon !== 'network');
   const networking = courses.filter(track => track.icon === 'network');
   return `<div class="container page-shell">
+    ${learningModes(model.learningMode)}
     <div class="page-head catalog-head">
       <h1>Curriculum</h1><p class="lede">Search for a concept or choose a path. Each syllabus shows published lessons and topics planned for later.</p>
       ${alerts(model)}
       <form class="catalog-search" action="/learn" method="get" role="search">
+        <input type="hidden" name="mode" value="${escapeHtml(model.learningMode)}">
         ${area === 'all' ? '' : `<input type="hidden" name="area" value="${area}">`}
         <div class="catalog-fields">
           <label for="catalog-query">Search lessons and topics<input id="catalog-query" name="q" type="search" value="${escapeHtml(query)}" placeholder="Try pointers, VLANs, or TCP" maxlength="80"></label>
@@ -260,6 +267,7 @@ function learn(model) {
     <nav class="catalog-tabs" aria-label="Curriculum areas">
       ${[['all', 'All paths'], ['programming', 'Programming'], ['networking', 'Networking']].map(([id, label]) => {
         const params = new URLSearchParams();
+        params.set('mode', model.learningMode);
         if (id !== 'all') params.set('area', id);
         if (query) params.set('q', query);
         if (selectedCourse && (id === 'all' || (id === 'networking') === (selectedCourse.icon === 'network'))) {
@@ -268,6 +276,10 @@ function learn(model) {
         return `<a href="/learn${params.size ? '?' + escapeHtml(params.toString()) : ''}"${area === id ? ' aria-current="page"' : ''}>${label}</a>`;
       }).join('')}
     </nav>
+    ${model.learningMode === 'combined' ? `<div class="panel arcade-learn-callout">
+      <div><strong>Learn and play</strong><p>Read a lesson, then play a mission about the same concept.</p></div>
+      <a class="button button--secondary" href="/arcade${selectedCourse ? '?track=' + selectedCourse.id : ''}#missions">Browse Arcade missions →</a>
+    </div>` : ''}
     ${query ? searchResults(model) : `
       ${programming.length ? `<section aria-labelledby="programming-paths"><div class="section-heading">
         <h2 id="programming-paths">Programming and development</h2></div>${trackCards(programming, model.learning)}
@@ -317,6 +329,8 @@ function trackPage(model) {
   const trackProjects = projects.filter(item => item.trackId === track.id);
   const groups = groupedModules(track);
   const evidence = trackEvidence(track.id);
+  const arcadeCount = lessons.filter(lesson => gamesForLesson(lesson.id).length).length;
+  const gameConcepts = lessons.filter(lesson => model.arcade?.skills.has(lesson.id)).length;
   const planned = modules.filter(module => !module.lessonIds.length).length;
   return `<div class="container page-shell">
     <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/learn">Learning paths</a><span> / </span><span aria-current="page">${escapeHtml(track.title)}</span></nav>
@@ -329,6 +343,7 @@ function trackPage(model) {
           <a class="button button--primary" href="${lessonUrl(next)}">${publishedCompleted === 0 ? 'Start learning' : firstIncomplete ? 'Continue learning' : 'Revisit lessons'} →</a>
           ${trackProjects.length ? `<a class="button button--secondary" href="/practice?track=${track.id}">Browse projects (${trackProjects.length})</a>` : '<a class="button button--secondary" href="/protocols">Protocol field guide</a><a class="text-link" href="/tools/osi">Interactive OSI walkthrough →</a>'}
           ${evidence ? `<a class="text-link" href="/tracks/${track.id}/coverage">Concept checklist →</a>` : ''}
+          ${arcadeCount ? `<a class="text-link" href="/arcade?track=${track.id}#missions">Play course missions →</a>` : ''}
         </div>
       </div>
       <div class="course-metrics">
@@ -338,6 +353,7 @@ function trackPage(model) {
         ${planned ? `<div><strong>${planned}</strong><span>Modules with no published lessons yet</span></div>` : ''}
       </div>
       ${model.learning ? progressBar(publishedCompleted, track.lessons.length, 'Published lesson progress') : ''}
+      ${model.arcade && arcadeCount ? `<p class="small muted">Arcade concepts demonstrated ${gameConcepts} / ${arcadeCount}</p>` : ''}
     </div>
     <div class="syllabus-layout section">
       <nav class="outline-nav panel" aria-label="Syllabus contents">
@@ -427,6 +443,7 @@ function lessonPage(model) {
   const relatedGuides = protocols.filter(guide => guide.lessonIds.includes(lesson.id));
   const relatedCaptures = captureLibrary.filter(entry => entry.lesson === lesson.id);
   const relatedProjects = projects.filter(item => lesson.projectIds?.includes(item.id));
+  const arcade = gamesForLesson(lesson.id);
   const visuals = visualsForLesson(lesson.id);
   return `<div class="container page-shell">
     ${lessonBreadcrumbs(track, lesson)}
@@ -454,6 +471,7 @@ function lessonPage(model) {
           <nav class="lesson-jumps" aria-label="Lesson actions">
             ${visuals.length ? `<a href="#${visuals[0].id}">Walkthrough</a>` : ''}
             <a href="#practice">Practice</a><a href="#assessment">Quiz</a>
+            ${arcade.length ? '<a href="#arcade-practice">Arcade</a>' : ''}
             <a href="/mentor?lesson=${lesson.id}">Study with Mentor</a>
           </nav>
         </header>
@@ -470,12 +488,14 @@ function lessonPage(model) {
         <details class="lesson-index panel" open><summary>In this lesson</summary>
           <ul>${visuals.map(visual => `<li><a href="#${visual.id}">${escapeHtml(visual.title)}</a></li>`).join('')}
             ${lesson.body.map((section, sectionIndex) => `<li><a href="#section-${sectionIndex + 1}">${escapeHtml(section.title)}</a></li>`).join('')}
+            ${lesson.id === 'c-types-conversions' ? '<li><a href="#type-models">Compare C data models</a></li>' : ''}
             ${isSwitchLesson ? '<li><a href="#switch-lab">Trace a frame through the switch</a></li>' : ''}
             <li><a href="#practice">Practice exercise</a></li>
           </ul>
         </details>
         ${visuals.map(walkthrough).join('')}
-        ${lesson.body.map((section, sectionIndex) => `<section class="lesson-section" id="section-${sectionIndex + 1}">
+        ${lesson.body.map((section, sectionIndex) => `${lesson.id === 'c-types-conversions' && section.example?.filename === 'type_model.c' ? cTypeModels() : ''}
+        <section class="lesson-section" id="section-${sectionIndex + 1}">
           <h2>${escapeHtml(section.title)}</h2>
           ${paragraphs(section.text)}
           ${section.code ? codeWorkspace(section, track, 'code-' + (sectionIndex + 1)) : ''}
@@ -490,6 +510,9 @@ function lessonPage(model) {
             ${paragraphs(challenge.prompt)}
             <details class="chapter-solution"><summary>Worked solution</summary>${paragraphs(challenge.solution)}</details>
           </section>`).join('')}</div>` : ''}</section>
+        ${arcade.length ? `<section class="panel content-panel lesson-practice arcade-lesson-link" id="arcade-practice">
+          <h2>Play this concept in Arcade</h2><ul class="reference-links">${arcade.map(game =>
+            `<li><a href="/arcade/${game.id}">${escapeHtml(game.title)} →</a></li>`).join('')}</ul></section>` : ''}
         ${relatedProjects.length ? `<section class="panel content-panel lesson-practice"><h2>Apply it in a project</h2>
           <ul class="reference-links">${relatedProjects.map(project => `<li><a href="/practice/${project.id}">${escapeHtml(project.title)} →</a></li>`).join('')}</ul></section>` : ''}
         ${lesson.id === 'network-ospf' ? `<section class="panel content-panel lesson-practice">
@@ -598,7 +621,7 @@ function displaySkill(skill) {
 }
 
 function dashboard(model) {
-  const { user, learning, recommendation, readiness = [], streak, tracks } = model;
+  const { user, learning, recommendation, readiness = [], streak, tracks, arcade } = model;
   const currentTrack = tracks.find((track) => track.id === learning.goal);
   const lessons = new Map(tracks.flatMap((track) => track.lessons.map((lesson) => [lesson.id, lesson])));
   const resumeLesson = lessons.get(learning.resumeLessonId);
@@ -618,7 +641,9 @@ function dashboard(model) {
         ${progressBar(currentTrack.lessons.filter(lesson => learning.completed.includes(lesson.id)).length,
           currentTrack.lessons.length, currentTrack.title + ' lesson progress')}` : ''}
       <div class="button-row">
-        <a class="button button--primary" href="${resumeLesson ? lessonUrl(resumeLesson) : '/learn'}">${resumeLesson ? 'Resume last lesson' : 'Explore a learning path'} →</a>
+        ${arcade?.mode === 'arcade' ? `<a class="button button--primary" href="${arcade.resume ? '/arcade/' + arcade.resume.id : '/arcade'}">${arcade.resume ? 'Resume Arcade mission' : 'Play an Arcade mission'} →</a>` : ''}
+        <a class="button button--${arcade?.mode === 'arcade' ? 'secondary' : 'primary'}" href="${resumeLesson ? lessonUrl(resumeLesson) : '/learn'}">${resumeLesson ? 'Resume last lesson' : 'Explore a learning path'} →</a>
+        ${arcade?.mode !== 'arcade' ? '<a class="button button--secondary" href="/arcade">Open Arcade</a>' : ''}
         <a class="button button--secondary" href="/visuals">Browse walkthroughs</a>
       </div>
     </header>
@@ -627,6 +652,7 @@ function dashboard(model) {
       <div class="panel stat"><strong>${learning.attemptCount ?? learning.attempts.length}</strong>
         <span>${Number.isInteger(learning.attemptCount) ? 'Quizzes taken' : 'Recent quiz attempts'}</span></div>
       ${Number.isInteger(streak) ? `<div class="panel stat"><strong>${streak}</strong><span>Current streak in days</span></div>` : ''}
+      ${arcade && arcade.mode !== 'traditional' ? `<div class="panel stat"><strong>${arcade.skills.size}</strong><span>Concepts mastered in Arcade</span></div>` : ''}
     </div>
     <div class="dashboard-grid section">
       <section class="panel content-panel recommendation">
@@ -713,7 +739,8 @@ function privacyPage() {
     <section class="lesson-section">
       <h2>What ITVerse stores</h2>
       <p>ITVerse stores your display name, sign-in email address, a password hash, and your course activity. Your progress, quiz scores, bookmarks, and notes are available from your account.</p>
-      <p>ITVerse uses cookies to keep you signed in and protect forms. The theme picker saves your display preference in your browser.</p>
+      <p>Arcade saves your game scores, progress, activity dates, hints and attempts. Public rankings show XP and a generated alias when you opt in. Manage visibility in <a href="/arcade#preferences">Arcade preferences</a>.</p>
+      <p>ITVerse uses cookies to keep you signed in and protect forms. Theme and Arcade sound preferences are saved in your browser.</p>
     </section>
     <section class="lesson-section">
       <h2>Manage your data</h2>
@@ -729,6 +756,7 @@ function profile(model) {
       <h2>Profile</h2>
       <dl class="profile-info"><div><dt>Display name</dt><dd>${escapeHtml(model.user.name)}</dd></div>
         <div><dt>Email address</dt><dd>${escapeHtml(model.user.email)}</dd></div></dl>
+      <p><a href="/arcade#preferences">Learning mode and Arcade privacy preferences</a></p>
       ${postButton(model, '/logout', 'Log out')}
     </section>
     <section class="panel content-panel section">
@@ -1195,6 +1223,9 @@ function renderBody(page, model) {
     case 'track-coverage': return coveragePage(model.evidence);
     case 'captures': return capturesPage();
     case 'configurations': return configurationIndex(model);
+    case 'arcade': return arcadePage(model);
+    case 'arcade-game': return arcadeGamePage(model);
+    case 'arcade-leaderboard': return arcadeLeaderboard(model);
     case 'practice': return practiceIndex(model);
     case 'project': return projectPage(model);
     case 'track': return trackPage(model);
@@ -1214,7 +1245,7 @@ export function renderPage(page, model) {
   const title = page === 'quiz' || page === 'result'
     ? model.lesson.title + (page === 'quiz' ? ' quiz' : ' quiz results')
     : pageTitles[page] ?? model.visual?.title ?? (model.evidence ? model.evidence.track.title + ' curriculum coverage' : null)
-      ?? model.layout?.title ?? model.guide?.title ?? model.project?.title ?? model.lesson?.title ?? model.track?.title ?? 'IT learning';
+      ?? model.layout?.title ?? model.guide?.title ?? model.project?.title ?? model.game?.title ?? model.lesson?.title ?? model.track?.title ?? 'IT learning';
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -1225,6 +1256,7 @@ export function renderPage(page, model) {
   <script src="/theme.js"></script>
   <link rel="stylesheet" href="/app.css">
   <link rel="stylesheet" href="/study.css">
+  ${page.startsWith('arcade') || page === 'learn' ? '<link rel="stylesheet" href="/arcade.css">' : ''}
   ${page === 'lesson' ? '<script src="/lesson-visuals.js" defer></script><script src="/code-workspace.js" defer></script>' : ''}
   ${['quiz', 'mentor'].includes(page) ? '<script src="/study-controls.js" defer></script>' : ''}
 </head>

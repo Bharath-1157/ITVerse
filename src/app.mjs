@@ -10,6 +10,8 @@ import { captureLibrary } from './capture-library.mjs';
 import { getVisual, trackEvidence } from './learning-evidence.mjs';
 import { SESSION_MAX_AGE_SECONDS } from './store.mjs';
 import { renderPage } from './views.mjs';
+import { arcadeDay, arcadeGames, arcadeModes, arcadeRevisions, arcadeSummary, availableState, getArcadeGame, isUnlocked, playArcadeTurn,
+  readArcadeResponse } from './arcade.mjs';
 
 const difficulties = ['beginner', 'advanced', 'interview'];
 const difficultyWeights = { beginner: 1, advanced: 1.5, interview: 2 };
@@ -23,6 +25,9 @@ const framePolicy = "default-src 'none'; script-src 'sha256-" + frameHash +
 const framePage = '<!doctype html><html lang="en"><meta charset="utf-8"><title>Study example</title>' +
   '<body><main></main><script>' + frameScript + '</script></body></html>';
 const staticFiles = new Map([
+  ['/arcade.css', ['text/css; charset=utf-8', '../public/arcade.css']],
+  ['/c-type-models.js', ['text/javascript; charset=utf-8', '../public/c-type-models.js']],
+  ['/arcade.js', ['text/javascript; charset=utf-8', '../public/arcade.js']],
   ['/app.css', ['text/css; charset=utf-8', '../public/app.css']],
   ['/study.css', ['text/css; charset=utf-8', '../public/study.css']],
   ['/theme.js', ['text/javascript; charset=utf-8', '../public/theme.js']],
@@ -97,6 +102,23 @@ async function readForm(req) {
     keys.add(key);
   }
   return form;
+}
+
+function guestArcadeToken(key, browser, game, state) {
+  const payload = Buffer.from(JSON.stringify({ game: game.id, state })).toString('base64url');
+  const signature = createHmac('sha256', key).update('arcade-v1:' + browser + ':' + payload).digest('base64url');
+  return payload + '.' + signature;
+}
+
+function readGuestArcade(key, browser, game, token) {
+  if (!token || token.length > 2400) return null;
+  const match = /^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]{43})$/.exec(token);
+  if (!match) return null;
+  const [, payload, signature] = match;
+  const expected = createHmac('sha256', key).update('arcade-v1:' + browser + ':' + payload).digest('base64url');
+  if (!sameToken(signature, expected)) return null;
+  const saved = JSON.parse(Buffer.from(payload, 'base64url'));
+  return saved.game === game.id ? availableState(game, saved.state) : null;
 }
 
 function normalizeEmail(input) {
@@ -309,10 +331,33 @@ export function createApp({ store, origin, railwayIngress = false, mentor = null
       const track = lesson ? getTrack(lesson.trackId) :
         trackMatch && getTrack(trackMatch[1]);
       const action = lessonMatch?.[2];
+      const gameMatch = /^\/arcade\/([a-z0-9-]+)$/.exec(path);
+      const game = gameMatch && getArcadeGame(gameMatch[1]);
+      const getArcade = () => arcadeSummary(user ? store.getArcade(user.id) : { progress: [], activity: [] }, now());
+      function gamePage(arcade, extras = {}, status = 200) {
+        return page('arcade-game', { game, arcade, state: arcade.states.get(game.id), arcadeNow: now(),
+          unlocked: !user || isUnlocked(game, arcade.states), ...extras }, status);
+      }
 
       if (req.method !== 'POST') {
         if (path === '/') return page('home');
-        if (path === '/learn') return page('learn', { catalog: catalogView(url.searchParams), learning: user ? store.getLearning(user.id) : null });
+        if (path === '/learn') return page('learn', {
+          catalog: catalogView(url.searchParams), learning: user ? store.getLearning(user.id) : null,
+          learningMode: ['traditional', 'combined'].includes(url.searchParams.get('mode'))
+            ? url.searchParams.get('mode') : user && getArcade().mode === 'traditional' ? 'traditional' : 'combined',
+        });
+        if (path === '/arcade') {
+          const arcade = getArcade();
+          const completed = new Set(user ? store.getLearning(user.id).completed : []);
+          const rewards = tracks.filter(course => {
+            const games = arcadeGames.filter(item => item.group === course.id);
+            return games.length && games.every(item => arcade.states.get(item.id)?.mastered) &&
+              course.lessons.every(item => completed.has(item.id));
+          });
+          return page('arcade', { arcade, filters: url.searchParams, rewards });
+        }
+        if (path === '/arcade/leaderboard') return page('arcade-leaderboard', { rankings: store.getArcadeRankings(arcadeRevisions), arcade: getArcade() });
+        if (game) return gamePage(getArcade());
         if (path === '/protocols') return page('protocols', {
           search: (url.searchParams.get('q') ?? '').trim().slice(0, 80),
           stage: url.searchParams.get('stage'),
@@ -375,10 +420,11 @@ export function createApp({ store, origin, railwayIngress = false, mentor = null
             learning,
             recommendation: careerRecommendation(learning),
             readiness: readiness(learning, time),
-            streak: learningStreak(learning, time),
+            streak: learningStreak(learning, time), arcade: getArcade(),
           });
         }
-        if (trackMatch && track) return page('track', { track, learning: user ? store.getLearning(user.id) : null });
+        if (trackMatch && track) return page('track', { track, learning: user ? store.getLearning(user.id) : null,
+          arcade: user ? getArcade() : null });
         if (lesson && !action) {
           const prefetch = req.headers['sec-purpose']?.includes('prefetch') || req.headers.purpose === 'prefetch';
           if (user && req.method === 'GET' && !prefetch && req.headers['sec-fetch-site'] !== 'cross-site') {
@@ -427,7 +473,44 @@ export function createApp({ store, origin, railwayIngress = false, mentor = null
         return redirect('/dashboard');
       }
 
+      if (game) {
+        const arcade = getArcade();
+        if (user && !isUnlocked(game, arcade.states)) return gamePage(arcade, {}, 403);
+        const step = form.get('step');
+        const time = now();
+        const perform = stored => {
+          if (form.get('revision') !== String(game.revision) || stored?.revision > game.revision) return null;
+          const state = availableState(game, stored);
+          if (String(state?.turn ?? 0) !== form.get('turn')) return null;
+          const option = step === 'answer' && state ? readArcadeResponse(game.rounds[state.round], form) : form.get('pace');
+          return playArcadeTurn(game, state, step, time, option);
+        };
+        if (user) {
+          const result = store.updateArcade(user.id, game.id, arcadeDay(time), perform);
+          if (!result) return gamePage(getArcade(), { error: 'This move is incomplete or the game advanced in another tab. Check the current round.' }, 422);
+          return redirect('/arcade/' + game.id + '#mission');
+        }
+        const token = form.get('guest');
+        const prior = readGuestArcade(csrfKey, browser, game, token);
+        if (token && !prior) return gamePage(arcade, { error: 'This practice session has expired. Start a new run.' }, 403);
+        const result = perform(prior);
+        const state = result?.state ?? prior;
+        const guest = state ? guestArcadeToken(csrfKey, browser, game, state) : '';
+        return gamePage(arcade, { guest, state, error: result ? undefined : 'Complete the round to submit your answer.' }, result ? 200 : 422);
+      }
       if (!user) return redirect('/login');
+      if (path === '/arcade/preferences') {
+        const preference = form.get('preference');
+        const mode = form.get('mode');
+        if (preference === 'mode' && arcadeModes.includes(mode)) {
+          store.setArcadePreferences(user.id, { mode });
+        } else if (preference === 'ranking' && [null, '1'].includes(form.get('public'))) {
+          store.setArcadePreferences(user.id, { publicRank: form.get('public') === '1' });
+        } else {
+          throw new RequestError(422, 'Select a supported Arcade preference.');
+        }
+        return redirect('/arcade#preferences');
+      }
       if (path === '/mentor') {
         const question = (form.get('question') ?? '').trim();
         const mentorLesson = getLesson(form.get('lesson'));

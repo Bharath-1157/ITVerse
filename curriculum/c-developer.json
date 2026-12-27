@@ -417,6 +417,16 @@
             "standard": "c17",
             "expected": "42 plus -5 succeeds: in-range\nvalue: 37\nINT_MAX plus 1 rejected; unchanged: yes\nINT_MIN plus -1 rejected; unchanged: yes\nINT_MAX plus 0 succeeds: INT_MAX"
           }
+        },
+        {
+          "title": "Measure the types on your own compiler",
+          "text": "Optional platform exercise after the timed practice. Build type_model.c using the local command, then run it again with --native. CHAR_BIT gives the number of bits in one C byte and char always occupies one byte. Plain char, signed char and unsigned char are distinct types. Inspect CHAR_MIN and CHAR_MAX to see the implementation’s plain-char range. The basic C execution character set includes digits with contiguous increasing codes. Inspect the value of a character if you need its actual encoding, and use a standard encoding contract for file or network interchange. Check INT_MIN, INT_MAX and UINT_MAX before choosing a destination for parsed data. The exact-width typedefs appear only when the implementation supplies those representations. Compare the reported long width and pointer width with the model table, then compare the struct field offset with the first member’s size to find any inserted alignment padding. Use the floating radix and mantissa values to discuss precision, then follow the floating-point lesson for rounding, NaN and infinity.",
+          "code": "#include <float.h>\n#include <inttypes.h>\n#include <limits.h>\n#include <stddef.h>\n#include <stdio.h>\n#include <string.h>\n\nstruct Sample { char tag; long value; };\n\nint main(int argc, char **argv) {\n    if (argc == 1) {\n        if (sizeof(char) != 1 || CHAR_BIT < 8 ||\n            sizeof(short) > sizeof(int) || sizeof(int) > sizeof(long) ||\n            sizeof(long) > sizeof(long long)) {\n            fputs(\"Integer size check failed\\n\", stderr);\n            return 1;\n        }\n        puts(\"C byte and integer-size checks passed\");\n        return 0;\n    }\n    if (argc != 2 || strcmp(argv[1], \"--native\") != 0) {\n        fputs(\"Use --native to print this implementation's measurements\\n\", stderr);\n        return 2;\n    }\n\n    printf(\"Bits in a C byte: %d\\n\", CHAR_BIT);\n    printf(\"Plain char range: %jd to %jd\\n\", (intmax_t)CHAR_MIN, (intmax_t)CHAR_MAX);\n    printf(\"Int range: %d to %d\\n\", INT_MIN, INT_MAX);\n    printf(\"Unsigned int maximum: %u\\n\", UINT_MAX);\n    printf(\"Bytes: char=%zu short=%zu int=%zu long=%zu long_long=%zu pointer=%zu\\n\",\n           sizeof(char), sizeof(short), sizeof(int), sizeof(long), sizeof(long long), sizeof(void *));\n    printf(\"Floating bytes: float=%zu double=%zu radix=%d precision_digits=%d,%d\\n\",\n           sizeof(float), sizeof(double), FLT_RADIX, FLT_MANT_DIG, DBL_MANT_DIG);\n    printf(\"Sample: sizeof=%zu align=%zu value_offset=%zu\\n\",\n           sizeof(struct Sample), _Alignof(struct Sample), offsetof(struct Sample, value));\n#ifdef INT8_MAX\n    printf(\"int8_t bytes: %zu\\n\", sizeof(int8_t));\n#endif\n#ifdef UINT16_MAX\n    printf(\"uint16_t bytes: %zu\\n\", sizeof(uint16_t));\n#endif\n#ifdef UINT32_MAX\n    printf(\"uint32_t bytes: %zu\\n\", sizeof(uint32_t));\n#endif\n#ifdef UINT64_MAX\n    printf(\"uint64_t bytes: %zu\\n\", sizeof(uint64_t));\n#endif\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "type_model.c",
+            "expected": "C byte and integer-size checks passed"
+          }
         }
       ],
       "exercise": "Before running any code, predict the first three lines of division.c. Compile the three fixtures and compare their output. In progress.c, add a 5/8 case to verify 62.5%. Move the cast after the divide for one run, explain the two values that become zero, then restore the expression.\n\nAdd an exact boundary to checked_add.c. With INT_MAX - 1 plus 1, predict a successful INT_MAX result. Then change the second input to 2, check the rejection and explain why the output remains unchanged. The interview activity below is an additional exercise after the timed work.",
@@ -426,6 +436,12 @@
           "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf",
           "organization": "ISO C working group (WG14)",
           "authority": "Defines integer promotions, signed and unsigned conversions, sizeof, integer division, and formatted output."
+        },
+        {
+          "title": "Microsoft Win32 · ILP32 and LLP64 data models",
+          "url": "https://learn.microsoft.com/en-us/windows/win32/winprog64/abstract-data-models",
+          "organization": "Microsoft",
+          "authority": "Documents the different int, long and pointer widths in 32- and 64-bit Windows application data models."
         }
       ],
       "questions": [
@@ -564,6 +580,16 @@
           "prompt": "A library updates a signed adjustment and a nonnegative item count and needs to report 0 as a real result. Describe a boundary that detects overflow and prevents a negative count from becoming a large size.",
           "solution": "Keep parsing and calculations in named types chosen from the input ranges. Use checked addition with lower and upper checks. Validate the signed count before converting to size_t and check it against the remaining capacity. Report validity separately from the numeric result, then format each type using its matching specifier."
         }
+      ],
+      "relatedLessonIds": [
+        "c-integer-representation",
+        "c-floating-precision",
+        "c-strings-text",
+        "c-records-enums",
+        "c-object-alignment-and-aliasing",
+        "c-platform-adapters",
+        "c-debugger-and-performance-workflow",
+        "c-pthreads-and-atomic-publication"
       ]
     },
     {

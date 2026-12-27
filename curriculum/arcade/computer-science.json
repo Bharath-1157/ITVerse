@@ -1,0 +1,45 @@
+[
+  {
+    "id": "cs-pipeline-capacity-budget",
+    "lesson": "rust-bounded-channels",
+    "area": "computer-science",
+    "level": "professional",
+    "format": "boss",
+    "title": "Pipeline capacity budget",
+    "objective": "Account for queued, running and blocked jobs, then compare how blocking and rejection affect pipeline completion.",
+    "rounds": [
+      {
+        "kind": "text",
+        "prompt": "One worker is running A. The input queue has two slots and already holds B and C. The single producer is blocked trying to send D, and no other jobs exist. Enter three numbers separated by spaces in this order: admitted unfinished jobs, queued jobs, and jobs retained by the blocked producer.",
+        "answer": "3 2 1",
+        "hint": "One job has left the queue without finishing. The blocked send has not transferred its job into the queue.",
+        "explanation": "A, B and C are admitted and unfinished. Only B and C count against the queue capacity. D is retained by the blocked producer. Four job values remain live even though the queue holds only two slots.",
+        "trace": ["Worker owns A: 1 admitted running job.", "Queue holds B and C: 2 admitted waiting jobs.", "Producer retains D: 1 job waiting for admission.", "Admitted unfinished = 1 + 2 = 3."],
+        "fixture": {"filename": "bounded_report.rs"}
+      },
+      {
+        "kind": "order",
+        "prompt": "The producer has finished, the input queue is empty, and the worker is blocked sending its final result into a full output queue. Order the milestones for the main thread to collect every result and finish. Its explicit join is the last step of this shutdown protocol.",
+        "choices": [
+          "Main joins the finished worker.",
+          "Worker's final send completes, and the worker drops the last output sender.",
+          "Main receives the already queued result, freeing an output slot.",
+          "Main receives the final result and observes the end of the output channel."
+        ],
+        "answer": [2, 1, 3, 0],
+        "hint": "The worker cannot finish while it needs an output slot the main thread has not freed.",
+        "explanation": "Receiving the buffered result frees one slot for the blocked send. The worker can then close its output by dropping the sender. Main can finish draining and observe the channel's end before it joins.",
+        "trace": ["A full result queue blocks the worker's send.", "A receive makes space before the join.", "The last sender drops after the final send.", "The receiver drains the last result before observing closure."],
+        "fixture": {"filename": "bounded_report.rs"}
+      },
+      {
+        "kind": "text",
+        "prompt": "Switch to immediate rejection when this two-slot FIFO queue is full. Start empty. In each of five ticks the producer offers two jobs at the start, the queue admits as many as fit, and the worker removes and completes one job at the end. Stop at the end of tick 5 without extra draining. Enter the numbers of completed, queued and rejected jobs, separated by spaces.",
+        "answer": "5 1 4",
+        "hint": "After the first tick one job remains. From then on, each tick starts with only one free slot.",
+        "explanation": "Tick 1 admits both offers, completes one, and leaves one queued. Each later tick admits one and rejects one, then completes one and again leaves one queued. The accounting check is 5 completed + 1 queued + 4 rejected = 10 offers.",
+        "trace": ["Tick 1: 2 admitted, 0 rejected, 1 completed, 1 queued.", "Ticks 2–5 each: 1 admitted, 1 rejected, 1 completed, 1 queued.", "Totals after tick 5: 5 completed, 1 queued, 4 rejected."]
+      }
+    ]
+  }
+]
