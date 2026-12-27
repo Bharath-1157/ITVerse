@@ -1,6 +1,8 @@
 # Curriculum gap review
 
-The v0.14 teaching batches added 37 lessons and took 108 topics through explanation, runnable example, visualization, practice, assessment, and source review. Of those, 84 needed a lesson mapping and 24 already had a link. The checklist now has 111 fully reviewed topics, 985 linked topics awaiting review, and 221 topics still without a lesson. It tracks 1,317 records across all 12 programming courses, Networking, and Computer science. [Live checklist](https://itverse-production.up.railway.app/coverage) · [Download checklist data](https://itverse-production.up.railway.app/coverage/checklist.json)
+The v0.14 teaching batches added 37 lessons and took 108 topics through explanation, runnable example, visualization, practice, assessment, and source review. Of those, 84 needed a lesson mapping and 24 already had a link. At that release, the checklist had 111 fully reviewed topics, 985 linked topics awaiting review, and 221 topics still without a lesson. It tracks 1,317 records across all 12 programming courses, Networking, and Computer science. [Live checklist](https://itverse-production.up.railway.app/coverage) · [Download checklist data](https://itverse-production.up.railway.app/coverage/checklist.json)
+
+The [programming curriculum audit](curriculum-audit/README.md) records the subsequent topic-tree review and evidence rules.
 
 ## Verified teaching batches
 

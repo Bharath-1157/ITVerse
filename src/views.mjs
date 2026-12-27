@@ -8,6 +8,8 @@ import { gamesForLesson } from './arcade.mjs';
 import { lessonVisuals, trackEvidence, visualsForLesson, visualsForProject } from './learning-evidence.mjs';
 import { getChecklist } from './curriculum-coverage.mjs';
 import { computerSciencePage, masterChecklistPage, subjectChecklist } from './coverage-views.mjs';
+import { curriculumMapPage } from './curriculum-scope-view.mjs';
+import { glossaryPage } from './glossary-views.mjs';
 import { studyHref, studyNavigation } from './study-modes.mjs';
 import { cTypeModels, codeWorkspace, coveragePage, visualIndex, visualPreview, walkthrough } from './study-views.mjs';
 
@@ -18,7 +20,7 @@ const difficultyLabels = {
 };
 const challengeLabels = { ...difficultyLabels, intermediate: 'Intermediate' };
 const catalogPages = new Set(['home', 'learn', 'visual-index', 'visual', 'coverage-index', 'track-coverage', 'cs-coverage', 'protocols',
-  'protocol', 'standards', 'osi-tool', 'packet-tool', 'captures', 'configurations', 'practice', 'project']);
+  'protocol', 'standards', 'osi-tool', 'packet-tool', 'captures', 'configurations', 'practice', 'project', 'scope-map', 'glossary']);
 
 const pageTitles = {
   home: 'Your complete IT learning universe',
@@ -32,6 +34,8 @@ const pageTitles = {
   'visual-index': 'Visual walkthroughs',
   'coverage-index': 'Curriculum coverage',
   'cs-coverage': 'Computer science coverage',
+  'scope-map': 'Curriculum map and scope',
+  glossary: 'Glossary',
   practice: 'Programming projects',
   arcade: 'ITVerse Arcade',
   'arcade-leaderboard': 'Arcade leaderboard',
@@ -111,7 +115,7 @@ function brand() {
 
 function siteHeader(page, model) {
   const links = [
-    ['learn', 'Learn', ['track', 'lesson', 'quiz', 'result', 'coverage-index', 'track-coverage', 'cs-coverage']],
+    ['learn', 'Learn', ['track', 'lesson', 'quiz', 'result', 'coverage-index', 'track-coverage', 'cs-coverage', 'scope-map', 'glossary']],
     ['visuals', 'Visuals', ['visual']],
     ['protocols', 'Networking', ['protocol', 'standards', 'osi-tool', 'packet-tool', 'captures', 'configurations']],
     ['practice', 'Projects', ['project']],
@@ -150,7 +154,7 @@ function siteFooter() {
   return `<footer class="site-footer">
     <div class="container site-footer-inner">
       <div class="site-footer-brand">${brand()}<p>Open-source IT education.</p></div>
-      <nav class="footer-links" aria-label="Site resources"><a href="/coverage">Curriculum coverage</a><a href="/mentor">Mentor</a><a href="/privacy">Privacy</a><a href="https://github.com/Bharath-1157/ITVerse">ITVerse on GitHub ${arrow()}</a></nav>
+      <nav class="footer-links" aria-label="Site resources"><a href="/curriculum-map">Curriculum map</a><a href="/glossary">Glossary</a><a href="/coverage">Curriculum coverage</a><a href="/mentor">Mentor</a><a href="/privacy">Privacy</a><a href="https://github.com/Bharath-1157/ITVerse">ITVerse on GitHub ${arrow()}</a></nav>
     </div>
   </footer>`;
 }
@@ -259,7 +263,7 @@ function moduleStatus(module) {
 }
 
 function searchResults(model, shown, reset) {
-  const { courses, lessons, modules, guides, visuals, query } = model.catalog;
+  const { courses, lessons, modules, guides, visuals, glossary, query } = model.catalog;
   if (!shown) return emptyCatalog('No matches', 'Try a different topic or broaden your course filter.', reset, 'Browse all paths');
   return `<div class="catalog-results" aria-label="Results for ${escapeHtml(query)}">
     ${guides.length ? `<section><h2>Protocol field guides</h2>${guideLinks(guides)}</section>` : ''}
@@ -269,6 +273,10 @@ function searchResults(model, shown, reset) {
     ${lessons.length ? `<section><h2>Published lessons</h2>
       <ul class="activity-list results-stack">${lessons.map(({ track, lesson }) => `<li class="panel">
         <a href="${lessonUrl(lesson)}"><small>${escapeHtml(track.shortTitle)} · ${lessonDuration(lesson)}</small><strong>${escapeHtml(lesson.title)}</strong></a>
+      </li>`).join('')}</ul></section>` : ''}
+    ${glossary.length ? `<section><h2>Glossary terms</h2>
+      <ul class="guide-links">${glossary.map(entry => `<li class="panel guide-tile">
+        <a href="${escapeHtml(entry.url)}"><strong>${escapeHtml(entry.title)}</strong><span>${escapeHtml(entry.summary)}</span></a>
       </li>`).join('')}</ul></section>` : ''}
     ${modules.length ? `<section><h2>Syllabus modules</h2>
       <ul class="activity-list results-stack">${modules.map(({ track, module }) => `<li class="panel">
@@ -283,10 +291,13 @@ function learn(model) {
   const programming = courses.filter(track => track.icon !== 'network');
   const networking = courses.filter(track => track.icon === 'network');
   const reset = '/learn?mode=' + encodeURIComponent(model.learningMode);
-  const count = query ? model.catalog.lessons.length + model.catalog.modules.length + model.catalog.guides.length + model.catalog.visuals.length + courses.length : courses.length;
+  const count = query ? model.catalog.lessons.length + model.catalog.modules.length + model.catalog.guides.length +
+    model.catalog.visuals.length + model.catalog.glossary.length + courses.length : courses.length;
   return `<div class="container page-shell catalog-learn">
     <header class="resource-header catalog-head">
       <h1>Curriculum</h1><p class="lede">Find a lesson, or choose a learning path and open its syllabus.</p>
+      <div class="resource-actions"><a class="text-link" href="/curriculum-map">View the curriculum map</a>
+        <a class="text-link" href="/glossary">Browse the glossary</a></div>
       ${alerts(model)}
     </header>
     ${learningModes(model.learningMode)}
@@ -918,6 +929,7 @@ function protocolIndex(model) {
       <a class="text-link resource-crumb" href="/tracks/networking-engineer">← Networking syllabus</a>
       <h1>Network protocol field guide</h1>
       <p class="lede">Follow the exchange, read the frame or packet field by field, and verify what the device does using the CLI or a capture.</p>
+      <div class="resource-actions"><a class="text-link" href="/curriculum-map?kind=protocols">View the protocol register</a></div>
     </header>
     <form class="ui-toolbar panel catalog-toolbar" action="/protocols" method="get" role="search">
       <div class="ui-field"><label for="protocol-query">Search protocols</label><input id="protocol-query" name="q" type="search" value="${escapeHtml(model.search)}" maxlength="80" placeholder="Ethernet, OSPF, TCP…"></div>
@@ -1026,7 +1038,12 @@ function protocolPage({ guide }) {
   const relatedCaptures = captureLibrary.filter(entry => entry.protocols.includes(guide.id));
   const relatedLayouts = layouts.filter(layout => (layout.protocol ?? layout.id) === guide.id);
   const headings = guide.sections.map((section, index) => ['concept-' + (index + 1), section.title]);
-  const outline = [...headings, ['wire-format', 'Wire format'], ['configuration', 'Commands and configuration'], ['guided-lab', 'Guided lab'], ['sources', 'References']];
+  const { profile, knowledgeChecks } = guide;
+  const relatedGuides = profile?.relatedIds.map(getProtocol) ?? [];
+  const outline = [...(profile ? [['protocol-profile', 'Protocol context']] : []), ...headings,
+    ['wire-format', 'Wire format'], ['configuration', 'Commands and configuration'], ['guided-lab', 'Guided lab'],
+    ...(knowledgeChecks ? [['knowledge-check', 'Check your understanding']] : []),
+    ['sources', 'References']];
   return `<div class="container page-shell">
     <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/protocols">Protocol field guide</a><span> / </span><span aria-current="page">${escapeHtml(guide.title)}</span></nav>
     <article class="technical-layout">
@@ -1034,6 +1051,16 @@ function protocolPage({ guide }) {
           <h1>${escapeHtml(guide.title)}</h1><p class="lede">${escapeHtml(guide.summary)}</p></header>
       ${technicalContents('Guide contents', outline)}
       <div class="lesson-article technical-guide">
+        ${profile ? `<section class="lesson-section" id="protocol-profile"><h2>Protocol context</h2>
+          <dl class="checklist-checks">
+            <div><dt>Family</dt><dd>${escapeHtml(profile.family)}</dd></div>
+            <div><dt>Standards status</dt><dd>${escapeHtml(profile.standardsStatus)}</dd></div>
+            <div><dt>Lifecycle</dt><dd>${escapeHtml(profile.lifecycle[0].toUpperCase() + profile.lifecycle.slice(1))}</dd></div>
+            <div><dt>Last reviewed</dt><dd><time datetime="${escapeHtml(profile.reviewed)}">${escapeHtml(profile.reviewed)}</time></dd></div>
+          </dl><p>${escapeHtml(profile.layerNote)}</p>
+          ${relatedGuides.length ? `<nav class="path-links" aria-label="Related protocols">${relatedGuides.map(item =>
+            `<a href="${protocolUrl(item)}">${escapeHtml(item.title)}</a>`).join('')}</nav>` : ''}
+        </section>` : ''}
         ${guide.sections.map((section, index) => `<section class="lesson-section" id="${headings[index][0]}">
           <h2>${escapeHtml(section.title)}</h2>${paragraphs(section.text)}
           ${section.code ? codeBlock(section.code) : ''}
@@ -1055,11 +1082,16 @@ function protocolPage({ guide }) {
         </section>
         <section class="lesson-section panel content-panel" id="guided-lab"><h2>${escapeHtml(guide.lab.title)}</h2>
           ${paragraphs(guide.lab.setup)}
+          ${guide.id === 'sctp' ? '<p><a class="button button--secondary" href="/labs/sctp/inspect_sctp.py" download>Download the offline lab script</a></p>' : ''}
           <ol class="scope-list">${guide.lab.tasks.map(task => `<li>${escapeHtml(task)}</li>`).join('')}</ol>
           <h3>Check your result</h3><ul class="scope-list">${guide.lab.expected.map(result => `<li>${escapeHtml(result)}</li>`).join('')}</ul>
           ${guide.id === 'dot1q' ? '<a class="text-link" href="https://github.com/Bharath-1157/ITVerse/tree/main/networking-labs/vlan-forwarding">Run the Linux access VLAN lab →</a>' : ''}
           ${relatedCaptures.map(entry => `<p><a class="text-link" href="/captures#${entry.id}">${escapeHtml(entry.kind)} — open the capture walkthrough →</a></p>`).join('')}
         </section>
+        ${knowledgeChecks ? `<section class="lesson-section ui-stack" id="knowledge-check"><h2>Check your understanding</h2>
+          ${knowledgeChecks.map(check => `<details class="panel catalog-fold"><summary>${escapeHtml(check.prompt)}</summary>
+            ${paragraphs(check.answer)}</details>`).join('')}
+        </section>` : ''}
         <section class="lesson-section references" id="sources"><h2>Primary references</h2>
           <ul>${guide.references.map(referenceItem).join('')}</ul>
         </section>
@@ -1367,6 +1399,8 @@ function renderBody(page, model) {
       <a class="text-link" href="${lessonUrl(model.lesson)}">Read ${escapeHtml(model.lesson.title)} →</a></header>
       ${walkthrough(model.visual)}<script src="/lesson-visuals.js" defer></script></div>`;
     case 'coverage-index': return masterChecklistPage();
+    case 'scope-map': return curriculumMapPage(model.scopeFilters);
+    case 'glossary': return glossaryPage(model.glossaryFilters);
     case 'track-coverage': return coveragePage(model.evidence, subjectChecklist(getChecklist(model.evidence.trackId), model.coverageFilters));
     case 'cs-coverage': return computerSciencePage(model.checklist, model.coverageFilters);
     case 'captures': return capturesPage();
@@ -1394,12 +1428,17 @@ export function renderPage(page, model) {
     ? model.lesson.title + (page === 'quiz' ? ' quiz' : ' quiz results')
     : pageTitles[page] ?? model.visual?.title ?? (model.evidence ? model.evidence.track.title + ' curriculum coverage' : null)
       ?? model.layout?.title ?? model.guide?.title ?? model.project?.title ?? model.game?.title ?? model.lesson?.title ?? model.track?.title ?? 'IT learning';
+  const description = (page === 'lesson' ? model.lesson.summary : null) ??
+    model.guide?.summary ?? model.project?.summary ??
+    (page === 'scope-map' ? 'Compare published and planned programming paths, network protocols, and their prerequisites.' : null) ??
+    (page === 'glossary' ? 'Search programming and networking terms with worked examples and links to ITVerse lessons.' : null) ??
+    'Learn programming and networking with guided lessons, exercises, and quizzes.';
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Learn programming and networking with guided lessons, exercises, and quizzes.">
+  <meta name="description" content="${escapeHtml(description)}">
   <title>${escapeHtml(title)} · ITVerse</title>
   <script src="/theme.js"></script>
   <script src="/site-shell.js" defer></script>

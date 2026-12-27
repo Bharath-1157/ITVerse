@@ -1,10 +1,10 @@
 import { escapeHtml as html } from './html.mjs';
-import { checklist, coverageReport, reviewLabels, topicStates } from './curriculum-coverage.mjs';
+import { checklist, coverageReport, evidenceAreas, reviewLabels, topicStates } from './curriculum-coverage.mjs';
 
 const filterLabels = { ...topicStates, explanation: 'Explanation pending', diagram: 'Visualization pending',
-  practice: 'Practice pending', technical: 'Technical validation pending' };
+  practice: 'Practical learning pending', technical: 'Technical validation pending' };
 const progressName = { verified: 'Verified for this topic', available: 'Available in linked lesson', missing: 'Evidence missing',
-  'not-applicable': 'Reviewed as unnecessary' };
+  'needs-review': 'Review needed for current evidence', 'not-applicable': 'Reviewed as unnecessary' };
 const scopeUrl = id => id === 'computer-science' ? '/coverage/computer-science' : '/tracks/' + id + '/coverage';
 
 function stats(items) {
@@ -25,7 +25,10 @@ export function masterChecklistPage() {
     <header class="resource-header">
       <h1>Curriculum coverage</h1>
       <p class="lede">See what’s published, where topics are missing, and which examples and explanations have been checked for a specific topic.</p>
-      <div class="resource-actions"><a class="button button--secondary" href="/coverage/checklist.json" download>Download the master checklist</a></div>
+      <div class="resource-actions">
+        <a class="button button--secondary" href="/coverage/checklist.json" download>Download the master checklist</a>
+        <a class="text-link" href="/curriculum-map">View the curriculum map</a>
+      </div>
     </header>
     <section class="panel content-panel ui-stack" aria-labelledby="review-summary">
       <h2 id="review-summary">Review progress</h2>
@@ -34,9 +37,9 @@ export function masterChecklistPage() {
         ['Subjects', subjects], ['Modules', modules], ['Tracked topics', counts.total],
         ['Fully reviewed', counts.complete], ['Incomplete', counts.total - counts.complete], ['Unmapped topics', counts.missing],
         ['Explanations to check', counts.explanation], ['Visualizations to check', counts.diagram],
-        ['Exercises to check', counts.practice], ['Technical validation pending', counts.technical],
+        ['Practical learning to check', counts.practice], ['Technical validation pending', counts.technical],
       ])}
-      <p class="muted">“Available in linked lesson” means the lesson contains that kind of material. A reviewer checks that it teaches the specific topic before counting it as verified.</p>
+      <p class="muted">A topic is fully reviewed when its linked coverage, teaching quality, and practical learning evidence have been verified. Changes to reviewed material return the topic to review.</p>
     </section>
     <section class="section" aria-labelledby="subject-checklists"><h2 id="subject-checklists">Subject checklists</h2>
       <ul class="guide-links">${checklist.map(scope => `<li class="panel guide-tile"><a href="${scopeUrl(scope.id)}">
@@ -51,7 +54,7 @@ function matchesStatus(topic, status) {
   if (Object.hasOwn(topicStates, status)) return topic.state === status;
   if (status === 'explanation') return topic.lesson && topic.checks.explanation.state !== 'verified';
   if (status === 'diagram') return topic.lesson && !['verified', 'not-applicable'].includes(topic.checks.diagram.state);
-  if (status === 'practice') return topic.lesson && topic.checks.exercise.state !== 'verified';
+  if (status === 'practice') return topic.lesson && !topic.quality.practical;
   if (status === 'technical') return topic.lesson &&
     [topic.checks.example.state, topic.checks.reference.state].some(state => state !== 'verified');
   return true;
@@ -74,13 +77,15 @@ function topicMarkup(topic, crossCourse) {
       ${topic.lesson ? `<p><a href="/lessons/${topic.lesson.id}">${html(topic.lesson.title)} →</a></p>` : ''}
       ${topic.subtopics.length ? `<div><strong>Subtopics</strong><ul class="scope-list">${topic.subtopics.map(title => '<li>' + html(title) + '</li>').join('')}</ul></div>` : ''}
       ${prerequisites(topic, crossCourse)}
+      <dl class="checklist-checks" aria-label="Topic review criteria">${Object.entries(evidenceAreas).map(([area, label]) =>
+        `<div><dt>${label}</dt><dd class="${topic.quality[area] ? 'success-text' : 'muted'}">${topic.quality[area] ? 'Verified' : 'Pending'}</dd></div>`).join('')}</dl>
       <dl class="checklist-checks">${Object.entries(topic.checks).map(([kind, check]) => `<div>
         <dt>${reviewLabels[kind]}</dt><dd><span class="${check.state === 'verified' ? 'success-text' : 'muted'}">${progressName[check.state]}</span>
         ${check.proof ? '<p>' + html(check.proof.note) + '</p>' : ''}</dd></div>`).join('')}</dl>
       ${topic.visuals.length ? `<p class="small">Linked walkthroughs · ${topic.visuals.map(visual => `<a href="/visuals/${visual.id}">${html(visual.title)}</a>`).join(' · ')}</p>` : ''}
       ${topic.source ? `<p class="small"><a href="${html(topic.source.url)}">${html(topic.source.title)}</a></p>` : ''}
       ${topic.notes ? `<p class="muted">${html(topic.notes)}</p>` : ''}
-      ${topic.reviewed ? `<p class="small muted">Reviewed <time datetime="${topic.reviewed}">${topic.reviewed}</time></p>` : ''}
+      ${topic.reviewed ? `<p class="small muted">${topic.state === 'complete' ? 'Reviewed' : 'Review recorded'} <time datetime="${topic.reviewed}">${topic.reviewed}</time></p>` : ''}
     </div>
   </details>`;
 }

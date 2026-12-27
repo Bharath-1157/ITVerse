@@ -1,6 +1,7 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { getLesson, getSyllabus, tracks } from './curriculum.mjs';
-import { inventoryForTrack, lessonHasBrowserFixture, lessonHasVerifiedExample, visualsForLesson } from './learning-evidence.mjs';
+import { inventoryForTrack, lessonExampleEvidence, lessonHasBrowserFixture, visualsForLesson } from './learning-evidence.mjs';
 
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 const reviewRoot = new URL('../curriculum/topic-reviews/', import.meta.url);
@@ -10,11 +11,20 @@ export const reviewLabels = Object.freeze({
   explanation: 'Explanation', example: 'Runnable example', diagram: 'Visualization',
   exercise: 'Practical exercise', assessment: 'Assessment', reference: 'References',
 });
+export const evidenceAreas = Object.freeze({
+  coverage: 'Coverage', teaching: 'Teaching quality', practical: 'Practical learning',
+});
+const areaChecks = {
+  coverage: ['reference'],
+  teaching: ['explanation', 'diagram'],
+  practical: ['example', 'exercise', 'assessment'],
+};
 export const topicStates = Object.freeze({
   missing: 'Not started', drafted: 'Drafted', reviewing: 'In review', complete: 'Fully reviewed',
 });
 
 const sections = Object.keys(reviewLabels);
+const evidenceVersion = 'itverse-topic-review-v1';
 const hasText = value => typeof value === 'string' && Boolean(value.trim());
 const topicKey = (subject, module, title) => JSON.stringify([subject, module, title]);
 
@@ -83,17 +93,33 @@ function existingChecks(lesson, visual, source) {
   };
 }
 
-function checkBinding(kind, evidence, lesson, diagram, source) {
-  if (!hasText(evidence?.note)) return false;
+function boundEvidence(kind, evidence, lesson, diagrams, source) {
+  if (!hasText(evidence?.note)) return undefined;
   switch (kind) {
-    case 'explanation': return lesson.body.some(section => section.title === evidence.section && hasText(section.text));
-    case 'example': return lessonHasVerifiedExample(lesson, evidence);
-    case 'diagram': return evidence.notApplicable === true || diagram.some(visual => visual.id === evidence.id);
-    case 'exercise': return hasText(lesson.exercise);
-    case 'assessment': return lesson.questions.some(question => question.id === evidence.id);
-    case 'reference': return [source, ...lesson.references].filter(Boolean).some(ref => ref.url === evidence.url && officialLink(ref));
-    default: return false;
+    case 'explanation': return lesson.body.find(section => section.title === evidence.section && hasText(section.text));
+    case 'example': return lessonExampleEvidence(lesson, evidence);
+    case 'diagram': return evidence.notApplicable === true ? { notApplicable: true } :
+      diagrams.find(visual => visual.id === evidence.id);
+    case 'exercise': return hasText(lesson.exercise) ? { exercise: lesson.exercise, challenges: lesson.challenges } : undefined;
+    case 'assessment': return lesson.questions.find(question => question.id === evidence.id);
+    case 'reference': return [source, ...lesson.references].filter(Boolean).find(ref => ref.url === evidence.url && officialLink(ref));
+    default: return undefined;
   }
+}
+
+export function topicReviewFingerprint(review) {
+  const concept = conceptByKey.get(topicKey(review.trackId, review.moduleId, review.title));
+  const lesson = getLesson(concept?.lessonId);
+  if (!lesson) return null;
+  const diagrams = visualsForLesson(lesson.id);
+  const evidence = sections.map(kind => boundEvidence(kind, review.checks?.[kind], lesson, diagrams, concept.source));
+  if (evidence.some(item => !item)) return null;
+  const { fingerprint, ...record } = review;
+  const teaching = { id: lesson.id, objectives: lesson.objectives, flow: lesson.flow, body: lesson.body };
+  const snapshot = JSON.stringify([evidenceVersion, record, concept, teaching, evidence], (_key, value) =>
+    value && typeof value === 'object' && !Array.isArray(value) ?
+      Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value);
+  return createHash('sha256').update(snapshot).digest('hex');
 }
 
 for (const file of existsSync(reviewRoot) ? readdirSync(reviewRoot).filter(name => name.endsWith('.json')).sort() : []) {
@@ -102,34 +128,37 @@ for (const file of existsSync(reviewRoot) ? readdirSync(reviewRoot).filter(name 
   for (const review of records) {
     const key = topicKey(review.trackId, review.moduleId, review.title);
     const concept = conceptByKey.get(key);
-    const lesson = getLesson(concept?.lessonId);
-    requireValue(lesson && !reviews.has(key), key, 'review must match one linked topic');
+    requireValue(concept && !reviews.has(key), key, 'review must match one topic');
     const date = Date.parse(review.reviewed);
     requireValue(/^\d{4}-\d{2}-\d{2}$/u.test(review.reviewed) && Number.isFinite(date) &&
       new Date(date).toISOString().slice(0, 10) === review.reviewed &&
       (review.subtopics === undefined || Array.isArray(review.subtopics) && review.subtopics.every(hasText)),
     key, 'invalid review date or subtopics');
-    const evidence = Object.entries(review.checks ?? {});
-    const visual = visualsForLesson(lesson.id);
-    requireValue(evidence.length && evidence.every(([kind, detail]) => checkBinding(kind, detail, lesson, visual, concept.source)),
-      key, 'a reviewed check must identify matching published evidence');
-    reviews.set(key, review);
+    const checks = Object.entries(review.checks ?? {});
+    requireValue(checks.length && checks.every(([kind, detail]) => sections.includes(kind) && hasText(detail?.note)) &&
+      (review.fingerprint === undefined || /^[a-f0-9]{64}$/u.test(review.fingerprint)),
+    key, 'expected named checks with review notes and a valid evidence fingerprint when present');
+    const approved = Boolean(review.fingerprint && review.fingerprint === topicReviewFingerprint(review));
+    reviews.set(key, { review, approved });
   }
 }
 
 function makeTopic(concept, subject, moduleId, csNames) {
   const lesson = getLesson(concept.lessonId);
   const diagrams = lesson ? visualsForLesson(lesson.id) : [];
-  const review = reviews.get(topicKey(subject.id, moduleId, concept.title));
+  const { review, approved } = reviews.get(topicKey(subject.id, moduleId, concept.title)) ?? {};
   const available = existingChecks(lesson, diagrams, concept.source);
   const checks = Object.fromEntries(sections.map(kind => {
     const proof = review?.checks[kind];
-    const state = proof ? (kind === 'diagram' && proof.notApplicable === true ? 'not-applicable' : 'verified') :
-      available[kind] ? 'available' : 'missing';
+    let state = available[kind] ? 'available' : 'missing';
+    if (proof && lesson) {
+      state = approved ? (kind === 'diagram' && proof.notApplicable === true ? 'not-applicable' : 'verified') : 'needs-review';
+    }
     return [kind, { state, ...(proof ? { proof } : {}) }];
   }));
-  const state = !lesson ? 'missing' : !review ? 'drafted' :
-    sections.every(kind => ['verified', 'not-applicable'].includes(checks[kind].state)) ? 'complete' : 'reviewing';
+  const quality = Object.fromEntries(Object.entries(areaChecks).map(([area, required]) =>
+    [area, Boolean(lesson && required.every(kind => ['verified', 'not-applicable'].includes(checks[kind].state)))]));
+  const state = !lesson ? 'missing' : !review ? 'drafted' : Object.values(quality).every(Boolean) ? 'complete' : 'reviewing';
   return {
     id: concept.id,
     title: concept.title,
@@ -141,7 +170,7 @@ function makeTopic(concept, subject, moduleId, csNames) {
     lesson: lesson ? { id: lesson.id, title: lesson.title } : null,
     visuals: diagrams.map(({ id, title }) => ({ id, title })),
     source: concept.source ?? null,
-    state, checks, reviewed: review?.reviewed ?? null,
+    state, checks, quality, reviewed: review?.reviewed ?? null,
     notes: concept.notes ?? (lesson ? null : 'A published lesson must be mapped and its teaching evidence reviewed.'),
   };
 }
@@ -155,7 +184,7 @@ export function checklistSummary(topics) {
     complete: topics.filter(topic => topic.state === 'complete').length,
     explanation: topics.filter(topic => topic.lesson && topic.checks.explanation.state !== 'verified').length,
     diagram: topics.filter(topic => topic.lesson && !['verified', 'not-applicable'].includes(topic.checks.diagram.state)).length,
-    practice: topics.filter(topic => topic.lesson && topic.checks.exercise.state !== 'verified').length,
+    practice: topics.filter(topic => topic.lesson && !topic.quality.practical).length,
     technical: topics.filter(topic => topic.lesson &&
       [topic.checks.example.state, topic.checks.reference.state].some(state => state !== 'verified')).length,
   };

@@ -6,9 +6,35 @@ Syllabi live in `curriculum/syllabi/`. Each track has one syllabus, with ordered
 
 The inventories in `curriculum/concepts/` list named topics for every syllabus module. Add a `lessonId` when a chapter directly teaches the concept, or leave it open for mapping. A cross-module lesson from the same course can provide that evidence. A source for the whole course guides the inventory. A concept-specific source or a dated lesson reference indicates research evidence for the listed topic. See the [research method](CURRICULUM_RESEARCH.md).
 
+## Topic review standard
+
+Review one topic at a time. Inspect the named subtopics and the linked lesson before recording a result. A course page, syllabus row, example count, or passing fixture alone gives no editorial rating.
+
+| Area | Evidence to record |
+| --- | --- |
+| Coverage | Identify a published lesson and the exact authoritative source supporting the topic. Check the entire stated scope against the lesson and identify any remaining subtopics. |
+| Teaching quality | Name the section that explains how and why the behavior occurs. Check the mental model, boundary case, and appropriate diagram or trace. Explain any decision to omit the visual. |
+| Practical learning | Run the exact registered example. Attempt the exercise with a separate input or failure case and record the observed outcome. Identify a question that tests the same decision, and verify its answer and explanation. |
+
+Add the review to `curriculum/topic-reviews/` after checking the evidence. A complete record supplies notes for `explanation`, `example`, `diagram`, `exercise`, `assessment`, and `reference`. Name the specific section, native filename or browser section, visual ID, question ID, and source URL. The exercise binds to the lesson’s main practice and worked cases. Keep independent evidence with the review, including the runtime or browser, the input, and the expected and observed result when execution is relevant.
+
+After the editorial and execution checks, run the command below and set the record’s `fingerprint` to the printed value.
+
+```sh
+node scripts/fingerprint-topic-review.mjs curriculum/topic-reviews/programming.json "List mutation and aliasing"
+```
+
+The fingerprint records the exact evidence reviewed. It includes the explanation, example, companion sources or browser assertions, visualization, practice, assessment and reference. Editing any of that evidence returns the topic to review. Recheck the affected topic before updating its fingerprint. The command confirms that the review points to current evidence. It cannot decide whether the teaching is accurate, accessible or thorough.
+
+## Lesson and practice implementation
+
 Original walkthroughs live in `curriculum/lesson-visuals/`. Use one ordered frame per meaningful change. Give every frame a caption, named diagram nodes, relationships, and meaningful text descriptions. The renderer provides a keyboard sequence and an ordinary HTML fallback with all frames. Keep the SVG node coordinates within 800 by 330, and document simplifications such as symbolic memory addresses or a trace that starts after convergence.
 
 Protocol field guides live in `curriculum/protocols/`. Each guide explains the mechanism, follows a concrete exchange, distinguishes field widths from full frames or packets, provides platform specific CLI examples, and gives learners a lab with expected results. Connect it to published lessons and cite the relevant RFC sections, IEEE documents, or product manuals. Label illustrative output and distinguish output verified with a packet capture or a live lab from output reviewed against documentation.
+
+For a new protocol guide, use the [SCTP example](../curriculum/protocols/sctp.json) to record its family, how it fits the layer model, standards status, lifecycle, review date, and related guides. Add explained knowledge checks and record exactly which parts of the exercise ran. Put a corresponding entry in [the protocol register](../curriculum/scope/protocols.json) and connect a relevant [RFC reading record](../curriculum/standards/rfc-index.json) where applicable. The register can link a guide that is still in progress. Planned records should name the next teaching task and an existing prerequisite.
+
+Use [the glossary records](../curriculum/glossary/terms.json) for terms that recur across courses. Each term needs plain-language meaning, a brief example, an existing lesson link, and a reference. Run `node scripts/index-sources.mjs` after editing glossary, guide, or lesson references.
 
 The selected RFC reading index lives in `curriculum/standards/`. Download the [RFC Editor index](https://www.rfc-editor.org/rfc-index.xml) and run `python3 scripts/refresh-rfc-index.py /path/to/rfc-index.xml` to refresh publication status, dates and related documents while keeping editorial notes. Link to external learning resources for further practice. ITVerse explanations, examples and reference implementations should be written independently.
 

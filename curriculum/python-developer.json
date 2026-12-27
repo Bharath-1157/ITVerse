@@ -2729,19 +2729,19 @@
     },
     {
       "id": "python-files-errors",
-      "revision": 1,
+      "revision": 2,
       "title": "Files, JSON, and exceptions",
-      "summary": "Read structured data, distinguish failure modes, and report errors clearly.",
-      "minutes": 19,
+      "summary": "Read a UTF-8 file, locate a JSON decoding error, and validate the shape, type, and range of a decoded record.",
+      "minutes": 27,
       "skill": "Python fundamentals",
       "body": [
         {
           "title": "Follow the file through reading, parsing and validation",
-          "text": "Opening the path can fail before the JSON parser runs. A malformed or incomplete JSON document can\nfail during json.load. A syntactically valid JSON value can still be the wrong shape for your program.\nKeep these steps separate so a report can distinguish a missing path, invalid syntax and bad data.\n\nwith closes the file when control leaves its block, including when json.load raises an exception.\nThe default encoding can vary by environment, so request UTF-8 for this fixture. Once the parser\nhas turned a document into Python values, validate that the outer value is a dict. Python bool is an\nint subclass, so this specific business rule uses type(value) is int to reject true."
+          "text": "A report imports one study session from a small UTF-8 file. The application expects a JSON object with a\nminutes field whose value is a nonnegative integer. Trace the boundary before changing any code.\n\nFirst, open the path and decode the file's bytes as UTF-8. A missing path raises FileNotFoundError\nbefore a file handle is opened. An existing file can still fail when its bytes are decoded. The with block\ncloses an opened handle on normal exit or if reading or parsing raises an exception.\n\nNext, json.load reads the text from the stream and decodes one JSON value. For example, an object becomes\na dict, an array becomes a list, and null becomes None. Truncated text raises JSONDecodeError before a\ndecoded value reaches your validator. Its line and column point to where the decoder encountered a problem.\nIn the first program, both opening and decoding happen inside the with block. Domain validation runs after it."
         },
         {
           "title": "Run four independent file outcomes",
-          "text": "Save as read_minutes.py and run python3 read_minutes.py. The temporary directory makes the test\nrepeatable without touching an existing lessons.json. Observe that the normal row reaches a return,\nthe missing path never reaches the parser, the malformed row never reaches the validator, and the\nwrong-shape row reaches validation and is rejected. Each branch maps the failure reason to a message.",
+          "text": "Save this as read_minutes.py and run python3 read_minutes.py. The four rows use a disposable directory.\nRead valid and absent first. The valid file supplies the count 15, and the absent path never reaches\njson.load. The truncated file reaches the decoder without producing a Python value. The file with true\nproduces a dict containing True, so its rejection comes from the domain check.",
           "code": "import json\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\n\ndef read_minutes(path):\n    with path.open(encoding=\"utf-8\") as stream:\n        payload = json.load(stream)\n    value = payload.get(\"minutes\") if isinstance(payload, dict) else None\n    if type(value) is not int or value < 0:\n        raise ValueError(\"minutes must be a nonnegative integer\")\n    return value\n\n\nwith TemporaryDirectory() as directory:\n    folder = Path(directory)\n    rows = [(\"valid\", '{\"minutes\": 15}'),\n            (\"boolean\", '{\"minutes\": true}'),\n            (\"malformed\", '{\"minutes\":'),\n            (\"absent\", None)]\n    for name, text in rows:\n        path = folder / (name + \".json\")\n        if text is not None:\n            path.write_text(text, encoding=\"utf-8\")\n        try:\n            print(f\"{name}: {read_minutes(path)}\")\n        except FileNotFoundError:\n            print(f\"{name}: missing file\")\n        except json.JSONDecodeError:\n            print(f\"{name}: invalid JSON\")\n        except ValueError as error:\n            print(f\"{name}: {error}\")",
           "example": {
             "runtime": "python",
@@ -2750,19 +2750,57 @@
           }
         },
         {
-          "title": "Order related handlers deliberately",
-          "text": "JSONDecodeError is a ValueError subclass. Catch it first if a caller needs to distinguish syntax\nerrors from a semantically invalid record. A general except at the wrong boundary can present a\ncorrect program bug as an invalid file. Keep the reader raising precise exceptions, then format the\nerror where you know what the caller was trying to do."
-        }
-      ],
-      "exercise": "Run the four cases, then add a JSON list, a value of zero, and a negative count. Explain which rows parse successfully and which reach the validation error. Move the JSONDecodeError handler below ValueError as a controlled experiment, confirm which label changes, then restore it.",
-      "references": [
-        {
-          "title": "Python JSON library",
-          "url": "https://docs.python.org/3/library/json.html"
+          "title": "Check shape, field presence, type and range in order",
+          "text": "Decoding succeeds for [0], because an array is a JSON value. This application accepts an object.\nReject the list before testing for a key. Once you have a dict, use \"minutes\" in record to tell an absent\nfield from a present null, which decodes to None and fails the type check.\n\nPython bool is a subtype of int. The exact check type(value) is int accepts the decoder's integer\nvalues and rejects True, False, and 0.0. It also stops a string from entering the arithmetic comparison.\nAfter the type check passes, compare value < 0. A zero-minute session has a defined meaning and must\nreach the success branch even though 0 is falsy in a condition.\n\nKeep json.loads in a small try block. If it raises JSONDecodeError, report the position and return early.\nOtherwise pass just the decoded Python object to the validator. These two stages give callers different\nfixes. A syntax error calls for repairing the document. A shape, field, type, or range error calls for\nchanging the record to meet the import contract. Python accepts NaN by default even though RFC 8259 excludes it from the JSON number grammar.\nRFC 8259 allows repeated member names in the grammar and recommends unique names for interoperability.\nWhen a name is repeated, Python keeps the last value by default. Agreement with the application contract\nis a separate check."
         },
         {
-          "title": "Python tutorial · Errors and exceptions",
-          "url": "https://docs.python.org/3/tutorial/errors.html"
+          "title": "Verify decoding and validation independently of the file",
+          "text": "Save the program as json_minutes_contract.py and run python3 json_minutes_contract.py. Draw two\ncolumns labelled decoder and validator. Predict which column first rejects each input, and record\nwhere there was no rejection. The truncated document reports line 1, column 12. The other inputs all\ndecode. Only the zero case satisfies the full contract.\n\nUse json.loads when the test can supply a string, as here. Use json.load when the caller already\nowns an open stream, as in the previous file example. Both paths give you Python values to validate.\nValidating the decoded object in its own function also lets you test business rules without opening a file\nor repeating decoding in every test.",
+          "code": "import json\n\n\ndef validate_minutes(record: object) -> str:\n    if not isinstance(record, dict):\n        return \"shape: expected an object\"\n    if \"minutes\" not in record:\n        return \"missing: minutes field\"\n    value = record[\"minutes\"]\n    if type(value) is not int:\n        return \"type: minutes must be an integer\"\n    if value < 0:\n        return \"range: minutes must be at least zero\"\n    return f\"ok: {value}\"\n\n\ndef inspect_document(text: str) -> str:\n    try:\n        record = json.loads(text)\n    except json.JSONDecodeError as error:\n        return f\"syntax: line {error.lineno}, column {error.colno}\"\n    return validate_minutes(record)\n\n\nif __name__ == \"__main__\":\n    cases = (\n        (\"truncated\", '{\"minutes\":'),\n        (\"array\", \"[0]\"),\n        (\"absent\", \"{}\"),\n        (\"null field\", '{\"minutes\": null}'),\n        (\"boolean\", '{\"minutes\": true}'),\n        (\"decimal\", '{\"minutes\": 0.0}'),\n        (\"negative\", '{\"minutes\": -1}'),\n        (\"zero\", '{\"minutes\": 0}'),\n    )\n    for label, text in cases:\n        print(f\"{label} | {inspect_document(text)}\")",
+          "example": {
+            "runtime": "python",
+            "filename": "json_minutes_contract.py",
+            "expected": "truncated | syntax: line 1, column 12\narray | shape: expected an object\nabsent | missing: minutes field\nnull field | type: minutes must be an integer\nboolean | type: minutes must be an integer\ndecimal | type: minutes must be an integer\nnegative | range: minutes must be at least zero\nzero | ok: 0"
+          }
+        },
+        {
+          "title": "Order related handlers deliberately",
+          "text": "JSONDecodeError is a subclass of ValueError. When both handlers cover the same try block, the more\nspecific handler must appear first to preserve the file example's syntax diagnostic. The second example\nonly catches JSONDecodeError and validates outside the try block. An unrelated ValueError raised by\nthe validator then propagates instead of being relabeled as a syntax failure."
+        }
+      ],
+      "exercise": "Add these five inputs to the cases in json_minutes_contract.py. Use top-level null, {\"minutes\": \"0\"},\n{\"minutes\": false}, {\"minutes\": 1}, and an unfinished object whose first line is just { and whose second\nline is two spaces followed by \"minutes\":. Predict the result before running Python. Expect the shape\ndiagnostic, the integer type diagnostic twice, ok: 1, and syntax: line 2, column 13. For the first four,\nname the last domain check that ran. Explain why the unfinished document never reached one.\n\nNow temporarily replace the missing-field check with if not record.get(\"minutes\"). Verify that the original\nzero case changes from ok: 0 to the missing-field diagnostic. Restore the membership check and run the\neight published inputs again. Explain why a caller that needs to correct imports benefits from preserving\nthe difference between a missing field, a present null, and a valid zero.",
+      "references": [
+        {
+          "title": "Python 3.12 standard library · json.load and the JSON-to-Python conversion table",
+          "url": "https://docs.python.org/3.12/library/json.html#json.load",
+          "organization": "Python Software Foundation",
+          "accessed": "2026-12-27",
+          "authority": "Official Python 3.12 library reference for load, loads, value mapping and JSONDecodeError."
+        },
+        {
+          "title": "Python 3.12 standard library · Boolean type",
+          "url": "https://docs.python.org/3.12/library/stdtypes.html#boolean-type-bool",
+          "organization": "Python Software Foundation",
+          "accessed": "2026-12-27",
+          "authority": "Official type documentation explains the relationship between bool and int."
+        },
+        {
+          "title": "Python 3.12 standard library · JSON compliance and interoperability",
+          "url": "https://docs.python.org/3.12/library/json.html#standard-compliance-and-interoperability",
+          "organization": "Python Software Foundation",
+          "accessed": "2026-12-27",
+          "authority": "Documents the default decoder behavior for nonstandard numbers and repeated member names."
+        },
+        {
+          "title": "RFC 8259 · Object members and JSON number grammar",
+          "url": "https://www.rfc-editor.org/rfc/rfc8259.html#section-4",
+          "organization": "RFC Editor",
+          "accessed": "2026-12-27",
+          "authority": "JSON standard for member name interoperability in section 4 and the number grammar in section 6."
+        },
+        {
+          "title": "Python 3.12 tutorial · Errors and exceptions",
+          "url": "https://docs.python.org/3.12/tutorial/errors.html"
         }
       ],
       "questions": [
@@ -2804,11 +2842,24 @@
           ],
           "answer": 1,
           "explanation": "The two exceptions describe different causes and call for different fixes."
+        },
+        {
+          "id": "json-first-failing-boundary",
+          "difficulty": "advanced",
+          "prompt": "The inputs are [0], {\"minutes\": false}, {\"minutes\": -1}, and {\"minutes\": 0}. Which sequence describes the first rejection or accepted result for each input?",
+          "options": [
+            "Shape, field type, range, accepted zero",
+            "Syntax, range, field type, missing field",
+            "Shape, accepted zero, range, missing field",
+            "Field type, shape, syntax, accepted zero"
+          ],
+          "answer": 0,
+          "explanation": "All four strings decode. The array fails the top-level object check. False is a bool and fails the exact int check. Minus one is an int and reaches the range check. Zero passes the presence, type, and range checks."
         }
       ],
       "timing": {
-        "study": 8,
-        "practice": 11
+        "study": 11,
+        "practice": 16
       },
       "challenges": [
         {
@@ -2819,15 +2870,15 @@
         },
         {
           "level": "intermediate",
-          "title": "Inspect the boolean case",
-          "prompt": "Why does JSON true fail the count validator even though it decodes?",
-          "solution": "It becomes True, whose exact type is bool. The contract uses type(value) is int to accept actual integer values only."
+          "title": "Inspect false, null, and zero",
+          "prompt": "Predict the diagnostics for {\"minutes\": false}, {\"minutes\": null}, and {\"minutes\": 0}. What does the presence check see in each case?",
+          "solution": "The minutes key is present in all three. False is a bool and null becomes None. Both fail the type check. Zero is an int at the allowed lower boundary."
         },
         {
           "level": "advanced",
-          "title": "Add two reproducible fixtures",
-          "prompt": "Try {\"minutes\": 0} and {\"minutes\": -1}.",
-          "solution": "Both are valid JSON. Zero passes the business rule and returns 0. The negative value is rejected by validation."
+          "title": "Separate a malformed document from invalid data",
+          "prompt": "Compare an unfinished object ending after \"minutes\": with {\"minutes\": -1}. Give the first rejection and the value seen at that point.",
+          "solution": "The decoder reports the position where it needed another token in the unfinished document. It has no completed record to validate. Minus one reaches the range check as an integer."
         },
         {
           "level": "interview",
@@ -2841,25 +2892,25 @@
         "python-collections"
       ],
       "objectives": [
-        "Identify failures during open, parse and validation.",
-        "Describe when a context manager closes the file.",
-        "Test missing input and valid zero independently."
+        "Identify where a failure occurs during file I/O, JSON decoding, and application validation.",
+        "Predict which shape, presence, type, or range rule rejects a decoded record.",
+        "Use precise diagnostics to test a file-backed import and an in-memory parser."
       ],
-      "revisionNotes": "Added chapter prerequisites, goals and worked challenges.",
+      "revisionNotes": "Revision 2 adds an independent JSON decoder and validator fixture, a trace of distinct rejection boundaries, and checked practice inputs.",
       "flow": {
         "title": "Work through the chapter",
         "steps": [
           {
-            "label": "Trace the baseline",
-            "detail": "Identify failures during open, parse and validation."
+            "label": "Follow a file through decoding",
+            "detail": "Predict which file cases reach json.load and when the with block closes the opened handle."
           },
           {
-            "label": "Check a boundary",
-            "detail": "Describe when a context manager closes the file."
+            "label": "Trace the first check that fails",
+            "detail": "Match the decoder position or domain diagnostic to the value present at that boundary."
           },
           {
-            "label": "Explain the result",
-            "detail": "Test missing input and valid zero independently."
+            "label": "Test null, false, and zero",
+            "detail": "Add the practice cases and show how a truthiness check can mistakenly reject a valid count."
           }
         ]
       },

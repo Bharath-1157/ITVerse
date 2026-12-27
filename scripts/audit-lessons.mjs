@@ -14,6 +14,7 @@ const proseWords = value => value.trim().split(/\s+/).filter(Boolean).length;
 const methodology = [
   'Checks lesson structure, timing arithmetic and prerequisite order in both the syllabus and published study sequence.',
   'Counts registered fixtures with matchable lesson source. Use check-lessons.mjs and check-projects.mjs to run the native and browser checks.',
+  'The lesson benchmark counts a browser source section once across its registered runs.',
   'Review pacing by working through the examples and practice, then compare observed time with the published split.',
   'Debugging and applied-work titles are leads for editorial review. Claims about depth, mastery or professional proficiency require separate evidence.',
   'Topic links, reference metadata and code workspaces show what is present. Check accuracy, source quality and explanations separately.',
@@ -144,7 +145,8 @@ function lessonAudit(lesson, module, studyPositions, syllabusPositions, concepts
   };
 }
 
-const fixtureCount = lesson => lesson.fixtures.native.length + lesson.fixtures.browser.length;
+const runnableExampleCount = lesson => lesson.fixtures.native.length +
+  new Set(lesson.fixtures.browser.map(fixture => fixture.section)).size;
 const frameCount = lesson => lesson.visuals.reduce((total, visual) => total + visual.frames, 0);
 
 function editorialPriorities(lesson, benchmark) {
@@ -152,7 +154,7 @@ function editorialPriorities(lesson, benchmark) {
   if (!lesson.evidence.prerequisites) actions.push('Declare or correct prerequisite sequence');
   if (!lesson.evidence.learningStructure) actions.push('Add measurable objectives and a guided trace');
   if (!lesson.evidence.workedChallenges) actions.push('Add worked practice at each tier');
-  if (fixtureCount(lesson) < 2) actions.push('Add an independent runnable example');
+  if (runnableExampleCount(lesson) < 2) actions.push('Add an independent runnable example');
   if (frameCount(lesson) < frameCount(benchmark)) actions.push('Review trace depth');
   if (!lesson.arcade.some(game => game.project) && !lesson.projects.length) actions.push('Add a tested applied task');
   if (!actions.length) actions.push('Review explanation, diagnostics, and measured practice time');
@@ -165,10 +167,10 @@ function benchmarkMatrix({ courses, benchmark }) {
   const clean = value => String(value).replaceAll('|', '\\|').replaceAll('\n', ' ');
   const row = cells => '| ' + cells.map(clean).join(' | ') + ' |';
   const coverageChecks = [lesson => lesson.evidence.prerequisites, lesson => lesson.evidence.learningStructure,
-    lesson => lesson.evidence.workedChallenges, lesson => fixtureCount(lesson) >= 2,
+    lesson => lesson.evidence.workedChallenges, lesson => runnableExampleCount(lesson) >= 2,
     lesson => frameCount(lesson) >= frameCount(benchmark), lesson => lesson.arcade.some(game => game.project)];
-  const threshold = [benchmark.objectives.length, benchmark.flowSteps, frameCount(benchmark), fixtureCount(benchmark)];
-  const counts = lesson => [lesson.objectives.length, lesson.flowSteps, frameCount(lesson), fixtureCount(lesson)];
+  const threshold = [benchmark.objectives.length, benchmark.flowSteps, frameCount(benchmark), runnableExampleCount(benchmark)];
+  const counts = lesson => [lesson.objectives.length, lesson.flowSteps, frameCount(lesson), runnableExampleCount(lesson)];
   return [
     '# Lesson-by-lesson benchmark matrix', '',
     'This evidence audit examines **' + lessons.length + ' published lessons** across **' + courses.length + ' paths**.',
@@ -177,7 +179,7 @@ function benchmarkMatrix({ courses, benchmark }) {
     'The C reference has ' + threshold[0] + ' objectives, ' + threshold[1] + ' walkthrough steps, ' + threshold[2] +
       ' visual frames, ' + threshold[3] + ' runnable examples and ' + benchmark.workedChallenges.length + ' worked practice levels.',
     'Counts surface the next review target. They do not judge accuracy, teaching depth, or whether the estimate matches observed learner time.',
-    'The course gate looks for at least two independently runnable examples. A shared run registered under one source section counts once.',
+    'The course gate looks for at least two independently runnable examples. Each browser source section counts once across viewport, preference, and other registered runs.',
     'The networking path uses the same evidence rubric. Protocol evidence and hardware validation are tracked in the [networking matrix](NETWORKING_COVERAGE_MATRIX.md).',
     '',
     row(['Path', 'Lessons', 'Declared prerequisites in order', 'Objectives and trace', 'Worked tiers', '≥2 runnable examples',

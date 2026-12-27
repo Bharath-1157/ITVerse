@@ -1,6 +1,6 @@
 # Source reference index
 
-The [source inventory](source-reference-index.json) indexes 1,167 distinct source locations and records the ITVerse page or syllabus module where each is used. It includes 560 locations with an author-recorded access date. A null field means that metadata is unavailable. Indexing a URL alone provides no evidence of its availability or review date. Generate the inventory after editing references with `node scripts/index-sources.mjs`.
+The [source inventory](source-reference-index.json) indexes 1,211 distinct source locations and records the ITVerse page or syllabus module where each is used. It includes 601 locations with an author-recorded access date. A null field means that metadata is unavailable. Indexing a URL alone provides no evidence of its availability or review date. Generate the inventory after editing references with `node scripts/index-sources.mjs`.
 
 | Source and publisher | Relevant learning material | Authority and revision evidence |
 | --- | --- | --- |

@@ -11,6 +11,7 @@ const kinds = new Set(['default', 'active', 'warning', 'muted', 'success']);
 const visualById = new Map();
 const projectVisualById = new Map();
 const inventoryByTrack = new Map();
+const conceptLevels = new Set(['beginner', 'intermediate', 'advanced', 'professional', 'interview']);
 const browserExamples = JSON.parse(readFileSync(
   new URL('../curriculum/verification/browser-lessons.json', import.meta.url), 'utf8',
 ));
@@ -73,12 +74,27 @@ export const visualsForLesson = id => lessonVisuals.filter(visual => visual.less
 export const projectVisuals = Object.freeze([...projectVisualById.values()]);
 export const visualsForProject = id => projectVisuals.filter(visual => visual.projectId === id);
 export const inventoryForTrack = id => inventoryByTrack.get(id);
-export const lessonHasBrowserFixture = id => browserExamples.some(example => example.lessonId === id);
 
-export function lessonHasVerifiedExample(lesson, evidence) {
-  if (evidence.filename && lesson.body.some(section => section.example?.filename === evidence.filename)) return true;
-  return browserExamples.some(example => example.lessonId === lesson.id && lesson.body.some(section =>
-    section.title === example.title && (evidence.section === section.title || evidence.filename && section.filename === evidence.filename)));
+const assertedBrowserExamples = browserExamples.filter(({ checks }) => Array.isArray(checks) && checks.length &&
+  checks.every(check => text(check.selector) &&
+    (typeof check.text === 'string' || (Number.isSafeInteger(check.count) && check.count >= 0) ||
+      (check.style && Object.values(check.style).length > 0 && Object.values(check.style).every(text)))));
+
+export const lessonHasBrowserFixture = id => assertedBrowserExamples.some(example => example.lessonId === id);
+
+export function lessonExampleEvidence(lesson, evidence) {
+  const native = evidence.filename && lesson.body.find(section => section.example?.filename === evidence.filename);
+  if (native) {
+    const companions = lesson.body.filter(section => native.example.companions?.includes(section.filename));
+    return { section: native, companions };
+  }
+  const registrations = assertedBrowserExamples.filter(example => example.lessonId === lesson.id);
+  const sections = lesson.body.filter(section => section.code &&
+    (evidence.section ? section.title === evidence.section : evidence.filename && section.filename === evidence.filename) &&
+    registrations.some(example => example.title === section.title));
+  if (sections.length !== 1) return undefined;
+  const [section] = sections;
+  return { section, fixtures: registrations.filter(example => example.title === section.title) };
 }
 
 function validSource(reference) {
@@ -103,6 +119,10 @@ for (const inventory of entries('concepts')) {
       check(text(concept.title) && !topics.has(concept.title.toLowerCase()), context, 'missing or duplicate concept title');
       check(concept.lessonId === undefined || getLesson(concept.lessonId)?.trackId === trackId, context, 'concept must link to a lesson in its course');
       check(concept.source === undefined || validSource(concept.source), context, 'invalid concept source');
+      check(concept.level === undefined || conceptLevels.has(concept.level), context, 'invalid concept level');
+      check(concept.subtopics === undefined || (Array.isArray(concept.subtopics) && concept.subtopics.every(text)),
+        context, 'subtopics must be a list of named concepts');
+      check(concept.notes === undefined || text(concept.notes), context, 'expected actionable concept notes');
       topics.add(concept.title.toLowerCase());
     }
     moduleIds.add(module.moduleId);

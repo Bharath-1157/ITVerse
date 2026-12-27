@@ -795,6 +795,164 @@
       ]
     },
     {
+      "id": "c-checked-integer-arithmetic",
+      "revision": 1,
+      "title": "Check integer arithmetic before publishing a size",
+      "summary": "Use C23 checked arithmetic and a C17 fallback to validate byte counts before allocating memory.",
+      "minutes": 30,
+      "skill": "C types and representation",
+      "body": [
+        {
+          "title": "Check the mathematical result against the destination type",
+          "text": "A parser needs count × stride + prefix bytes for a record block. Computing this expression and checking the stored result afterward can miss a wrapped unsigned calculation. For signed arithmetic, evaluating an overflowing expression can already produce undefined behavior.\n\nC23 supplies ckd_add, ckd_sub, and ckd_mul in <stdckdint.h>. Read ckd_add(&out, a, b) as a check of the exact mathematical sum against the range of out's type. ckd_mul applies the same rule to a product. The conceptual arithmetic has unlimited signed range, so -2 plus 1u means -1 for the check. The usual arithmetic conversions of a written expression such as -2 + 1u do not govern the macro's operands.\n\nA macro returns false when the destination can hold the exact value, and true when it cannot. The destination is written in either case. On true it receives a value wrapped to the destination's width. The caller must discard that value when using the check to validate a size.\n\nThe input values may have different integer types. Excluded types for both operands and the destination are plain char, bool, bit-precise integer types such as _BitInt(8), and enum types. Use a pointer to a modifiable object of a supported integer type for the destination. For example, signed char and unsigned char are distinct from plain char, and are supported."
+        },
+        {
+          "title": "Give the same operation two different destinations",
+          "text": "Save destinations.c and build with cc -std=c23 -Wall -Wextra -Wconversion -Werror -pedantic destinations.c -o destinations. Run ./destinations with assertions enabled. This file requires a compiler and standard-library header that support C23.\n\nThe sum of -2 and 1u is -1 in the macro's mathematical model. An int can hold -1, so ckd_add returns false. An unsigned int cannot, so the same macro returns true and writes UINT_MAX to its destination. The program observes the wrapped value only to demonstrate the rule. It then feeds -3 and 2u to ckd_mul, which accepts -6 for int and rejects it for unsigned int. Expect the four lines below.\n\nsigned addition: -1\nunsigned addition: rejected, stored UINT_MAX\nsigned multiplication: -6\nunsigned multiplication: rejected",
+          "code": "#include <assert.h>\n#include <limits.h>\n#include <stdbool.h>\n#include <stdckdint.h>\n#include <stdio.h>\n\nint main(void) {\n    int signed_result;\n    unsigned int unsigned_result;\n    bool signed_error = ckd_add(&signed_result, -2, 1u);\n    bool unsigned_error = ckd_add(&unsigned_result, -2, 1u);\n    assert(!signed_error && signed_result == -1);\n    assert(unsigned_error && unsigned_result == UINT_MAX);\n    printf(\"signed addition: %d\\n\", signed_result);\n    puts(\"unsigned addition: rejected, stored UINT_MAX\");\n\n    signed_error = ckd_mul(&signed_result, -3, 2u);\n    unsigned_error = ckd_mul(&unsigned_result, -3, 2u);\n    assert(!signed_error && signed_result == -6);\n    assert(unsigned_error);\n    printf(\"signed multiplication: %d\\n\", signed_result);\n    puts(\"unsigned multiplication: rejected\");\n    return 0;\n}",
+          "filename": "destinations.c"
+        },
+        {
+          "title": "Publish a byte count only after both checks pass",
+          "text": "The same layout_size.c source has two paths. The registered example uses C17 and checks unsigned bounds. On a toolchain with C23 checked arithmetic, run cc -std=c23 -DUSE_C23_CHECKED -Wall -Wextra -Wconversion -Werror -pedantic layout_size.c -o layout_size_c23 followed by ./layout_size_c23. Both builds should print the same six results. Keep assertions enabled. Pass a pointer to a writable size_t as out. The helper treats a zero stride as invalid and preserves the caller's output on rejection. Its true return means success, unlike the checked macros.\n\nIn the C23 branch, ckd_mul checks the payload before ckd_add uses it. The short-circuit OR skips the addition after a rejected product. If the addition fails, it can only write to the local total. The assignment to *out is the publication point, after both checks succeed.",
+          "code": "#include <assert.h>\n#include <stdbool.h>\n#include <stdint.h>\n#include <stdio.h>\n\n#if defined(USE_C23_CHECKED)\n#if !defined(__STDC_VERSION__) || __STDC_VERSION__ < 202311L\n#error \"The checked arithmetic build requires a C23 compiler mode\"\n#endif\n#include <stdckdint.h>\n#if !defined(__STDC_VERSION_STDCKDINT_H__) || __STDC_VERSION_STDCKDINT_H__ < 202311L\n#error \"The checked arithmetic build requires a C23 stdckdint.h\"\n#endif\n#endif\n\nstatic bool layout_bytes(size_t count, size_t stride, size_t prefix, size_t *out) {\n    if (stride == 0) {\n        return false;\n    }\n    size_t payload;\n    size_t total;\n#if defined(USE_C23_CHECKED)\n    if (ckd_mul(&payload, count, stride) || ckd_add(&total, payload, prefix)) {\n        return false;\n    }\n#else\n    if (count > SIZE_MAX / stride) {\n        return false;\n    }\n    payload = count * stride;\n    if (prefix > SIZE_MAX - payload) {\n        return false;\n    }\n    total = payload + prefix;\n#endif\n    *out = total;\n    return true;\n}\n\nstatic void check_layout(const char *name, size_t count, size_t stride, size_t prefix,\n                         bool fits, size_t expected) {\n    const size_t marker = 99;\n    size_t bytes = marker;\n    const bool accepted = layout_bytes(count, stride, prefix, &bytes);\n    assert(accepted == fits);\n    assert(bytes == (fits ? expected : marker));\n    printf(\"%s: %s\\n\", name, accepted ? \"accepted\" : \"rejected\");\n}\n\nint main(void) {\n    const size_t last_double = SIZE_MAX / 2;\n    check_layout(\"normal\", 3, 8, 8, true, 32);\n    check_layout(\"empty payload\", 0, 8, 8, true, 8);\n    check_layout(\"exact limit\", last_double, 2, 1, true, SIZE_MAX);\n    check_layout(\"product too large\", last_double + 1, 2, 0, false, 0);\n    check_layout(\"sum too large\", last_double, 2, 2, false, 0);\n    check_layout(\"zero stride\", 3, 0, 8, false, 0);\n    return 0;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "layout_size.c",
+            "expected": "normal: accepted\nempty payload: accepted\nexact limit: accepted\nproduct too large: rejected\nsum too large: rejected\nzero stride: rejected",
+            "standard": "c17"
+          }
+        },
+        {
+          "title": "Prove the two C17 bounds before evaluating the expressions",
+          "text": "For nonzero stride, count ≤ SIZE_MAX / stride ensures the product fits. Integer division gives the largest whole count allowed in that bound. After a safe multiplication, prefix ≤ SIZE_MAX - payload ensures the sum fits. Keep the separate guards so you can trace which operation rejected a particular layout. This fallback is for size_t values. Validate an external signed count before converting it to size_t.\n\nThe tests use floor(SIZE_MAX / 2), whose double is exactly SIZE_MAX - 1. A one-byte prefix reaches the upper bound. A two-byte prefix exceeds it even though the payload fits. Increasing the count by one while removing the prefix makes the product itself fail. All tests check whether the caller's marker is retained, and they only calculate sizes, even when the result equals SIZE_MAX."
+        },
+        {
+          "title": "Confirm both the compiler mode and the C23 header",
+          "text": "The build flag USE_C23_CHECKED selects the C23 path. It checks the final C23 language-mode value of __STDC_VERSION__, includes <stdckdint.h>, and checks the header's own __STDC_VERSION_STDCKDINT_H__ macro. A build tool can compile this variant as its capability probe. A compiler version or a successful parse of -std=c23 alone cannot tell you whether the matching header is available. Use the C17 build on toolchains where the combined probe fails.\n\nUse the size only after this arithmetic check and any tighter application limit. Allocation can still fail for a representable request. After the exercise, remove downloaded test binaries if you no longer need them."
+        }
+      ],
+      "exercise": "Build and run layout_size.c in both modes. Keep the six existing checks and add three variants using a stride of 3. Set k = SIZE_MAX / 3 and room = SIZE_MAX - k * 3. A count of k with prefix room must succeed at SIZE_MAX. The same count with prefix room + 1 must reject and keep the output marker. A count of k + 1 with no prefix should fail at the product.\n\nIn destinations.c, change the right operand of both checked additions from 1u to 2u. The exact integer sum now fits both destinations. Update the assertions to expect false and a stored zero for each, and change the output to describe the successful unsigned result. Compare the result to the original -1 case and explain why a negative input alone does not decide whether the macro reports overflow.",
+      "references": [
+        {
+          "title": "WG14 N3096 · C23 working draft §7.20 and §7.20.1",
+          "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3096.pdf#page=330"
+        },
+        {
+          "title": "WG14 N3220 · §7.20 Checked Arithmetic in the 2024 working draft",
+          "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3220.pdf#page=326"
+        },
+        {
+          "title": "WG14 N1570 · §6.2.5 unsigned arithmetic",
+          "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf#page=58"
+        }
+      ],
+      "questions": [
+        {
+          "id": "c-checked-macro-status",
+          "difficulty": "beginner",
+          "prompt": "What does a true return from ckd_mul(&bytes, count, stride) mean?",
+          "options": [
+            "The exact product fits in bytes.",
+            "The exact product cannot be represented by bytes's type.",
+            "The macro leaves bytes unchanged.",
+            "The macro skips multiplication because stride is unsigned."
+          ],
+          "answer": 1,
+          "explanation": "The status tests representability in the destination type. On true the macro still stores a wrapped value, so callers should reject the size."
+        },
+        {
+          "id": "c-checked-destination-ranges",
+          "difficulty": "advanced",
+          "prompt": "How do int and unsigned int destinations differ for ckd_add with operands -2 and 1u?",
+          "options": [
+            "Both report failure because 1u forces unsigned arithmetic.",
+            "Both report success because the operands fit int.",
+            "The int result is -1 with false status. The unsigned int destination reports true.",
+            "The unsigned int destination is unchanged because -1 cannot be represented."
+          ],
+          "answer": 2,
+          "explanation": "The mathematical sum is -1. That value fits in int but outside the unsigned int range. The unsigned destination receives UINT_MAX with true status."
+        },
+        {
+          "id": "c-checked-product-then-sum",
+          "difficulty": "interview",
+          "prompt": "A payload fits in size_t and a prefix is pending. Which check prevents evaluating an out-of-range sum?",
+          "options": [
+            "Compare prefix > SIZE_MAX - payload before adding.",
+            "Compare payload > SIZE_MAX after storing the sum in payload.",
+            "Compare prefix >= SIZE_MAX before multiplying.",
+            "Test whether the existing output marker is zero."
+          ],
+          "answer": 0,
+          "explanation": "Subtract the already representable payload from the maximum size to find the available space. A greater prefix cannot fit, while equality reaches the valid upper boundary."
+        }
+      ],
+      "timing": {
+        "study": 12,
+        "practice": 18
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Predict a small layout",
+          "prompt": "How many bytes does a layout with three eight-byte records and an eight-byte prefix need?",
+          "solution": "The payload is 24 bytes and the total is 32. With both checks accepted, the helper publishes 32."
+        },
+        {
+          "level": "intermediate",
+          "title": "Keep the exact limit",
+          "prompt": "Which comparison allows a layout whose size is the greatest representable size_t value?",
+          "solution": "Reject on prefix > SIZE_MAX - payload. Equality safely gives SIZE_MAX. Using >= would reject an exactly representable total."
+        },
+        {
+          "level": "advanced",
+          "title": "Keep the caller's output on rejection",
+          "prompt": "Why should a caller avoid passing its final byte-count variable directly to ckd_add when it wants to leave that variable unchanged on failure?",
+          "solution": "The macro writes even when it reports true. Use a local total, check the status, then publish the accepted value to the caller."
+        },
+        {
+          "level": "interview",
+          "title": "Design a build feature probe",
+          "prompt": "Your compiler accepts -std=c23, but the target standard library is unknown. What should your build test before it selects the checked arithmetic branch?",
+          "solution": "Compile a source file in C23 mode that includes <stdckdint.h> and calls the macros on suitable objects. Select the guarded fallback if the combined probe fails."
+        }
+      ],
+      "level": "intermediate",
+      "prerequisites": [
+        "c-types-conversions",
+        "c-integer-representation"
+      ],
+      "relatedLessonIds": [
+        "c-macros-and-conditional-compilation",
+        "c-dynamic-arrays",
+        "c-binary-streams-and-publication"
+      ],
+      "objectives": [
+        "Predict checked addition and multiplication by comparing the mathematical result to the destination range.",
+        "Calculate a byte count with checked C23 operations or C17 unsigned guards.",
+        "Verify both toolchain modes and observe that the caller's output stays unchanged after rejection."
+      ],
+      "revisionNotes": "Introduced C23 destination checks and an equivalent C17 size-calculation fallback with verified edge cases.",
+      "flow": {
+        "title": "Follow a checked result from calculation to publication",
+        "steps": [
+          {
+            "label": "Compute",
+            "detail": "Find the exact mathematical sum or product before considering the destination type."
+          },
+          {
+            "label": "Compare",
+            "detail": "Check the product and the sum against the unsigned size range."
+          },
+          {
+            "label": "Publish",
+            "detail": "Update the caller's output only after all checks succeed."
+          }
+        ]
+      }
+    },
+    {
       "id": "c-floating-precision",
       "title": "Reason about floating-point precision, range and rounding",
       "summary": "Inspect representation limits, choose a meaningful comparison and validate decimal input before it enters a calculation.",

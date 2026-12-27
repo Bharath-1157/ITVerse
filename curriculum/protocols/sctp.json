@@ -1,0 +1,227 @@
+[
+  {
+    "id": "sctp",
+    "title": "SCTP",
+    "layer": "Layer 4",
+    "stage": "Intermediate",
+    "summary": "Follow a Stream Control Transmission Protocol association, separate delivery order from acknowledgment, and decode two bundled messages byte by byte.",
+    "profile": {
+      "family": "Reliable message transport",
+      "layerNote": "SCTP provides transport services. It can run directly over IP or be carried by another protocol, such as DTLS for WebRTC data channels.",
+      "standardsStatus": "RFC 9260 · Proposed Standard",
+      "lifecycle": "current",
+      "reviewed": "2026-12-27",
+      "relatedIds": ["tcp", "udp"]
+    },
+    "sections": [
+      {
+        "title": "Choose a message transport",
+        "text": "Suppose one application sends a series of control messages and a separate series of status updates. Stream Control Transmission Protocol (SCTP) can carry both series inside one association, the shared transport state between two endpoints. Give each series its own stream and request ordered delivery within that stream. The receiver can deliver a complete status message while it waits for an earlier control message on the other stream. Both streams still use the association’s flow and congestion controls.\n\nSCTP preserves user message boundaries and acknowledges data. TCP offers a reliable ordered byte stream, where the application defines message boundaries. UDP preserves datagram boundaries and leaves retransmission, ordering and congestion control to the application. Before reading this guide, review IP encapsulation, port numbers, and transport acknowledgment in the related lessons.\n\nRFC 9260, published in June 2022, supersedes RFC 4960 and incorporates subsequent clarifications. This walkthrough uses the base DATA format. RFC 8260 adds I-DATA and scheduling options that can be used when the peers support message interleaving."
+      },
+      {
+        "title": "Locate SCTP in a deployment",
+        "text": "In native transport over IPv4 or IPv6, the IP protocol number or applicable Next Header is 132. The SCTP common header has its own source and destination ports. The example uses 50000 and 50001 as fictional application endpoints. In a native multi-homed association, an endpoint can have multiple IP addresses and transport state can outlive a failure on one path. Heartbeats help measure reachability, and known alternate paths can participate in failover. A backup route still needs actual reachability in both directions.\n\nRFC 6951 specifies SCTP carried inside UDP. In that case the outer UDP ports are separate from the inner SCTP ports. WebRTC data channels use SCTP over DTLS over ICE/UDP. With that stack, a capture outside the endpoint normally shows encrypted DTLS records, and the WebRTC SCTP profile omits SCTP multihoming. Choose your filter and observation point based on the configured stack."
+      },
+      {
+        "title": "Open the association in four messages",
+        "text": "Endpoint A opens with INIT and enters COOKIE-WAIT. The common-header Verification Tag is zero for INIT. Its INIT chunk carries A’s nonzero Initiate Tag, initial transmission sequence number and stream limits. B replies with INIT ACK, echoes A’s tag in the common header and includes B’s Initiate Tag and a State Cookie inside the chunk. The cookie holds the setup information so B keeps no state for the new association at this step. A echoes the cookie, puts B’s tag in the common header and enters COOKIE-ECHOED. After accepting a valid COOKIE ECHO, B creates association state and replies with COOKIE ACK. A reaches ESTABLISHED on receiving that acknowledgment.\n\nThe diagram uses fictional example values. Each line names the sender, receiver, chunk and common-header tag. Both endpoints announce stream limits, and each direction can use the smaller of the sender’s requested outbound count and the receiver’s accepted inbound count. INIT and INIT ACK must each occupy their own SCTP packet. COOKIE ECHO and COOKIE ACK can be first in a packet that also contains permitted chunks.",
+        "code": "A -> B  INIT          header 0x00000000   A tag 0x11223344, initial TSN 500\nB -> A  INIT ACK      header 0x11223344   B tag 0x55667788, cookie\nA -> B  COOKIE ECHO   header 0x55667788   echo B’s cookie\nB -> A  COOKIE ACK    header 0x11223344   acknowledge valid cookie"
+      },
+      {
+        "title": "Read acknowledgment and ordering separately",
+        "text": "A transmission sequence number (TSN) is a 32-bit number used to track a DATA chunk in one direction across the whole association. A retransmission retains the original TSN. An ordered message also has a stream identifier and a stream sequence number (SSN). Two messages on different streams can each be SSN 0. If SCTP splits an ordered message into fragments, the DATA chunks have separate TSNs and share the message’s SSN. The B and E flags mark the first and last fragments. U requests unordered delivery after reassembly. Unordered delivery still uses TSN-based reliability in base SCTP.\n\nConsider three DATA chunks sent in separate packets. The receiver gets TSN 500, misses 501, and receives 502. A Selective Acknowledgement (SACK) can report cumulative TSN 500 and a gap block of 2 through 2, relative to 500. TSN 502 can still allow a complete message on another stream to be delivered. The sender uses gap reports and timers to schedule recovery for missing chunks. The advertised receiver window expresses buffer credit. Congestion control limits traffic based on path conditions. Confirm missing TSNs over several observations, because reordering can produce a gap before any loss recovery is needed."
+      },
+      {
+        "title": "Walk a 52-byte packet",
+        "text": "The synthetic packet below models two complete ordered messages bundled from A to B after the association is established. Figure in text: a 12-byte common header is followed by a 19-byte DATA chunk plus one padding byte, then a 17-byte DATA chunk plus three padding bytes. Both chunks start on four-byte boundaries. The header tag is B’s Initiate Tag. Offsets here start at the SCTP header.\n\nAt offset 12, DATA type 0 has flags 0x03, so both the beginning and ending flags are set. Its length is 19, made from 16 bytes of fixed DATA fields and three user bytes spelling “one”. Advance by 20 bytes to offset 32. There the second DATA chunk has length 17 and one user byte, “X”. Its end plus padding is offset 52. These bytes exclude IP and link-layer headers. An outer packet size or a captured length answers a different question from a chunk’s Length field.",
+        "code": "00  c3 50 c3 51 55 66 77 88 c3 26 cf 46             common header\n12  00 03 00 13 00 00 01 f4 00 00 00 00 00 00 00 00  DATA fields\n28  6f 6e 65 00                                     “one”, 1 padding byte\n32  00 03 00 11 00 00 01 f5 00 01 00 00 00 00 00 00  DATA fields\n48  58 00 00 00                                     “X”, 3 padding bytes"
+      },
+      {
+        "title": "Drain the association before closing",
+        "text": "On a normal shutdown, A stops accepting new application data and waits in SHUTDOWN-PENDING for acknowledgment of its queued outstanding DATA. A sends SHUTDOWN with the cumulative TSN it has received from B. B enters SHUTDOWN-RECEIVED, stops accepting new application data, and continues sending or retransmitting its queued DATA until A acknowledges it. B sends SHUTDOWN ACK once its outbound DATA has been acknowledged. A sends SHUTDOWN COMPLETE and releases its association state. B releases state upon receipt of SHUTDOWN COMPLETE. The diagram shows the case where the two queues are already drained.\n\nSCTP has no TCP-style half-close that leaves a peer free to enqueue new data. If a shutdown message is lost, a shutdown timer can cause retransmission. An ABORT is an abrupt end and discards pending data. For troubleshooting, first determine whether you observed normal SHUTDOWN traffic, queued DATA during a drain, or an abrupt ABORT.",
+        "code": "A -> B  SHUTDOWN          report last contiguous TSN received\nB -> A  SHUTDOWN ACK      reply after its outbound data drains\nA -> B  SHUTDOWN COMPLETE release the association"
+      },
+      {
+        "title": "Diagnose setup, delivery and capture limits",
+        "text": "If you see repeated INIT with no INIT ACK, confirm both hosts are configured for the same transport and encapsulation, then check the receiving endpoint’s listener and the permitted path for that service. If INIT ACK is present and COOKIE ACK is missing, separate transport-address reachability for COOKIE ECHO from an association setup rejection. Compare timestamps, directions and SCTP control chunks. After setup, inspect the SACK cumulative TSN, gaps and receiver window alongside path changes before deciding whether to investigate application backpressure or network delivery.\n\nA State Cookie lets the listener defer association state during the handshake. The Verification Tag ties a packet to expected transport state. CRC32C detects accidental corruption. Application identity and confidentiality require the deployment to use appropriate authentication and protected transport when needed. RFC 9653 makes a zero checksum conditional on signaled support for an alternate error-detection method and specifies exceptions. The offline exercise checks ordinary CRC32C and omits those extension modes. If a trace appears truncated, compare bytes captured with the packet’s reported length before interpreting a bad chunk length."
+      }
+    ],
+    "wire": [
+      {
+        "title": "SCTP common header",
+        "note": "The first 12 bytes of a native SCTP packet precede all chunks. Offsets are relative to the SCTP header.",
+        "fields": [
+          { "name": "Source port, bytes 0–1", "size": "16 bits", "meaning": "Nonzero sender transport port. It combines with endpoint addresses and the destination port when identifying the association." },
+          { "name": "Destination port, bytes 2–3", "size": "16 bits", "meaning": "Nonzero receiving transport port used to identify an application endpoint." },
+          { "name": "Verification Tag, bytes 4–7", "size": "32 bits", "meaning": "Usually the Initiate Tag received from the peer. INIT uses zero. Special ABORT and SHUTDOWN COMPLETE cases are defined in RFC 9260 §8.5." },
+          { "name": "Checksum, bytes 8–11", "size": "32 bits", "meaning": "CRC32C over the SCTP packet including chunk padding, with this field zeroed for calculation. See RFC 9653 for the optional alternate method." }
+        ]
+      },
+      {
+        "title": "INIT and INIT ACK setup fields",
+        "note": "The four-byte generic chunk header and 16 fixed bytes make a 20-byte base. INIT has type 1 and INIT ACK has type 2. Variable parameters start after the fixed fields.",
+        "fields": [
+          { "name": "Initiate Tag, bytes 4–7", "size": "32 bits", "meaning": "Nonzero tag chosen by the sender. The peer uses it in its outgoing common header within the association." },
+          { "name": "Advertised Receiver Window Credit, bytes 8–11", "size": "32 bits", "meaning": "Initial buffer credit in bytes. The setup value is at least 1500." },
+          { "name": "Outbound Streams and maximum Inbound Streams, bytes 12–15", "size": "16 bits each", "meaning": "Both values are nonzero. Each outbound limit also depends on the peer’s announced inbound limit." },
+          { "name": "Initial TSN, bytes 16–19", "size": "32 bits", "meaning": "Sender’s starting transmission sequence number." },
+          { "name": "Variable parameters, from byte 20", "size": "Variable, with a 4-byte Type and Length header per parameter", "meaning": "An INIT ACK includes a State Cookie parameter of type 7. Address parameters can describe additional transport addresses." }
+        ]
+      },
+      {
+        "title": "Base DATA chunk",
+        "note": "Offsets restart at the chunk’s Type byte. The generic chunk header is the first four bytes. Length measures the chunk through the last user byte. Advance by Length rounded up to a multiple of four.",
+        "fields": [
+          { "name": "Chunk Type, byte 0", "size": "8 bits", "meaning": "Zero identifies the base DATA format. I-DATA uses another format defined in RFC 8260." },
+          { "name": "Chunk Flags, byte 1", "size": "8 bits", "meaning": "Four reserved bits followed by I (request prompt SACK), U (unordered), B (beginning), E (ending). B and E together mark a complete unfragmented message." },
+          { "name": "Chunk Length, bytes 2–3", "size": "16 bits", "meaning": "At least 17 for base DATA. Equals 16 plus the count of user bytes. The trailing alignment bytes are excluded." },
+          { "name": "TSN, bytes 4–7", "size": "32 bits", "meaning": "Transmission sequence number for the chunk. It wraps after 4,294,967,295." },
+          { "name": "Stream Identifier, bytes 8–9", "size": "16 bits", "meaning": "Zero-based stream number within the agreed limit for this sending direction." },
+          { "name": "Stream Sequence Number, bytes 10–11", "size": "16 bits", "meaning": "Message order within its stream. Ordered fragments share this number. The receiver ignores it when U is set." },
+          { "name": "Payload Protocol Identifier, bytes 12–15", "size": "32 bits", "meaning": "Value supplied by the upper layer. Zero means that no application identifier was supplied." },
+          { "name": "User Data and trailing padding", "size": "1 or more data bytes, plus 0–3 padding bytes", "meaning": "Data begins at byte 16. Senders fill padding with zeros. Receivers ignore the padding bytes." }
+        ]
+      },
+      {
+        "title": "SACK chunk",
+        "note": "SACK uses the four-byte generic chunk header with type 3. Its fixed fields occupy 12 more bytes. Each gap block or duplicate TSN adds four bytes.",
+        "fields": [
+          { "name": "Cumulative TSN Ack", "size": "32 bits", "meaning": "Last TSN in the contiguous received sequence." },
+          { "name": "Advertised Receiver Window Credit", "size": "32 bits", "meaning": "Receive buffer credit expressed in bytes." },
+          { "name": "Number of Gap Ack Blocks", "size": "16 bits", "meaning": "Number of received-range entries following the fixed fields." },
+          { "name": "Number of Duplicate TSNs", "size": "16 bits", "meaning": "Number of duplicate TSN entries listed after any gap blocks." },
+          { "name": "Gap Ack Block Start and End", "size": "16 bits each per block", "meaning": "Inclusive offsets relative to the cumulative TSN acknowledgment." },
+          { "name": "Duplicate TSN values", "size": "32 bits per entry", "meaning": "Absolute TSN values received more than once." }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Offline · Python 3",
+        "context": "Download the Python file from the lab section and run these commands in its download directory. The program reads a fixed byte fixture from its own source using only the Python standard library.",
+        "steps": [
+          {
+            "command": "python3 -B inspect_sctp.py",
+            "purpose": "Compare your offset, stream and payload predictions with the validated byte fixture.",
+            "expected": "The program prints DATA at offsets 12 and 32, with lengths 19 and 17, then confirms CRC32C."
+          },
+          {
+            "command": "python3 -B inspect_sctp.py --truncated",
+            "purpose": "Diagnose a saved byte slice that ends part-way through the second DATA chunk.",
+            "expected": "Exit status 1. The diagnostic says offset 32 declares 17 bytes and only 13 are available."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Read two bundled messages and a truncated sample",
+      "setup": "Use the synthetic bytes above or run the standard-library Python lab. Its companion README contains an optional Wireshark import recipe. Use the diagram for association state and the fixture for packet fields.",
+      "tasks": [
+        "Before running the lab, use the common header and DATA Length fields to predict both chunk starts and the total SCTP packet length.",
+        "Explain how both messages have the same SSN and why they have different TSNs.",
+        "Use the truncated sample and count the bytes available from the second chunk’s offset. Identify the first failed check.",
+        "Pretend the receiver has TSN 500 through its cumulative acknowledgment and then receives TSN 502 ahead of 501. Predict the gap offset."
+      ],
+      "expected": [
+        "Chunk starts are offsets 12 and 32. The SCTP packet occupies 52 bytes with padding.",
+        "Each ordered stream begins at SSN 0. TSNs 500 and 501 identify two distinct DATA chunks across streams.",
+        "The second chunk starts at 32 and the sample has 45 bytes. With only 13 bytes available, the claimed 17-byte chunk does not fit.",
+        "The cumulative acknowledgment remains at 500. An inclusive offset of 2 through 2 reports receipt of 502."
+      ]
+    },
+    "knowledgeChecks": [
+      {
+        "prompt": "Which common-header tag goes on A’s COOKIE ECHO, and which endpoint has accepted the association first?",
+        "answer": "The packet uses B’s Initiate Tag, learned in INIT ACK. B accepts the association after validating COOKIE ECHO. A reaches ESTABLISHED when COOKIE ACK arrives."
+      },
+      {
+        "prompt": "A DATA chunk begins at byte 32 and declares Length 17. Where can the next chunk begin?",
+        "answer": "At byte 52. The 17-byte chunk needs three alignment bytes to occupy 20 bytes on the wire."
+      },
+      {
+        "prompt": "Can streams 0 and 1 both send their own ordered message with SSN 0?",
+        "answer": "Yes. Ordered delivery tracks sequence separately on each stream. These DATA chunks have distinct TSNs in the sender’s association-wide sequence."
+      }
+    ],
+    "references": [
+      {
+        "title": "RFC 9260 · Current SCTP specification and publication status",
+        "url": "https://www.rfc-editor.org/info/rfc9260",
+        "published": "2022-06",
+        "accessed": "2026-12-27",
+        "authority": "RFC Editor publication record for the base protocol and superseded documents."
+      },
+      {
+        "title": "RFC 9260 §3 · Common header and chunk formats",
+        "url": "https://www.rfc-editor.org/rfc/rfc9260.html#section-3",
+        "published": "2022-06",
+        "accessed": "2026-12-27",
+        "authority": "Normative source for field widths, length, padding, DATA flags and SACK."
+      },
+      {
+        "title": "RFC 9260 §5.1 · Normal association establishment",
+        "url": "https://www.rfc-editor.org/rfc/rfc9260.html#section-5.1",
+        "published": "2022-06",
+        "accessed": "2026-12-27",
+        "authority": "Normative handshake sequence, tag use and stream negotiation."
+      },
+      {
+        "title": "RFC 9260 §6 · Transfer, acknowledgments and retransmission",
+        "url": "https://www.rfc-editor.org/rfc/rfc9260.html#section-6",
+        "published": "2022-06",
+        "accessed": "2026-12-27",
+        "authority": "Normative source for data transfer, flow and retransmission behavior."
+      },
+      {
+        "title": "RFC 9260 §9 · Graceful shutdown and abort",
+        "url": "https://www.rfc-editor.org/rfc/rfc9260.html#section-9",
+        "published": "2022-06",
+        "accessed": "2026-12-27",
+        "authority": "Normative shutdown and abort behavior."
+      },
+      {
+        "title": "RFC 9260 Appendix A · CRC32C checksum",
+        "url": "https://www.rfc-editor.org/rfc/rfc9260.html#appendix-A",
+        "published": "2022-06",
+        "accessed": "2026-12-27",
+        "authority": "Normative base checksum construction."
+      },
+      {
+        "title": "IANA · IP protocol numbers",
+        "url": "https://www.iana.org/assignments/protocol-numbers/",
+        "organization": "IANA",
+        "accessed": "2026-12-27",
+        "authority": "Authoritative registry of IP protocol number 132."
+      },
+      {
+        "title": "RFC 6951 · SCTP over UDP",
+        "url": "https://www.rfc-editor.org/rfc/rfc6951.html",
+        "published": "2013-05",
+        "accessed": "2026-12-27",
+        "authority": "Normative UDP encapsulation profile and limitations."
+      },
+      {
+        "title": "RFC 8260 · SCTP I-DATA and stream scheduling",
+        "url": "https://www.rfc-editor.org/rfc/rfc8260.html",
+        "published": "2017-11",
+        "accessed": "2026-12-27",
+        "authority": "Normative message interleaving extension."
+      },
+      {
+        "title": "RFC 8831 §5 · WebRTC SCTP over DTLS over UDP",
+        "url": "https://www.rfc-editor.org/rfc/rfc8831.html#section-5",
+        "published": "2021-01",
+        "accessed": "2026-12-27",
+        "authority": "Normative WebRTC data channel encapsulation and multihoming limitation."
+      },
+      {
+        "title": "RFC 9653 §5 · Zero checksum procedures",
+        "url": "https://www.rfc-editor.org/rfc/rfc9653.html#section-5",
+        "published": "2024-09",
+        "accessed": "2026-12-27",
+        "authority": "Normative extension for separately signaled alternate error detection."
+      }
+    ],
+    "lessonIds": ["network-packet-journey", "network-transport"]
+  }
+]

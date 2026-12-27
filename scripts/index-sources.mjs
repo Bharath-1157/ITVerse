@@ -3,6 +3,8 @@ import { getSyllabus, tracks } from '../src/curriculum.mjs';
 import { projects, protocols, rfcReadingIndex } from '../src/field-guides.mjs';
 import { layouts, osiModel } from '../src/packet-tools.mjs';
 import { trackEvidence } from '../src/learning-evidence.mjs';
+import { glossaryEntries } from '../src/glossary.mjs';
+import { languageScope } from '../src/curriculum-scope.mjs';
 
 const entries = new Map();
 const rfcByNumber = new Map(rfcReadingIndex.map(record => [record.number, record]));
@@ -69,6 +71,15 @@ for (const track of tracks) {
 }
 for (const guide of protocols) {
   for (const ref of guide.references) register(ref, '/protocols/' + guide.id);
+}
+for (const term of glossaryEntries) {
+  for (const ref of term.references) register(ref, term.url);
+}
+for (const entry of languageScope) {
+  if (entry.source) {
+    const query = new URLSearchParams({ q: entry.title });
+    register({ title: entry.title + ' official reference', url: entry.source }, '/curriculum-map?' + query);
+  }
 }
 for (const project of projects) {
   for (const ref of project.references) register(ref, '/practice/' + project.id);

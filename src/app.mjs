@@ -4,10 +4,10 @@ import { createServer } from 'node:http';
 import { isIP } from 'node:net';
 import { tracks, getTrack, getLesson, getStudyLessons } from './curriculum.mjs';
 import { catalogView } from './catalog.mjs';
-import { getProject, getProtocol } from './field-guides.mjs';
-import { getLayout } from './packet-tools.mjs';
+import { getProject, getProtocol, projects, protocols } from './field-guides.mjs';
+import { getLayout, layouts } from './packet-tools.mjs';
 import { captureLibrary } from './capture-library.mjs';
-import { getVisual, trackEvidence } from './learning-evidence.mjs';
+import { getVisual, lessonVisuals, trackEvidence } from './learning-evidence.mjs';
 import { coverageReport, getChecklist } from './curriculum-coverage.mjs';
 import { studyMode } from './study-modes.mjs';
 import { SESSION_MAX_AGE_SECONDS } from './store.mjs';
@@ -52,8 +52,19 @@ const staticFiles = new Map([
   ['/code-workspace.js', ['text/javascript; charset=utf-8', '../public/code-workspace.js']],
   ['/study-controls.js', ['text/javascript; charset=utf-8', '../public/study-controls.js']],
   ['/labs/ospf/hello-sample.pcap', ['application/vnd.tcpdump.pcap', '../networking-labs/ospf-basics/hello-sample.pcap', 'hello-sample.pcap']],
+  ['/labs/sctp/inspect_sctp.py', ['text/plain; charset=utf-8', '../networking-labs/sctp-chunks/inspect_sctp.py', 'inspect_sctp.py']],
   ...captureLibrary.map(entry => ['/captures/' + entry.id + '/download', [entry.type, entry.file, entry.filename]]),
 ]);
+const sitemapPaths = [
+  '/', '/learn', '/curriculum-map', '/coverage', '/coverage/computer-science', '/glossary', '/protocols',
+  '/configurations', '/standards', '/captures', '/tools/osi', '/visuals', '/practice',
+  ...tracks.flatMap(track => ['/tracks/' + track.id, '/tracks/' + track.id + '/coverage',
+    ...track.lessons.map(lesson => '/lessons/' + lesson.id)]),
+  ...protocols.map(guide => '/protocols/' + guide.id),
+  ...layouts.map(layout => '/tools/packet/' + layout.id),
+  ...lessonVisuals.map(visual => '/visuals/' + visual.id),
+  ...projects.map(project => '/practice/' + project.id),
+];
 const messages = {
   completed: 'Lesson marked complete.',
   bookmark: 'Bookmarks updated.',
@@ -328,6 +339,23 @@ export function createApp({ store, origin, railwayIngress = false, mentor = null
         res.end(req.method === 'HEAD' ? undefined : 'ok\n');
         return;
       }
+      if (req.method !== 'POST' && path === '/robots.txt') {
+        const body = configured ?
+          'User-agent: *\nDisallow: /dashboard\nDisallow: /profile\nDisallow: /login\nDisallow: /register\nSitemap: ' +
+            configured.origin + '/sitemap.xml\n' :
+          'User-agent: *\nDisallow: /\n';
+        res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end(req.method === 'HEAD' ? undefined : body);
+        return;
+      }
+      if (req.method !== 'POST' && path === '/sitemap.xml') {
+        const entries = sitemapPaths.map(path => '<url><loc>' + requestOrigin + path + '</loc></url>').join('\n');
+        res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8' });
+        res.end(req.method === 'HEAD' ? undefined :
+          '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+            entries + '\n</urlset>\n');
+        return;
+      }
       const practiceDownload = /^\/arcade\/([a-z0-9-]+)\/(kit|starter)$/.exec(path);
       if (practiceDownload && req.method !== 'POST') {
         const [, id, resource] = practiceDownload;
@@ -399,6 +427,8 @@ export function createApp({ store, origin, railwayIngress = false, mentor = null
         if (path === '/tools/osi') return page('osi-tool');
         if (path === '/visuals') return page('visual-index', { visualFilters: url.searchParams });
         if (path === '/coverage') return page('coverage-index');
+        if (path === '/curriculum-map') return page('scope-map', { scopeFilters: url.searchParams });
+        if (path === '/glossary') return page('glossary', { glossaryFilters: url.searchParams });
         if (path === '/coverage/checklist.json') {
           res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8',
             'Content-Disposition': 'attachment; filename="itverse-curriculum-checklist.json"' });

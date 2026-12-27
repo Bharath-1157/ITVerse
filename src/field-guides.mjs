@@ -138,7 +138,27 @@ for (const [guide, path] of records(protocolDirectory)) {
   for (const lessonId of list(guide.lessonIds, 0, path + '.lessonIds')) {
     if (!getLesson(lessonId)) fail(path, 'unknown related lesson ' + lessonId);
   }
+  if (guide.profile !== undefined) {
+    const profile = guide.profile;
+    textFields(profile, ['family', 'layerNote', 'standardsStatus', 'lifecycle', 'reviewed'], path + '.profile');
+    const reviewed = new Date(profile.reviewed);
+    if (!['current', 'legacy', 'historical'].includes(profile.lifecycle) || !Number.isFinite(reviewed.valueOf()) ||
+      reviewed.toISOString().slice(0, 10) !== profile.reviewed) fail(path, 'invalid guide lifecycle or review date');
+    textList(profile.relatedIds, 0, path + '.profile.relatedIds');
+  }
+  if (guide.profile !== undefined || guide.knowledgeChecks !== undefined) {
+    for (const check of list(guide.knowledgeChecks, 2, path + '.knowledgeChecks')) {
+      textFields(check, ['prompt', 'answer'], path + '.knowledgeChecks');
+    }
+  }
   protocolById.set(guide.id, freeze(guide));
+}
+
+for (const guide of protocolById.values()) {
+  const related = guide.profile?.relatedIds ?? [];
+  if (related.some(id => id === guide.id || !protocolById.has(id)) || new Set(related).size !== related.length) {
+    fail(guide.id, 'related protocol IDs must refer to other published guides');
+  }
 }
 
 for (const [project, path] of records(projectDirectory)) {

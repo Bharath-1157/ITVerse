@@ -54,6 +54,7 @@ npm run check:lessons
 
 ## Project guide
 
+- Open `/curriculum-map` on a running instance for the shared learning order, language comparison, and planned protocol work. Use `/glossary` for definitions and examples, or search both from `/learn`. [Scope and staged implementation plan](docs/CURRICULUM_SCOPE_PLAN.md)
 - [Protocol field guides](https://itverse-production.up.railway.app/protocols) · [CLI configuration library](https://itverse-production.up.railway.app/configurations) · [RFC study index](https://itverse-production.up.railway.app/standards) · [Guided programming projects](https://itverse-production.up.railway.app/practice)
 - [Interactive OSI walkthrough and packet decoders](https://itverse-production.up.railway.app/tools/osi) · [Packet capture library](https://itverse-production.up.railway.app/captures)
 - [Programming and networking walkthroughs](https://itverse-production.up.railway.app/visuals) · [Concept-level curriculum coverage](https://itverse-production.up.railway.app/coverage) · [Research and authorship](docs/CURRICULUM_RESEARCH.md)
@@ -65,7 +66,7 @@ npm run check:lessons
 - [First networking lab](networking-labs/ospf-basics/README.md)
 - [Runnable Linux VLAN lab](networking-labs/vlan-forwarding/README.md)
 - [Reproduce the packet foundations capture](networking-labs/packet-foundations/README.md)
-- [Inter-VLAN routing and MTU](networking-labs/inter-vlan-routing/README.md) · [TCP retransmission](networking-labs/tcp-retransmission/README.md) · [Static VXLAN](networking-labs/vxlan-overlay/README.md) · [eBGP prefix policy](networking-labs/bgp-prefix-policy/README.md)
+- [Inter-VLAN routing and MTU](networking-labs/inter-vlan-routing/README.md) · [TCP retransmission](networking-labs/tcp-retransmission/README.md) · [Static VXLAN](networking-labs/vxlan-overlay/README.md) · [eBGP prefix policy](networking-labs/bgp-prefix-policy/README.md) · [Offline SCTP chunk lab](networking-labs/sctp-chunks/README.md)
 - [Connect a private Ollama model](docs/mentor.md)
 - [Contributing](CONTRIBUTING.md) and [MIT license](LICENSE)
 

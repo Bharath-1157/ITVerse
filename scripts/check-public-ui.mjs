@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import { chromium } from 'playwright';
 import { createApp } from '../src/app.mjs';
 import { lessonVisuals } from '../src/learning-evidence.mjs';
+import { languageScope } from '../src/curriculum-scope.mjs';
 import { openStore } from '../src/store.mjs';
 
 const store = openStore(':memory:');
@@ -61,8 +62,49 @@ try {
   assert.equal(response.status(), 200);
   assert.match(response.headers()['content-disposition'], /attachment/);
 
+  await page.goto(origin + '/curriculum-map');
+  await page.getByRole('heading', { name: 'Shared foundations' }).waitFor();
+  await page.getByRole('link', { name: 'Follow data across a network' }).waitFor();
+  const planned = languageScope.find(entry => entry.status === 'planned');
+  await page.getByLabel('Search the map').fill(planned.title);
+  await page.getByLabel('Status', { exact: true }).selectOption('planned');
+  await page.getByRole('button', { name: 'Filter map' }).click();
+  await page.getByRole('heading', { name: planned.title, exact: true }).waitFor();
+  assert.equal(await page.getByRole('link', { name: 'View syllabus' }).count(), 0);
+  assert.equal(await page.getByRole('link', { name: /Prerequisite/ }).getAttribute('href'), '/lessons/' + planned.prerequisite);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+
+  await page.getByRole('link', { name: 'Network protocols' }).click();
+  await page.getByRole('link', { name: 'Next page' }).click();
+  assert.equal(new URL(page.url()).searchParams.get('kind'), 'protocols');
+  assert.equal(new URL(page.url()).searchParams.get('page'), '2');
+  await page.getByLabel('Layer', { exact: true }).selectOption('Transport');
+  await page.getByLabel('Family', { exact: true }).selectOption('Transport protocols');
+  await page.getByLabel('Search the map').fill('SCTP');
+  await page.getByRole('button', { name: 'Filter map' }).click();
+  await page.getByRole('heading', { name: 'SCTP', exact: true }).waitFor();
+  await page.getByRole('link', { name: 'Read the field guide', exact: true }).click();
+  await page.getByRole('heading', { name: 'Protocol context' }).waitFor();
+  await page.locator('#knowledge-check summary').first().press('Enter');
+  assert.equal(await page.locator('#knowledge-check details[open]').count(), 1);
+  const lab = page.getByRole('link', { name: 'Download the offline lab script' });
+  const script = await context.request.get(origin + await lab.getAttribute('href'));
+  assert.equal(script.status(), 200);
+  assert.match(script.headers()['content-disposition'], /inspect_sctp\.py/);
+  assert.match(await script.text(), /def describe_packet/);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+
+  const sitemap = await context.request.get(origin + '/sitemap.xml');
+  assert.match(sitemap.headers()['content-type'], /application\/xml/);
+  const urls = await sitemap.text();
+  assert.ok(urls.includes('<loc>' + origin + '/glossary</loc>'));
+  assert.ok(urls.includes('<loc>' + origin + '/protocols/sctp</loc>'));
+  assert.doesNotMatch(urls, /\/(dashboard|register)<\/loc>/u);
+  const robots = await context.request.get(origin + '/robots.txt');
+  assert.match(await robots.text(), /^User-agent: \*\nDisallow: \/\n$/u);
+
   await context.close();
-  console.log('PASS public catalog pagination and search, keyboard guide contents, capture reflow, checksum and download without JavaScript');
+  console.log('PASS public searches, registries, keyboard guide checks, worksheet download, sitemap, and capture access without JavaScript');
 } finally {
   await browser?.close();
   if (server.listening) await new Promise(resolve => server.close(resolve));

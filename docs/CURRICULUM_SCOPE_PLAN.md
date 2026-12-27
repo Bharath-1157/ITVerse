@@ -1,0 +1,31 @@
+# Curriculum scope and implementation plan
+
+The existing ITVerse app uses Node.js 24, server-rendered HTML, structured curriculum files, and SQLite for learner accounts. The baseline for this stage includes 13 learning paths, 317 lessons, 39 protocol guides, 47 guided programming projects, and 1,329 tracked concepts. Its inventories contain 112 reviewed topics, 985 linked topics awaiting review, and 232 missing lesson mappings. The [programming audit](curriculum-audit/README.md) and [networking matrix](NETWORKING_COVERAGE_MATRIX.md) record where the current material is strong and where linked topics still need evidence.
+
+| Area | Existing material | First deliverable in this stage | Work that follows |
+| --- | --- | --- | --- |
+| Shared foundations | Computer science concept index, C prerequisites, and related lessons across several courses | Map a study order through calculations and code, memory and data, testing, and network packet flow. Link the material through a glossary. | Fill the cross-course gaps in invariants, scheduling, and virtual memory. Add a cross-language implementation and a diagnostic path. |
+| C | 43 lessons and a published lesson order. Evidence exists for selected language and tooling cases. | Teach C23 checked arithmetic and its C17 equivalent with runnable boundary cases. | Complete the standard library and version matrix, including locale, floating point, signals, and portable synchronization. Extend the projects with tested cross-platform builds. |
+| Other languages | Eleven programming and web technology courses with varying levels of topic review | Add a language register that explains how runtimes and paradigms differ, links published tracks and marks requested extensions as planned. | Publish C#, Swift, and Kotlin first. Continue with small, tested paths for the other planned languages. |
+| Networking foundations and protocols | 40 lessons, 39 guides, a packet library and recorded lab evidence | List the requested technologies by functional layer and family, show adjacent learning material for gaps, and publish an SCTP format and association guide with an offline exercise. | Start with PPP/HDLC and physical media comparisons, then RIP, MLD, and routing policy. Add application-family guides for WebSocket, DNS variants, mail, media, messaging, and database protocols. |
+| Catalog and references | Catalog filters, syllabi, reference index, and visual mode | Search lesson explanations and examples, guide text, and glossary terms. Expose scope filters without requiring a login or script execution. | Add diagnostic recommendations, broader prerequisite filters, related-term links inside lessons, and a complete review of learner navigation with assistive technology. |
+
+The scope registry describes planned and available material. A published guide can address only part of a protocol family. Completion remains subject to the [topic review standard](content.md#topic-review-standard) and the protocol authoring requirements. Shared foundations and projects use current course links so the progression leads to existing lessons.
+
+## Stage results
+
+- The language register has 24 entries. Twelve have courses in progress and twelve extensions remain planned. The protocol and technology register has 111 entries. Forty-six link to a published guide or substantive lesson and 65 are planned. Several protocol versions share a guide, so those 46 register links correspond to 40 field guides and one lesson-only entry.
+- The glossary has 30 original definitions tied to lessons and primary references. Catalog search includes lesson sections, authored code, wire field descriptions, and glossary terms. Earlier title and objective matches retain priority.
+- The C23 arithmetic lesson is fully reviewed. Its C17 fallback is in the standard fixture suite. The C23 branches were independently compiled on Apple Clang 21 and run with undefined-behavior instrumentation. Upstream C23 fixture portability remains open.
+- The SCTP guide covers the association sequence, common header, INIT/INIT ACK, DATA and SACK fields. Seven offline Python cases passed. TShark independently decoded the synthetic fixture’s two chunk lengths, TSNs, stream identifiers, and checksum. The fixture contains no captured live association. [SCTP worksheet](../networking-labs/sctp-chunks/README.md) · [RFC 9260](https://www.rfc-editor.org/rfc/rfc9260.html)
+- The full checklist has 1,329 records. Of those, 113 are fully reviewed, 985 are linked and await review, and 231 still need a lesson mapping.
+
+## Next modules and acceptance checks
+
+1. **C standard versions and library depth.** Map version changes across C90/C95, C99, C11, C17, and C23. Add portable locale/multibyte conversion and floating-point behavior examples. Verify the versions and locale assumptions with runtime cases before moving to signals and synchronization.
+2. **Shared programming foundations.** Teach an invariant on a bounded data structure across C and Python. Add observable loop, ownership, and error-policy differences. Continue with CPU scheduling and address translation, and connect the finished foundations to a diagnostic path.
+3. **Physical and link networking.** Teach the media and duplex comparison, then add PPP/HDLC frames and PPP control phases using a reproducible offline fixture. For live link features, name the device and verified behavior separately.
+4. **Routing and transport.** Extend the RIPv2 expiry model with real isolated daemon updates. Add MLDv2 decoding and a live SCTP association that verifies shutdown and multihoming separately from the current offline worksheet.
+5. **Application families.** Build WebSocket and DNS variants first, then mail, file sharing, telemetry, messaging and media. For every new guide, record exact field sections, sequence evidence, and the limits of the tested lab.
+6. **Language extensions.** Start C#, Swift and Kotlin with a pinned toolchain, worked exercises, and a tested first project. Continue with PHP, Ruby, Dart, Lua, R, Scala, Haskell, Elixir, and Erlang.
+7. **Teaching depth and learner experience.** Continue topic reviews of linked content, cover additional keyboard and assistive-technology journeys, and record scored practical outcomes before deriving mastery.

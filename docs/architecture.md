@@ -31,6 +31,8 @@ The initial schema is in [001-initial.sql](../database/migrations/001-initial.sq
 | Method | Route | Purpose |
 | --- | --- | --- |
 | GET | `/`, `/learn`, `/tracks/:id`, `/lessons/:id` | Public catalog and lessons |
+| GET | `/curriculum-map`, `/glossary`, `/protocols/:id` | Scope filters, term lookup, and technical guides |
+| GET/HEAD | `/robots.txt`, `/sitemap.xml` | Indexable learning routes and crawler rules for the configured origin |
 | GET/POST | `/register`, `/login` | Account forms |
 | GET | `/dashboard`, `/profile` | Private learner views |
 | GET/POST | `/lessons/:id/quiz` | Difficulty selection and server scoring |

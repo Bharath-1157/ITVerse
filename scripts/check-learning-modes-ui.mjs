@@ -72,6 +72,8 @@ try {
   await page.getByRole('button', { name: 'Filter topics' }).click();
   await page.locator('.checklist-topic summary').filter({ hasText: 'List mutation and aliasing' }).click();
   assert.equal(await page.getByText('Verified for this topic', { exact: true }).count(), 6);
+  const criteria = page.getByRole('term').filter({ hasText: /^(Coverage|Teaching quality|Practical learning)$/ });
+  assert.equal(await criteria.count(), 3);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
 
   const response = await fetch(origin + '/coverage/checklist.json');
@@ -84,6 +86,7 @@ try {
   for (const scope of report.checklist) {
     for (const topic of scope.modules.flatMap(module => module.topics).filter(entry => entry.state === 'complete')) {
       assert.ok(Object.values(topic.checks).every(check => ['verified', 'not-applicable'].includes(check.state) && check.proof.note));
+      assert.deepEqual(topic.quality, { coverage: true, teaching: true, practical: true });
     }
   }
 

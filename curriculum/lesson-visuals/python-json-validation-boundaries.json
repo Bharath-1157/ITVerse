@@ -1,0 +1,290 @@
+[
+  {
+    "id": "python-json-validation-boundaries",
+    "lessonId": "python-files-errors",
+    "title": "Trace the first JSON import boundary that rejects an input",
+    "summary": "Follow the fixture to a decoder error, an invalid document shape, an invalid field, or an accepted count.",
+    "frames": [
+      {
+        "title": "Stop at invalid syntax",
+        "caption": "json.loads reaches the end after the colon and raises JSONDecodeError at line 1, column 12. No completed record reaches the validator.",
+        "nodes": [
+          {
+            "id": "input",
+            "label": "{\"minutes\":",
+            "detail": "Unfinished document",
+            "x": 26,
+            "y": 121,
+            "w": 216,
+            "h": 79,
+            "kind": "active"
+          },
+          {
+            "id": "checked",
+            "label": "JSON decoder",
+            "detail": "Raises JSONDecodeError",
+            "x": 292,
+            "y": 121,
+            "w": 216,
+            "h": 79,
+            "kind": "warning"
+          },
+          {
+            "id": "result",
+            "label": "Syntax error",
+            "detail": "Line 1, column 12",
+            "x": 558,
+            "y": 121,
+            "w": 216,
+            "h": 79,
+            "kind": "warning"
+          }
+        ],
+        "edges": [
+          {
+            "from": "input",
+            "to": "checked"
+          },
+          {
+            "from": "checked",
+            "to": "result"
+          }
+        ]
+      },
+      {
+        "title": "Check the decoded shape",
+        "caption": "The decoder produces a list containing the integer zero. The validator cannot inspect the minutes key because the top level must be an object.",
+        "nodes": [
+          {
+            "id": "input",
+            "label": "[0]",
+            "detail": "Valid JSON array",
+            "x": 26,
+            "y": 121,
+            "w": 216,
+            "h": 79,
+            "kind": "active"
+          },
+          {
+            "id": "checked",
+            "label": "Python list",
+            "detail": "The decoder succeeded",
+            "x": 292,
+            "y": 121,
+            "w": 216,
+            "h": 79,
+            "kind": "default"
+          },
+          {
+            "id": "result",
+            "label": "Shape error",
+            "detail": "Expected a dict",
+            "x": 558,
+            "y": 121,
+            "w": 216,
+            "h": 79,
+            "kind": "warning"
+          }
+        ],
+        "edges": [
+          {
+            "from": "input",
+            "to": "checked"
+          },
+          {
+            "from": "checked",
+            "to": "result"
+          }
+        ]
+      },
+      {
+        "title": "Distinguish a missing field",
+        "caption": "The empty object decodes as a dict. The minutes key is absent, so the validator reports the missing field before reading a value.",
+        "nodes": [
+          {
+            "id": "input",
+            "label": "{}",
+            "detail": "Valid JSON object",
+            "x": 26,
+            "y": 121,
+            "w": 216,
+            "h": 79,
+            "kind": "active"
+          },
+          {
+            "id": "checked",
+            "label": "Python dict",
+            "detail": "No minutes key",
+            "x": 292,
+            "y": 121,
+            "w": 216,
+            "h": 79,
+            "kind": "default"
+          },
+          {
+            "id": "result",
+            "label": "Missing field",
+            "detail": "Report missing minutes",
+            "x": 558,
+            "y": 121,
+            "w": 216,
+            "h": 79,
+            "kind": "warning"
+          }
+        ],
+        "edges": [
+          {
+            "from": "input",
+            "to": "checked"
+          },
+          {
+            "from": "checked",
+            "to": "result"
+          }
+        ]
+      },
+      {
+        "title": "Check the exact field type",
+        "caption": "The object contains a minutes key, and true decodes to True. The validator rejects bool at the exact int check.",
+        "nodes": [
+          {
+            "id": "input",
+            "label": "{\"minutes\": true}",
+            "detail": "Valid JSON object",
+            "x": 26,
+            "y": 121,
+            "w": 216,
+            "h": 79,
+            "kind": "active"
+          },
+          {
+            "id": "checked",
+            "label": "Field value True",
+            "detail": "Decoded as bool",
+            "x": 292,
+            "y": 121,
+            "w": 216,
+            "h": 79,
+            "kind": "default"
+          },
+          {
+            "id": "result",
+            "label": "Type error",
+            "detail": "Expected an int",
+            "x": 558,
+            "y": 121,
+            "w": 216,
+            "h": 79,
+            "kind": "warning"
+          }
+        ],
+        "edges": [
+          {
+            "from": "input",
+            "to": "checked"
+          },
+          {
+            "from": "checked",
+            "to": "result"
+          }
+        ]
+      },
+      {
+        "title": "Check the range after the type",
+        "caption": "Minus one is decoded as an int. It passes the type check and fails the nonnegative range check.",
+        "nodes": [
+          {
+            "id": "input",
+            "label": "{\"minutes\": -1}",
+            "detail": "Valid JSON object",
+            "x": 26,
+            "y": 121,
+            "w": 216,
+            "h": 79,
+            "kind": "active"
+          },
+          {
+            "id": "checked",
+            "label": "Field value -1",
+            "detail": "Decoded as int",
+            "x": 292,
+            "y": 121,
+            "w": 216,
+            "h": 79,
+            "kind": "default"
+          },
+          {
+            "id": "result",
+            "label": "Range error",
+            "detail": "Must be at least zero",
+            "x": 558,
+            "y": 121,
+            "w": 216,
+            "h": 79,
+            "kind": "warning"
+          }
+        ],
+        "edges": [
+          {
+            "from": "input",
+            "to": "checked"
+          },
+          {
+            "from": "checked",
+            "to": "result"
+          }
+        ]
+      },
+      {
+        "title": "Accept zero",
+        "caption": "The key is present and its value is zero. Zero is an integer within the accepted range, so the validator reports success.",
+        "nodes": [
+          {
+            "id": "input",
+            "label": "{\"minutes\": 0}",
+            "detail": "Valid JSON object",
+            "x": 26,
+            "y": 121,
+            "w": 216,
+            "h": 79,
+            "kind": "active"
+          },
+          {
+            "id": "checked",
+            "label": "Field value 0",
+            "detail": "Present nonnegative int",
+            "x": 292,
+            "y": 121,
+            "w": 216,
+            "h": 79,
+            "kind": "default"
+          },
+          {
+            "id": "result",
+            "label": "Accepted",
+            "detail": "Return ok: 0",
+            "x": 558,
+            "y": 121,
+            "w": 216,
+            "h": 79,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "input",
+            "to": "checked"
+          },
+          {
+            "from": "checked",
+            "to": "result"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The text at the left is the literal passed to json.loads by the fixture. The center names what the program was able to decode or the point where decoding stopped.",
+      "Compare the last three cases. A document can contain a present field that fails its exact type check, a whole integer that fails the range check, or a valid zero that passes."
+    ]
+  }
+]

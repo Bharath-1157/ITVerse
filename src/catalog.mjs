@@ -1,6 +1,8 @@
 import { getLesson, getSyllabus, tracks } from './curriculum.mjs';
 import { protocols } from './field-guides.mjs';
+import { filterGlossary } from './glossary.mjs';
 import { lessonVisuals, trackEvidence } from './learning-evidence.mjs';
+import { matchesSearch, searchDocument, searchWords } from './search-terms.mjs';
 
 const conceptsByLesson = new Map();
 for (const track of tracks) {
@@ -14,15 +16,42 @@ for (const track of tracks) {
   }
 }
 
-function words(text) {
-  return text.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}+#]+/gu) ?? [];
+function indexItem(value, fields, extra = []) {
+  return {
+    value,
+    primary: searchDocument(fields),
+    full: extra.length ? searchDocument([...fields, ...extra]) : null,
+  };
 }
 
-function findTerms(fields, terms) {
-  const document = new Set(words(fields.filter(Boolean).join(' ')));
-  return terms.every(term => document.has(term) ||
-    (term.length > 2 && [...document].some(word => word.startsWith(term))));
+function matches(index, terms, eligible, limit) {
+  const primary = [];
+  const full = [];
+  for (const item of index) {
+    if (!eligible(item.value)) continue;
+    if (matchesSearch(item.primary, terms)) {
+      primary.push(item.value);
+      if (primary.length >= limit) return primary;
+    } else if (item.full && full.length < limit && matchesSearch(item.full, terms)) {
+      full.push(item.value);
+    }
+  }
+  return [...primary, ...full.slice(0, limit - primary.length)];
 }
+
+const courseIndex = tracks.map(track => indexItem(track, [track.title, track.shortTitle, track.description]));
+const lessonIndex = tracks.flatMap(track => track.lessons.map(lesson => indexItem({ track, lesson },
+  [lesson.title, lesson.summary, lesson.skill, track.shortTitle, ...(lesson.objectives ?? []),
+    ...(conceptsByLesson.get(lesson.id) ?? []), ...lesson.body.map(section => section.title)],
+  lesson.body.flatMap(section => [section.text, section.code, section.filename, section.example?.filename]))));
+const moduleIndex = tracks.flatMap(track => getSyllabus(track.id).modules.map(module => indexItem({ track, module },
+  [module.title, module.summary, module.group, track.shortTitle, ...module.topics])));
+const guideIndex = protocols.map(guide => indexItem(guide, [guide.id, guide.title, guide.summary, guide.layer],
+  [...guide.sections.flatMap(section => [section.title, section.text, section.code]),
+    ...guide.wire.flatMap(table => [table.title, table.note,
+      ...table.fields.flatMap(field => [field.name, field.size, field.meaning])])]));
+const visualIndex = lessonVisuals.map(visual => indexItem(visual,
+  [visual.title, visual.summary, ...visual.frames.map(frame => frame.title)]));
 
 export function catalogView(searchParams) {
   const query = (searchParams.get('q') ?? '').trim().slice(0, 80);
@@ -32,24 +61,18 @@ export function catalogView(searchParams) {
   const selectedCourse = availableCourses.find(track => track.id === searchParams.get('track'));
   const courses = selectedCourse ? [selectedCourse] : availableCourses;
   const scope = { query, area, availableCourses, selectedCourse };
-  const terms = [...new Set(words(query).flatMap(word => /^l[1-7]$/.test(word) ? ['layer', word[1]] : [word]))];
-  if (!query) return { ...scope, courses, lessons: [], modules: [], guides: [], visuals: [] };
-  if (!terms.length) return { ...scope, courses: [], lessons: [], modules: [], guides: [], visuals: [] };
+  const terms = [...new Set(searchWords(query).flatMap(word => /^l[1-7]$/.test(word) ? ['layer', word[1]] : [word]))];
+  if (!query) return { ...scope, courses, lessons: [], modules: [], guides: [], visuals: [], glossary: [] };
+  if (!terms.length) return { ...scope, courses: [], lessons: [], modules: [], guides: [], visuals: [], glossary: [] };
   const courseIds = new Set(courses.map(track => track.id));
   return {
     ...scope,
-    courses: courses.filter(track => findTerms([track.title, track.shortTitle, track.description], terms)),
-    lessons: courses.flatMap(track => track.lessons
-      .filter(lesson => findTerms([lesson.title, lesson.summary, lesson.skill, track.shortTitle,
-        ...(lesson.objectives ?? []), ...(conceptsByLesson.get(lesson.id) ?? []),
-        ...lesson.body.map(section => section.title)], terms))
-      .map(lesson => ({ track, lesson }))).slice(0, 20),
-    modules: courses.flatMap(track => getSyllabus(track.id).modules
-      .filter(module => findTerms([module.title, module.summary, module.group, track.shortTitle, ...module.topics], terms))
-      .map(module => ({ track, module }))).slice(0, 24),
-    guides: area === 'programming' || (selectedCourse && selectedCourse.icon !== 'network') ? [] : protocols
-      .filter(guide => findTerms([guide.id, guide.title, guide.summary, guide.layer], terms)).slice(0, 12),
-    visuals: lessonVisuals.filter(visual => courseIds.has(getLesson(visual.lessonId).trackId) &&
-      findTerms([visual.title, visual.summary, ...visual.frames.map(frame => frame.title)], terms)).slice(0, 12),
+    courses: matches(courseIndex, terms, track => courseIds.has(track.id), courses.length),
+    lessons: matches(lessonIndex, terms, ({ track }) => courseIds.has(track.id), 20),
+    modules: matches(moduleIndex, terms, ({ track }) => courseIds.has(track.id), 24),
+    guides: area === 'programming' || (selectedCourse && selectedCourse.icon !== 'network') ? [] :
+      matches(guideIndex, terms, () => true, 12),
+    visuals: matches(visualIndex, terms, visual => courseIds.has(getLesson(visual.lessonId).trackId), 12),
+    glossary: filterGlossary({ terms, area, trackId: selectedCourse?.id, limit: 8 }),
   };
 }

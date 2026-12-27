@@ -1,0 +1,244 @@
+[
+  {
+    "id": "c-checked-result-and-size-guards",
+    "lessonId": "c-checked-integer-arithmetic",
+    "title": "Follow a checked result into its destination",
+    "summary": "The destination decides whether an exact integer result fits. The layout helper publishes only an accepted byte count.",
+    "notes": [
+      "The signed and unsigned examples use the same integer operands. The exact value is independent of the destination.",
+      "Rejected C23 operations write wrapped temporary values. The caller's output is updated only by the helper's separate publication step."
+    ],
+    "frames": [
+      {
+        "title": "Choose the mathematical sum",
+        "caption": "The macro uses the integer values of -2 and 1u. The unsigned operand does not change the mathematical sum.",
+        "nodes": [
+          {
+            "id": "input",
+            "label": "Mixed operands",
+            "detail": "-2 and 1u",
+            "x": 23,
+            "y": 126,
+            "w": 220,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "check",
+            "label": "Mathematical addition",
+            "detail": "-2 + 1",
+            "x": 290,
+            "y": 126,
+            "w": 220,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "result",
+            "label": "Exact result",
+            "detail": "-1",
+            "x": 557,
+            "y": 126,
+            "w": 220,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "input",
+            "to": "check"
+          },
+          {
+            "from": "check",
+            "to": "result"
+          }
+        ]
+      },
+      {
+        "title": "Store -1 in int",
+        "caption": "The signed int destination can represent -1. The macro returns false and stores the exact sum.",
+        "nodes": [
+          {
+            "id": "input",
+            "label": "Exact result",
+            "detail": "-1",
+            "x": 23,
+            "y": 126,
+            "w": 220,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "check",
+            "label": "int range",
+            "detail": "Includes -1",
+            "x": 290,
+            "y": 126,
+            "w": 220,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "result",
+            "label": "Status false",
+            "detail": "Store -1",
+            "x": 557,
+            "y": 126,
+            "w": 220,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "input",
+            "to": "check"
+          },
+          {
+            "from": "check",
+            "to": "result"
+          }
+        ]
+      },
+      {
+        "title": "Reject -1 for unsigned int",
+        "caption": "The unsigned range excludes negatives. The macro returns true and stores UINT_MAX, which is unusable for this checked calculation.",
+        "nodes": [
+          {
+            "id": "input",
+            "label": "Exact result",
+            "detail": "-1",
+            "x": 23,
+            "y": 126,
+            "w": 220,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "check",
+            "label": "unsigned int range",
+            "detail": "Starts at zero",
+            "x": 290,
+            "y": 126,
+            "w": 220,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "result",
+            "label": "Status true",
+            "detail": "Wrapped to UINT_MAX",
+            "x": 557,
+            "y": 126,
+            "w": 220,
+            "h": 78,
+            "kind": "warning"
+          }
+        ],
+        "edges": [
+          {
+            "from": "input",
+            "to": "check"
+          },
+          {
+            "from": "check",
+            "to": "result"
+          }
+        ]
+      },
+      {
+        "title": "Reach the maximum layout",
+        "caption": "Multiplying SIZE_MAX / 2 records by 2 gives SIZE_MAX - 1. A 1-byte prefix reaches SIZE_MAX, so the helper publishes it.",
+        "nodes": [
+          {
+            "id": "input",
+            "label": "Check payload",
+            "detail": "2 × (SIZE_MAX / 2)",
+            "x": 23,
+            "y": 126,
+            "w": 220,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "check",
+            "label": "Add 1-byte prefix",
+            "detail": "SIZE_MAX - 1 + 1",
+            "x": 290,
+            "y": 126,
+            "w": 220,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "result",
+            "label": "Accepted layout",
+            "detail": "Publish SIZE_MAX",
+            "x": 557,
+            "y": 126,
+            "w": 220,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "input",
+            "to": "check"
+          },
+          {
+            "from": "check",
+            "to": "result"
+          }
+        ]
+      },
+      {
+        "title": "Preserve the output after a rejection",
+        "caption": "Adding a 2-byte prefix to the same payload needs one byte beyond SIZE_MAX. The helper never publishes the rejected result.",
+        "nodes": [
+          {
+            "id": "input",
+            "label": "Payload fits",
+            "detail": "SIZE_MAX - 1",
+            "x": 23,
+            "y": 126,
+            "w": 220,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "check",
+            "label": "Add 2-byte prefix",
+            "detail": "Greater than SIZE_MAX",
+            "x": 290,
+            "y": 126,
+            "w": 220,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "result",
+            "label": "Rejected layout",
+            "detail": "Marker stays 99",
+            "x": 557,
+            "y": 126,
+            "w": 220,
+            "h": 78,
+            "kind": "warning"
+          }
+        ],
+        "edges": [
+          {
+            "from": "input",
+            "to": "check"
+          },
+          {
+            "from": "check",
+            "to": "result"
+          }
+        ]
+      }
+    ]
+  }
+]

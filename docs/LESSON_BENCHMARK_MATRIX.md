@@ -1,29 +1,29 @@
 # Lesson-by-lesson benchmark matrix
 
-This evidence audit examines **317 published lessons** across **13 paths**.
+This evidence audit examines **318 published lessons** across **13 paths**.
 The reference is [Choose C types and reason about conversions](https://itverse-production.up.railway.app/lessons/c-types-conversions).
 
 The C reference has 3 objectives, 3 walkthrough steps, 7 visual frames, 4 runnable examples and 4 worked practice levels.
 Counts surface the next review target. They do not judge accuracy, teaching depth, or whether the estimate matches observed learner time.
-The course gate looks for at least two independently runnable examples. A shared run registered under one source section counts once.
+The course gate looks for at least two independently runnable examples. Each browser source section counts once across viewport, preference, and other registered runs.
 The networking path uses the same evidence rubric. Protocol evidence and hardware validation are tracked in the [networking matrix](NETWORKING_COVERAGE_MATRIX.md).
 
 | Path | Lessons | Declared prerequisites in order | Objectives and trace | Worked tiers | ≥2 runnable examples | ≥7 visual frames | Linked Arcade workspaces |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Python | 32 | 32 | 32 | 32 | 18 | 1 | 2 |
-| C | 43 | 43 | 43 | 43 | 39 | 1 | 2 |
+| Python | 32 | 32 | 32 | 32 | 19 | 2 | 2 |
+| C | 44 | 44 | 44 | 44 | 39 | 1 | 2 |
 | Networking | 40 | 22 | 25 | 2 | 6 | 0 | 2 |
 | C++ | 23 | 23 | 23 | 23 | 18 | 1 | 2 |
 | Java | 23 | 23 | 23 | 23 | 19 | 0 | 2 |
 | JavaScript | 23 | 23 | 23 | 23 | 14 | 0 | 2 |
 | TypeScript | 19 | 19 | 19 | 19 | 12 | 0 | 2 |
-| HTML | 18 | 18 | 18 | 18 | 4 | 1 | 2 |
-| CSS | 17 | 17 | 17 | 17 | 10 | 0 | 2 |
+| HTML | 18 | 18 | 18 | 18 | 3 | 1 | 2 |
+| CSS | 17 | 17 | 17 | 17 | 4 | 0 | 2 |
 | SQL | 23 | 23 | 23 | 23 | 10 | 0 | 2 |
 | Bash | 17 | 17 | 17 | 17 | 9 | 0 | 2 |
 | Go | 20 | 20 | 20 | 20 | 11 | 0 | 2 |
 | Rust | 19 | 19 | 19 | 19 | 9 | 0 | 2 |
-| **Total** | 317 | 299 | 302 | 279 | 179 | 4 | 26 |
+| **Total** | 318 | 300 | 303 | 280 | 173 | 5 | 26 |
 
 In each lesson row, the four evidence counts list objectives, walkthrough steps, visual frames and runnable examples.
 The timing column lists study and practice minutes. Text and example counts provide context for a human reader review.
@@ -49,7 +49,7 @@ The timing column lists study and practice minutes. Text and example counts prov
 | [Stream records with iterators and generators](https://itverse-production.up.railway.app/lessons/python-lazy-pipelines) | 12 + 13 | 4 / 4 / 5 / 2 | 711 | 4 | [local](https://itverse-production.up.railway.app/arcade/python-lazy-reading-window#coding-challenge) | Review trace depth |
 | [Trace a generator from creation to cleanup](https://itverse-production.up.railway.app/lessons/python-generator-frame-visual) | 13 + 16 | 3 / 4 / 5 / 2 | 662 | 4 | — | Review trace depth · Add a tested applied task |
 | [Choose collection semantics and validate text records](https://itverse-production.up.railway.app/lessons/python-collections-snapshots-and-text-grammar) | 16 + 19 | 3 / 3 / 3 / 2 | 582 | 4 | — | Review trace depth · Add a tested applied task |
-| [Files, JSON, and exceptions](https://itverse-production.up.railway.app/lessons/python-files-errors) | 8 + 11 | 3 / 3 / 2 / 1 | 232 | 4 | — | Add an independent runnable example · Review trace depth |
+| [Files, JSON, and exceptions](https://itverse-production.up.railway.app/lessons/python-files-errors) | 11 + 16 | 3 / 3 / 8 / 2 | 610 | 4 | — | Review explanation, diagnostics, and measured practice time |
 | [Own resources and publish files with context managers](https://itverse-production.up.railway.app/lessons/python-context-managers) | 11 + 14 | 4 / 4 / 2 / 1 | 420 | 4 | — | Add an independent runnable example · Review trace depth · Add a tested applied task |
 | [Design a command that validates, logs, and repeats predictably](https://itverse-production.up.railway.app/lessons/python-cli-logging-and-repeatable-automation) | 14 + 21 | 3 / 3 / 3 / 2 | 495 | 4 | — | Review trace depth · Add a tested applied task |
 | [Design typed Python boundaries with Protocol](https://itverse-production.up.railway.app/lessons/python-structural-typing) | 11 + 15 | 4 / 4 / 2 / 1 | 419 | 4 | — | Add an independent runnable example · Review trace depth · Add a tested applied task |
@@ -73,6 +73,7 @@ The timing column lists study and practice minutes. Text and example counts prov
 | [Follow C source through preprocessing, compilation, assembly and linking](https://itverse-production.up.railway.app/lessons/c-translation-stages) | 12 + 16 | 3 / 3 / 4 / 2 | 726 | 4 | — | Review trace depth · Add a tested applied task |
 | [Choose C types and reason about conversions](https://itverse-production.up.railway.app/lessons/c-types-conversions) | 10 + 14 | 3 / 3 / 7 / 4 | 1190 | 4 | — | Add a tested applied task |
 | [Trace integer widths, portable masks and byte order](https://itverse-production.up.railway.app/lessons/c-integer-representation) | 13 + 15 | 3 / 3 / 4 / 2 | 819 | 4 | — | Review trace depth · Add a tested applied task |
+| [Check integer arithmetic before publishing a size](https://itverse-production.up.railway.app/lessons/c-checked-integer-arithmetic) | 12 + 18 | 3 / 3 / 5 / 1 | 694 | 4 | — | Add an independent runnable example · Review trace depth · Add a tested applied task |
 | [Reason about floating-point precision, range and rounding](https://itverse-production.up.railway.app/lessons/c-floating-precision) | 12 + 15 | 3 / 3 / 4 / 2 | 664 | 4 | — | Review trace depth · Add a tested applied task |
 | [Trace choices, loops, and early returns](https://itverse-production.up.railway.app/lessons/c-control-flow) | 7 + 8 | 3 / 3 / 2 / 2 | 409 | 4 | — | Review trace depth · Add a tested applied task |
 | [Separate operator grouping from execution order](https://itverse-production.up.railway.app/lessons/c-expression-sequencing) | 12 + 15 | 3 / 3 / 4 / 2 | 705 | 4 | — | Review trace depth · Add a tested applied task |
@@ -234,7 +235,7 @@ The timing column lists study and practice minutes. Text and example counts prov
 | [Batch browser DOM updates and restore view state with History](https://itverse-production.up.railway.app/lessons/js-rendering-batches-and-history) | 12 + 15 | 3 / 3 / 3 / 1 | 391 | 4 | — | Add an independent runnable example · Review trace depth · Add a tested applied task |
 | [Validate Fetch responses and keep only the newest result](https://itverse-production.up.railway.app/lessons/js-fetch-json-replacement) | 15 + 17 | 3 / 3 / 3 / 2 | 466 | 4 | — | Review trace depth · Add a tested applied task |
 | [Use browser storage with origin, validation and failure contracts](https://itverse-production.up.railway.app/lessons/js-origin-storage-contracts) | 11 + 14 | 3 / 3 / 3 / 1 | 419 | 4 | [browser](https://itverse-production.up.railway.app/arcade/js-settings-recovery-project#coding-challenge) | Add an independent runnable example · Review trace depth |
-| [Send work to a dedicated worker and transfer byte ownership](https://itverse-production.up.railway.app/lessons/js-workers-and-transfer-ownership) | 12 + 16 | 3 / 3 / 3 / 3 | 447 | 4 | — | Review trace depth · Add a tested applied task |
+| [Send work to a dedicated worker and transfer byte ownership](https://itverse-production.up.railway.app/lessons/js-workers-and-transfer-ownership) | 12 + 16 | 3 / 3 / 3 / 2 | 447 | 4 | — | Review trace depth · Add a tested applied task |
 | [Build a JavaScript package with an explicit boundary](https://itverse-production.up.railway.app/lessons/js-module-contracts) | 11 + 13 | 3 / 5 / 3 / 1 | 430 | 4 | — | Add an independent runnable example · Review trace depth · Add a tested applied task |
 | [Load explicit Node.js module boundaries](https://itverse-production.up.railway.app/lessons/js-node-import-boundaries) | 10 + 14 | 3 / 3 / 4 / 1 | 234 | 4 | — | Add an independent runnable example · Review trace depth · Add a tested applied task |
 | [Build a bounded Node HTTP handler](https://itverse-production.up.railway.app/lessons/js-stream-service) | 11 + 16 | 3 / 5 / 3 / 1 | 418 | 4 | — | Add an independent runnable example · Review trace depth · Add a tested applied task |
@@ -274,7 +275,7 @@ The timing column lists study and practice minutes. Text and example counts prov
 | [Trace HTML bytes into a DOM and painted page](https://itverse-production.up.railway.app/lessons/html-dom-rendering-trace) | 9 + 12 | 3 / 4 / 4 / 2 | 494 | 4 | — | Review trace depth · Add a tested applied task |
 | [Data tables and disclosures](https://itverse-production.up.railway.app/lessons/html-tables-disclosure) | 7 + 10 | 3 / 3 / 3 / 1 | 342 | 4 | — | Add an independent runnable example · Review trace depth · Add a tested applied task |
 | [Embed an accessible technical diagram with SVG](https://itverse-production.up.railway.app/lessons/html-accessible-svg) | 10 + 12 | 3 / 4 / 3 / 1 | 593 | 4 | — | Add an independent runnable example · Review trace depth · Add a tested applied task |
-| [Responsive media and captions](https://itverse-production.up.railway.app/lessons/html-responsive-media) | 12 + 13 | 3 / 3 / 3 / 2 | 218 | 4 | — | Review trace depth · Add a tested applied task |
+| [Responsive media and captions](https://itverse-production.up.railway.app/lessons/html-responsive-media) | 12 + 13 | 3 / 3 / 3 / 1 | 218 | 4 | — | Add an independent runnable example · Review trace depth · Add a tested applied task |
 | [Canvas, SVG, and accessible interaction](https://itverse-production.up.railway.app/lessons/html-canvas-svg-access) | 12 + 13 | 3 / 3 / 3 / 1 | 178 | 4 | — | Add an independent runnable example · Review trace depth · Add a tested applied task |
 | [Forms and input labels](https://itverse-production.up.railway.app/lessons/html-forms) | 8 + 11 | 3 / 4 / 3 / 1 | 388 | 4 | — | Add an independent runnable example · Review trace depth · Add a tested applied task |
 | [Give a form accessible validation feedback](https://itverse-production.up.railway.app/lessons/html-form-feedback) | 10 + 13 | 3 / 4 / 3 / 1 | 649 | 4 | [browser](https://itverse-production.up.railway.app/arcade/html-validation-feedback-project#coding-challenge) | Add an independent runnable example · Review trace depth |
@@ -293,21 +294,21 @@ The timing column lists study and practice minutes. Text and example counts prov
 
 | Lesson | Study + practice | Evidence counts | Instruction words | Worked tiers | Arcade workspace | Next editorial checks |
 | --- | ---: | ---: | ---: | ---: | --- | --- |
-| [Stylesheets, cascade, and the box model](https://itverse-production.up.railway.app/lessons/css-cascade-box) | 8 + 11 | 3 / 3 / 3 / 2 | 326 | 4 | — | Review trace depth · Add a tested applied task |
+| [Stylesheets, cascade, and the box model](https://itverse-production.up.railway.app/lessons/css-cascade-box) | 8 + 11 | 3 / 3 / 3 / 1 | 326 | 4 | — | Add an independent runnable example · Review trace depth · Add a tested applied task |
 | [Control selectors, state and specificity](https://itverse-production.up.railway.app/lessons/css-selector-cascade-contracts) | 13 + 16 | 3 / 3 / 3 / 1 | 466 | 4 | — | Add an independent runnable example · Review trace depth · Add a tested applied task |
-| [Flexbox and Grid layout](https://itverse-production.up.railway.app/lessons/css-flex-grid) | 8 + 11 | 3 / 3 / 3 / 2 | 341 | 4 | — | Review trace depth · Add a tested applied task |
+| [Flexbox and Grid layout](https://itverse-production.up.railway.app/lessons/css-flex-grid) | 8 + 11 | 3 / 3 / 3 / 1 | 341 | 4 | — | Add an independent runnable example · Review trace depth · Add a tested applied task |
 | [Calculate box sizes in Flexbox and Grid](https://itverse-production.up.railway.app/lessons/css-flex-grid-sizing-trace) | 10 + 13 | 3 / 4 / 4 / 2 | 506 | 4 | — | Review trace depth · Add a tested applied task |
 | [Positioning, containing blocks, and stacking](https://itverse-production.up.railway.app/lessons/css-positioning-stacking-contexts) | 13 + 14 | 3 / 3 / 3 / 1 | 226 | 4 | — | Add an independent runnable example · Review trace depth · Add a tested applied task |
 | [Implicit grid, named areas, and subgrid](https://itverse-production.up.railway.app/lessons/css-grid-implicit-subgrid) | 13 + 14 | 3 / 3 / 5 / 1 | 216 | 4 | [browser](https://itverse-production.up.railway.app/arcade/css-service-grid-project#coding-challenge) | Add an independent runnable example · Review trace depth |
 | [Trace block flow, inline flow, and overflow](https://itverse-production.up.railway.app/lessons/css-flow-roots-and-overflow) | 10 + 15 | 3 / 4 / 4 / 1 | 204 | 4 | — | Add an independent runnable example · Review trace depth · Add a tested applied task |
-| [Responsive design and visible focus](https://itverse-production.up.railway.app/lessons/css-responsive-focus) | 8 + 11 | 3 / 3 / 3 / 2 | 367 | 4 | — | Review trace depth · Add a tested applied task |
+| [Responsive design and visible focus](https://itverse-production.up.railway.app/lessons/css-responsive-focus) | 8 + 11 | 3 / 3 / 3 / 1 | 367 | 4 | — | Add an independent runnable example · Review trace depth · Add a tested applied task |
 | [Design readable typography and surface treatments](https://itverse-production.up.railway.app/lessons/css-readable-type-surfaces) | 10 + 13 | 3 / 5 / 3 / 1 | 398 | 4 | — | Add an independent runnable example · Review trace depth · Add a tested applied task |
-| [Paint surface layers and preserve visible focus](https://itverse-production.up.railway.app/lessons/css-paint-layers-and-visible-focus) | 13 + 16 | 3 / 3 / 3 / 2 | 393 | 4 | — | Review trace depth · Add a tested applied task |
-| [Design interaction states that work without motion](https://itverse-production.up.railway.app/lessons/css-reduced-motion-states) | 10 + 13 | 3 / 4 / 3 / 2 | 545 | 4 | — | Review trace depth · Add a tested applied task |
-| [Transforms, keyframes, and reduced motion](https://itverse-production.up.railway.app/lessons/css-transform-keyframes-reduced) | 14 + 19 | 3 / 3 / 3 / 4 | 513 | 4 | — | Review trace depth · Add a tested applied task |
-| [Build responsive cards with a deliberate cascade](https://itverse-production.up.railway.app/lessons/css-layered-responsive-cards) | 10 + 14 | 3 / 4 / 3 / 3 | 504 | 4 | — | Review trace depth · Add a tested applied task |
+| [Paint surface layers and preserve visible focus](https://itverse-production.up.railway.app/lessons/css-paint-layers-and-visible-focus) | 13 + 16 | 3 / 3 / 3 / 1 | 393 | 4 | — | Add an independent runnable example · Review trace depth · Add a tested applied task |
+| [Design interaction states that work without motion](https://itverse-production.up.railway.app/lessons/css-reduced-motion-states) | 10 + 13 | 3 / 4 / 3 / 1 | 545 | 4 | — | Add an independent runnable example · Review trace depth · Add a tested applied task |
+| [Transforms, keyframes, and reduced motion](https://itverse-production.up.railway.app/lessons/css-transform-keyframes-reduced) | 14 + 19 | 3 / 3 / 3 / 2 | 513 | 4 | — | Review trace depth · Add a tested applied task |
+| [Build responsive cards with a deliberate cascade](https://itverse-production.up.railway.app/lessons/css-layered-responsive-cards) | 10 + 14 | 3 / 4 / 3 / 2 | 504 | 4 | — | Review trace depth · Add a tested applied task |
 | [Trace cascade layers and container queries](https://itverse-production.up.railway.app/lessons/css-cascade-container-trace) | 10 + 13 | 3 / 4 / 4 / 2 | 473 | 4 | — | Review trace depth · Add a tested applied task |
-| [Build fluid type and sizing with design tokens](https://itverse-production.up.railway.app/lessons/css-fluid-tokens-and-relative-type) | 13 + 18 | 3 / 3 / 3 / 3 | 414 | 4 | — | Review trace depth · Add a tested applied task |
+| [Build fluid type and sizing with design tokens](https://itverse-production.up.railway.app/lessons/css-fluid-tokens-and-relative-type) | 13 + 18 | 3 / 3 / 3 / 1 | 414 | 4 | — | Add an independent runnable example · Review trace depth · Add a tested applied task |
 | [Debug responsive layout with computed evidence](https://itverse-production.up.railway.app/lessons/css-debug-layout-evidence) | 10 + 14 | 3 / 5 / 3 / 1 | 378 | 4 | — | Add an independent runnable example · Review trace depth · Add a tested applied task |
 | [Build a responsive operations review interface](https://itverse-production.up.railway.app/lessons/css-shift-review-interface) | 11 + 15 | 3 / 5 / 3 / 1 | 359 | 4 | [browser](https://itverse-production.up.railway.app/arcade/css-shift-console-boss#coding-challenge) | Add an independent runnable example · Review trace depth |
 

@@ -1,6 +1,6 @@
 # Networking coverage matrix
 
-All 27 networking modules have published content. The inventory names 165 concepts, 133 with direct lesson links. There are 40 lessons, 168 scored questions, 39 field guides, 63 wire tables, 159 searchable command examples, and 76 RFC records. All 40 lessons have a walkthrough, a runnable exercise, and separate study and practice estimates. The interactive OSI walkthrough, 16 wire decoders, and seven published real lab captures support the lessons. A new offline exercise traces TCP close and the DNS request and response in the packet foundations capture. [Offline exercise](../networking-labs/packet-foundations/TRANSPORT_DNS_WALKTHROUGH.md) [CLI configuration library](https://itverse-production.up.railway.app/configurations) · [Lab validation report](LAB_VALIDATION_REPORT.md)
+All 27 networking modules have published content. The inventory names 165 concepts, 133 with direct lesson links. There are 40 lessons, 168 scored questions, 40 field guides, 67 wire tables, 161 searchable command examples, and 76 RFC records. All 40 lessons have a walkthrough, a runnable exercise, and separate study and practice estimates. The interactive OSI walkthrough, 16 wire decoders, and seven published real lab captures support the lessons. A new offline exercise traces TCP close and the DNS request and response in the packet foundations capture. [Offline exercise](../networking-labs/packet-foundations/TRANSPORT_DNS_WALKTHROUGH.md) [CLI configuration library](https://itverse-production.up.railway.app/configurations) · [Lab validation report](LAB_VALIDATION_REPORT.md)
 
 | Level | Area | Status | Evidence and gaps |
 | ---: | --- | --- | --- |
@@ -18,6 +18,8 @@ All 27 networking modules have published content. The inventory names 165 concep
 | 11 | Production operations | IN PROGRESS | An operations chapter covers change scope, baselines, telemetry, rollback and a production-style evidence handoff. Extend through real device and repeated convergence cases. |
 | 12 | Expert engineering | IN PROGRESS | The evidence-design capstone combines observations from separate passed labs and includes a multi-site design and rollback rubric. Integrated multi-site failure, scaling and full EVPN validation remain open. |
 
+The SCTP guide adds four wire tables, an association walkthrough and a checked offline SCTP worksheet. The curriculum register also records planned families and supplies their prerequisites. [SCTP lab](../networking-labs/sctp-chunks/) · [Scope plan](CURRICULUM_SCOPE_PLAN.md)
+
 ## Verified teaching batch
 
 - Subnet and IPv6 lessons trace variable-length allocation, canonical text, delegated prefixes, duplicate-address detection and host lifetimes. The SLAAC lab distinguishes observed neighbor traffic from modeled timer cases. [IPv6 neighbor capture walkthrough](../networking-labs/packet-foundations/IPV6_NEIGHBOR_WALKTHROUGH.md)
@@ -31,7 +33,7 @@ All 27 networking modules have published content. The inventory names 165 concep
 | Protocol coverage and RFC references | IN PROGRESS | Searchable guides and selected RFC records. Adjacent standards and platform-specific implementations still need coverage. |
 | Packet structures and field sizes | IN PROGRESS | TShark compares ten decoder byte ranges with their original captures and verifies corresponding field names. Extend this to more protocols and message types. |
 | Frame, packet and topology diagrams | IN PROGRESS | Interactive OSI, FDB and frame-size tools and 16 packet decoders. New views cover ARP, ICMP Echo/PMTU, DNS, OSPFv2/v3 and BGP OPEN/withdrawal. |
-| CLI and troubleshooting | IN PROGRESS | The library searches 159 command examples. Linux and FRR have named validated lab configurations. Most enterprise hardware and NOS variants need validation on the relevant platform. |
+| CLI and troubleshooting | IN PROGRESS | The library searches 161 command examples. Linux and FRR have named validated lab configurations. Most enterprise hardware and NOS variants need validation on the relevant platform. |
 | Wireshark captures | IN PROGRESS | Seven real captures and a separate synthetic OSPF fixture. The [capture catalog](../curriculum/diagrams/captures.json) lists provenance, filters, frames and measurements. |
 | Practical labs and execution | IN PROGRESS | Eight labs have passed in CI, including the four latest routing, TCP, VXLAN and eBGP labs. See the [lab validation report](LAB_VALIDATION_REPORT.md) for boundaries and pinned versions. |
 | Interview preparation | IN PROGRESS | 168 questions across three difficulty levels. Expand graded trace and configuration diagnosis. |
