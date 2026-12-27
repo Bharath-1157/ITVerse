@@ -48,6 +48,43 @@ try {
   await page.getByRole('button', { name: 'Finish mission' }).click();
   await page.getByRole('heading', { name: 'Mastery demonstrated' }).waitFor();
 
+  await page.goto(origin + '/arcade/net-arp-next-hop');
+  await page.getByRole('button', { name: 'Start mission' }).click();
+  const arpTarget = page.getByLabel('Target protocol address inside the ARP request', { exact: true });
+  await arpTarget.selectOption('1');
+  await page.getByRole('button', { name: 'Get a hint' }).click();
+  assert.equal(await arpTarget.inputValue(), '1');
+  await page.goto(origin + '/lessons/network-packet-journey');
+  await page.locator('a[href="/arcade/net-arp-next-hop"]').click();
+  await page.getByRole('button', { name: 'Resume practice' }).click();
+  assert.equal(await arpTarget.inputValue(), '1');
+  await page.getByLabel('Ethernet destination of the ARP request', { exact: true }).selectOption('3');
+  await page.getByLabel('IPv4 destination inside the data frame', { exact: true }).selectOption('0');
+  await page.getByLabel('Ethernet destination of the data frame', { exact: true }).selectOption('2');
+  await page.getByRole('button', { name: 'Check answer' }).click();
+  await page.getByRole('heading', { name: 'Round solved' }).waitFor();
+  const scene = page.locator('[data-arcade-scene]');
+  await scene.locator('[data-scene-canvas]').waitFor({ state: 'visible' });
+  await scene.getByRole('button', { name: 'Next state' }).press('Enter');
+  await scene.getByText(/Broadcast the ARP request/).filter({ visible: true }).first().waitFor();
+  assert.equal(await scene.locator('[data-scene-frame]:visible').count(), 1);
+  assert.match(await scene.locator('[data-scene-frame]:visible').innerText(), /ff:ff:ff:ff:ff:ff/);
+
+  await page.goto(origin + '/arcade/js-settled-report-boss');
+  await page.getByRole('button', { name: 'Start mission' }).click();
+  await page.getByLabel('Collect every task’s status with the original list ordering.').selectOption('1');
+  await page.getByLabel('Return a single array of values when every task succeeds.').selectOption('0');
+  await page.getByRole('button', { name: 'Check answer' }).click();
+  await page.getByRole('button', { name: 'Next round' }).click();
+  for (const [index, value] of [1, 3, 0, 2].entries()) {
+    await page.getByLabel('Step ' + (index + 1), { exact: true }).selectOption(String(value));
+  }
+  await page.getByRole('button', { name: 'Check answer' }).click();
+  await page.getByText('Run your assembled program', { exact: true }).click();
+  await page.getByRole('button', { name: 'Run JavaScript', exact: true }).click();
+  await page.getByText('Output matches the reference.', { exact: true }).waitFor();
+  assert.equal((await page.getByLabel('Browser program output').innerText()).trim(), 'parsed | rejected | saved');
+
   await page.goto(origin + '/arcade/c-bounds-sprint');
   await page.getByLabel('Practice pace').selectOption('timed');
   await page.getByRole('button', { name: 'Start mission' }).click();
@@ -84,7 +121,7 @@ try {
   } finally {
     await simple.close();
   }
-  console.log('PASS Arcade layouts, keyboard reordering, assembled worker run, timer, hints, modes, C model table and script-free forms');
+  console.log('PASS Arcade layouts, keyboard reordering, assembled worker run, timer, ARP Canvas and resumes, boss runtime, modes, C model table and script-free forms');
 } finally {
   await browser?.close();
   if (server.listening) await new Promise(resolve => server.close(resolve));

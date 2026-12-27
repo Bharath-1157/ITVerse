@@ -7,7 +7,7 @@ import { executeFixture, fixtureRuntimeAvailable, prepareFixture } from './fixtu
 
 let total = 0;
 for (const game of arcadeGames) {
-  for (const { fixture } of game.rounds) {
+  for (const { fixture } of [...game.rounds, ...(game.transfer ?? [])]) {
     if (!fixture?.runtime) continue;
     const label = game.id + '/' + fixture.filename;
     assert.ok(fixtureRuntimeAvailable(fixture.runtime), 'Missing runtime for ' + label);

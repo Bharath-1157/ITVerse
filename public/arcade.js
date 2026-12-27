@@ -10,7 +10,7 @@
     let handle;
     function tick() {
       const remaining = Math.max(0, Math.ceil((deadline - serverTime - (performance.now() - started)) / 1000));
-      timer.textContent = remaining ? remaining + 's left' : 'Target reached · continue practicing';
+      timer.textContent = remaining ? remaining + 's left' : 'Time limit reached · continue untimed';
       if (!remaining) clearInterval(handle);
     }
     handle = setInterval(tick, 400);

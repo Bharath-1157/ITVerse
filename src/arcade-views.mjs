@@ -2,7 +2,7 @@ import { escapeHtml as html } from './html.mjs';
 import { getLesson, getTrack, tracks } from './curriculum.mjs';
 import { codeWorkspace } from './study-views.mjs';
 import { visualsForLesson } from './learning-evidence.mjs';
-import { arcadeAreas, arcadeFixture, arcadeFormats, arcadeGames, arcadeLevels, isUnlocked } from './arcade.mjs';
+import { arcadeAreas, arcadeFixture, arcadeFormats, arcadeGames, arcadeLevels, arcadeRounds, courseEvidenceDate, isUnlocked } from './arcade.mjs';
 
 const gameUrl = game => '/arcade/' + game.id;
 const levelName = level => level[0].toUpperCase() + level.slice(1);
@@ -186,7 +186,7 @@ function startForm(model, label) {
   return `<form method="post" action="${gameUrl(model.game)}#mission" class="arcade-start">
     ${turnFields(model, 'start')}
     ${model.game.format === 'speed' ? `<label for="arcade-pace">Practice pace</label>
-      <select id="arcade-pace" name="pace"><option value="untimed">Untimed practice</option><option value="timed">90-second target</option></select>` : ''}
+      <select id="arcade-pace" name="pace"><option value="untimed">Untimed practice</option><option value="timed">90-second scored run</option></select>` : ''}
     <button class="button button--primary" type="submit">${label}</button>
   </form>`;
 }
@@ -229,6 +229,22 @@ function playForm(model, round) {
     </form>`;
 }
 
+function workedScene({ fields, states }) {
+  return `<section class="arcade-scene" data-arcade-scene aria-labelledby="arcade-scene-heading">
+    <h4 id="arcade-scene-heading">Step through the state changes</h4>
+    <div class="arcade-scene-controls" data-scene-controls hidden>
+      <button type="button" class="button button--secondary button--small" data-scene-prev>Previous state</button>
+      <span data-scene-status role="status"></span>
+      <button type="button" class="button button--secondary button--small" data-scene-next>Next state</button>
+    </div>
+    <canvas data-scene-canvas aria-hidden="true" hidden></canvas>
+    <ol class="arcade-scene-steps">${states.map(state => `<li data-scene-frame>
+      <p><strong data-scene-label>${html(state.label)}</strong></p><p>${html(state.note)}</p>
+      <dl>${fields.map((field, i) => `<div><dt>${html(field)}</dt><dd>${html(state.values[i])}</dd></div>`).join('')}</dl>
+    </li>`).join('')}</ol>
+  </section>`;
+}
+
 function reviewRound(model, round, lesson, track) {
   const fixture = arcadeFixture(round, lesson);
   const solution = round.kind === 'text' ? round.answer :
@@ -240,10 +256,12 @@ function reviewRound(model, round, lesson, track) {
     <p>${html(round.explanation)}</p>
     <details class="module-scope"><summary>Reference answer</summary><pre tabindex="0"><code>${html(solution)}</code></pre></details>
     ${round.trace ? `<ol class="arcade-trace">${round.trace.map(item => `<li>${html(item)}</li>`).join('')}</ol>` : ''}
+    ${round.scene ? workedScene(round.scene) : ''}
     ${round.corrected ? `<details class="module-scope"><summary>Reference repair</summary><pre tabindex="0"><code>${html(round.corrected)}</code></pre></details>` : ''}
     ${fixture ? `<details class="module-scope arcade-proof"><summary>${html(fixture.title)}</summary>
       <p>${fixture.browserChecks ? 'Use the preview for static layout. Open the downloaded document to exercise scripts and browser controls.' :
-    'Compare the round’s reasoning with this runnable reference.'}</p>
+    round.fixture.runtime ? 'Run the tested program for this case.' :
+      'The lesson example uses its own inputs. Compare its behavior with the mission case.'}</p>
       ${codeWorkspace(fixture, track, 'arcade-proof')}
       ${fixture.browserChecks ? `<ul class="scope-list">${fixture.browserChecks.map(name => `<li>${html(name)}</li>`).join('')}</ul>` : ''}</details>` : ''}
     ${turnButton(model, model.state.round + 1 === model.game.rounds.length ? 'Finish mission' : 'Next round', 'next', true)}
@@ -256,9 +274,18 @@ export function arcadeGamePage(model) {
   const track = getTrack(game.trackId);
   const lessonUrl = '/lessons/' + lesson.id;
   const visual = visualsForLesson(lesson.id)[0];
-  const round = state && state.phase !== 'complete' ? game.rounds[state.round] : null;
+  const round = state && state.phase !== 'complete' ? arcadeRounds(game, state)[state.round] : null;
   const secs = Math.round((state?.elapsed ?? 0) / 1000);
-  return `<div class="container page-shell arcade-page arcade-play" data-arcade>
+  const hasEvidence = state && courseEvidenceDate(game, state) !== null;
+  const timedResult = state?.timedResult ?? (state?.phase === 'complete' && state.deadline ?
+    (state.finishedAt <= state.deadline ? 'within-limit' : 'expired') : null);
+  const laterMission = state?.phase === 'complete' && state.mastered && arcadeGames.find(candidate =>
+    candidate.group === game.group && arcadeLevels.indexOf(candidate.level) > arcadeLevels.indexOf(game.level) &&
+      !model.arcade.states.get(candidate.id)?.mastered && (!user || isUnlocked(candidate, model.arcade.states)));
+  return `<div class="container page-shell arcade-page arcade-play" data-arcade data-arcade-game="${game.id}"
+    data-arcade-revision="${game.revision}" data-arcade-run="${state?.startedAt ?? ''}"
+    data-arcade-round="${state?.round ?? ''}" data-arcade-variant="${state?.variant ?? 'main'}"
+    data-arcade-guest-expired="${Boolean(model.guestExpired)}">
     <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/arcade">Arcade</a><span> / </span>
       <a href="/arcade?area=${game.area}#missions">${html(arcadeAreas[game.area])}</a><span> / </span>
       <span aria-current="page">${html(game.title)}</span></nav>
@@ -273,31 +300,44 @@ export function arcadeGamePage(model) {
         ${!unlocked ? `<h2>Mission locked</h2><p>Master a mission in the previous difficulty to unlock this one.</p>
           <a class="button button--primary" href="/arcade#skill-tree">Open your skill tree</a>`
     : !state ? `<h2>Ready to play?</h2><p>Complete ${game.rounds.length} rounds. Try each one independently to earn mastery.</p>
-          ${startForm(model, 'Start mission')}`
+          ${startForm(model, 'Start mission')}
+          ${!user ? `<form action="${gameUrl(game)}#mission" method="post" class="arcade-resume" data-arcade-resume hidden>
+            ${turnFields(model, 'resume')}${hidden('guest', '')}
+            <button type="submit" class="button button--secondary">Resume practice</button>
+          </form>` : ''}`
       : state.phase === 'complete' ? `<p class="arcade-complete-label" data-arcade-result="${state.runScore ? 'solved' : 'revealed'}">Mission complete</p>
-        <h2>${state.runScore === game.rounds.length ? 'Mastery demonstrated' : 'Run reviewed'}</h2>
+        <h2>${state.runScore === game.rounds.length ?
+          (hasEvidence ? 'Mastery demonstrated' : 'Independent replay completed') : 'Run reviewed'}</h2>
         <div class="arcade-run-score"><div><strong>${state.runScore} / ${game.rounds.length}</strong><span>Independent rounds</span></div>
           <div><strong>${state.best} / ${game.rounds.length}</strong><span>Personal best</span></div>
           ${user ? `<div><strong>${state.xp}</strong><span>Mission XP</span></div>` : ''}</div>
-        <p>Time ${secs} ${secs === 1 ? 'second' : 'seconds'}${state.deadline ? (state.finishedAt <= state.deadline ? ' · Within target' : ' · Practice continued after target') : ''}</p>
+        <p>Time ${secs} ${secs === 1 ? 'second' : 'seconds'}${timedResult === 'within-limit' ? ' · Within the time limit' :
+    timedResult === 'expired' ? ' · Finished as untimed practice' : ''}</p>
+        ${state.runScore === game.rounds.length && !hasEvidence ?
+    '<p>Course evidence comes from an independent first run or a fresh transfer challenge.</p>' : ''}
+        ${game.transfer && state.variant !== 'transfer' ? '<p>Your next run uses a new case for the same skill.</p>' : ''}
         ${user && state.history?.length > 1 ? `<details class="module-scope"><summary>Recent practice history</summary>
           <ol class="arcade-trace">${state.history.map(run =>
             `<li><time datetime="${new Date(run.at).toISOString()}">${new Date(run.at).toISOString().slice(0, 10)}</time> ·
               ${run.score} independent · ${run.mistakes} missed · ${run.hints} hints · ${Math.round(run.elapsed / 1000)}s</li>`).join('')}</ol></details>` : ''}
         ${!user ? '<p><a href="/register">Create an account</a> to save future runs and unlock skill-tree progress.</p>' : ''}
-        <div class="arcade-turn-actions">${startForm(model, 'Replay mission')}<a class="button button--secondary" href="/arcade#missions">Find another mission</a></div>`
+        <div class="arcade-turn-actions">${startForm(model, game.transfer && state.variant !== 'transfer' ? 'Try a new case' : 'Replay mission')}
+          ${laterMission ? `<a class="button button--secondary" href="${gameUrl(laterMission)}">Next challenge: ${html(laterMission.title)} →</a>` : ''}
+          <a class="button button--secondary" href="/arcade#missions">Find another mission</a></div>`
         : `<div class="arcade-round-progress"><p>Round ${state.round + 1} of ${game.rounds.length}</p>
           <progress aria-label="Mission rounds" max="${game.rounds.length}" value="${state.round + (state.phase === 'review' ? 1 : 0)}"></progress>
-          ${state.deadline ? `<p class="arcade-clock" data-arcade-deadline="${state.deadline}" data-arcade-now="${model.arcadeNow}">90-second target</p>` : ''}</div>
+          ${state.deadline && !timedResult ? `<p class="arcade-clock" data-arcade-deadline="${state.deadline}" data-arcade-now="${model.arcadeNow}">90-second time limit</p>` : ''}</div>
+        ${timedResult === 'expired' ? '<p class="small muted">Time limit reached. You can finish as untimed practice.</p>' : ''}
+        ${state.variant === 'transfer' ? '<p class="arcade-mission-meta">Transfer challenge</p>' : ''}
         <h2>${html(round.prompt)}</h2>
         ${round.code ? `<pre class="arcade-source" tabindex="0"><code>${html(round.code)}</code></pre>` : ''}
         ${round.diagnostic ? `<details class="module-scope"><summary>Supplied diagnostic</summary><pre tabindex="0"><code>${html(round.diagnostic)}</code></pre></details>` : ''}
         ${state.phase === 'review' ? reviewRound(model, round, lesson, track) : `
         ${state.misses ? `<p class="arcade-try" role="status">${state.misses > 1 ?
-    `Take another look at the mechanism in <a href="${lessonUrl}">${html(lesson.title)}</a>, then retry.` : 'That response does not match this case. Inspect the scenario and try again.'}</p>` : ''}
-        ${state.hintOpen ? `<div class="arcade-hint" role="status"><strong>Hint</strong><p>${html(round.hint)}</p></div>` : ''}
+    `Review the mechanism in <a href="${lessonUrl}">${html(lesson.title)}</a>, then retry.` : 'That response does not match this case. Inspect the scenario and try again.'}</p>` : ''}
+        ${(state.hintOpen || state.misses >= 2) ? `<div class="arcade-hint" role="status"><strong>Hint</strong><p>${html(round.hint)}</p></div>` : ''}
         ${playForm(model, round)}
-        <div class="arcade-turn-actions">${state.hintOpen ? '' : turnButton(model, 'Get a hint', 'hint')}
+        <div class="arcade-turn-actions">${state.hintOpen || state.misses >= 2 ? '' : turnButton(model, 'Get a hint', 'hint')}
           ${turnButton(model, 'Study solution', 'reveal')}</div>`}`}
       </section>
       <aside class="arcade-side panel">
@@ -309,6 +349,7 @@ export function arcadeGamePage(model) {
           <div><dt>Runs finished</dt><dd>${state.runs}</dd></div></dl>` : ''}
       </aside>
     </div>
-    <script src="/arcade.js" defer></script><script src="/code-workspace.js" defer></script>
+    <script src="/arcade.js" defer></script><script src="/arcade-draft.js" defer></script><script src="/code-workspace.js" defer></script>
+    ${state?.phase === 'review' && round?.scene ? '<script src="/arcade-scene.js" defer></script>' : ''}
   </div>`;
 }

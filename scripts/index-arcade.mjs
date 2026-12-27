@@ -7,6 +7,7 @@ const escapeCell = value => String(value).replaceAll('|', '\\|').replaceAll('\n'
 const row = cells => '| ' + cells.map(escapeCell).join(' | ') + ' |';
 const levels = arcadeLevels.map(level => level[0].toUpperCase() + level.slice(1));
 const programming = tracks.filter(track => track.icon !== 'network');
+const transferRounds = arcadeGames.reduce((sum, game) => sum + (game.transfer?.length ?? 0), 0);
 const allRounds = arcadeGames.reduce((sum, game) => sum + game.rounds.length, 0);
 const labels = [...programming.map(track => [track.shortTitle, track.id]), ['Networking', 'networking-engineer'],
   ['Computer science', 'computer-science']];
@@ -24,7 +25,7 @@ const coverageSections = Object.entries(arcadeAreas).map(([area, label]) => {
     row(['---', '---', '---', '---', '---', '---']),
     ...selected.map(game => {
       const lesson = getLesson(game.lessonId);
-      const linked = game.rounds.map(round => arcadeFixture(round, lesson)).filter(Boolean);
+      const linked = [...game.rounds, ...(game.transfer ?? [])].map(round => arcadeFixture(round, lesson)).filter(Boolean);
       const filenames = [...new Set(linked.map(item => item.example?.filename ?? item.filename))];
       return row([
         '[' + game.title + '](' + site + '/arcade/' + game.id + ')',
@@ -39,9 +40,10 @@ const coverageSections = Object.entries(arcadeAreas).map(([area, label]) => {
 const content = [
   '# Arcade mission-to-concept coverage',
   '',
-  'The catalog contains **' + arcadeGames.length + ' missions** and **' + allRounds + ' rounds**. Each mission links to the exact published lesson that teaches its objective.',
+  'The catalog contains **' + arcadeGames.length + ' missions** and **' + allRounds + ' main rounds** plus **' + transferRounds + ' transfer rounds**. Each mission links to the exact published lesson that teaches its objective.',
   'Each verified reference points to a published fixture or a standalone reference checked by the Arcade fixture runner.',
-  'Modeled cases describe their assumptions and give a worked answer.',
+  'Modeled cases describe their assumptions and give a worked answer. ' +
+    arcadeGames.filter(game => game.transfer).length + ' missions also have a fresh transfer case for replay.',
   '',
   row(['Path', ...levels, 'Linked lessons']),
   row(['---', '---:', '---:', '---:', '---:', '---:']),

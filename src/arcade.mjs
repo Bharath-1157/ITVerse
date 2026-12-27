@@ -60,9 +60,20 @@ function validateRound(round, game, lesson) {
     demand(round[attr] === undefined || text(round[attr], 9000), game, 'invalid round ' + attr);
   }
   demand(round.trace === undefined || textList(round.trace, 1, 10), game, 'invalid trace');
+  if (round.scene !== undefined) {
+    const { fields, states } = round.scene ?? {};
+    demand(textList(fields, 2, 6) && new Set(fields).size === fields.length && fields.every(field => text(field, 80)),
+      game, 'scene fields must be distinct short labels');
+    demand(Array.isArray(states) && states.length >= 2 && states.length <= 8 && states.every(state =>
+      state && text(state.label, 100) && text(state.note, 300) &&
+      textList(state.values, fields.length, fields.length) && state.values.every(value => text(value, 140))),
+    game, 'scene states must describe the same fields in each step');
+  }
   if (round.kind === 'text') {
     demand(text(round.answer, 1500), game, 'text answer required');
     demand(round.accept === undefined || textList(round.accept, 1, 9), game, 'invalid accepted answers');
+    demand(round.responseMode === undefined || round.responseMode === 'c-bound-expression' && /^INT_(MAX|MIN) - b$/.test(round.answer),
+      game, 'unsupported response form');
   } else {
     const options = round.choices;
     demand(textList(options, round.kind === 'order' ? 3 : 2, 12) && new Set(options).size === options.length,
@@ -97,7 +108,7 @@ for (const name of readdirSync(directory).filter(entry => entry.endsWith('.json'
   const entries = JSON.parse(readFileSync(new URL(name, directory), 'utf8'));
   demand(Array.isArray(entries), name, 'expected a game catalog');
   for (const entry of entries) {
-    const { id, lesson: lessonId, title, objective, level, format, rounds, revision = 1 } = entry;
+    const { id, lesson: lessonId, title, objective, level, format, rounds, transfer, revision = 1 } = entry;
     demand(typeof id === 'string' && slug.test(id) && !gameById.has(id), name, 'invalid or duplicate mission ID');
     const lesson = getLesson(lessonId);
     demand(lesson, id, 'unknown lesson ' + lessonId);
@@ -108,10 +119,17 @@ for (const name of readdirSync(directory).filter(entry => entry.endsWith('.json'
     demand(text(title, 100) && text(objective, 320) && arcadeLevels.includes(level) &&
       Object.hasOwn(arcadeFormats, format) && Number.isInteger(revision) && revision > 0, id, 'invalid mission metadata');
     demand(Array.isArray(rounds) && rounds.length >= 2 && rounds.length <= 8, id, 'expected two to eight rounds');
-    rounds.forEach(round => validateRound(round, id, lesson));
-    demand(rounds.some(round => round.kind !== 'choice'), id, 'add a constructed response');
+    const validatePack = pack => {
+      pack.forEach(round => validateRound(round, id, lesson));
+      demand(pack.some(round => round.kind !== 'choice'), id, 'add a constructed response');
+    };
+    validatePack(rounds);
+    if (transfer !== undefined) {
+      demand(Array.isArray(transfer) && transfer.length === rounds.length, id, 'transfer and main runs need matching round counts');
+      validatePack(transfer);
+    }
     const game = freeze({ id, lessonId, trackId: track.id, group: area === 'computer-science' ? area : track.id,
-      area, title, objective, level, format, rounds, revision });
+      area, title, objective, level, format, rounds, transfer, revision });
     gameById.set(id, game);
     if (!lessonGames.has(lessonId)) lessonGames.set(lessonId, []);
     lessonGames.get(lessonId).push(game);
@@ -124,6 +142,13 @@ export const arcadeGames = Object.freeze([...gameById.values()].sort((a, b) =>
 export const arcadeRevisions = Object.freeze(Object.fromEntries(arcadeGames.map(game => [game.id, game.revision])));
 export const getArcadeGame = id => gameById.get(id);
 export const gamesForLesson = id => lessonGames.get(id) ?? [];
+export const arcadeRounds = (game, state) => state?.variant === 'transfer' ? game.transfer ?? game.rounds : game.rounds;
+
+export function courseEvidenceDate(game, state) {
+  if (state.courseEvidenceAt !== undefined) return state.courseEvidenceAt;
+  const first = state.runs === state.history?.length ? state.history?.[0] : null;
+  return state.mastered && first?.score === game.rounds.length ? first.at : null;
+}
 export const arcadeDay = now => new Date(now).toISOString().slice(0, 10);
 
 export function isUnlocked(game, states) {
@@ -143,6 +168,12 @@ const normalized = value => value.replaceAll('\r\n', '\n').trim();
 export function gradeArcadeRound(round, submitted) {
   if (round.kind === 'text') {
     if (!text(submitted, 1500) || submitted.includes('\0')) return null;
+    if (round.responseMode === 'c-bound-expression') {
+      const expression = normalized(submitted);
+      const unwrapped = expression.startsWith('(') && expression.endsWith(')') ? expression.slice(1, -1).trim() : expression;
+      const parts = /^(INT_(?:MAX|MIN))\s*-\s*(?:b|\(\s*b\s*\))$/.exec(unwrapped);
+      if (parts && parts[1] + ' - b' === round.answer) return true;
+    }
     return [round.answer, ...(round.accept ?? [])].some(answer => normalized(answer) === normalized(submitted));
   }
   if (round.kind === 'choice') return isIndex(submitted, round.choices) ? submitted === round.answer : null;
@@ -162,15 +193,33 @@ export function readArcadeResponse(round, form) {
 const baseXp = [30, 50, 75, 110];
 const maxCount = 1_000_000;
 const increment = value => Math.min(value + 1, maxCount);
+const speedLimitMs = 90_000;
+
+function openArcadeHint(state) {
+  if (state.hintOpen) return;
+  state.hintOpen = true;
+  state.hints = increment(state.hints);
+}
+
+function updateArcadeClock(state, now, finalRound = false) {
+  if (finalRound) state.answeredAt ??= now;
+  if (state.deadline == null || state.timedResult) return;
+  if ((state.answeredAt ?? now) > state.deadline) state.timedResult = 'expired';
+  else if (state.answeredAt != null) state.timedResult = 'within-limit';
+}
 
 export function playArcadeTurn(game, prior, action, now, option) {
   if (action === 'start') {
     if (prior && prior.phase !== 'complete') return null;
+    const variant = game.transfer && prior?.runs > 0 ? 'transfer' : 'main';
+    const fresh = variant === 'transfer' ? prior.variant !== 'transfer' : !(prior?.runs > 0);
     return { state: {
       ...prior,
-      revision: game.revision, turn: (prior?.turn ?? 0) + 1, phase: 'question', round: 0,
+      revision: game.revision, turn: (prior?.turn ?? 0) + 1, phase: 'question', round: 0, variant, fresh,
+      courseEvidenceAt: prior ? courseEvidenceDate(game, prior) : null,
       runScore: 0, misses: 0, hintOpen: false, startedAt: now,
-      deadline: game.format === 'speed' && option === 'timed' ? now + 90_000 : null,
+      deadline: game.format === 'speed' && option === 'timed' ? now + speedLimitMs : null,
+      answeredAt: null, timedResult: null,
       attempts: prior?.attempts ?? 0, mistakes: prior?.mistakes ?? 0, hints: prior?.hints ?? 0,
       runs: prior?.runs ?? 0, best: prior?.best ?? 0, xp: prior?.xp ?? 0, mastered: prior?.mastered ?? false,
       masteredAt: prior?.masteredAt ?? null, runStartHints: prior?.hints ?? 0, runStartMistakes: prior?.mistakes ?? 0,
@@ -178,15 +227,20 @@ export function playArcadeTurn(game, prior, action, now, option) {
   }
   if (!prior) return null;
   const state = { ...prior, turn: prior.turn + 1 };
+  const finalRound = state.round + 1 === game.rounds.length;
   if (action === 'next' && state.phase === 'review') {
-    if (state.round + 1 < game.rounds.length) {
+    updateArcadeClock(state, now, finalRound);
+    if (!finalRound) {
       Object.assign(state, { round: state.round + 1, phase: 'question', hintOpen: false, misses: 0 });
       return { state };
     }
     const best = Math.max(state.runScore, state.best);
     const mastered = best === game.rounds.length;
-    const elapsed = Math.max(0, now - state.startedAt);
-    Object.assign(state, { phase: 'complete', best, mastered, runs: increment(state.runs), elapsed,
+    const elapsed = Math.max(0, state.answeredAt - state.startedAt);
+    const fresh = state.fresh ?? state.runs === 0;
+    const courseEvidenceAt = courseEvidenceDate(game, state) ??
+      (fresh && state.runScore === game.rounds.length ? state.answeredAt : null);
+    Object.assign(state, { phase: 'complete', best, mastered, courseEvidenceAt, runs: increment(state.runs), elapsed,
       finishedAt: now, masteredAt: state.masteredAt ?? (mastered ? now : null),
       xp: Math.round(baseXp[difficultyIndex(game)] * best / game.rounds.length) });
     state.history = [...(prior.history ?? []), { at: now, score: state.runScore, elapsed,
@@ -195,8 +249,8 @@ export function playArcadeTurn(game, prior, action, now, option) {
   }
   if (state.phase !== 'question') return null;
   if (action === 'hint' || action === 'reveal') {
-    if (!state.hintOpen) state.hints = increment(state.hints);
-    state.hintOpen = true;
+    openArcadeHint(state);
+    updateArcadeClock(state, now, finalRound && action === 'reveal');
     if (action === 'reveal') {
       state.phase = 'review';
       state.review = 'revealed';
@@ -204,12 +258,15 @@ export function playArcadeTurn(game, prior, action, now, option) {
     return { state };
   }
   if (action !== 'answer') return null;
-  const correct = gradeArcadeRound(game.rounds[state.round], option);
+  const correct = gradeArcadeRound(arcadeRounds(game, state)[state.round], option);
   if (correct === null) return null;
+  if (state.misses >= 2) openArcadeHint(state);
+  updateArcadeClock(state, now, correct && finalRound);
   state.attempts = increment(state.attempts);
   if (!correct) {
     state.mistakes = increment(state.mistakes);
     state.misses = increment(state.misses);
+    if (state.misses >= 2) openArcadeHint(state);
     return { state };
   }
   if (!state.hintOpen && state.misses === 0) state.runScore += 1;
@@ -231,7 +288,10 @@ export function arcadeSummary(records, now) {
   }));
   const entries = [...states.entries()];
   const mastered = entries.filter(([, state]) => state.mastered);
-  const skills = new Set(mastered.map(([id]) => getArcadeGame(id).lessonId));
+  const skills = new Set(mastered.flatMap(([id, state]) => {
+    const game = getArcadeGame(id);
+    return courseEvidenceDate(game, state) !== null ? [game.lessonId] : [];
+  }));
   const xp = entries.reduce((total, [, state]) => total + state.xp, 0);
   const today = arcadeDay(now);
   const activity = records.activity.filter(row => getArcadeGame(row.gameId));
@@ -239,6 +299,18 @@ export function arcadeSummary(records, now) {
   let offset = days.has(today) ? 0 : 1;
   let streak = 0;
   while (days.has(arcadeDay(now - offset * 86_400_000))) { streak++; offset++; }
+  let previous = null;
+  let consecutive = 0;
+  let earnedThreeDayStreak = false;
+  for (const day of [...days].sort()) {
+    const timestamp = Date.parse(day);
+    consecutive = previous !== null && timestamp - previous === 86_400_000 ? consecutive + 1 : 1;
+    if (consecutive >= 3) {
+      earnedThreeDayStreak = true;
+      break;
+    }
+    previous = timestamp;
+  }
   const week = utcWeek(now);
   const weekCount = new Set(activity.filter(item => item.day >= week && item.day <= today).map(item => item.gameId)).size;
   const candidates = arcadeGames.filter(game => game.level === 'beginner');
@@ -249,7 +321,7 @@ export function arcadeSummary(records, now) {
     .sort((a, b) => b[1].startedAt - a[1].startedAt)[0]?.[0];
   const badges = [
     ...(mastered.length ? ['First mastery'] : []),
-    ...(streak >= 3 ? ['Three-day streak'] : []),
+    ...(earnedThreeDayStreak ? ['Three-day streak'] : []),
     ...(mastered.length >= 5 ? ['Five mastered missions'] : []),
     ...(mastered.some(([id]) => getArcadeGame(id).level === 'professional') ? ['Professional mission'] : []),
     ...(weekCount >= 3 ? ['Weekly mission complete'] : []),

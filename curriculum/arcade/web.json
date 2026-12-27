@@ -1242,5 +1242,76 @@
       }
     ],
     "area": "computer-science"
+  },
+  {
+    "id": "js-settled-report-boss",
+    "lesson": "js-promises",
+    "level": "professional",
+    "format": "boss",
+    "title": "Ship an asynchronous batch report",
+    "objective": "Choose a promise contract, assemble a complete report and verify that one rejected task leaves the other outcomes visible.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "Assign a promise combinator to each job.",
+        "slots": [
+          "Collect every task’s status with the original list ordering.",
+          "Return a single array of values when every task succeeds."
+        ],
+        "choices": [
+          "Promise.all",
+          "Promise.allSettled"
+        ],
+        "answer": [
+          1,
+          0
+        ],
+        "hint": "The report case needs a record for each completion, including failures.",
+        "explanation": "allSettled returns a status record for every input. all yields values when all inputs fulfill and rejects if an input rejects."
+      },
+      {
+        "kind": "order",
+        "prompt": "Assemble the batch report, then run it. It must print one entry per input, in input order, even when the middle task fails.",
+        "choices": [
+          "const report = results.map(result => result.status === 'fulfilled' ? result.value : 'rejected');",
+          "const tasks = [Promise.resolve('parsed'), Promise.reject(new Error('invalid')), Promise.resolve('saved')];",
+          "console.log(report.join(' | '));",
+          "const results = await Promise.allSettled(tasks);"
+        ],
+        "answer": [
+          1,
+          3,
+          0,
+          2
+        ],
+        "hint": "First create the input list. Wait for its status records before formatting the summary.",
+        "explanation": "The status records preserve the original task positions. The mapper reads a value only from a fulfillment and emits an explicit rejection label otherwise.",
+        "trace": [
+          "Create three pending or settled promises in the desired report order.",
+          "Await their settlement records.",
+          "Build the ordered report from the status of each entry."
+        ],
+        "fixture": {
+          "filename": "settled_batch.mjs",
+          "runtime": "javascript",
+          "code": "const tasks = [Promise.resolve('parsed'), Promise.reject(new Error('invalid')), Promise.resolve('saved')];\nconst results = await Promise.allSettled(tasks);\nconst report = results.map(result => result.status === 'fulfilled' ? result.value : 'rejected');\nconsole.log(report.join(' | '));",
+          "expected": "parsed | rejected | saved",
+          "browser": true
+        }
+      },
+      {
+        "kind": "text",
+        "prompt": "The first task now rejects, the second fulfills with exported, and the third fulfills with cleaned. Enter the exact line the same report prints.",
+        "answer": "rejected | exported | cleaned",
+        "hint": "The report follows input positions, and each rejected input contributes the rejection label.",
+        "explanation": "Changing outcomes does not change their position. The first entry signals failure and the later two show their values.",
+        "fixture": {
+          "filename": "settled_batch_second_case.mjs",
+          "runtime": "javascript",
+          "code": "const tasks = [Promise.reject(new Error('invalid')), Promise.resolve('exported'), Promise.resolve('cleaned')];\nconst results = await Promise.allSettled(tasks);\nconst report = results.map(result => result.status === 'fulfilled' ? result.value : 'rejected');\nconsole.log(report.join(' | '));",
+          "expected": "rejected | exported | cleaned"
+        }
+      }
+    ]
   }
 ]

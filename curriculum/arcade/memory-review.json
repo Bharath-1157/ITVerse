@@ -1,0 +1,262 @@
+[
+  {
+    "id": "c-storage-owner-timeline",
+    "lesson": "c-storage-duration-map",
+    "level": "intermediate",
+    "format": "memory",
+    "title": "Follow a C object through return",
+    "objective": "Distinguish per-call automatic storage, shared static storage, and a dynamically allocated object that a caller owns.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "trace recursively visits depths 2, 1 and 0. Each call sets local to depth × 10 and increments the same static calls variable before descending. Match each object to its lifetime in this example.",
+        "code": "static void trace(int depth) {\n    static unsigned int calls = 0;\n    int local = depth * 10;\n    ++calls;\n    if (depth > 0) trace(depth - 1);\n    /* observe local and calls before returning */\n}",
+        "choices": ["Lives for the entire execution", "Lives until the depth-0 call exits", "Lives until the depth-2 call exits"],
+        "slots": ["local in the first call", "local in the deepest call", "calls"],
+        "answer": [2, 1, 0],
+        "hint": "On the way back up, each call still sees its own local, while calls has already been incremented three times.",
+        "explanation": "The automatic local belongs to one invocation. The static calls object is shared across calls and retains 3 on each return. Frame rows depict nesting and do not prescribe where a compiler stores these values.",
+        "fixture": {"filename": "storage_recursion.c"},
+        "scene": {
+          "fields": ["Active calls", "Automatic locals", "Static calls"],
+          "states": [
+            {"label": "Enter depth 2", "note": "The first invocation creates its own local and increments the shared counter.", "values": ["2", "20", "1"]},
+            {"label": "Enter depths 1 and 0", "note": "All three automatic objects coexist. There is still one calls object.", "values": ["2 → 1 → 0", "20, 10, 0", "3"]},
+            {"label": "Return to depth 1", "note": "The depth-0 local is gone. The counters printed on the way up are unchanged.", "values": ["2 → 1", "20, 10", "3"]},
+            {"label": "Return to the caller", "note": "All trace locals have ended. The static counter survives this call sequence.", "values": ["No trace call", "None", "3"]}
+          ]
+        }
+      },
+      {
+        "kind": "order",
+        "prompt": "A helper successfully allocates an int, stores 42, and returns its pointer. The caller keeps that pointer in owned. Place these events in their safe order.",
+        "choices": ["Release the allocation with free(owned).", "Read the value through owned while the allocation is live.", "Receive the helper's pointer into owned.", "Clear owned so the released pointer cannot be used through that variable."],
+        "answer": [2, 1, 0, 3],
+        "hint": "The allocated int lives independently of the local pointer in the helper. Free the object after its last read.",
+        "explanation": "The local pointer ceases to exist when the helper returns, but its value was copied into the caller. The caller reads 42 and releases the allocated int. Resetting owned only clears that specific variable.",
+        "fixture": {"filename": "storage_return.c"},
+        "scene": {
+          "fields": ["Helper pointer", "Caller pointer", "Allocated int"],
+          "states": [
+            {"label": "Before return", "note": "The helper has stored 42 into the object returned by malloc.", "values": ["Points to A", "Waiting", "A = 42, live"]},
+            {"label": "Back in the caller", "note": "The return expression passed the pointer value. The allocated object remains accessible.", "values": ["Ended", "owned → A", "A = 42, live"]},
+            {"label": "After free and clear", "note": "Releasing the object ends its lifetime. Assigning NULL then clears the caller's variable.", "values": ["Ended", "owned = NULL", "A released"]}
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "c-allocation-leak-check",
+    "lesson": "c-allocation-lifecycle",
+    "level": "advanced",
+    "format": "memory",
+    "title": "Keep the only owner during a resize",
+    "objective": "Trace a failed positive-size realloc, commit a successful resize, and identify where dropping the last pointer would leak the original allocation.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "samples contains 8 and 13. A successful resize adds 21 and 34. A simulated allocation failure returns NULL for the requested four-element allocation and leaves the original array live. Match each observation to its value.",
+        "choices": ["76", "4", "13", "2"],
+        "slots": ["Retained count after the failure", "Second value after the failure", "Count after a successful resize", "Sum after the two new values are stored"],
+        "answer": [3, 2, 1, 0],
+        "hint": "The failure leaves the old block intact. The successful path updates the count and then adds two values.",
+        "explanation": "After the simulated failure, count is 2 and samples[1] is 13. After the successful resize and the two writes, count is 4 and the sum is 76. The fixture injects the failure deterministically and checks both paths.",
+        "fixture": {"filename": "allocation_resize.c"},
+        "scene": {
+          "fields": ["Owner slot", "Count", "Live values"],
+          "states": [
+            {"label": "Before resize", "note": "One pointer in samples is responsible for freeing the two-element block.", "values": ["samples → A", "2", "8, 13"]},
+            {"label": "Allocation denied", "note": "The simulated positive-size realloc returned NULL. Keep the old pointer and count.", "values": ["samples → A", "2", "8, 13"]},
+            {"label": "Resize succeeds", "note": "Commit the returned pointer, which may refer to the same address. Then initialize the new elements.", "values": ["samples → resized block", "4", "8, 13, 21, 34"]},
+            {"label": "After the last read", "note": "Free the current allocation once and do not read from it again.", "values": ["No live allocation owned", "Out of use", "Released"]}
+          ]
+        }
+      },
+      {
+        "kind": "choice",
+        "prompt": "A program has exactly one pointer to a live array. A positive-size realloc request fails and leaves the array live. Which assignment would lose the only pointer and leak that allocation?",
+        "choices": ["Store the resize result in a separate temporary.", "Assign the NULL resize result directly to the only owner.", "On failure, keep the old owner and release it when finished."],
+        "answer": 1,
+        "hint": "Follow what the only owner contains immediately after a NULL result.",
+        "explanation": "Overwriting the sole pointer with NULL loses access to the failed resize's unchanged array. The fixed fixture stores the result in a temporary, keeps the old owner on failure, and uses the returned owner after success.",
+        "fixture": {"filename": "allocation_resize.c"}
+      }
+    ]
+  },
+  {
+    "id": "cpp-last-owner-timeline",
+    "lesson": "cpp-owners-and-special-members",
+    "level": "advanced",
+    "format": "memory",
+    "title": "Find the last C++ owner",
+    "objective": "Predict destruction in a shared-ownership trace, then track a file handle across a move of its unique owner.",
+    "rounds": [
+      {
+        "kind": "order",
+        "prompt": "primary owns a Snapshot with events = 17. watch is a weak_ptr. A scoped leased pointer comes from watch.lock(). primary.reset() happens inside that scope, then the program tries watch.lock() again after the scope. Order the printed observations.",
+        "choices": ["late lease: expired", "leased events: 17", "owners: 2", "destroy snapshot"],
+        "answer": [2, 1, 3, 0],
+        "hint": "A successful lock creates a strong owner. Count primary and leased separately and ignore the weak observer when counting strong owners.",
+        "explanation": "After the first lock, primary and leased both own the object. Resetting primary leaves leased able to read events. The last strong owner ends at the closing brace and the Snapshot is destroyed. The later weak lock yields an empty shared pointer.",
+        "fixture": {"filename": "cpp_weak_lifetime.cpp"},
+        "scene": {
+          "fields": ["Strong owners", "Weak watch", "Snapshot"],
+          "states": [
+            {"label": "Lease acquired", "note": "lock gives the observer a strong owner for the duration of this scope.", "values": ["primary, leased (2)", "Can lock", "events = 17"]},
+            {"label": "Reset primary", "note": "leased keeps the object alive after primary gives up ownership.", "values": ["leased (1)", "Can lock", "events = 17"]},
+            {"label": "End lease scope", "note": "The last strong owner is gone. The Snapshot destructor runs, so a later lock fails.", "values": ["None (0)", "Expired", "Destroyed"]}
+          ]
+        }
+      },
+      {
+        "kind": "match",
+        "prompt": "Scratch stores its file handle in a unique_ptr with a custom closing deleter. A Scratch object named writer is move-constructed from draft. Match the post-move owners and what happens when writer exits its scope.",
+        "choices": ["Owns the live file after the move", "Releases the file through its closing deleter", "Has no file after the move"],
+        "slots": ["draft after the move", "writer after the move", "writer's destructor at the end of scope"],
+        "answer": [2, 0, 1],
+        "hint": "The move transfers the only owner. The old owning pointer becomes empty.",
+        "explanation": "The verified example prints that draft owns no file and writer owns it. At scope exit writer's unique_ptr invokes its custom deleter, which calls fclose and reports success. Scratch's moved-from file is empty because it wraps a unique_ptr.",
+        "fixture": {"filename": "cpp_file_owner.cpp"}
+      }
+    ]
+  },
+  {
+    "id": "python-reference-cycle-timeline",
+    "lesson": "python-object-lifetime-and-memory-observation",
+    "level": "intermediate",
+    "format": "memory",
+    "title": "Follow Python aliases and cyclic references",
+    "objective": "Distinguish sharing a mutable object from copying its container and reason about when a reference cycle is eligible for collection.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "data is a list of bytearrays. The program assigns alias = data and copy = data.copy(). Match each expression or operation to what it means for these objects.",
+        "code": "data = [bytearray(4096) for _ in range(12)]\nalias = data\ncopy = data.copy()\ndel data, alias\ncopy.clear()",
+        "choices": ["Keeps the children reachable through a different outer list", "Removes the references held in the copied list", "Binds a second name to the same outer list"],
+        "slots": ["alias = data", "copy = data.copy()", "copy.clear()"],
+        "answer": [2, 0, 1],
+        "hint": "The dot copy call duplicates the outer list. Check what happens to the child bytearrays when the copied list remains.",
+        "explanation": "Assignment shares the same list. A shallow copy has separate slots with references to the same mutable bytearrays. Clearing the copy releases its child references, which is why the fixture's traced live allocations fall after the original list's last two names are deleted.",
+        "fixture": {"filename": "allocation_owners.py"},
+        "scene": {
+          "fields": ["Outer lists", "Names", "Child bytearrays"],
+          "states": [
+            {"label": "Assign alias", "note": "Both names refer to the very same list.", "values": ["A", "data → A, alias → A", "12 reachable from A"]},
+            {"label": "Make shallow copy", "note": "The new outer list refers to the same mutable children as the original.", "values": ["A, B", "data → A, alias → A, copy → B", "Same 12 shared by A and B"]},
+            {"label": "Delete two names", "note": "B alone keeps the children reachable from copy.", "values": ["B", "copy → B", "12 reachable from B"]},
+            {"label": "Clear copy", "note": "The list remains live and empty. Its references to the buffers are gone.", "values": ["B", "copy → B", "None reachable from B"]}
+          ]
+        }
+      },
+      {
+        "kind": "choice",
+        "prompt": "Two Nodes refer to each other. roots = [a] retains the first node, and weak observers refer to both. After del a, b, the fixture collects, clears roots, and collects again. When can the cycle first be collected?",
+        "choices": ["Immediately after del a, b, because both local names are gone.", "Only when the weak observers are deleted.", "After roots.clear(), because both nodes lose their last strong path from outside the cycle."],
+        "answer": 2,
+        "hint": "Start at roots and follow a strong reference. Can you still reach both nodes before roots.clear()?",
+        "explanation": "Deleting the local names leaves roots → a → b. Once roots is cleared, the nodes have only each other and weak observers. The fixture calls gc.collect() and then observes both weak references returning None.",
+        "fixture": {"filename": "cycle_observer.py"},
+        "scene": {
+          "fields": ["Roots list", "Node edges", "Weak observers"],
+          "states": [
+            {"label": "Local names deleted", "note": "The list still holds a strongly and the cycle provides a path from a to b.", "values": ["[a]", "a ↔ b", "Both live"]},
+            {"label": "Clear roots", "note": "The cycle has no strong path from outside itself. It is eligible for collection now.", "values": ["[]", "a ↔ b, unreachable", "No strong ownership"]},
+            {"label": "After gc.collect()", "note": "The fixture checks that both weak observers return None.", "values": ["[]", "Collected", "None, None"]}
+          ]
+        }
+      },
+      {
+        "kind": "text",
+        "prompt": "A Python program assigns label = 'edge', then saved = label, then label += '-1'. Enter the text stored in saved after the last line, without quotes.",
+        "code": "label = 'edge'\nsaved = label\nlabel += '-1'",
+        "answer": "edge",
+        "hint": "String concatenation binds label to the result. The original string cannot change in place.",
+        "explanation": "Both names initially refer to 'edge'. Strings are immutable, so label gets rebound to 'edge-1' and saved still refers to 'edge'. For lists, an in-place mutation through either alias would be visible through both."
+      }
+    ]
+  },
+  {
+    "id": "java-counter-frame-map",
+    "lesson": "java-jvm-frames-publication-visual",
+    "level": "intermediate",
+    "format": "memory",
+    "title": "Map Java references across two frames",
+    "objective": "Trace how a method can mutate a shared object, rebind only its own parameter, and leave an unreferenced object eligible for garbage collection.",
+    "rounds": [
+      {
+        "kind": "match",
+        "prompt": "main sets original to a Counter containing 3 and calls update(original). In update, target.value += 4 runs before target = new Counter(99). Match the values to the three print points.",
+        "choices": ["99", "3", "7"],
+        "slots": ["target.value just after += 4", "target.value just after rebinding", "original.value when update returns"],
+        "answer": [2, 0, 2],
+        "hint": "The pair of locals initially contains the same reference value. After the assignment to target, follow each local separately.",
+        "explanation": "The first write affects Counter A, which is visible through both locals. Rebinding target directs it to Counter B and leaves original pointing to A. The verified fixture prints mutated=7, rebound=99, and caller=7.",
+        "fixture": {"filename": "ReferenceFrames.java"},
+        "scene": {
+          "fields": ["main local", "update local", "Heap objects"],
+          "states": [
+            {"label": "Call update", "note": "Passing the reference value gives target a copy of the reference in original.", "values": ["original → A", "target → A", "A.value = 3"]},
+            {"label": "Mutate through target", "note": "Both locals still lead to A, so the mutation is visible through either reference.", "values": ["original → A", "target → A", "A.value = 7"]},
+            {"label": "Rebind target", "note": "The assignment changes the local reference in update and leaves the main local untouched.", "values": ["original → A", "target → B", "A.value = 7, B.value = 99"]},
+            {"label": "Read in main", "note": "The update frame is gone. main still needs A to print 7, and the program has no remaining reference to B.", "values": ["original → A", "Frame ended", "A used by main, B eligible for GC"]}
+          ]
+        }
+      },
+      {
+        "kind": "choice",
+        "prompt": "A Java method creates Counter B, stores it only in its local parameter, prints B's value, and returns. While the caller reads its own Counter A, which statement about B is guaranteed by this reference graph?",
+        "choices": ["B is unreachable and may be reclaimed by garbage collection.", "B was destroyed at the exact moment the method returned.", "The caller can read B through its own reference to A."],
+        "answer": 0,
+        "hint": "Look for any remaining path from live references to B. Then separate eligibility from collection timing.",
+        "explanation": "After the callee's last use there is no remaining path to B in this model. The JVM can reclaim it, while the caller's next read still requires A. The example demonstrates the references and prints no claim about when the collector runs."
+      }
+    ]
+  },
+  {
+    "id": "rust-last-borrow-step",
+    "lesson": "rust-borrow-regions-visual",
+    "level": "intermediate",
+    "format": "memory",
+    "title": "Place mutation after the last Rust borrow",
+    "objective": "Find the last use of shared references, distinguish a move from a borrowed view, and explain when the owner becomes available for mutation.",
+    "rounds": [
+      {
+        "kind": "order",
+        "prompt": "Start with a mutable String text containing 'edge'. Two shared references first and second are used together once. The program later appends '-1' and moves text into owner. Put the events in the verified order.",
+        "choices": ["Append '-1' using text.push_str.", "Move text into owner and print owner.", "Create the shared references first and second.", "Print the lengths through first and second for their last use."],
+        "answer": [2, 3, 0, 1],
+        "hint": "Use both shared references before mutating the String. After moving its ownership, print through the new binding.",
+        "explanation": "The shared borrows end after their last use in this program, even though all bindings are in one block. Mutation then succeeds and the final assignment transfers ownership. The fixture prints shared=4 4, changed=edge-1, moved=edge-1.",
+        "fixture": {"filename": "borrow_regions.rs"},
+        "scene": {
+          "fields": ["Owning binding", "Shared borrows", "String contents"],
+          "states": [
+            {"label": "Borrow twice", "note": "Both shared borrows can read the bytes. Their later read prevents a mutation at this point.", "values": ["text", "first and second in use", "edge"]},
+            {"label": "Print both lengths", "note": "The print is the last use of each shared borrow in this program.", "values": ["text", "Last reads complete", "edge"]},
+            {"label": "Append to text", "note": "The exclusive access needed for push_str can now occur.", "values": ["text", "No later shared reads", "edge-1"]},
+            {"label": "Move to owner", "note": "A move changes which binding owns the String. Further use of text as the owner would fail to compile.", "values": ["owner", "None active", "edge-1"]}
+          ]
+        }
+      },
+      {
+        "kind": "match",
+        "prompt": "host_part returns a borrowed slice of endpoint, a String containing 'router:443'. The program prints host and then calls endpoint.clear(). Match each observation to its value.",
+        "choices": ["0", "router:443", "router"],
+        "slots": ["Value of host at its last read", "Length of endpoint after clear()"],
+        "answer": [2, 0],
+        "hint": "The slice ends before the colon. clear() comes after the last read through host.",
+        "explanation": "host borrows 'router' from the original String's bytes. Because the print is the last use of host, the owner can then be mutably borrowed by clear(). Moving the print after clear() would make the two borrows conflict.",
+        "fixture": {"filename": "borrowed_host.rs"},
+        "scene": {
+          "fields": ["Endpoint contents", "Returned slice"],
+          "states": [
+            {"label": "Borrow host part", "note": "host_part returns a view into the caller's String.", "values": ["router:443", "router"]},
+            {"label": "Read host", "note": "Printing host is the last use of the borrowed view.", "values": ["router:443", "Last use"]},
+            {"label": "Clear endpoint", "note": "No borrow of the view remains active, so endpoint can be mutated.", "values": ["Empty, length 0", "No later uses"]}
+          ]
+        }
+      }
+    ]
+  }
+]

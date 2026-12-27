@@ -74,32 +74,73 @@
     "rounds": [
       {
         "kind": "match",
-        "prompt": "Match what changes and what stays the same as a host sends to a remote destination. Its ARP cache starts empty.",
+        "prompt": "For this routed delivery, identify the addresses in the ARP request and then in the separate IPv4 data frame.",
         "answer": [
-          0,
           1,
+          3,
           0,
           2
         ],
-        "hint": "The IPv4 destination and the destination on this local Ethernet link can identify different machines.",
-        "explanation": "The selected next hop is the router. The host uses ARP for the router IP and sends to the router MAC while keeping the remote destination IPv4 address.",
-        "code": "Host 192.0.2.4/24\nDefault gateway 192.0.2.1, MAC 02:00:00:00:00:01\nDestination 198.51.100.8",
+        "hint": "The ARP request is addressed to every listener on this Ethernet link. Its target protocol address is the IPv4 address whose MAC the client needs.",
+        "explanation": "The first frame broadcasts an ARP request on the local link with the gateway IP as its target protocol address. Once the gateway MAC is known, the client sends the data frame to that MAC. The IPv4 packet still names the remote destination.",
+        "code": "Client: 192.0.2.4/24\nDefault gateway: 192.0.2.1 (MAC 02:00:00:00:00:01)\nRemote destination: 198.51.100.8\nARP cache: empty",
         "slots": [
-          "IPv4 destination in the outgoing packet",
-          "Destination in the ARP query payload",
-          "IPv4 destination inside the frame",
-          "Destination MAC of the resulting unicast frame"
+          "Target protocol address inside the ARP request",
+          "Ethernet destination of the ARP request",
+          "IPv4 destination inside the data frame",
+          "Ethernet destination of the data frame"
         ],
         "choices": [
           "198.51.100.8",
           "192.0.2.1",
-          "02:00:00:00:00:01"
+          "02:00:00:00:00:01",
+          "ff:ff:ff:ff:ff:ff"
         ],
         "trace": [
-          "198.51.100.8 falls outside 192.0.2.0/24.",
-          "The route selects 192.0.2.1 as next hop.",
-          "ARP supplies the Ethernet address used on this hop."
-        ]
+          "The remote destination falls outside 192.0.2.0/24.",
+          "Routing selects 192.0.2.1 as the next hop.",
+          "ARP resolves that next hop, then Ethernet carries the original IPv4 packet to it."
+        ],
+        "scene": {
+          "fields": [
+            "IPv4 destination",
+            "ARP target IPv4",
+            "ARP request destination MAC",
+            "Data frame destination MAC"
+          ],
+          "states": [
+            {
+              "label": "Select the gateway",
+              "note": "The client picks the default route for the queued IPv4 packet. Its local ARP cache is empty.",
+              "values": [
+                "198.51.100.8",
+                "Next hop is 192.0.2.1",
+                "Request pending",
+                "Unknown"
+              ]
+            },
+            {
+              "label": "Broadcast the ARP request",
+              "note": "The Ethernet header broadcasts the request while the ARP payload asks for the gateway IPv4 address.",
+              "values": [
+                "198.51.100.8",
+                "192.0.2.1",
+                "ff:ff:ff:ff:ff:ff",
+                "Waiting for a reply"
+              ]
+            },
+            {
+              "label": "Send the data frame",
+              "note": "The gateway replies with its MAC address. The client uses that MAC in the new frame and preserves the IPv4 destination of the original packet.",
+              "values": [
+                "198.51.100.8",
+                "192.0.2.1 resolved",
+                "ARP exchange complete",
+                "02:00:00:00:00:01"
+              ]
+            }
+          ]
+        }
       },
       {
         "kind": "order",
@@ -118,6 +159,79 @@
           "Host sends the data frame to the learned MAC",
           "Host broadcasts an ARP request on this link"
         ]
+      }
+    ],
+    "revision": 2,
+    "transfer": [
+      {
+        "kind": "match",
+        "prompt": "This destination is on the client’s own subnet. Identify the ARP request and data addresses.",
+        "code": "Client: 192.0.2.4/26\nRouter: 192.0.2.1 (MAC 02:00:00:00:00:01)\nDestination: 192.0.2.60 (MAC 02:00:00:00:00:60)\nARP cache: empty",
+        "slots": [
+          "Target protocol address inside the ARP request",
+          "Ethernet destination of the ARP request",
+          "IPv4 destination inside the data frame",
+          "Ethernet destination of the data frame"
+        ],
+        "choices": [
+          "192.0.2.60",
+          "02:00:00:00:00:60",
+          "ff:ff:ff:ff:ff:ff",
+          "192.0.2.1"
+        ],
+        "answer": [
+          0,
+          2,
+          0,
+          1
+        ],
+        "hint": "A /26 subnet starting at 192.0.2.0 includes the client and 192.0.2.60. The destination is reachable on this link.",
+        "explanation": "The ARP request uses an Ethernet broadcast and asks for the on-link destination IP. The follow-up data frame uses that destination’s own MAC. The router is unnecessary for this delivery.",
+        "scene": {
+          "fields": [
+            "IPv4 destination",
+            "ARP target IPv4",
+            "Frame destination MAC"
+          ],
+          "states": [
+            {
+              "label": "Request the on-link address",
+              "note": "The target shares the client’s /26, so ARP asks for the target itself.",
+              "values": [
+                "192.0.2.60",
+                "192.0.2.60",
+                "ff:ff:ff:ff:ff:ff"
+              ]
+            },
+            {
+              "label": "Send to the peer",
+              "note": "The peer replies with its own MAC. The data frame can go directly there.",
+              "values": [
+                "192.0.2.60",
+                "192.0.2.60 resolved",
+                "02:00:00:00:00:60"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "kind": "order",
+        "prompt": "A different destination, 192.0.2.90, is outside the client’s /26. The cache already maps gateway 192.0.2.1 to 02:00:00:00:00:01. Arrange this one-hop delivery.",
+        "choices": [
+          "Place the IPv4 packet in an Ethernet frame with the gateway MAC",
+          "Choose the default gateway as next hop",
+          "Use the cached gateway MAC address",
+          "Send the unicast Ethernet frame on the local link"
+        ],
+        "answer": [
+          1,
+          2,
+          0,
+          3
+        ],
+        "hint": "Route selection happens before the cache lookup. A valid entry already supplies the link-layer address.",
+        "explanation": "The host routes to the gateway and uses the cached address. It sends to the gateway MAC while keeping 192.0.2.90 as the IPv4 destination. This case needs no additional ARP request."
       }
     ]
   },
@@ -341,7 +455,8 @@
           "b > 0 selects the upper bound.",
           "Large positive a is rejected before a + b.",
           "At the boundary, equality is representable."
-        ]
+        ],
+        "responseMode": "c-bound-expression"
       },
       {
         "kind": "text",
@@ -356,7 +471,36 @@
         "code": "if (b < 0 && a < ___) {\n    return false;\n}",
         "fixture": {
           "filename": "checked_add.c"
-        }
+        },
+        "responseMode": "c-bound-expression"
+      }
+    ],
+    "transfer": [
+      {
+        "kind": "text",
+        "prompt": "Assume a 32-bit two’s-complement int. A checked add will add 9 to a. Enter the greatest allowed value of a.",
+        "answer": "2147483638",
+        "hint": "Start at INT_MAX, 2147483647, and subtract 9 before adding anything.",
+        "explanation": "2147483638 + 9 is exactly INT_MAX. Increasing a by one would make the mathematical result unrepresentable."
+      },
+      {
+        "kind": "match",
+        "prompt": "Assume 32-bit two’s-complement int. Match the two calls to the outcome of a range-checked add.",
+        "slots": [
+          "a = 2147483642, b = 5",
+          "a = -2147483646, b = -3"
+        ],
+        "choices": [
+          "Reject below INT_MIN",
+          "Accept exactly INT_MAX",
+          "Reject above INT_MAX"
+        ],
+        "answer": [
+          1,
+          0
+        ],
+        "hint": "Check the endpoints and remember that equality to INT_MAX or INT_MIN is representable.",
+        "explanation": "The first call lands on 2147483647. The second mathematical result is -2147483649, one below the supported interval."
       }
     ]
   },
@@ -450,6 +594,204 @@
           "code": "#include <stddef.h>\n#include <stdio.h>\n\nint main(void) {\n    size_t units = 4;\n    printf(\"%zu\\n\", units);\n    return 0;\n}",
           "expected": "4"
         }
+      }
+    ]
+  },
+  {
+    "id": "js-first-match-budget",
+    "lesson": "js-array-objects",
+    "level": "intermediate",
+    "format": "speed",
+    "title": "Find the first match within a work budget",
+    "objective": "Assemble a real search, count predicate calls and compare early termination with a full scan.",
+    "rounds": [
+      {
+        "kind": "order",
+        "prompt": "Build a report that finds the first reading at least 10 and prints the reading and number of checks.",
+        "choices": [
+          "const found = samples.find(value => { checks += 1; return value >= 10; });",
+          "const samples = [3, 8, 15, 2, 22];",
+          "console.log(found, checks);",
+          "let checks = 0;"
+        ],
+        "answer": [
+          1,
+          3,
+          0,
+          2
+        ],
+        "hint": "Declare the data and counter before calling find, then print the result.",
+        "explanation": "find stops at the first match, 15, after 3 callback calls.",
+        "fixture": {
+          "filename": "first_match.mjs",
+          "runtime": "javascript",
+          "code": "const samples = [3, 8, 15, 2, 22];\nlet checks = 0;\nconst found = samples.find(value => { checks += 1; return value >= 10; });\nconsole.log(found, checks);",
+          "expected": "15 3",
+          "browser": true
+        },
+        "trace": [
+          "Start the counter at zero.",
+          "Count the predicate call before testing each reading.",
+          "Stop at the first match and report the count."
+        ]
+      },
+      {
+        "kind": "text",
+        "prompt": "Replace find with filter while keeping the same counter increment in the callback. How many callback calls does this dense array now make?",
+        "code": "const samples = [3, 8, 15, 2, 22];",
+        "answer": "5",
+        "hint": "filter must decide which of the five elements belong in the result.",
+        "explanation": "filter calls the predicate once for every element in this dense array. A first-hit lookup can stop sooner, so choose find when only the first match is needed.",
+        "fixture": {
+          "filename": "first_match_filter.mjs",
+          "runtime": "javascript",
+          "code": "const samples = [3, 8, 15, 2, 22];\nlet checks = 0;\nsamples.filter(value => { checks += 1; return value >= 10; });\nconsole.log(checks);",
+          "expected": "5"
+        }
+      }
+    ],
+    "transfer": [
+      {
+        "kind": "order",
+        "prompt": "Build a report that finds the first reading at least 15 and prints the reading and number of checks.",
+        "choices": [
+          "const found = samples.find(value => { checks += 1; return value >= 15; });",
+          "const samples = [1, 20, 2, 15, 7];",
+          "console.log(found, checks);",
+          "let checks = 0;"
+        ],
+        "answer": [
+          1,
+          3,
+          0,
+          2
+        ],
+        "hint": "Declare the data and counter before calling find, then print the result.",
+        "explanation": "find stops at the first match, 20, after 2 callback calls.",
+        "fixture": {
+          "filename": "transfer_match.mjs",
+          "runtime": "javascript",
+          "code": "const samples = [1, 20, 2, 15, 7];\nlet checks = 0;\nconst found = samples.find(value => { checks += 1; return value >= 15; });\nconsole.log(found, checks);",
+          "expected": "20 2",
+          "browser": true
+        },
+        "trace": [
+          "Start the counter at zero.",
+          "Count the predicate call before testing each reading.",
+          "Stop at the first match and report the count."
+        ]
+      },
+      {
+        "kind": "text",
+        "prompt": "Replace find with filter while keeping the same counter increment in the callback. How many callback calls does this dense array now make?",
+        "code": "const samples = [1, 20, 2, 15, 7];",
+        "answer": "5",
+        "hint": "filter must decide which of the five elements belong in the result.",
+        "explanation": "filter calls the predicate once for every element in this dense array. A first-hit lookup can stop sooner, so choose find when only the first match is needed.",
+        "fixture": {
+          "filename": "transfer_match_filter.mjs",
+          "runtime": "javascript",
+          "code": "const samples = [1, 20, 2, 15, 7];\nlet checks = 0;\nsamples.filter(value => { checks += 1; return value >= 15; });\nconsole.log(checks);",
+          "expected": "5"
+        }
+      }
+    ]
+  },
+  {
+    "id": "js-build-warning-logic",
+    "lesson": "js-values-functions",
+    "level": "beginner",
+    "format": "logic",
+    "title": "Build a warning counter",
+    "objective": "Compose a loop with a conditional accumulator and execute the assembled JavaScript.",
+    "rounds": [
+      {
+        "kind": "order",
+        "prompt": "Arrange the input, initialization, loop and output. Count values strictly greater than 10.",
+        "choices": [
+          "console.log(warnings);",
+          "for (const value of readings) { if (value > 10) warnings += 1; }",
+          "const readings = [3, 11, 10, 14];",
+          "let warnings = 0;"
+        ],
+        "answer": [
+          2,
+          3,
+          1,
+          0
+        ],
+        "hint": "Give warnings a value before the loop. Print it after every reading is processed.",
+        "explanation": "The loop checks each reading. Only the true branch changes warnings. The report prints the final count.",
+        "fixture": {
+          "filename": "warning_counter.mjs",
+          "runtime": "javascript",
+          "code": "const readings = [3, 11, 10, 14];\nlet warnings = 0;\nfor (const value of readings) { if (value > 10) warnings += 1; }\nconsole.log(warnings);",
+          "expected": "2",
+          "browser": true
+        }
+      },
+      {
+        "kind": "match",
+        "prompt": "Classify the two values against the strict threshold 10.",
+        "slots": [
+          "10",
+          "11"
+        ],
+        "choices": [
+          "Leave the count unchanged",
+          "Increment the warning count"
+        ],
+        "answer": [
+          0,
+          1
+        ],
+        "hint": "Examine equality separately from greater than.",
+        "explanation": "Equality does not satisfy a strict greater-than condition. The larger reading increments the counter."
+      }
+    ],
+    "transfer": [
+      {
+        "kind": "order",
+        "prompt": "Arrange the input, initialization, loop and output. Count values strictly greater than 7.",
+        "choices": [
+          "console.log(warnings);",
+          "for (const value of readings) { if (value > 7) warnings += 1; }",
+          "const readings = [7, 8, 4, 7];",
+          "let warnings = 0;"
+        ],
+        "answer": [
+          2,
+          3,
+          1,
+          0
+        ],
+        "hint": "Give warnings a value before the loop. Print it after every reading is processed.",
+        "explanation": "The loop checks each reading. Only the true branch changes warnings. The report prints the final count.",
+        "fixture": {
+          "filename": "transfer_warning_counter.mjs",
+          "runtime": "javascript",
+          "code": "const readings = [7, 8, 4, 7];\nlet warnings = 0;\nfor (const value of readings) { if (value > 7) warnings += 1; }\nconsole.log(warnings);",
+          "expected": "1",
+          "browser": true
+        }
+      },
+      {
+        "kind": "match",
+        "prompt": "Classify the two values against the strict threshold 7.",
+        "slots": [
+          "7",
+          "8"
+        ],
+        "choices": [
+          "Leave the count unchanged",
+          "Increment the warning count"
+        ],
+        "answer": [
+          0,
+          1
+        ],
+        "hint": "Examine equality separately from greater than.",
+        "explanation": "Equality does not satisfy a strict greater-than condition. The larger reading increments the counter."
       }
     ]
   }

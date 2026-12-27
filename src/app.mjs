@@ -10,7 +10,7 @@ import { captureLibrary } from './capture-library.mjs';
 import { getVisual, trackEvidence } from './learning-evidence.mjs';
 import { SESSION_MAX_AGE_SECONDS } from './store.mjs';
 import { renderPage } from './views.mjs';
-import { arcadeDay, arcadeGames, arcadeModes, arcadeRevisions, arcadeSummary, availableState, getArcadeGame, isUnlocked, playArcadeTurn,
+import { arcadeDay, arcadeGames, arcadeModes, arcadeRevisions, arcadeRounds, arcadeSummary, availableState, getArcadeGame, isUnlocked, playArcadeTurn,
   readArcadeResponse } from './arcade.mjs';
 
 const difficulties = ['beginner', 'advanced', 'interview'];
@@ -26,8 +26,11 @@ const framePage = '<!doctype html><html lang="en"><meta charset="utf-8"><title>S
   '<body><main></main><script>' + frameScript + '</script></body></html>';
 const staticFiles = new Map([
   ['/arcade.css', ['text/css; charset=utf-8', '../public/arcade.css']],
+  ['/arcade-scene.css', ['text/css; charset=utf-8', '../public/arcade-scene.css']],
+  ['/arcade-scene.js', ['text/javascript; charset=utf-8', '../public/arcade-scene.js']],
   ['/c-type-models.js', ['text/javascript; charset=utf-8', '../public/c-type-models.js']],
   ['/arcade.js', ['text/javascript; charset=utf-8', '../public/arcade.js']],
+  ['/arcade-draft.js', ['text/javascript; charset=utf-8', '../public/arcade-draft.js']],
   ['/app.css', ['text/css; charset=utf-8', '../public/app.css']],
   ['/study.css', ['text/css; charset=utf-8', '../public/study.css']],
   ['/theme.js', ['text/javascript; charset=utf-8', '../public/theme.js']],
@@ -482,7 +485,7 @@ export function createApp({ store, origin, railwayIngress = false, mentor = null
           if (form.get('revision') !== String(game.revision) || stored?.revision > game.revision) return null;
           const state = availableState(game, stored);
           if (String(state?.turn ?? 0) !== form.get('turn')) return null;
-          const option = step === 'answer' && state ? readArcadeResponse(game.rounds[state.round], form) : form.get('pace');
+          const option = step === 'answer' && state ? readArcadeResponse(arcadeRounds(game, state)[state.round], form) : form.get('pace');
           return playArcadeTurn(game, state, step, time, option);
         };
         if (user) {
@@ -492,7 +495,15 @@ export function createApp({ store, origin, railwayIngress = false, mentor = null
         }
         const token = form.get('guest');
         const prior = readGuestArcade(csrfKey, browser, game, token);
-        if (token && !prior) return gamePage(arcade, { error: 'This practice session has expired. Start a new run.' }, 403);
+        if ((token || step === 'resume') && !prior) {
+          return gamePage(arcade, { guestExpired: true, error: 'This practice session has expired. Start a new run.' }, 403);
+        }
+        if (step === 'resume') {
+          if (form.get('revision') !== String(game.revision)) {
+            return gamePage(arcade, { guestExpired: true, error: 'This mission was updated. Start a new run.' }, 403);
+          }
+          return gamePage(arcade, { guest: token, state: prior });
+        }
         const result = perform(prior);
         const state = result?.state ?? prior;
         const guest = state ? guestArcadeToken(csrfKey, browser, game, state) : '';

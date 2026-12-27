@@ -318,6 +318,14 @@ function syllabusModule(module, completed) {
   </section>`;
 }
 
+function combinedCourseProgress(lessons, completed, arcade) {
+  if (!arcade || arcade.mode === 'traditional' || !lessons.some(lesson => gamesForLesson(lesson.id).length)) return '';
+  const evidence = new Set([...completed, ...arcade.skills]);
+  const covered = lessons.filter(lesson => evidence.has(lesson.id)).length;
+  return `<div class="combined-progress">${progressBar(covered, lessons.length, 'Combined course progress')}
+    <p class="small muted">Completed lessons and fresh Arcade evidence each count toward the same course total.</p></div>`;
+}
+
 function trackPage(model) {
   const { track } = model;
   const completed = model.learning?.completed ?? [];
@@ -353,6 +361,7 @@ function trackPage(model) {
         ${planned ? `<div><strong>${planned}</strong><span>Modules with no published lessons yet</span></div>` : ''}
       </div>
       ${model.learning ? progressBar(publishedCompleted, track.lessons.length, 'Published lesson progress') : ''}
+      ${combinedCourseProgress(lessons, completed, model.arcade)}
       ${model.arcade && arcadeCount ? `<p class="small muted">Arcade concepts demonstrated ${gameConcepts} / ${arcadeCount}</p>` : ''}
     </div>
     <div class="syllabus-layout section">
@@ -639,7 +648,8 @@ function dashboard(model) {
       <p class="eyebrow">Your learning</p><h1>Welcome, ${escapeHtml(user.name)}</h1>${alerts(model)}
       ${currentTrack ? `<p class="lede">${escapeHtml(currentTrack.title)}</p>
         ${progressBar(currentTrack.lessons.filter(lesson => learning.completed.includes(lesson.id)).length,
-          currentTrack.lessons.length, currentTrack.title + ' lesson progress')}` : ''}
+          currentTrack.lessons.length, currentTrack.title + ' lesson progress')}
+        ${combinedCourseProgress(currentTrack.lessons, learning.completed, arcade)}` : ''}
       <div class="button-row">
         ${arcade?.mode === 'arcade' ? `<a class="button button--primary" href="${arcade.resume ? '/arcade/' + arcade.resume.id : '/arcade'}">${arcade.resume ? 'Resume Arcade mission' : 'Play an Arcade mission'} →</a>` : ''}
         <a class="button button--${arcade?.mode === 'arcade' ? 'secondary' : 'primary'}" href="${resumeLesson ? lessonUrl(resumeLesson) : '/learn'}">${resumeLesson ? 'Resume last lesson' : 'Explore a learning path'} →</a>
@@ -652,7 +662,7 @@ function dashboard(model) {
       <div class="panel stat"><strong>${learning.attemptCount ?? learning.attempts.length}</strong>
         <span>${Number.isInteger(learning.attemptCount) ? 'Quizzes taken' : 'Recent quiz attempts'}</span></div>
       ${Number.isInteger(streak) ? `<div class="panel stat"><strong>${streak}</strong><span>Current streak in days</span></div>` : ''}
-      ${arcade && arcade.mode !== 'traditional' ? `<div class="panel stat"><strong>${arcade.skills.size}</strong><span>Concepts mastered in Arcade</span></div>` : ''}
+      ${arcade && arcade.mode !== 'traditional' ? `<div class="panel stat"><strong>${arcade.skills.size}</strong><span>Concepts demonstrated in Arcade</span></div>` : ''}
     </div>
     <div class="dashboard-grid section">
       <section class="panel content-panel recommendation">
@@ -1257,6 +1267,7 @@ export function renderPage(page, model) {
   <link rel="stylesheet" href="/app.css">
   <link rel="stylesheet" href="/study.css">
   ${page.startsWith('arcade') || page === 'learn' ? '<link rel="stylesheet" href="/arcade.css">' : ''}
+  ${page === 'arcade-game' ? '<link rel="stylesheet" href="/arcade-scene.css">' : ''}
   ${page === 'lesson' ? '<script src="/lesson-visuals.js" defer></script><script src="/code-workspace.js" defer></script>' : ''}
   ${['quiz', 'mentor'].includes(page) ? '<script src="/study-controls.js" defer></script>' : ''}
 </head>

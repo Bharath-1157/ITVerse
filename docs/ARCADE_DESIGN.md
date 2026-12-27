@@ -35,7 +35,7 @@ The generated coverage index records exact missions and lessons. The curriculum 
 
 A mission presents a series of authored rounds. Round inputs include selecting a line, typing a prediction or patch, arranging a program, and matching state to its owner. Game feedback shows the causal trace. Native outputs reference verified snippets or author-provided fixtures run by the development test suite. Browser execution uses the existing isolated worker for supported verified JavaScript.
 
-A successful first response without a hint earns independent credit for that round. A clean full run demonstrates the mission objective and opens the next difficulty in that path. A lesson can be linked to several missions, so the course view counts demonstrated lesson concepts once. Retrying is useful practice. XP follows the best independent result for a mission, with a fixed ceiling. Account data tracks attempts, mistakes, hints, rounds, active runs, best scores and completion time. Weekly missions count distinct game completions. Daily challenges and play streaks use UTC calendar days. Competitive ranking is opt-in and displays a generated alias.
+A successful first response without a hint earns independent credit for that round. A clean full run opens the next difficulty in that path. A clean first run or a clean fresh transfer case contributes course evidence. Combined progress counts each lesson once, using lesson completion or Arcade evidence. Retrying is useful practice. XP follows the best independent result for a mission, with a fixed ceiling. Account data tracks attempts, mistakes, hints, rounds, active runs, best scores and completion time. Weekly missions count distinct game completions. Daily challenges and play streaks use UTC calendar days. Competitive ranking is opt-in and displays a generated alias.
 
 ## Lesson quality benchmark
 
@@ -46,3 +46,9 @@ Use C Types and Conversions as an example of an explanation, worked trace, runna
 `node scripts/audit-lessons.mjs` checks every programming lesson against the observable benchmark structure. Use `--json` to inspect the evidence for individual lesson IDs. Pacing and technical depth also need editorial review.
 
 Run `node --test tests/arcade.test.mjs` for scoring, persistence and account behavior. Run `node scripts/check-arcade-fixtures.mjs` for the standalone code proofs. Linked references run through the existing lesson and project fixture commands. `node scripts/check-arcade-ui.mjs` uses Playwright Chromium to exercise the assembled program, keyboard moves, timer, CSS breakpoints and script-free forms. Regenerate the [mission-to-concept coverage matrix](ARCADE_COVERAGE.md) with `node scripts/index-arcade.mjs` after content changes.
+
+## Review follow-up
+
+The ARP mission distinguishes the Ethernet broadcast from the target address carried inside ARP. Its revised graded case opens a new run. Canvas scenes show changing state after a round, with the same content available in text. Guests can resume a saved run in the same browser tab. Signed-in progress continues through the existing account. Draft answers stay in the current browser tab.
+
+A timed run records the last answer or solution reveal. Reading the final explanation leaves that result unchanged. After the limit, learners can finish as untimed practice. Two misses open the authored hint automatically. An earned three-day badge remains in the account’s achievements after a break in activity. [Requirements review](ARCADE_REVIEW.md)

@@ -116,7 +116,7 @@ async function finishIndependently(browser, game, page) {
     assert.match(current.body, /data-arcade-result="solved"/);
     current = await savedTurn(browser, path, current, 'next');
   }
-  assert.match(current.body, /Mastery demonstrated/);
+  assert.match(current.body, /Mastery demonstrated|Independent replay completed/);
   return current;
 }
 
@@ -133,7 +133,7 @@ test('the Arcade catalog has each course and all formats, and every published ro
   for (const game of arcadeGames) {
     const lesson = getLesson(game.lessonId);
     assert.equal(lesson.trackId, game.trackId, game.id);
-    for (const round of game.rounds) {
+    for (const round of [...game.rounds, ...(game.transfer ?? [])]) {
       kinds.add(round.kind);
       if (round.fixture) {
         const fixture = arcadeFixture(round, lesson);
@@ -248,6 +248,10 @@ test('assisted attempts and stale turns earn no credit, and clean mastery unlock
 
   const mastered = await finishIndependently(learner, game, retryFinished);
   assert.match(mastered.body, /<strong>30<\/strong><span>Mission XP/);
+  assert.match(mastered.body, /Independent replay completed/);
+  const trackPage = await learner.get('/tracks/bash-scripting');
+  assert.match(trackPage.body, /Combined course progress/);
+  assert.match(trackPage.body, /Arcade concepts demonstrated 0 \/ [0-9]+/);
   assert.match((await learner.get(nextPath)).body, /Ready to play/);
   const replayed = await finishIndependently(learner, game, mastered);
   assert.match(replayed.body, /<strong>30<\/strong><span>Mission XP/);
@@ -291,6 +295,12 @@ test('guest practice is stateless and separates browser CSRF, mission state and 
   const refreshed = await guest.get(path);
   assert.match(refreshed.body, /Ready to play/);
   assert.equal(field(refreshed, 'guest'), undefined);
+  const resumed = await guest.post(path, refreshed, { step: 'resume', revision: field(refreshed, 'revision'), guest: field(first, 'guest') });
+  expectStatus(resumed, 200);
+  assert.match(resumed.body, /Round 1 of 2/);
+  const crossBrowser = await other.post(path, otherPage,
+    { step: 'resume', revision: field(otherPage, 'revision'), guest: field(first, 'guest') });
+  expectStatus(crossBrowser, 403);
 
   const solved = await attempt(guest, path, first, 'answer', response);
   expectStatus(solved, 200);
@@ -382,4 +392,31 @@ test('rankings only count current catalog revisions', async () => {
   } finally {
     store.close();
   }
+});
+
+
+test('course evidence comes from a fresh clean transfer rather than a disclosed answer', async t => {
+  const app = await arcadeServer(t);
+  const learner = app.browser();
+  await register(learner, 'Transfer Learner', 'transfer@example.test');
+  const game = getArcadeGame('c-bounds-sprint');
+  const path = gamePath(game.id);
+  let current = await savedTurn(learner, path, await learner.get(path), 'start');
+  for (const round of game.rounds) {
+    current = await savedTurn(learner, path, current, 'reveal');
+    current = await savedTurn(learner, path, current, 'next');
+  }
+  assert.match(current.body, /Run reviewed/);
+  current = await savedTurn(learner, path, current, 'start');
+  assert.match(current.body, /Transfer challenge/);
+  await attempt(learner, path, current, 'resume').then(result => expectStatus(result, 422));
+  for (const round of game.transfer) {
+    assert.ok(current.body.includes('Transfer challenge'));
+    current = await savedTurn(learner, path, current, 'answer', answerFields(round.answer));
+    current = await savedTurn(learner, path, current, 'next');
+  }
+  assert.match(current.body, /Mastery demonstrated/);
+  const track = await learner.get('/tracks/c-developer');
+  assert.match(track.body, /Arcade concepts demonstrated 1 \/ [0-9]+/);
+  assert.match(track.body, /Combined course progress/);
 });
