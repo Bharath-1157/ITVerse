@@ -1,0 +1,178 @@
+[
+  {
+    "id": "ppp",
+    "title": "PPP",
+    "layer": "Layer 2",
+    "stage": "Intermediate",
+    "summary": "Follow the Point-to-Point Protocol through bidirectional link negotiation, IPv4 configuration, data, and closure.",
+    "profile": {
+      "family": "Point-to-point encapsulation",
+      "layerNote": "PPP establishes and carries network-layer packets over a point-to-point link. HDLC-like serial framing is one carrier example.",
+      "standardsStatus": "RFC 1661 · Internet Standard",
+      "lifecycle": "current",
+      "relatedIds": [
+        "pppoe",
+        "ipv4"
+      ],
+      "reviewed": "2026-12-27"
+    },
+    "sections": [
+      {
+        "title": "Separate a link from the protocols it carries",
+        "text": "PPP joins two endpoints across a point-to-point circuit. Link Control Protocol (LCP) opens and maintains the PPP link. A Network Control Protocol (NCP) prepares one network-layer protocol. Internet Protocol Control Protocol (IPCP) prepares IPv4. PPP then uses a Protocol field to dispatch each payload to the right layer. This example uses two fictional peers and HDLC-like framing as defined by RFC 1662."
+      },
+      {
+        "title": "Negotiate both directions",
+        "text": "Once the carrier is available, each peer sends its own LCP Configure-Request. A Configure-Ack repeats the accepted option list and the identifier from the request. Each side must send and receive an Ack before LCP is Opened. Maximum Receive Unit (MRU) describes how large an Information plus Padding field the requester can receive. Here both sides accept MRU 1500. This teaching configuration skips authentication because no authentication protocol was negotiated for its isolated circuit. When required, authentication runs after LCP establishment and before the network-layer phase.",
+        "code": "A → B   Configure-Request id 7 · MRU 1500\nB → A   Configure-Ack id 7 · MRU 1500\nB → A   Configure-Request id 8 · MRU 1500\nA → B   Configure-Ack id 8 · MRU 1500"
+      },
+      {
+        "title": "Open IPv4 separately",
+        "text": "While LCP remains open, both sides negotiate IPCP. IP-Address option 3 identifies the requested local address of the sender of Configure-Request. The modeling peers accept 192.0.2.1 and 192.0.2.2. A matching Configure-Ack echoes the accepted options. A Configure-Nak can propose a different value. Each peer waits for IPCP to reach Opened before sending IPv4 through this PPP link. The Protocol values 0xC021, 0x8021, and 0x0021 distinguish LCP, IPCP, and IPv4 payloads."
+      },
+      {
+        "title": "Read lengths at each boundary",
+        "text": "The fixed LCP header is four bytes. The four-byte MRU option stores type, option length and a 16-bit receive unit. Therefore the LCP Configure-Request length below is eight bytes. It excludes the HDLC-like frame flags, the PPP Protocol field, link FCS, and escaping introduced for an asynchronous link. The worksheet starts at LCP Code. A saved partial message cannot establish whether a full on-wire frame had a correct FCS.",
+        "code": "01 07 00 08 | 01 04 05 dc\nLCP header  | MRU option (1500)"
+      },
+      {
+        "title": "Troubleshoot the phase transition",
+        "text": "If you see Configure-Requests without Acks, look for one-sided carrier or a mismatch in link options before investigating IP. Inspect matching identifiers in each direction, because an Ack for A says nothing about whether B’s request has been acknowledged. If LCP is Opened and IPv4 traffic still fails, inspect IPCP first in this configuration. LCP Terminate-Request and Terminate-Ack close the link. The underlying carrier may close afterward. An immediate carrier failure can end the link without this exchange."
+      }
+    ],
+    "wire": [
+      {
+        "title": "PPP in HDLC-like framing",
+        "note": "This is the default uncompressed presentation with a 16-bit FCS. The asynchronous wire can also contain escaping.",
+        "fields": [
+          {
+            "name": "Opening / closing flag",
+            "size": "8 bits each",
+            "meaning": "0x7e delimits a frame in the RFC 1662 format."
+          },
+          {
+            "name": "Address / Control",
+            "size": "8 bits each",
+            "meaning": "The usual uncompressed fixed values are 0xff and 0x03."
+          },
+          {
+            "name": "PPP Protocol",
+            "size": "8 or 16 bits",
+            "meaning": "Identifies the encapsulated protocol. This scenario uses the noncompressed 16-bit field."
+          },
+          {
+            "name": "Information and Padding",
+            "size": "Variable",
+            "meaning": "Carries the selected protocol. MRU applies to this area."
+          },
+          {
+            "name": "FCS",
+            "size": "16 bits normally",
+            "meaning": "Checks recorded link bytes against corruption. A 32-bit format may be used by prior agreement."
+          }
+        ]
+      },
+      {
+        "title": "LCP Configure-Request",
+        "note": "The control packet starts at Code. This example consists of an eight-byte packet including one MRU option.",
+        "fields": [
+          {
+            "name": "Code / Identifier",
+            "size": "8 bits each",
+            "meaning": "Code 1 requests options. Code 2 is an Ack. The reply echoes the request identifier."
+          },
+          {
+            "name": "Length",
+            "size": "16 bits",
+            "meaning": "Total LCP packet size through the option bytes."
+          },
+          {
+            "name": "MRU type / length",
+            "size": "8 bits each",
+            "meaning": "Type 1. Length 4 includes its own type and length bytes."
+          },
+          {
+            "name": "MRU value",
+            "size": "16 bits",
+            "meaning": "Maximum Information plus Padding length requested by the receiving endpoint."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Offline · Python 3",
+        "context": "From the ITVerse repository root, run the fixed-byte worksheet. It does not open sockets.",
+        "steps": [
+          {
+            "command": "python3 -B networking-labs/studio-protocols/inspect_fixture.py ppp",
+            "purpose": "Check your field and length predictions against the saved bytes.",
+            "expected": "The worksheet prints identifier 7, LCP length 8 and MRU 1500."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Decode the MRU request",
+      "setup": "Read the synthetic LCP bytes above, then run the worksheet. A separate Studio trace supplies phase state.",
+      "tasks": [
+        "Count the length of the two nested headers and show which byte repeats in a related Ack.",
+        "Identify the first phase when the modeled peer may send IPv4 data."
+      ],
+      "expected": [
+        "The worksheet prints identifier 7, LCP length 8 and MRU 1500.",
+        "IPv4 can move after IPCP is Opened. Merely reaching LCP Opened is insufficient."
+      ]
+    },
+    "knowledgeChecks": [
+      {
+        "prompt": "Can both sides send Configure-Request?",
+        "answer": "Yes. Each side’s request needs a corresponding Ack."
+      },
+      {
+        "prompt": "What does IPCP’s IP-Address option identify?",
+        "answer": "It names the desired local address of the endpoint sending the Configure-Request."
+      },
+      {
+        "prompt": "Does the LCP length field include the frame FCS?",
+        "answer": "It counts the LCP packet only. The frame FCS belongs to the enclosing link frame."
+      }
+    ],
+    "references": [
+      {
+        "title": "RFC 1661 §2 · PPP encapsulation",
+        "url": "https://www.rfc-editor.org/rfc/rfc1661.html#section-2",
+        "accessed": "2026-12-27"
+      },
+      {
+        "title": "RFC 1661 §3 · Link phases",
+        "url": "https://www.rfc-editor.org/rfc/rfc1661.html#section-3",
+        "accessed": "2026-12-27"
+      },
+      {
+        "title": "RFC 1661 §5.2 · Configure-Ack",
+        "url": "https://www.rfc-editor.org/rfc/rfc1661.html#section-5.2",
+        "accessed": "2026-12-27"
+      },
+      {
+        "title": "RFC 1661 §6.1 · MRU",
+        "url": "https://www.rfc-editor.org/rfc/rfc1661.html#section-6.1",
+        "accessed": "2026-12-27"
+      },
+      {
+        "title": "RFC 1662 §3.1 · Frame format",
+        "url": "https://www.rfc-editor.org/rfc/rfc1662.html#section-3.1",
+        "accessed": "2026-12-27"
+      },
+      {
+        "title": "RFC 1332 §3.3 · IP-Address option",
+        "url": "https://www.rfc-editor.org/rfc/rfc1332.html#section-3.3",
+        "accessed": "2026-12-27"
+      }
+    ],
+    "lessonIds": [
+      "network-access-link-protocols",
+      "network-ipv4"
+    ]
+  }
+]

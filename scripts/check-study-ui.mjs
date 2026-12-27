@@ -32,8 +32,11 @@ try {
 
   const mobile = await openPage({ viewport: { width: 390, height: 800 }, reducedMotion: 'reduce' });
   await mobile.page.goto(origin);
-  assert.match(await mobile.page.locator('h1').innerText(), /See how systems work/);
-  const preview = mobile.page.getByRole('link', { name: 'Step through the diagram' });
+  assert.match(await mobile.page.locator('h1').innerText(), /Learn\s+programming\s+and networking/);
+  await mobile.page.getByRole('link', { name: /Browse visual walkthroughs/ }).click();
+  await mobile.page.getByRole('searchbox').fill(visual.title);
+  await mobile.page.getByRole('searchbox').press('Enter');
+  const preview = mobile.page.locator(`a[href="/visuals/${visual.id}"]`);
   assert.equal(await preview.getAttribute('href'), '/visuals/' + visual.id);
   await preview.click();
   const diagram = mobile.page.locator('[data-lesson-visual]');
@@ -41,6 +44,8 @@ try {
   assert.match(await status.innerText(), /Step 1 of/);
   await diagram.getByRole('button', { name: 'Next step' }).click();
   assert.match(await status.innerText(), /Step 2 of/);
+  assert.equal(await diagram.locator('progress').evaluate(bar => bar.value), 2);
+  assert.equal(await diagram.locator('[data-visual-transition]:visible').evaluate(frame => frame.getAnimations({ subtree: true }).length), 0);
   await diagram.locator('[data-visual-step][aria-pressed=true]').press('ArrowRight');
   assert.match(await status.innerText(), /Step 3 of/);
   const visible = diagram.locator('[data-visual-frame]:visible');
@@ -48,6 +53,50 @@ try {
   await visible.getByText('Text description of the diagram').click();
   assert.ok(await visible.locator('dt').count() > 0);
   assert.deepEqual(await mobile.page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]), [390, 390]);
+  await mobile.page.goto(origin + '/lessons/c-types-conversions');
+  const lamps = mobile.page.getByRole('img', { name: /Eight indicator lamps/ });
+  await lamps.evaluate(image => image.decode());
+  assert.equal(await lamps.evaluate(image => image.naturalWidth), 960);
+  await mobile.page.getByRole('link', { name: 'Trace the two expressions' }).click();
+  const lab = mobile.page.locator('#conversion-lab');
+  const graph = lab.locator('[data-conversion-board]');
+  const diagramMotion = () => graph.evaluate(board => board.getAnimations({ subtree: true })
+    .filter(animation => animation.animationName?.startsWith('conversion-')).length);
+  const divideFirst = lab.getByRole('button', { name: /^Integer divide/ });
+  const castFirst = lab.getByRole('button', { name: /^Convert operands/ });
+  for (const [numerator, whole, exact] of [['3', '0', '0.375'], ['-7', '0', '-0.875'], ['9', '1', '1.125'], ['8', '1', '1.0']]) {
+    await lab.getByLabel('Example operands').selectOption(numerator);
+    assert.equal(await lab.locator('[data-conversion-after-result]').innerText(), whole + '.0');
+    assert.equal(await lab.locator('[data-conversion-before-result]').innerText(), exact);
+    await divideFirst.press('Enter');
+    assert.equal(await divideFirst.getAttribute('aria-pressed'), 'true');
+    assert.equal(await lab.locator('[data-conversion-integer]').innerText(), numerator + ' / 8 = ' + whole);
+    assert.match(await lab.getByRole('status').innerText(), /truncates the quotient toward zero/);
+    await castFirst.click();
+    assert.equal(await divideFirst.getAttribute('aria-pressed'), 'false');
+    assert.equal(await castFirst.getAttribute('aria-pressed'), 'true');
+    assert.match(await lab.getByRole('status').innerText(), /usual arithmetic conversions/);
+    await lab.getByRole('button', { name: /^Double divide/ }).press('Enter');
+    assert.match(await lab.getByRole('status').innerText(), /preserves the fractional part/);
+    assert.ok((await lab.locator('[data-conversion-quotient]').innerText()).endsWith(' = ' + exact));
+  }
+  assert.equal(await diagramMotion(), 0);
+  await mobile.page.setViewportSize({ width: 320, height: 800 });
+  const left = await lab.locator('[data-conversion-after-result]').boundingBox();
+  const right = await lab.locator('[data-conversion-before-result]').boundingBox();
+  assert.ok(left.x < right.x && Math.abs(left.y - right.y) <= 1);
+  assert.equal(await mobile.page.evaluate(() => document.documentElement.scrollWidth), 320);
+  await mobile.page.setViewportSize({ width: 390, height: 800 });
+  await mobile.page.emulateMedia({ reducedMotion: 'no-preference' });
+  await lab.getByRole('button', { name: 'Play trace' }).click();
+  assert.equal(await graph.getAttribute('data-stage'), '1');
+  assert.ok(await diagramMotion() > 0);
+  await lab.getByRole('button', { name: 'Play trace' }).waitFor({ state: 'visible' });
+  assert.equal(await graph.getAttribute('data-stage'), '2');
+  await mobile.page.goto(origin + '/lessons/c-types-conversions?mode=read');
+  await mobile.page.getByRole('link', { name: 'Trace the two expressions' }).click();
+  assert.equal(new URL(mobile.page.url()).searchParams.get('mode'), 'visual');
+  assert.equal(new URL(mobile.page.url()).hash, '#conversion-lab');
   await mobile.page.goto(origin + '/lessons/c-types-conversions');
   const worked = mobile.page.locator('.chapter-solution').first();
   const showSolution = worked.getByText('Worked solution', { exact: true });
@@ -59,6 +108,11 @@ try {
   await cExample.getByText('Compile and run locally', { exact: true }).click();
   assert.match(await cExample.innerText(), /cc -std=c17.*division\.c/);
   assert.deepEqual(await mobile.page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]), [390, 390]);
+  for (const [path, asset] of [['/lessons/c-pointer-address-walk', 'array-elements'], ['/lessons/network-l1-links', 'ethernet-connector'], ['/protocols/ethernet', 'ethernet-connector']]) {
+    await mobile.page.goto(origin + path);
+    await mobile.page.locator(`img[src="/lesson-images/${asset}.jpg"]`).evaluate(image => image.decode());
+    assert.equal(await mobile.page.evaluate(() => document.documentElement.scrollWidth), 390);
+  }
   await mobile.context.close();
 
   const { context, page } = await openPage({ acceptDownloads: true });
@@ -156,8 +210,13 @@ try {
   await staticView.page.goto(origin + '/visuals/' + visual.id);
   assert.equal(await staticView.page.locator('[data-visual-frame]:visible').count(), visual.frames.length);
   assert.equal(await staticView.page.locator('[data-visual-controls]').isVisible(), false);
+  await staticView.page.goto(origin + '/lessons/c-types-conversions?mode=visual');
+  assert.equal(await staticView.page.locator('[data-conversion-controls]').isVisible(), false);
+  assert.equal(await staticView.page.locator('[data-conversion-step]:visible').count(), 4);
+  assert.equal(await staticView.page.locator('[data-conversion-after-result]').innerText(), '0.0');
+  assert.equal(await staticView.page.locator('[data-conversion-quotient]').innerText(), '3.0 / 8.0 = 0.375');
   assert.deepEqual(errors, []);
-  console.log('PASS visual navigation, mobile layout, no-script diagrams, code editing/download/restore, concept links and quiz progress');
+  console.log('PASS lesson illustrations, conversion traces, visual progress, mobile and no-script study, code editing, concept links and quizzes');
 } finally {
   await browser?.close();
   if (server.listening) await new Promise(resolve => server.close(resolve));

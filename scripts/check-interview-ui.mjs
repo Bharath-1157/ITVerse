@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { chromium } from 'playwright';
+import { createApp } from '../src/app.mjs';
+import { openStore } from '../src/store.mjs';
+
+const store = openStore(':memory:');
+const server = createApp({ store });
+let browser;
+try {
+  browser = await chromium.launch({ executablePath: process.env.ITVERSE_CHROMIUM_PATH });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const context = await browser.newContext({ viewport: { width: 320, height: 820 }, reducedMotion: 'reduce' });
+  const page = await context.newPage();
+  page.setDefaultTimeout(4000);
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.goto(origin + '/interview');
+  await page.getByLabel('Topic or skill').fill('TCP');
+  await page.getByLabel('Role', {exact: true}).selectOption('networking');
+  await page.getByLabel('Question type').selectOption('prediction');
+  await page.getByRole('button', {name: 'Find questions'}).click();
+  assert.equal(await page.locator('[data-interview-question]').count(), 1);
+  await page.getByRole('link', {name: /Open focused practice/}).click();
+
+  await page.clock.install();
+  await page.getByRole('button', {name: 'Start timer'}).click();
+  await page.clock.runFor(1300);
+  assert.equal(await page.locator('[data-interview-clock]').textContent(), '3:59');
+  await page.getByRole('button', {name: 'Pause timer'}).click();
+  const paused = await page.locator('[data-interview-clock]').textContent();
+  await page.clock.runFor(5000);
+  assert.equal(await page.locator('[data-interview-clock]').textContent(), paused);
+  await page.getByRole('button', {name: 'Resume timer'}).click();
+  await page.clock.runFor(2200);
+  assert.notEqual(await page.locator('[data-interview-clock]').textContent(), paused);
+  await page.getByRole('button', {name: 'Reset timer'}).click();
+  assert.equal(await page.locator('[data-interview-clock]').textContent(), '4:00');
+
+  await page.getByRole('radio', {name: '105', exact: true}).check();
+  await page.getByRole('button', {name: 'Check prediction'}).click();
+  assert.match(await page.locator('[data-interview-feedback]').textContent(), /next byte/);
+  await page.getByRole('radio', {name: '106', exact: true}).check();
+  await page.getByRole('button', {name: 'Check prediction'}).click();
+  assert.match(await page.locator('[data-interview-feedback]').textContent(), /Correct\./);
+  await page.getByRole('textbox', {name: /Draft your answer/}).fill('This draft must never be saved.');
+  await page.getByText('Hint 1', {exact: true}).press('Enter');
+  assert.equal(await page.getByText('Write down all five byte positions starting at 101.').isVisible(), true);
+  await page.getByText('Reveal the answer and rubric', {exact: true}).press('Enter');
+  await page.getByRole('button', {name: 'Still practicing'}).click();
+  assert.match(await page.locator('[data-interview-practice-note]').textContent(), /Review scheduled in 1 day/);
+  const saved = await page.evaluate(() => localStorage.getItem('itverse.interview.review.v1.tcp-sequence-after-data'));
+  assert.deepEqual(Object.keys(JSON.parse(saved)).sort(), ['due', 'stage']);
+  assert.doesNotMatch(saved, /draft/u);
+  await page.reload();
+  assert.match(await page.locator('[data-interview-deck-count]').textContent(), /1 in your deck/u);
+  const companion = await context.newPage();
+  await companion.goto(origin + '/interview');
+  await companion.getByText('0 due · 1 in your deck', { exact: true }).waitFor();
+  await page.evaluate(() => {
+    const key = 'itverse.interview.review.v1.tcp-sequence-after-data';
+    const item = JSON.parse(localStorage.getItem(key));
+    localStorage.setItem(key, JSON.stringify({ ...item, due: 0 }));
+    localStorage.setItem('itverse.interview.review.v1.c-first-reading-over-limit', 'invalid JSON');
+  });
+  await companion.getByText('1 due · 1 in your deck', { exact: true }).waitFor();
+  await page.reload();
+  await page.getByRole('button', {name: /^Snooze/}).click();
+  assert.match(await page.locator('[data-interview-deck-count]').textContent(), /0 due · 1/u);
+  await page.getByRole('button', {name: /^Remove/}).click();
+  assert.match(await page.locator('[data-interview-deck-count]').textContent(), /empty/u);
+  await companion.getByText(/Your review deck is empty/).waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  assert.deepEqual(pageErrors, []);
+  console.log('PASS mobile interview filters, keyboard disclosures, feedback, mock timer, and local review persistence and snooze');
+
+  const noJs = await browser.newPage({viewport: {width: 320, height: 820}, javaScriptEnabled: false});
+  await noJs.goto(origin + '/interview?question=c-first-reading-over-limit');
+  await noJs.getByText('Reveal the answer and rubric', {exact: true}).press('Enter');
+  assert.equal(await noJs.getByRole('heading', {name: 'Tested solution'}).isVisible(), true);
+  assert.equal(await noJs.getByRole('button', {name: 'Start timer'}).isVisible(), false);
+  assert.equal(await noJs.evaluate(() => document.documentElement.scrollWidth), 320);
+  const code = noJs.getByLabel('Solution source code');
+  assert.equal(await code.evaluate(element => element.scrollWidth > element.clientWidth), true);
+  console.log('PASS no-script C17 reference solution, stable query link, and mobile code layout');
+} finally {
+  await browser?.close();
+  if (server.listening) await new Promise(resolve => server.close(resolve));
+  store.close();
+}

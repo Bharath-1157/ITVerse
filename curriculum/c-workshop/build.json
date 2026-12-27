@@ -1,0 +1,276 @@
+{
+  "version": 1,
+  "id": "build",
+  "title": "Make a C executable",
+  "summary": "Follow one printed reading from source to execution. Then omit an object file and identify the stage that reports the problem.",
+  "goal": "Name the artifact produced at each build stage and use the symbol list to diagnose a missing definition.",
+  "minutes": 12,
+  "lessonIds": [
+    "c-translation-stages",
+    "c-translation-units",
+    "c-build-functions"
+  ],
+  "files": [
+    {
+      "name": "demo.c",
+      "code": "#include <stdio.h>\n#include \"reading.h\"\n\n#define BASE 7\n\nint main(void) {\n    printf(\"reading=%d\\n\", adjust(BASE));\n    return 0;\n}"
+    },
+    {
+      "name": "reading.h",
+      "code": "#ifndef READING_H_INCLUDED\n#define READING_H_INCLUDED\n\nint adjust(int value);\n\n#endif"
+    },
+    {
+      "name": "reading.c",
+      "code": "#include \"reading.h\"\n\nint adjust(int value) {\n    return value + 2;\n}"
+    }
+  ],
+  "environment": "C17 with Clang. The checked excerpts in this trace came from Apple Clang 21 on ARM64 macOS. Other targets use different instruction names, object formats, symbol spelling or diagnostics.",
+  "local": {
+    "setup": "In an empty working directory, save the three source files using the filenames shown below. Use a C17 Clang toolchain and the nm utility to inspect object files.",
+    "commands": "clang -std=c17 -E -P demo.c -o demo.i\nclang -std=c17 -O0 -S demo.i -o demo.s\nclang -std=c17 -c demo.s -o demo.o\nclang -std=c17 -c reading.c -o reading.o\nnm demo.o reading.o\nclang demo.o reading.o -o reading-demo\n./reading-demo\n# Now deliberately omit reading.o. This command should fail.\nclang demo.o -o reading-missing",
+    "cleanup": "Keep your source files if you want to repeat the experiment. Remove the generated demo.i, demo.s, demo.o, reading.o, and reading-demo files when you finish."
+  },
+  "sources": [
+    {
+      "label": "Clang command guide · stage selection and toolchain",
+      "url": "https://clang.llvm.org/docs/CommandGuide/clang.html#stage-selection-options"
+    },
+    {
+      "label": "WG14 N1570 · §5.1.1.2 translation phases and §6.10 preprocessing",
+      "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf"
+    }
+  ],
+  "sharedSteps": [
+    {
+      "title": "Write the call",
+      "summary": "The caller has a declaration from reading.h. The separate reading.c file supplies the function body. Follow the value 7 through the stages.",
+      "source": {
+        "file": "demo.c",
+        "start": 1,
+        "end": 7
+      },
+      "evidence": "Source file: demo.c\nHeader: reading.h\nHelper source: reading.c",
+      "state": [
+        {
+          "name": "Caller requests",
+          "value": "adjust(7)"
+        },
+        {
+          "name": "Expected display",
+          "value": "reading=9"
+        }
+      ]
+    },
+    {
+      "title": "Preprocess directives",
+      "summary": "The preprocessor includes the declarations and expands BASE into 7. The excerpt omits standard-library declarations from the beginning of the file.",
+      "source": {
+        "file": "demo.c",
+        "start": 2,
+        "end": 7
+      },
+      "evidence": "int adjust(int value);\nint main(void) {\n    printf(\"reading=%d\\n\", adjust(7));\n    return 0;\n}",
+      "state": [
+        {
+          "name": "Input",
+          "value": "demo.c and headers"
+        },
+        {
+          "name": "Output",
+          "value": "demo.i · preprocessed C"
+        }
+      ]
+    },
+    {
+      "title": "Translate C to assembly",
+      "summary": "This assembly excerpt places the argument 7 into w0 before a branch-and-link instruction calls the separately defined function. Another target may use a different register or instruction.",
+      "source": {
+        "file": "demo.c",
+        "start": 6,
+        "end": 7
+      },
+      "evidence": "mov\tw0, #7\nbl\t_adjust",
+      "state": [
+        {
+          "name": "Input",
+          "value": "demo.i"
+        },
+        {
+          "name": "Output",
+          "value": "demo.s · ARM64 assembly"
+        }
+      ]
+    },
+    {
+      "title": "Assemble objects and inspect symbols",
+      "summary": "The assembler produces object code. The caller contains an undefined reference to adjust. The helper object defines it. The leading underscore is macOS symbol spelling.",
+      "source": {
+        "file": "reading.c",
+        "start": 1,
+        "end": 4
+      },
+      "evidence": "demo.o:\n                 U _adjust\n0000000000000000 T _main\n\nreading.o:\n0000000000000000 T _adjust",
+      "state": [
+        {
+          "name": "Caller object",
+          "value": "demo.o needs adjust"
+        },
+        {
+          "name": "Helper object",
+          "value": "reading.o defines adjust"
+        }
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "linked",
+      "label": "Both objects present",
+      "summary": "Link the caller with the object that provides adjust.",
+      "prediction": {
+        "step": 3,
+        "prompt": "Which artifact supplies the definition needed by demo.o?",
+        "correct": 1,
+        "choices": [
+          {
+            "label": "The header",
+            "feedback": "The header gives the function type. Look for the T symbol in the object list."
+          },
+          {
+            "label": "reading.o",
+            "feedback": "reading.o contains the compiled definition. The linker can match it to the caller’s undefined reference."
+          },
+          {
+            "label": "demo.i",
+            "feedback": "demo.i contains a declaration and a call. It does not contain the function body."
+          }
+        ]
+      },
+      "steps": [
+        {
+          "title": "Resolve the call",
+          "summary": "The linker matches the caller’s reference with the helper definition. The compiler driver also supplies the platform inputs needed by this hosted program.",
+          "source": {
+            "file": "reading.c",
+            "start": 3,
+            "end": 4
+          },
+          "evidence": "clang demo.o reading.o -o reading-demo",
+          "state": [
+            {
+              "name": "Inputs",
+              "value": "demo.o and reading.o"
+            },
+            {
+              "name": "Output",
+              "value": "reading-demo · executable"
+            }
+          ]
+        },
+        {
+          "title": "Load and run",
+          "summary": "The operating environment loads the program and runtime startup reaches main. The program calls adjust and prints its returned value.",
+          "source": {
+            "file": "demo.c",
+            "start": 6,
+            "end": 8
+          },
+          "evidence": "$ ./reading-demo\nreading=9",
+          "state": [
+            {
+              "name": "Input to adjust",
+              "value": "7"
+            },
+            {
+              "name": "Return value",
+              "value": "9"
+            },
+            {
+              "name": "Process exit status",
+              "value": "0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "missing-helper",
+      "label": "Helper object omitted",
+      "summary": "Keep the source files and objects. Leave reading.o out of the link invocation.",
+      "prediction": {
+        "step": 3,
+        "prompt": "When does the omission first matter?",
+        "correct": 1,
+        "choices": [
+          {
+            "label": "During preprocessing",
+            "feedback": "The include still works because reading.h is present. The omission is in the link command."
+          },
+          {
+            "label": "During linking",
+            "feedback": "Correct. Both sources compile to objects before the linker sees its list of inputs."
+          },
+          {
+            "label": "After the program runs",
+            "feedback": "The unresolved reference prevents this command from producing a runnable executable."
+          }
+        ]
+      },
+      "steps": [
+        {
+          "title": "The reference stays unresolved",
+          "summary": "The declaration let the compiler check the call. The linker had no object defining it among these inputs. The distinctive line in this local diagnostic names the unresolved symbol.",
+          "source": {
+            "file": "demo.c",
+            "start": 6,
+            "end": 7
+          },
+          "evidence": "Undefined symbols for architecture arm64:\n  \"_adjust\", referenced from:\n      _main in demo.o\nld: symbol(s) not found for architecture arm64",
+          "state": [
+            {
+              "name": "Input",
+              "value": "demo.o only"
+            },
+            {
+              "name": "Result",
+              "value": "Link failed"
+            },
+            {
+              "name": "Run step",
+              "value": "Unavailable from this command"
+            }
+          ]
+        },
+        {
+          "title": "Put the defining object back",
+          "summary": "Restore reading.o to the command. The same existing objects can now link. Running the repaired executable prints the expected value.",
+          "source": {
+            "file": "reading.c",
+            "start": 3,
+            "end": 4
+          },
+          "evidence": "$ clang demo.o reading.o -o reading-demo\n$ ./reading-demo\nreading=9",
+          "state": [
+            {
+              "name": "Change",
+              "value": "Add reading.o to linker inputs"
+            },
+            {
+              "name": "Result",
+              "value": "Build and run pass"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "recap": [
+    "A header declaration lets the compiler type-check a call.",
+    "An object can contain an unresolved reference.",
+    "The link command must supply a compatible definition."
+  ],
+  "interview": {
+    "prompt": "A declared C function compiles but fails at link time. What do you check first?",
+    "answer": "Inspect the build command and the symbol lists. Find which object contains the undefined reference and which object or library should define it. Check that this defining input is in the link invocation and built for the target."
+  }
+}

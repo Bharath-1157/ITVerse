@@ -1,0 +1,1220 @@
+[
+  {
+    "id": "swift",
+    "title": "Swift",
+    "version": "Swift 6.4.2 CLI",
+    "overview": "Learn to make missing values and shared state visible before writing a larger Swift program.",
+    "prerequisite": "python-values",
+    "reference": "https://www.swift.org/documentation/tspl/",
+    "setup": "Install a Swift toolchain, then use swiftc in a terminal. Save each source block to the named file.",
+    "lessons": [
+      {
+        "id": "optional-reads",
+        "title": "Handle a missing reading",
+        "minutes": 13,
+        "level": "Beginner",
+        "summary": "Distinguish a valid zero from malformed input and an out-of-range reading.",
+        "sections": [
+          {
+            "title": "Optional values",
+            "text": "Int(text) returns an optional integer. A value is present if the text parses and fits Int. The optional is nil when conversion fails."
+          },
+          {
+            "title": "Two separate checks",
+            "text": "First use if let to unwrap the integer, then check the accepted range. The range belongs to this program. An integer like 101 parses successfully but fails the application rule."
+          },
+          {
+            "title": "Keep zero",
+            "text": "Optional binding asks whether a value exists. It unwraps a present zero just as it unwraps a present 17."
+          }
+        ],
+        "example": {
+          "file": "swift_readings.swift",
+          "command": "swiftc -warnings-as-errors swift_readings.swift -o swift_readings\n./swift_readings",
+          "output": "17: accepted\nzero: missing integer\n0: accepted\n101: outside range"
+        },
+        "fixtures": [
+          {
+            "args": [],
+            "stdout": "17: accepted\nzero: missing integer\n0: accepted\n101: outside range",
+            "stderr": "",
+            "status": 0
+          },
+          {
+            "args": [
+              "-1",
+              "100",
+              "5x"
+            ],
+            "stdout": "-1: outside range\n100: accepted\n5x: missing integer",
+            "stderr": "",
+            "status": 0
+          }
+        ],
+        "practice": {
+          "prompt": "What happens when the input is 0?",
+          "choices": [
+            {
+              "id": "1",
+              "label": "Optional binding succeeds and the reading is accepted.",
+              "feedback": "A zero integer is present, and 0 is part of the closed range."
+            },
+            {
+              "id": "2",
+              "label": "Optional binding fails because zero is false.",
+              "feedback": "Swift optional binding checks for nil. The integer 0 is present and valid."
+            },
+            {
+              "id": "3",
+              "label": "Int fails because there is no positive digit.",
+              "feedback": "Int(\"0\") succeeds. A valid integer does not need to be positive."
+            }
+          ],
+          "answer": "1",
+          "extension": "Change the allowed range to 10...100 and rerun ./swift_readings 0 10 100 101. Expect 0 and 101 outside the range, with 10 and 100 accepted."
+        }
+      },
+      {
+        "id": "value-and-reference",
+        "title": "Predict which counter changes",
+        "minutes": 16,
+        "level": "Intermediate",
+        "summary": "Predict the effects of assigning a structure and a class instance.",
+        "sections": [
+          {
+            "title": "Copy a structure",
+            "text": "A structure provides value semantics for its stored value fields. After left is assigned to right, changing right.count leaves left.count unchanged in this example."
+          },
+          {
+            "title": "Share a class instance",
+            "text": "Assigning the class instance to another name preserves identity. The constant alias cannot be assigned a different instance, and its instance can still have mutable properties."
+          },
+          {
+            "title": "Choose by ownership",
+            "text": "Use a value when callers should have independent state. A class can express intentional sharing when callers need to observe the same mutable object."
+          }
+        ],
+        "example": {
+          "file": "swift_counters.swift",
+          "command": "swiftc -warnings-as-errors swift_counters.swift -o swift_counters\n./swift_counters",
+          "output": "values: 2, 5\nreferences: 5, 5"
+        },
+        "fixtures": [
+          {
+            "args": [],
+            "stdout": "values: 2, 5\nreferences: 5, 5",
+            "stderr": "",
+            "status": 0
+          },
+          {
+            "args": [
+              "4"
+            ],
+            "stdout": "values: 4, 7\nreferences: 7, 7",
+            "stderr": "",
+            "status": 0
+          },
+          {
+            "args": [
+              "101"
+            ],
+            "stdout": "start outside range",
+            "stderr": "",
+            "status": 0
+          }
+        ],
+        "practice": {
+          "prompt": "Why does owner.count change after the write through alias?",
+          "choices": [
+            {
+              "id": "1",
+              "label": "The class has a value-copy rule like the structure.",
+              "feedback": "Class assignment in this example shares one instance. Structure assignment creates an independent value."
+            },
+            {
+              "id": "2",
+              "label": "Both names refer to the same instance.",
+              "feedback": "The write updates the shared object. Read either name to observe its modified count."
+            },
+            {
+              "id": "3",
+              "label": "The let keyword makes both properties immutable.",
+              "feedback": "let prevents rebinding the reference. SharedCounter.count is declared var."
+            }
+          ],
+          "answer": "2",
+          "extension": "Rerun ./swift_counters 6. Predict both pairs before running, then change SharedCounter to a structure and decide which binding must become var."
+        }
+      }
+    ]
+  },
+  {
+    "id": "ruby",
+    "title": "Ruby",
+    "version": "Ruby 2.6.10 compatibility fixture",
+    "overview": "Work with ordered collections, block captures, and explicit lookup defaults.",
+    "prerequisite": "python-values",
+    "reference": "https://docs.ruby-lang.org/en/2.6.0/Hash.html",
+    "setup": "Use a maintained Ruby release to work locally. These examples also pass against the named compatibility fixture. Save the source and run ruby from a terminal.",
+    "lessons": [
+      {
+        "id": "hash-defaults",
+        "title": "Count repeated route names",
+        "minutes": 12,
+        "level": "Beginner",
+        "summary": "Count labels without inserting a new key on a missing read.",
+        "sections": [
+          {
+            "title": "One key for each label",
+            "text": "A Hash maps labels to counts. Use Hash.new(0) to read zero when a key has no stored entry."
+          },
+          {
+            "title": "Write after reading",
+            "text": "The compound assignment counts[label] += 1 reads the old count, adds one, and stores the new integer. A separate read such as counts[\"missing\"] leaves the set of keys unchanged."
+          },
+          {
+            "title": "Choose the report order",
+            "text": "Insertion order is useful, but this report sorts keys so a different arrival order with the same counts gives the same output."
+          }
+        ],
+        "example": {
+          "file": "ruby_route_counts.rb",
+          "command": "ruby ruby_route_counts.rb",
+          "output": "north: 2\nsouth: 1\nmissing: 0, stored: false"
+        },
+        "fixtures": [
+          {
+            "args": [],
+            "stdout": "north: 2\nsouth: 1\nmissing: 0, stored: false",
+            "stderr": "",
+            "status": 0
+          },
+          {
+            "args": [
+              "west",
+              "east",
+              "west"
+            ],
+            "stdout": "east: 1\nwest: 2\nmissing: 0, stored: false",
+            "stderr": "",
+            "status": 0
+          },
+          {
+            "args": [
+              "missing"
+            ],
+            "stdout": "missing: 1\nmissing: 1, stored: true",
+            "stderr": "",
+            "status": 0
+          }
+        ],
+        "practice": {
+          "prompt": "After an unassigned read of counts[\"missing\"], what does key? return?",
+          "choices": [
+            {
+              "id": "1",
+              "label": "false unless a missing entry was explicitly stored.",
+              "feedback": "The fallback is read without adding the key. Assignment is separate."
+            },
+            {
+              "id": "2",
+              "label": "true, because default values are inserted on reads.",
+              "feedback": "Hash.new(0) supplies a shared default value without storing a key."
+            },
+            {
+              "id": "3",
+              "label": "An error is raised whenever the key is absent.",
+              "feedback": "Bracket lookup uses the configured default. A bare fetch has a different missing-key contract."
+            }
+          ],
+          "answer": "1",
+          "extension": "Pass missing as a command-line argument. The label now occurs as real input. Expect a stored count of 1 and a true key check."
+        }
+      },
+      {
+        "id": "filter-blocks",
+        "title": "Filter with a block and capture a limit",
+        "minutes": 16,
+        "level": "Intermediate",
+        "summary": "Trace select and map separately, and predict what happens at the inclusive boundary.",
+        "sections": [
+          {
+            "title": "Set a boundary",
+            "text": "The first command-line argument sets a minimum. Integer(value, exception: false) yields nil when the input does not represent an integer."
+          },
+          {
+            "title": "Read the block",
+            "text": "The select block can read minimum from the surrounding scope. It is called once per reading and returns the result of the comparison."
+          },
+          {
+            "title": "Keep stages separate",
+            "text": "select returns the retained readings. map takes that result and builds labels. The initial array stays unchanged because these calls return new arrays and this block only reads its values."
+          }
+        ],
+        "example": {
+          "file": "ruby_reading_filter.rb",
+          "command": "ruby ruby_reading_filter.rb",
+          "output": "reading=7, reading=10\nsource: 3, 7, 10"
+        },
+        "fixtures": [
+          {
+            "args": [],
+            "stdout": "reading=7, reading=10\nsource: 3, 7, 10",
+            "stderr": "",
+            "status": 0
+          },
+          {
+            "args": [
+              "11"
+            ],
+            "stdout": "no matches\nsource: 3, 7, 10",
+            "stderr": "",
+            "status": 0
+          },
+          {
+            "args": [
+              "bad"
+            ],
+            "stdout": "",
+            "stderr": "minimum must be an integer",
+            "status": 2
+          }
+        ],
+        "practice": {
+          "prompt": "What is shown when the minimum is 7?",
+          "choices": [
+            {
+              "id": "1",
+              "label": "Only reading=10.",
+              "feedback": "The predicate uses >=. The reading equal to the minimum survives."
+            },
+            {
+              "id": "2",
+              "label": "reading=7 and reading=10.",
+              "feedback": "The predicate retains both readings. map creates one label for each retained number."
+            },
+            {
+              "id": "3",
+              "label": "The original array becomes [7, 10].",
+              "feedback": "The calls return new arrays. No mutating method is used on the original readings."
+            }
+          ],
+          "answer": "2",
+          "extension": "Change >= to > and run the default case. Expect only reading=10 while the source still shows all three readings."
+        }
+      }
+    ]
+  },
+  {
+    "id": "lua",
+    "title": "Lua",
+    "version": "Lua 5.4.8 CLI",
+    "overview": "Use tables as maps and dense sequences, with explicit handling of missing values.",
+    "prerequisite": "python-values",
+    "reference": "https://www.lua.org/manual/5.4/manual.html#2.1",
+    "setup": "Install the Lua 5.4 interpreter and run the named source files with lua from a terminal.",
+    "lessons": [
+      {
+        "id": "missing-table-entries",
+        "title": "Distinguish nil from a stored zero",
+        "minutes": 12,
+        "level": "Beginner",
+        "summary": "Use table indexing and an explicit nil check to classify three possible states.",
+        "sections": [
+          {
+            "title": "A table key can be missing",
+            "text": "Reading an ordinary table with no stored value for a key gives nil. A stored 0 remains a number."
+          },
+          {
+            "title": "Test for the value you mean",
+            "text": "The test value == nil is about absence. In Lua, only false and nil are false in a condition, so treating 0 like absence would hide a real count."
+          },
+          {
+            "title": "Choose readable labels",
+            "text": "The example uses a map of label to stock count. An absent label has never been recorded, while a zero has been recorded and sold out."
+          }
+        ],
+        "example": {
+          "file": "lua_stock.lua",
+          "command": "lua lua_stock.lua",
+          "output": "cable: in stock (3)\nadapter: sold out\nunknown: not recorded"
+        },
+        "fixtures": [
+          {
+            "args": [],
+            "stdout": "cable: in stock (3)\nadapter: sold out\nunknown: not recorded",
+            "stderr": "",
+            "status": 0
+          },
+          {
+            "args": [
+              "ghost",
+              "adapter"
+            ],
+            "stdout": "ghost: not recorded\nadapter: sold out",
+            "stderr": "",
+            "status": 0
+          }
+        ],
+        "practice": {
+          "prompt": "Which response is produced for adapter?",
+          "choices": [
+            {
+              "id": "1",
+              "label": "not recorded",
+              "feedback": "A stored zero is present, so the equality check against nil does not match."
+            },
+            {
+              "id": "2",
+              "label": "sold out",
+              "feedback": "adapter exists with value 0. The numeric comparison matches the second branch."
+            },
+            {
+              "id": "3",
+              "label": "in stock (0)",
+              "feedback": "The explicit comparison handles zero before the stock reporting branch."
+            }
+          ],
+          "answer": "2",
+          "extension": "Add hub = 1 to stock and run lua lua_stock.lua hub missing adapter. Expect an in-stock label, a not-recorded label, and a sold-out label in that order."
+        }
+      },
+      {
+        "id": "sorted-tallies",
+        "title": "Group rows with a table",
+        "minutes": 14,
+        "level": "Intermediate",
+        "summary": "Use a dense list for arrivals and a map for counts, then sort the labels.",
+        "sections": [
+          {
+            "title": "Separate the shapes",
+            "text": "Each input token is one occurrence in an ordered list. The table named counts maps one label to its number of occurrences."
+          },
+          {
+            "title": "Use a predictable report order",
+            "text": "Do not rely on the order of pairs. Collect the keys into a dense sequence, sort it, then print using ipairs."
+          },
+          {
+            "title": "Use Lua truth conditions deliberately",
+            "text": "Reading a never-seen key returns nil. The expression counts[label] or 0 supplies the initial zero. A stored number stays present."
+          }
+        ],
+        "example": {
+          "file": "lua_route_counts.lua",
+          "command": "lua lua_route_counts.lua",
+          "output": "east: 1\nwest: 2"
+        },
+        "fixtures": [
+          {
+            "args": [],
+            "stdout": "east: 1\nwest: 2",
+            "stderr": "",
+            "status": 0
+          },
+          {
+            "args": [
+              "z",
+              "a",
+              "z",
+              "a",
+              "a"
+            ],
+            "stdout": "a: 3\nz: 2",
+            "stderr": "",
+            "status": 0
+          }
+        ],
+        "practice": {
+          "prompt": "What guarantees the default report begins with east?",
+          "choices": [
+            {
+              "id": "1",
+              "label": "pairs always walks table keys alphabetically.",
+              "feedback": "Lua does not guarantee iteration order for pairs."
+            },
+            {
+              "id": "2",
+              "label": "The program sorts the list of labels before printing.",
+              "feedback": "The sorted dense list gives ipairs a predictable sequence."
+            },
+            {
+              "id": "3",
+              "label": "Dictionary keys inherit the first input order.",
+              "feedback": "The first arrival was west. The explicit sort determines the report order."
+            }
+          ],
+          "answer": "2",
+          "extension": "Run with z a z a a, then run the same labels in a different order. Expect the same sorted totals a: 3 and z: 2."
+        }
+      }
+    ]
+  },
+  {
+    "id": "kotlin",
+    "title": "Kotlin",
+    "version": "Kotlin/JVM 2.2.0 with JDK 21",
+    "overview": "Model missing data and group small collections using typed Kotlin APIs.",
+    "prerequisite": "java-build-methods",
+    "reference": "https://kotlinlang.org/docs/null-safety.html",
+    "setup": "Install the Kotlin compiler and a JDK. Compile with kotlinc and run the generated jar with java.",
+    "lessons": [
+      {
+        "id": "nullable-input",
+        "title": "Validate nullable integer input",
+        "minutes": 13,
+        "level": "Beginner",
+        "summary": "Keep a parsed zero, reject malformed text, and enforce a domain range.",
+        "sections": [
+          {
+            "title": "Use a nullable type",
+            "text": "The conversion toIntOrNull returns Int?. A null value means the text did not yield a representable integer."
+          },
+          {
+            "title": "Exit early from the failure path",
+            "text": "The Elvis expression on the first line of readMinutes returns a failure message when conversion produces null. The next line uses a non-null number."
+          },
+          {
+            "title": "Apply the application rule",
+            "text": "The range 0..60 is inclusive. A number still needs the range check after conversion succeeds."
+          }
+        ],
+        "example": {
+          "file": "KotlinMinutes.kt",
+          "command": "kotlinc KotlinMinutes.kt -include-runtime -d kotlin-minutes.jar\njava -jar kotlin-minutes.jar",
+          "output": "0: accepted\nwords: missing integer\n61: outside range"
+        },
+        "fixtures": [
+          {
+            "args": [],
+            "stdout": "0: accepted\nwords: missing integer\n61: outside range",
+            "stderr": "",
+            "status": 0
+          },
+          {
+            "args": [
+              "-1",
+              "60",
+              "2147483648"
+            ],
+            "stdout": "-1: outside range\n60: accepted\n2147483648: missing integer",
+            "stderr": "",
+            "status": 0
+          }
+        ],
+        "practice": {
+          "prompt": "Which branch handles 61?",
+          "choices": [
+            {
+              "id": "1",
+              "label": "Conversion failure.",
+              "feedback": "61 is representable by Int. The conversion succeeds."
+            },
+            {
+              "id": "2",
+              "label": "The parsed number fails the application range.",
+              "feedback": "61 is outside 0..60. Nullable parsing and the domain check answer different questions."
+            },
+            {
+              "id": "3",
+              "label": "Success, because the value is non-null.",
+              "feedback": "Non-null parsing says the value is an integer. The application must still enforce its range."
+            }
+          ],
+          "answer": "2",
+          "extension": "Rerun the jar with -1, 60, and 2147483648. Identify the numeric boundary separately from the application boundary."
+        }
+      },
+      {
+        "id": "grouping-counts",
+        "title": "Count labels with groupingBy",
+        "minutes": 15,
+        "level": "Intermediate",
+        "summary": "Build a count map and choose an explicit report order.",
+        "sections": [
+          {
+            "title": "Group by the label",
+            "text": "groupingBy returns a grouping descriptor. eachCount consumes the elements and produces a map of counts."
+          },
+          {
+            "title": "Sort for a stable display",
+            "text": "An explicit sort makes line order part of the report contract. Print through the sorted view, then verify the result against exact output."
+          },
+          {
+            "title": "Limit interpretation",
+            "text": "A missing key represents no occurrences. The program prints only labels present in the input."
+          }
+        ],
+        "example": {
+          "file": "KotlinGroups.kt",
+          "command": "kotlinc KotlinGroups.kt -include-runtime -d kotlin-groups.jar\njava -jar kotlin-groups.jar",
+          "output": "blue: 1\ngreen: 2"
+        },
+        "fixtures": [
+          {
+            "args": [],
+            "stdout": "blue: 1\ngreen: 2",
+            "stderr": "",
+            "status": 0
+          },
+          {
+            "args": [
+              "z",
+              "a",
+              "z",
+              "a",
+              "a"
+            ],
+            "stdout": "a: 3\nz: 2",
+            "stderr": "",
+            "status": 0
+          }
+        ],
+        "practice": {
+          "prompt": "Where is the number of occurrences calculated?",
+          "choices": [
+            {
+              "id": "1",
+              "label": "Inside eachCount.",
+              "feedback": "groupingBy chooses the key for each input. eachCount tallies the elements that share it."
+            },
+            {
+              "id": "2",
+              "label": "Inside toSortedMap.",
+              "feedback": "The sort chooses the display order after the counts are already computed."
+            },
+            {
+              "id": "3",
+              "label": "Inside the println interpolation.",
+              "feedback": "Interpolation formats an existing string and count value. It does not change the map."
+            }
+          ],
+          "answer": "1",
+          "extension": "Pass z a z a a as arguments. Expect a: 3 and z: 2, then change the input order and verify the same report."
+        }
+      }
+    ]
+  },
+  {
+    "id": "php",
+    "title": "PHP",
+    "version": "PHP 8.4.20 CLI",
+    "overview": "Practice strict function boundaries, nullable values, and deterministic map reports.",
+    "prerequisite": "python-values",
+    "reference": "https://www.php.net/manual/en/language.types.declarations.php",
+    "setup": "Use the PHP CLI from a terminal. Save the source with its opening <?php tag before running it.",
+    "lessons": [
+      {
+        "id": "nullable-samples",
+        "title": "Keep zero distinct from missing stock",
+        "minutes": 13,
+        "level": "Beginner",
+        "summary": "Explain what a nullable return type guarantees and what validation the caller still needs.",
+        "sections": [
+          {
+            "title": "Declare the shape",
+            "text": "The function returns either an integer or null. A missing label yields null from the fallback operator."
+          },
+          {
+            "title": "Keep the two states",
+            "text": "The check $value === null distinguishes a missing label from a stored 0. A truthiness test would classify 0 as false."
+          },
+          {
+            "title": "Strict mode",
+            "text": "declare(strict_types=1) selects strict scalar checks for calls at this source boundary. It does not validate the meanings of a number or force every array entry to have the same type."
+          }
+        ],
+        "example": {
+          "file": "php_stock.php",
+          "command": "php -d display_errors=stderr php_stock.php",
+          "output": "cable: 3\nadapter: 0\nghost: missing"
+        },
+        "fixtures": [
+          {
+            "args": [],
+            "stdout": "cable: 3\nadapter: 0\nghost: missing",
+            "stderr": "",
+            "status": 0
+          },
+          {
+            "args": [
+              "adapter",
+              "ghost",
+              "cable"
+            ],
+            "stdout": "adapter: 0\nghost: missing\ncable: 3",
+            "stderr": "",
+            "status": 0
+          }
+        ],
+        "practice": {
+          "prompt": "What does stockFor return for adapter?",
+          "choices": [
+            {
+              "id": "1",
+              "label": "null because a zero value is false.",
+              "feedback": "The fallback is for a missing or null entry. A stored zero remains an integer."
+            },
+            {
+              "id": "2",
+              "label": "0 because the label has a stored integer.",
+              "feedback": "Strict equality against null keeps the integer 0 visible in the report."
+            },
+            {
+              "id": "3",
+              "label": "A string \"0\".",
+              "feedback": "That string appears only after formatting. The function returns an integer in this case."
+            }
+          ],
+          "answer": "2",
+          "extension": "Add hub with value 1 and run php php_stock.php hub ghost adapter. Expect hub: 1, ghost: missing, adapter: 0."
+        }
+      }
+    ]
+  },
+  {
+    "id": "csharp",
+    "title": "C#",
+    "version": ".NET SDK 8.0.428",
+    "overview": "Use nullable values and explicit validation in a small console program.",
+    "prerequisite": "java-build-methods",
+    "reference": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/nullable-value-types",
+    "setup": "Install the .NET 8 SDK. Create a console project in a scratch directory, save this source as Program.cs, and run the commands from the project directory.",
+    "lessons": [
+      {
+        "id": "nullable-reading",
+        "title": "Format a nullable reading",
+        "minutes": 14,
+        "level": "Beginner",
+        "summary": "Keep a parsed zero apart from malformed input while using a nullable int.",
+        "sections": [
+          {
+            "title": "Represent the missing case",
+            "text": "int? permits an integer or null. The example chooses the missing case only when TryParse fails."
+          },
+          {
+            "title": "Pin the input format",
+            "text": "The parser uses invariant culture and a named number style so the command-line examples have repeatable input rules. TryParse returns a Boolean independently of the out value."
+          },
+          {
+            "title": "Check presence before the domain",
+            "text": "A null reading is missing. A present integer can still be below the program’s minimum."
+          }
+        ],
+        "example": {
+          "file": "csharp_readings.cs",
+          "command": "dotnet new console --framework net8.0\n# Save the source above as Program.cs, then run:\ndotnet run",
+          "output": "0: accepted\nwords: missing integer\n-1: outside range"
+        },
+        "fixtures": [
+          {
+            "args": [],
+            "stdout": "0: accepted\nwords: missing integer\n-1: outside range",
+            "stderr": "",
+            "status": 0
+          },
+          {
+            "args": [
+              "2147483648",
+              "7"
+            ],
+            "stdout": "2147483648: missing integer\n7: accepted",
+            "stderr": "",
+            "status": 0
+          }
+        ],
+        "practice": {
+          "prompt": "What makes the reading null for the input words?",
+          "choices": [
+            {
+              "id": "1",
+              "label": "TryParse reports failure and the conditional selects null.",
+              "feedback": "The Boolean from TryParse decides which branch runs, so its out value is not treated as a parsed reading when conversion fails."
+            },
+            {
+              "id": "2",
+              "label": "An out int always becomes null on a failed parse.",
+              "feedback": "The out variable has the declared type int, which cannot be null. The nullable result is selected separately."
+            },
+            {
+              "id": "3",
+              "label": "The switch converts an unrecognized string to null.",
+              "feedback": "The switch sees a nullable integer. It does not parse the original string."
+            }
+          ],
+          "answer": "1",
+          "extension": "Run dotnet run -- 0 2147483648 7. Predict which input exceeds Int32 and whether zero survives."
+        }
+      }
+    ]
+  },
+  {
+    "id": "dart",
+    "title": "Dart",
+    "version": "Dart SDK 3.8.2",
+    "overview": "Model input boundaries with sound null safety and explicit return types.",
+    "prerequisite": "js-values-functions",
+    "reference": "https://dart.dev/null-safety/understanding-null-safety",
+    "setup": "Install the Dart SDK 3.8 or later. This example uses Dart 3 named records and runs without Flutter.",
+    "lessons": [
+      {
+        "id": "named-result",
+        "title": "Return the value and its status together",
+        "minutes": 14,
+        "level": "Beginner",
+        "summary": "Use a named Dart record whose nullable value distinguishes missing input from a parsed zero.",
+        "sections": [
+          {
+            "title": "Make the contract visible",
+            "text": "The return type names two fields: value is int? and status is String. Callers can inspect both independently."
+          },
+          {
+            "title": "Convert once",
+            "text": "int.tryParse returns null for text it cannot convert as used here. When number passes the null check, Dart treats that local value as an int in the following branches."
+          },
+          {
+            "title": "Report the boundary",
+            "text": "A present number below 0 returns a range status while preserving the value. A missing number retains null and a different status."
+          }
+        ],
+        "example": {
+          "file": "dart_readings.dart",
+          "command": "dart run dart_readings.dart",
+          "output": "0: accepted (0)\nwords: missing integer (none)\n-1: outside range (-1)"
+        },
+        "fixtures": [
+          {
+            "args": [],
+            "stdout": "0: accepted (0)\nwords: missing integer (none)\n-1: outside range (-1)",
+            "stderr": "",
+            "status": 0
+          },
+          {
+            "args": [
+              "9",
+              "text"
+            ],
+            "stdout": "9: accepted (9)\ntext: missing integer (none)",
+            "stderr": "",
+            "status": 0
+          }
+        ],
+        "practice": {
+          "prompt": "Why is the result value printed as 0 for the token 0?",
+          "choices": [
+            {
+              "id": "1",
+              "label": "The string fallback changes null into the text 0.",
+              "feedback": "The fallback literal is none. A present int is formatted with toString."
+            },
+            {
+              "id": "2",
+              "label": "tryParse returns a present integer and the null-aware call formats it.",
+              "feedback": "Zero passes the null check. The fallback only runs if the left operand of ?? is null."
+            },
+            {
+              "id": "3",
+              "label": "The status field controls the displayed number.",
+              "feedback": "The display reads the value field. The status is printed alongside it."
+            }
+          ],
+          "answer": "2",
+          "extension": "Run dart run dart_readings.dart 9 text. Then change the minimum to 10 and check that 9 stays in the output even though the status changes."
+        }
+      }
+    ]
+  },
+  {
+    "id": "scala",
+    "title": "Scala",
+    "version": "Scala 2.13.16 on JDK 21",
+    "overview": "Model parse outcomes with Either and consume them using pattern matching.",
+    "prerequisite": "java-build-methods",
+    "reference": "https://docs.scala-lang.org/tour/pattern-matching.html",
+    "setup": "Install a Scala 2.13 compiler and a JDK. Compile the named file and run its object as an entry point.",
+    "lessons": [
+      {
+        "id": "parse-outcomes",
+        "title": "Separate a parsed value from a problem",
+        "minutes": 15,
+        "level": "Intermediate",
+        "summary": "Use Left for a reason and Right for an accepted number, then render each case.",
+        "sections": [
+          {
+            "title": "Wrap the two possible results",
+            "text": "Either[String, Int] allows a text reason or a number. The result stays typed until the caller decides what to display."
+          },
+          {
+            "title": "Convert through Option",
+            "text": "toIntOption makes parsing a value-based decision. toRight turns None into a Left with a reason, and Some into a Right with the parsed value."
+          },
+          {
+            "title": "Apply the range rule",
+            "text": "flatMap runs on the successful branch. Use it to enforce the application rule without losing the error produced earlier."
+          }
+        ],
+        "example": {
+          "file": "ScalaReadings.scala",
+          "command": "scalac ScalaReadings.scala\nscala ScalaReadings",
+          "output": "0: accepted (0)\nwords: missing integer\n-1: outside range"
+        },
+        "fixtures": [
+          {
+            "args": [],
+            "stdout": "0: accepted (0)\nwords: missing integer\n-1: outside range",
+            "stderr": "",
+            "status": 0
+          },
+          {
+            "args": [
+              "7",
+              "2147483648"
+            ],
+            "stdout": "7: accepted (7)\n2147483648: missing integer",
+            "stderr": "",
+            "status": 0
+          }
+        ],
+        "practice": {
+          "prompt": "Does the range check run for words?",
+          "choices": [
+            {
+              "id": "1",
+              "label": "Yes, because flatMap retries the conversion.",
+              "feedback": "flatMap receives an Int only after successful parsing. It does not reparse text."
+            },
+            {
+              "id": "2",
+              "label": "No, because parsing produced Left(\"missing integer\").",
+              "feedback": "The existing Left propagates, and the function supplied to flatMap is not invoked."
+            },
+            {
+              "id": "3",
+              "label": "Yes, because words is interpreted as zero.",
+              "feedback": "toIntOption yields None in this case. No default zero is used."
+            }
+          ],
+          "answer": "2",
+          "extension": "Add an upper limit of 20 to the successful branch and run scala ScalaReadings 20 21 words. Compare the two different failure messages."
+        }
+      }
+    ]
+  },
+  {
+    "id": "elixir",
+    "title": "Elixir",
+    "version": "Elixir 1.18.4 on Erlang/OTP 27",
+    "overview": "Use task processes and explicit outcomes for a small concurrent computation.",
+    "prerequisite": "python-values",
+    "reference": "https://hexdocs.pm/elixir/1.18.4/Task.html",
+    "setup": "Install Erlang/OTP with a compatible Elixir version, then run elixir from a terminal. This script uses no Mix dependencies.",
+    "lessons": [
+      {
+        "id": "async-tasks",
+        "title": "Collect results from concurrent tasks",
+        "minutes": 17,
+        "level": "Intermediate",
+        "summary": "Start both tasks before awaiting either result and separate completion order from output order.",
+        "sections": [
+          {
+            "title": "Starting and joining",
+            "text": "Task.async starts a task process linked to the caller and returns a Task handle. Start both tasks first so their work can overlap. Task.await reads a task result from the caller side."
+          },
+          {
+            "title": "Ordering the report",
+            "text": "Enum.map walks handles in input order. The second task can complete first, but the program prints its values in the same order as its inputs. Avoid printing from inside each task if the report needs stable ordering."
+          },
+          {
+            "title": "Model input errors as values",
+            "text": "Integer.parse returns a parsed integer paired with the remainder, or :error. The empty remainder pattern rejects partial input such as 7ms. Return a label for malformed data. An unexpected crash from a linked task can still take the caller down."
+          }
+        ],
+        "example": {
+          "file": "elixir_task_readings.exs",
+          "command": "elixir elixir_task_readings.exs",
+          "output": "3: squared 9\nwords: missing integer\n0: squared 0"
+        },
+        "fixtures": [
+          {
+            "args": [],
+            "stdout": "3: squared 9\nwords: missing integer\n0: squared 0",
+            "stderr": "",
+            "status": 0
+          },
+          {
+            "args": [
+              "7ms",
+              "-2",
+              "4"
+            ],
+            "stdout": "7ms: missing integer\n-2: squared 4\n4: squared 16",
+            "stderr": "",
+            "status": 0
+          }
+        ],
+        "practice": {
+          "prompt": "Which line appears first when you pass 7ms and 4?",
+          "choices": [
+            {
+              "id": "1",
+              "label": "4: squared 16",
+              "feedback": "The program awaits the task for 7ms first, even if the task for 4 finishes before it."
+            },
+            {
+              "id": "2",
+              "label": "7ms: missing integer",
+              "feedback": "The remaining ms prevents an exact parse. The first argument is printed first because handles are awaited in input order."
+            },
+            {
+              "id": "3",
+              "label": "7ms: squared 49",
+              "feedback": "Integer.parse recognizes 7 but leaves ms. The match requires an empty remainder."
+            }
+          ],
+          "answer": "2",
+          "extension": "Change the program to start one task and await it inside the same Enum.map callback. Confirm the same output and explain why the next task cannot start until the previous work finishes."
+        }
+      }
+    ]
+  },
+  {
+    "id": "erlang",
+    "title": "Erlang",
+    "version": "Erlang/OTP 27.3.4.18",
+    "overview": "Work with process mailboxes, pattern matching, and correlated replies.",
+    "prerequisite": "python-values",
+    "reference": "https://www.erlang.org/docs/27/system/ref_man_processes.html",
+    "setup": "Install Erlang/OTP. Save the file under the exact module name shown below, then run erlc and erl in that directory.",
+    "lessons": [
+      {
+        "id": "mailbox-replies",
+        "title": "Match a reply to its request",
+        "minutes": 18,
+        "level": "Intermediate",
+        "summary": "Trace a caller and a worker while a process ID addresses the reply and a reference identifies the request.",
+        "sections": [
+          {
+            "title": "Process identities",
+            "text": "spawn takes a function and returns its process ID. Here the caller sends a tuple containing its own process ID, a fresh reference, and one integer. The worker uses that process ID to address its reply."
+          },
+          {
+            "title": "Correlate the response",
+            "text": "make_ref creates a fresh reference for the request. Ref is already bound in the caller when receive matches the response tuple. A response for a different reference cannot match that clause."
+          },
+          {
+            "title": "Bound the wait",
+            "text": "The timeout covers an absent response. Every loop iteration spawns one worker that replies once and exits. This exercise demonstrates the one-request lifecycle. Long-lived workers need an explicit loop and a deliberate supervision strategy."
+          }
+        ],
+        "example": {
+          "file": "workshop_mailbox.erl",
+          "command": "erlc -Werror workshop_mailbox.erl\nerl -noshell -pa . -s workshop_mailbox main",
+          "output": "7: doubled 14\nwords: missing integer\n0: doubled 0"
+        },
+        "fixtures": [
+          {
+            "args": [],
+            "stdout": "7: doubled 14\nwords: missing integer\n0: doubled 0",
+            "stderr": "",
+            "status": 0
+          },
+          {
+            "args": [
+              "-4",
+              "5ms",
+              "1"
+            ],
+            "stdout": "-4: doubled -8\n5ms: missing integer\n1: doubled 2",
+            "stderr": "",
+            "status": 0
+          }
+        ],
+        "practice": {
+          "prompt": "What lets the caller distinguish this reply from another worker’s reply?",
+          "choices": [
+            {
+              "id": "1",
+              "label": "The order in which processes were created.",
+              "feedback": "Process creation order is not part of the receive pattern."
+            },
+            {
+              "id": "2",
+              "label": "The already bound Ref inside the tuple pattern.",
+              "feedback": "Only a response tuple carrying the original reference can match."
+            },
+            {
+              "id": "3",
+              "label": "The integer value returned in Result.",
+              "feedback": "The pattern binds Result to the reply payload. It does not compare that number to a preexisting value."
+            }
+          ],
+          "answer": "2",
+          "extension": "Add a tagged request for tripling a value and add a matching receive clause in the worker. Run the command with -extra 4 0 and verify each reply against its operation."
+        }
+      }
+    ]
+  },
+  {
+    "id": "haskell",
+    "title": "Haskell",
+    "version": "GHC 9.10.2",
+    "overview": "Separate pure calculations from input and output using types and pattern matching.",
+    "prerequisite": "python-values",
+    "reference": "https://hackage.haskell.org/package/base/docs/Text-Read.html",
+    "setup": "Install GHC, then compile the source from a terminal. All imports here come with GHC.",
+    "lessons": [
+      {
+        "id": "typed-outcomes",
+        "title": "Separate a pure check from terminal I/O",
+        "minutes": 17,
+        "level": "Intermediate",
+        "summary": "Return a typed failure or accepted value from a pure function, then format it in an I/O action.",
+        "sections": [
+          {
+            "title": "Read the type signature",
+            "text": "The pure check accepts a String and returns Either String Integer. Left carries one message and Right carries the accepted Integer. The type forces the caller to account for both possibilities."
+          },
+          {
+            "title": "Two places to fail",
+            "text": "readMaybe uses the inferred Integer type in this case. Nothing indicates a failed parse. A Just value still goes through the lower and upper bounds. Integer is arbitrary precision, so oversized values can be classified by the domain rule."
+          },
+          {
+            "title": "Move the effects to main",
+            "text": "render builds a string without talking to the terminal. main obtains arguments and sends each rendered string to putStrLn. You can test the parser with chosen values before involving command-line input."
+          }
+        ],
+        "example": {
+          "file": "HaskellReadings.hs",
+          "command": "ghc -Wall -Werror HaskellReadings.hs -o haskell-readings\n./haskell-readings",
+          "output": "0: accepted (0)\nwords: missing integer\n101: outside range"
+        },
+        "fixtures": [
+          {
+            "args": [],
+            "stdout": "0: accepted (0)\nwords: missing integer\n101: outside range",
+            "stderr": "",
+            "status": 0
+          },
+          {
+            "args": [
+              "-1",
+              "100",
+              "99999999999999999999999",
+              "6ms"
+            ],
+            "stdout": "-1: outside range\n100: accepted (100)\n99999999999999999999999: outside range\n6ms: missing integer",
+            "stderr": "",
+            "status": 0
+          }
+        ],
+        "practice": {
+          "prompt": "What happens if you call checked \"101\" on its own?",
+          "choices": [
+            {
+              "id": "1",
+              "label": "It returns Left \"outside range\" without printing.",
+              "feedback": "The conversion succeeds, then the guard rejects 101. The function returns a value without using IO."
+            },
+            {
+              "id": "2",
+              "label": "It prints outside range to the terminal.",
+              "feedback": "Only putStrLn in main writes to the terminal."
+            },
+            {
+              "id": "3",
+              "label": "It returns Left \"missing integer\".",
+              "feedback": "101 is a valid Integer. The domain’s upper bound rejects the parsed value."
+            }
+          ],
+          "answer": "1",
+          "extension": "Start ghci HaskellReadings.hs and check map checked [\"0\", \"1\", \"99\", \"100\"]. Change the limit to 99 and identify the boundary case that now changes constructor."
+        }
+      }
+    ]
+  },
+  {
+    "id": "r",
+    "title": "R",
+    "version": "R 4.4.1 via webR 0.4.2",
+    "overview": "Inspect missing data and report an honestly calculated mean.",
+    "prerequisite": "python-values",
+    "reference": "https://cran.r-project.org/doc/manuals/r-devel/R-lang.html",
+    "setup": "Install R and run the source with Rscript. This example uses only base R.",
+    "lessons": [
+      {
+        "id": "missing-observations",
+        "title": "Count missing observations before averaging",
+        "minutes": 15,
+        "level": "Beginner",
+        "summary": "Use is.na to classify missing data and decide what should happen when no measurements are observed.",
+        "sections": [
+          {
+            "title": "Missing observations in a vector",
+            "text": "NA is R’s missing-data value. NA_real_ is a missing double. The string NA arrives as two characters until parse_reading converts it. A numeric zero remains a measurement."
+          },
+          {
+            "title": "Filter explicitly",
+            "text": "is.na returns one logical value per element. Negating that logical vector builds the mask for observed values. The report shows the number of missing entries so readers can judge how much data was available."
+          },
+          {
+            "title": "Check the empty case",
+            "text": "An average requires observations. The conditional prints unavailable when the observed vector is empty. Invalid strings are treated as missing by the parser for this exercise. In an import pipeline you could count invalid tokens separately."
+          }
+        ],
+        "example": {
+          "file": "r_missing_readings.r",
+          "command": "Rscript --vanilla r_missing_readings.r",
+          "output": "Observed: 2\nMissing: 1\nMean: 3.00"
+        },
+        "fixtures": [
+          {
+            "args": [],
+            "stdout": "Observed: 2\nMissing: 1\nMean: 3.00",
+            "stderr": "",
+            "status": 0
+          },
+          {
+            "args": [
+              "NA",
+              "words"
+            ],
+            "stdout": "Observed: 0\nMissing: 2\nMean: unavailable",
+            "stderr": "",
+            "status": 0
+          },
+          {
+            "args": [
+              "0",
+              "0",
+              "NA"
+            ],
+            "stdout": "Observed: 2\nMissing: 1\nMean: 0.00",
+            "stderr": "",
+            "status": 0
+          }
+        ],
+        "practice": {
+          "prompt": "Why do the default inputs produce a mean of 3.00?",
+          "choices": [
+            {
+              "id": "1",
+              "label": "NA was replaced with a numeric zero.",
+              "feedback": "Only two measurements are included. There is no replacement for the missing entry."
+            },
+            {
+              "id": "2",
+              "label": "Zero and six are observed, and the missing reading is removed.",
+              "feedback": "The observed vector holds 0 and 6, so the sum is 6 and the denominator is 2."
+            },
+            {
+              "id": "3",
+              "label": "Both zero and NA are excluded.",
+              "feedback": "is.na(0) is false. Removing zero would incorrectly increase this mean."
+            }
+          ],
+          "answer": "2",
+          "extension": "Run with NA 0 9 12 and predict the observed count, missing count, and mean. Modify the report to include the observed minimum only when at least one reading exists."
+        }
+      }
+    ]
+  }
+]

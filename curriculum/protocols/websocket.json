@@ -1,0 +1,159 @@
+[
+  {
+    "id": "websocket",
+    "title": "WebSocket",
+    "layer": "Layer 7",
+    "stage": "Intermediate",
+    "summary": "Follow HTTP/1.1 Upgrade, separate messages from frames, and check what Ping, Pong, and Close actually mean.",
+    "profile": {
+      "family": "Duplex application messaging",
+      "layerNote": "This guide uses a WebSocket connection negotiated over HTTP/1.1 on a TCP stream. HTTP/2 and HTTP/3 use a different bootstrap.",
+      "standardsStatus": "RFC 6455 · Standards Track",
+      "lifecycle": "current",
+      "relatedIds": [
+        "http",
+        "tcp",
+        "tls13"
+      ],
+      "reviewed": "2026-12-27"
+    },
+    "sections": [
+      {
+        "title": "Choose bidirectional messaging",
+        "text": "Consider a shared whiteboard that needs cursor positions in both directions. Once a WebSocket is open, either participant may send a data message without waiting for the other to request it. TCP carries ordered bytes. WebSocket adds framing and message types on top of those bytes. A browser combines fragments before exposing a complete message to an application."
+      },
+      {
+        "title": "Open with HTTP/1.1",
+        "text": "An HTTP/1.1 client requests a path with an Upgrade header and names Upgrade as a Connection option. It sends a fresh Sec-WebSocket-Key and WebSocket version 13. A cooperating server returns HTTP status 101 and the required response headers. The client checks these headers, including the accept value expected for its key, before sending WebSocket frames. A 200 or 403 response remains an HTTP response. The diagram shows the conventional HTTP/1.1 opening. RFC 8441’s HTTP/2 mechanism uses Extended CONNECT rather than the 101 exchange.",
+        "code": "Client → Server   HTTP/1.1 GET, Upgrade: websocket, Connection: Upgrade\nServer → Client   HTTP/1.1 101 and matching Sec-WebSocket-Accept\nBoth directions   WebSocket frames carried by the same TCP connection"
+      },
+      {
+        "title": "Read the short frame",
+        "text": "The FIN bit marks the end of a message in a final data fragment. The opcode names the frame’s role. The short server text frame below uses opcode 1, has FIN set, and has two payload bytes spelling ‘ok’. Its two-byte base header makes the entire frame four bytes. The client sets MASK and supplies a four-byte mask key when sending, while the server leaves MASK clear. These directional format rules apply even when TLS protects the connection. The short payload count excludes the header and the mask key. Length values 126 and 127 instead signal extended lengths.",
+        "code": "81 02 | 6f 6b\nFIN + text, 2 bytes | UTF-8 payload “ok”"
+      },
+      {
+        "title": "Respond to control frames and close",
+        "text": "Control frames are complete in one frame and have at most 125 payload bytes. A peer that receives Ping responds with Pong carrying identical data, unless it has already received Close. Pong demonstrates the WebSocket endpoint responded. It does not certify application processing. On a normal close, one peer sends Close, the other returns Close, then the server closes the underlying TCP connection. A TCP disconnect without a Close exchange is distinct from an orderly WebSocket close.",
+        "code": "Server → Client   Ping 0x9, payload “?”\nClient → Server   Pong 0xA, same application bytes\nClient → Server   Close 0x8, status 1000\nServer → Client   Close 0x8, status 1000"
+      },
+      {
+        "title": "Find the right diagnostic boundary",
+        "text": "Use a recorded exchange or the Studio to determine whether trouble starts at HTTP Upgrade or after the protocol opens. Check the requested path, status and headers first. During data transfer, account for partial and combined TCP reads before interpreting the frame header. An application boundary is still needed for any meaning carried inside a text message. For browser deployments, the server should verify the requesting Origin against the service policy and independently check authorization for each action. Use TLS for transport protection where appropriate."
+      }
+    ],
+    "wire": [
+      {
+        "title": "WebSocket frame",
+        "note": "The first two bytes form the base header. This profile permits no extensions. Frame bits are shown in their wire order.",
+        "fields": [
+          {
+            "name": "FIN / RSV1–3",
+            "size": "1 + 3 bits",
+            "meaning": "FIN marks the final fragment. Reserved bits are zero with no negotiated extension."
+          },
+          {
+            "name": "Opcode",
+            "size": "4 bits",
+            "meaning": "0 continuation, 1 text, 2 binary, 8 Close, 9 Ping, 10 Pong."
+          },
+          {
+            "name": "MASK",
+            "size": "1 bit",
+            "meaning": "Set on client-to-server frames and clear on server-to-client frames."
+          },
+          {
+            "name": "Payload length marker",
+            "size": "7 bits",
+            "meaning": "Counts payload bytes when 0–125. Markers 126 and 127 select an extended count."
+          },
+          {
+            "name": "Extended length",
+            "size": "0, 16 or 64 bits",
+            "meaning": "Big-endian. The high bit of a 64-bit length is zero. Use the shortest indicated encoding."
+          },
+          {
+            "name": "Mask key",
+            "size": "0 or 32 bits",
+            "meaning": "Present when MASK is set. Excluded from the payload byte count."
+          },
+          {
+            "name": "Payload data",
+            "size": "Variable",
+            "meaning": "Includes extension data when used and application data. A healthy short UTF-8 text fixture has two bytes."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Offline · Python 3",
+        "context": "From the ITVerse repository root, run the fixed-byte worksheet. It does not open sockets.",
+        "steps": [
+          {
+            "command": "python3 -B networking-labs/studio-protocols/inspect_fixture.py websocket",
+            "purpose": "Check your field and length predictions against the saved bytes.",
+            "expected": "Text has FIN=1, opcode=text, MASK=0 and 2 payload bytes. Ping has opcode=ping and carries '?'."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Decode two saved frames",
+      "setup": "Use the Studio exchange and the fixed offline worksheet. The bytes are synthetic and start at the WebSocket frame header.",
+      "tasks": [
+        "Calculate the total frame length for the server’s two-byte text.",
+        "Predict the opcode and application data of a Pong responding to the shown Ping."
+      ],
+      "expected": [
+        "Text has FIN=1, opcode=text, MASK=0 and 2 payload bytes. Ping has opcode=ping and carries '?'.",
+        "The response opcode is 0xA. The application data is still '?', with client masking applied on the wire."
+      ]
+    },
+    "knowledgeChecks": [
+      {
+        "prompt": "Does the number in the short payload field include the base header?",
+        "answer": "It counts the bytes after the header and any mask key."
+      },
+      {
+        "prompt": "What does a valid HTTP 101 tell you?",
+        "answer": "With the required validated response headers, it completes this HTTP/1.1 opening handshake."
+      },
+      {
+        "prompt": "Can a TCP read boundary identify a WebSocket message boundary?",
+        "answer": "No. Interpret frame lengths and use FIN plus the continuation sequence."
+      }
+    ],
+    "references": [
+      {
+        "title": "RFC 6455 §4 · Opening handshake",
+        "url": "https://www.rfc-editor.org/rfc/rfc6455.html#section-4",
+        "accessed": "2026-12-27"
+      },
+      {
+        "title": "RFC 6455 §5.2 · Base framing",
+        "url": "https://www.rfc-editor.org/rfc/rfc6455.html#section-5.2",
+        "accessed": "2026-12-27"
+      },
+      {
+        "title": "RFC 6455 §5.5 · Control frames",
+        "url": "https://www.rfc-editor.org/rfc/rfc6455.html#section-5.5",
+        "accessed": "2026-12-27"
+      },
+      {
+        "title": "RFC 6455 §10.2 · Origin considerations",
+        "url": "https://www.rfc-editor.org/rfc/rfc6455.html#section-10.2",
+        "accessed": "2026-12-27"
+      },
+      {
+        "title": "RFC 8441 §4 · Extended CONNECT",
+        "url": "https://www.rfc-editor.org/rfc/rfc8441.html#section-4",
+        "accessed": "2026-12-27"
+      }
+    ],
+    "lessonIds": [
+      "network-tcp-application-framing",
+      "network-application-evidence"
+    ]
+  }
+]

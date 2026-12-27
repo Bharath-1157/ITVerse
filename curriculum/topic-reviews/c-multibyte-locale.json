@@ -1,0 +1,66 @@
+[
+  {
+    "trackId": "c-developer",
+    "moduleId": "arrays-and-text",
+    "reviewed": "2026-12-27",
+    "title": "LC_CTYPE, portable C locale, and wide character representation",
+    "checks": {
+      "explanation": {
+        "section": "Choose what the bytes mean",
+        "note": "Defines LC_CTYPE and the required C locale, explains what happens when a named locale is unavailable, and distinguishes a wide value from a byte encoding."
+      },
+      "example": {
+        "filename": "locale_result.c",
+        "note": "The registered portable C17 fixture reported need-more for a zero-byte input, one byte for A, and initial conversion state after the null wide character."
+      },
+      "diagram": {
+        "id": "c-multibyte-chunk-state",
+        "note": "Starts with the mandatory C-locale basic letter before explicitly switching to a local UTF-8 example. Notes label the state and wide-value representations as conceptual."
+      },
+      "exercise": {
+        "note": "Apple Clang 21 with ASan and UBSan verified the A-to-Z variant. The two cases reported the same result counts. An unavailable locale returned status one with the expected diagnostic instead of selecting another locale."
+      },
+      "assessment": {
+        "id": "c-multibyte-locale-category",
+        "note": "Asks which category selects byte interpretation and distinguishes it from numerical formatting, time, and storage width."
+      },
+      "reference": {
+        "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf#page=242",
+        "note": "WG14 §§7.11.1 and 7.11.1.1 specify the locale categories, required portable locale, and setlocale success and failure behavior."
+      }
+    },
+    "fingerprint": "b55bee516dc5b63c88134348256a7b4b64461bff2a4c0b59813b603b71a2b110"
+  },
+  {
+    "trackId": "c-developer",
+    "moduleId": "arrays-and-text",
+    "reviewed": "2026-12-27",
+    "title": "Restartable multibyte decoding and incomplete versus malformed input",
+    "checks": {
+      "explanation": {
+        "section": "Keep conversion state for one stream",
+        "note": "Explains why an incomplete call consumes its fragment without writing a value, and distinguishes waiting, EOF truncation and malformed input. Specifies a separately initialized state for each stream and after a rejected record."
+      },
+      "example": {
+        "filename": "decode_chunks.c",
+        "note": "The registered C17 fixture decoded a basic record. Optional runs in en_US.UTF-8 and C.UTF-8 demonstrated a successful split conversion, EOF truncation and EILSEQ. The one-byte tail result was checked against the corresponding complete decode."
+      },
+      "diagram": {
+        "id": "c-multibyte-chunk-state",
+        "note": "Shows the same state carried from C3 to A9, then contrasts EOF with no continuation and an independent FF encoding error. Each frame includes a readable caption."
+      },
+      "exercise": {
+        "note": "The Apple Clang 21 ASan and UBSan run changed C3 A9 to C2 A2 and FF to C3 28. The valid split still matched the whole-character decode and the malformed continuation still returned EILSEQ. A separate case verified EOF after an incomplete prefix."
+      },
+      "assessment": {
+        "id": "c-multibyte-eof-or-error",
+        "note": "Asks the learner to distinguish EOF with a pending character from a call that returns an encoding error."
+      },
+      "reference": {
+        "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf#page=461",
+        "note": "WG14 §7.29.6.3.2 defines bounded reads, positive and null results, consumed incomplete fragments, and an unspecified state with errno set to EILSEQ on errors."
+      }
+    },
+    "fingerprint": "c43de61a9b9d145df2cae67e730d860e3348a529fe4cd2dd739538ae5dc6f645"
+  }
+]

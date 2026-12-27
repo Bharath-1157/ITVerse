@@ -2579,6 +2579,172 @@
       "revisionNotes": "First published chapter. Examples use C17 and deterministic input."
     },
     {
+      "id": "c-multibyte-locale-decoding",
+      "revision": 1,
+      "title": "Decode multibyte text across chunk boundaries",
+      "summary": "Choose a C character locale, decode bounded chunks into wide characters, and distinguish incomplete input from an encoding error.",
+      "minutes": 30,
+      "skill": "C strings and standard library",
+      "level": "intermediate",
+      "objectives": [
+        "Distinguish byte counts, the active C character locale, and wide character values.",
+        "Interpret all four outcomes of mbrtowc before using a return value or reading its output.",
+        "Use an explicit mbstate_t across chunks and handle truncated and invalid input separately."
+      ],
+      "prerequisites": [
+        "c-strings-text",
+        "c-string-library-contracts"
+      ],
+      "timing": {
+        "study": 13,
+        "practice": 17
+      },
+      "flow": {
+        "title": "Follow a decoder across two reads",
+        "steps": [
+          {
+            "label": "Choose a character locale",
+            "detail": "Run the mandatory C locale case and separate bytes from decoded values."
+          },
+          {
+            "label": "Keep track of the outcome",
+            "detail": "Test the return sentinels before using counts or publishing a wide character."
+          },
+          {
+            "label": "Retry the record in two chunks",
+            "detail": "Keep the same state for a valid continuation. Compare clean completion, truncated input, and an encoding error."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Choose what the bytes mean",
+          "text": "A terminal import can receive a character in the last byte of one buffer and the first byte of the next. Give the decoder the number of bytes you actually have. A null-terminated string and a bounded chunk are different input contracts. A sequence can occupy several bytes while yielding one wide character. Combining characters in a display can further separate a decoded character count from what a reader sees.\n\nIn C, the LC_CTYPE locale category controls multibyte interpretation and conversion to wide characters. Programs start in the portable C locale. setlocale(LC_CTYPE, \"C\") explicitly selects it. Passing an empty string instead asks for the environment’s implementation-defined native selection. An unavailable locale makes setlocale return a null pointer and leaves the previous selection in place. Decide which policy your program needs and check the result.\n\nwchar_t is the result type for these wide character operations. Its size and value representation depend on the implementation. A wide value is useful for the library’s character operations on that platform. It is unsuitable as a portable wire or file encoding. When a protocol specifies UTF-8, require a matching decoder explicitly. A default C locale or a machine’s default language cannot supply that agreement."
+        },
+        {
+          "title": "Read the conversion result before using its count",
+          "text": "Include wchar.h and call mbrtowc(&out, bytes, length, &state). Length is the number of available bytes belonging to the input region. The function examines at most that many bytes. A positive result counts the bytes in this call that complete the character. Read out only if the result is positive or zero.\n\nA result of zero means the converted wide character is null. The state returns to its initial value. Treat this outcome as a record terminator in the examples. Zero is a status here. It does not mean no input was handled, and it does not specify how many bytes a state-dependent encoding needed for its null character.\n\n(size_t)-2 means the supplied bytes are an incomplete but potentially valid character. The state keeps enough information to resume after the bytes processed so far, and no wide value is written. (size_t)-1 means an encoding error. errno receives EILSEQ, no wide value is written, and the state becomes unspecified. Test both large unsigned sentinel values before using the result in pointer arithmetic."
+        },
+        {
+          "title": "Verify the required C locale",
+          "text": "Save locale_result.c and compile it with clang -std=c17 -Wall -Wextra -Wconversion -Werror -pedantic locale_result.c -o locale-result. The zero-length call passes a real pointer with no eligible bytes and returns need-more without changing the output. This deliberately uses a portable boundary input, so the fixture needs neither ASCII byte values nor an installed UTF-8 locale. It then decodes the basic letter A and the terminating null. mbsinit confirms the resulting initial conversion state.",
+          "code": "#include <locale.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <wchar.h>\n\nint main(void) {\n    if (setlocale(LC_CTYPE, \"C\") == NULL) {\n        return EXIT_FAILURE;\n    }\n\n    mbstate_t state = {0};\n    wchar_t result = L'?';\n    const char text[] = \"A\";\n    size_t consumed = mbrtowc(&result, text, 0, &state);\n    if (consumed != (size_t)-2 || result != L'?') {\n        return EXIT_FAILURE;\n    }\n    puts(\"empty input: need more bytes\");\n\n    consumed = mbrtowc(&result, text, sizeof text, &state);\n    if (consumed != 1 || result != L'A') {\n        return EXIT_FAILURE;\n    }\n    printf(\"basic letter: %zu byte\\n\", consumed);\n\n    consumed = mbrtowc(&result, text + 1, 1, &state);\n    if (consumed != 0 || result != L'\\0' || !mbsinit(&state)) {\n        return EXIT_FAILURE;\n    }\n    puts(\"null wide character: initial conversion state\");\n    return EXIT_SUCCESS;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "locale_result.c",
+            "expected": "empty input: need more bytes\nbasic letter: 1 byte\nnull wide character: initial conversion state",
+            "standard": "c17"
+          }
+        },
+        {
+          "title": "Keep conversion state for one stream",
+          "text": "Initialize an mbstate_t object with {0}. Pass the same object repeatedly for one byte stream in the same locale. On an incomplete result, keep that object and give the next call only the continuation bytes. Refeeding the saved prefix as well would process part of the character twice. Keep a different state per independent stream to avoid mixing their prefixes.\n\nKeep track of whether the last meaningful chunk was incomplete. Running out of bytes in one read is normal. If EOF arrives with a pending character, report a truncated record. If the next chunk causes an encoding error, report malformed input instead. Decide a record policy for that error. The example drops its invalid record, zero-initializes the state, and starts a separate record. It never retries using the unspecified state.\n\nChoose LC_CTYPE before starting the decode. Changing the locale in the middle of a stream changes the interpretation of future bytes. Do not keep conversion state across that change. setlocale affects shared process state in the standard C API, so select it before concurrent locale-dependent work. An explicit per-stream state pointer solves the hidden conversion-state problem and does not turn setlocale into a per-stream setting."
+        },
+        {
+          "title": "Compare a complete character with a split delivery",
+          "text": "Save decode_chunks.c and compile it with clang -std=c17 -Wall -Wextra -Wconversion -Werror -pedantic decode_chunks.c -o decode-chunks. Run ./decode-chunks for the registered portable path. The wrapper reports byte counts for a completed non-null character and for an incomplete chunk. The terminator and invalid branches are statuses. Empty delivery makes no progress and preserves whether a character was pending.\n\nFor the optional experiment, select an installed UTF-8 character locale explicitly. For example, run ./decode-chunks en_US.UTF-8 where it exists. The UTF-8 samples require eight-bit C bytes. Hex octets C3 A9 encode U+00E9. The test compares the platform’s whole-character output with its split output under the same locale. It does not rely on a particular numeric wchar_t value. The invalid FF octet has no valid role in UTF-8. One optional argument means the program expects a UTF-8 locale. If the locale is missing or the behaviors do not match, the optional test exits unsuccessfully.",
+          "code": "#include <errno.h>\n#include <limits.h>\n#include <locale.h>\n#include <stdbool.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <wchar.h>\n\nenum status { CHARACTER, TERMINATOR, MORE, INVALID };\n\nstruct decoder {\n    mbstate_t state;\n    bool pending;\n};\n\nstatic enum status short_decode(struct decoder *decoder, const char *bytes,\n                                size_t size, wchar_t *out, size_t *used) {\n    *used = 0;\n    if (size == 0) {\n        return MORE;\n    }\n    const size_t result = mbrtowc(out, bytes, size, &decoder->state);\n    decoder->pending = (result == (size_t)-2);\n    if (result == (size_t)-1) {\n        return INVALID;\n    }\n    if (decoder->pending) {\n        *used = size;\n        return MORE;\n    }\n    if (result == 0) {\n        return TERMINATOR;\n    }\n    *used = result;\n    return CHARACTER;\n}\n\nstatic bool basic(struct decoder *decoder) {\n    wchar_t result;\n    size_t used;\n    const char text[] = \"A\";\n    if (short_decode(decoder, text, sizeof text, &result, &used) != CHARACTER ||\n        result != L'A' || used != 1) {\n        return false;\n    }\n    printf(\"basic record: %zu byte\\n\", used);\n    if (short_decode(decoder, text + used, 1, &result, &used) != TERMINATOR ||\n        result != L'\\0' || !mbsinit(&decoder->state)) {\n        return false;\n    }\n    puts(\"basic record: terminator\");\n    return true;\n}\n\nstatic bool utf8_cases(struct decoder *decoder) {\n    if (CHAR_BIT != 8) {\n        return false;\n    }\n    const unsigned char sample[] = {0xc3, 0xa9};\n    const unsigned char invalid[] = {0xff};\n    const char *bytes = (const char *)sample;\n    wchar_t result = L'?';\n    size_t used;\n    if (short_decode(decoder, bytes, 1, &result, &used) != MORE ||\n        !decoder->pending || used != 1 || result != L'?') {\n        return false;\n    }\n    puts(\"UTF-8 prefix: waiting\");\n    const size_t prefix = used;\n\n    struct decoder full = {0};\n    wchar_t expected;\n    if (short_decode(&full, bytes, sizeof sample, &expected, &used) != CHARACTER ||\n        used != sizeof sample) {\n        return false;\n    }\n    if (short_decode(decoder, bytes + prefix, sizeof sample - prefix, &result, &used) != CHARACTER ||\n        result != expected || used != 1 || decoder->pending) {\n        return false;\n    }\n    printf(\"UTF-8 tail: completions match, %zu byte in this call\\n\", used);\n\n    *decoder = (struct decoder){0};\n    if (short_decode(decoder, bytes, 1, &result, &used) != MORE ||\n        !decoder->pending) {\n        return false;\n    }\n    puts(\"UTF-8 prefix at end of input: truncated\");\n\n    *decoder = (struct decoder){0};\n    if (short_decode(decoder, (const char *)invalid, sizeof invalid, &result, &used) != INVALID ||\n        errno != EILSEQ) {\n        return false;\n    }\n    puts(\"UTF-8 malformed input: EILSEQ\");\n    *decoder = (struct decoder){0};\n    return basic(decoder);\n}\n\nint main(int argc, char **argv) {\n    const char *locale = argc > 1 ? argv[1] : \"C\";\n    if (setlocale(LC_CTYPE, locale) == NULL) {\n        fputs(\"Requested locale is unavailable\\n\", stderr);\n        return EXIT_FAILURE;\n    }\n    struct decoder decoder = {0};\n    const bool passed = argc > 1 ? utf8_cases(&decoder) : basic(&decoder);\n    return passed ? EXIT_SUCCESS : EXIT_FAILURE;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "decode_chunks.c",
+            "expected": "basic record: 1 byte\nbasic record: terminator",
+            "standard": "c17"
+          }
+        },
+        {
+          "title": "Decide what to report at the input boundary",
+          "text": "For the three independent UTF-8 cases, the expected lines are “UTF-8 prefix: waiting”, “UTF-8 tail: completions match, 1 byte in this call”, “UTF-8 prefix at end of input: truncated”, and “UTF-8 malformed input: EILSEQ”. The program then confirms that the new basic record still decodes. The first prefix and its continuation consume two input bytes in total. Reporting one byte for the second call does not erase the byte retained by state during the first call.\n\nIf your buffer can contain several complete characters, use the positive byte count to advance to the next input position and reduce its remaining length. If a fragment produces -2, all bytes in that call were processed, so the next buffer begins after them. When a record terminator is recognized, apply the record’s boundary rule before continuing. For a binary protocol with an explicit length, decide whether null is allowed data before choosing a string-style stopping rule.\n\nDo not size a buffer by guessing that an encoded character and a wchar_t occupy the same space. MB_CUR_MAX describes a maximum in the active locale, not the length of the character you are reading. Handle output storage, input bytes, and end-of-input as separate contracts."
+        }
+      ],
+      "exercise": "1. Compile both programs in C17 and run their portable default cases. Change the basic letter from A to Z in locale_result.c. Update both the input and the expected wide value. Verify that the byte counts and initial-state result stay the same.\n\n2. If a UTF-8 locale is installed, run ./decode-chunks en_US.UTF-8 or your system’s matching name. Record which call consumes one byte without producing a value and which call publishes the wide result. Change sample from C3 A9 to C2 A2 to try another two-octet UTF-8 character. Verify that split and complete decoding still agree.\n\n3. Change the invalid case from FF to C3 28. The second byte is not a UTF-8 continuation, so the test must still report EILSEQ. Compare it with C3 followed by EOF in the truncated case. Restore the original source and try an unavailable locale name. Confirm that the program exits unsuccessfully instead of decoding with a guessed locale.",
+      "references": [
+        {
+          "title": "WG14 N1570 · §7.11.1 and §7.11.1.1, locale categories and setlocale",
+          "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf#page=242"
+        },
+        {
+          "title": "WG14 N1570 · §§7.29.6.2–7.29.6.3, initial and restartable conversion states",
+          "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf#page=459"
+        },
+        {
+          "title": "WG14 N1570 · §7.29.6.3.2, mbrtowc arguments and return values",
+          "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf#page=461"
+        },
+        {
+          "title": "RFC 3629 · §§3–4, UTF-8 encoding and byte-sequence syntax",
+          "url": "https://www.rfc-editor.org/rfc/rfc3629.html#section-3"
+        }
+      ],
+      "questions": [
+        {
+          "id": "c-multibyte-locale-category",
+          "difficulty": "beginner",
+          "prompt": "Which category selects the interpretation mbrtowc uses for byte sequences?",
+          "options": [
+            "LC_NUMERIC",
+            "LC_CTYPE",
+            "LC_TIME",
+            "The width of wchar_t"
+          ],
+          "answer": 1,
+          "explanation": "LC_CTYPE controls character handling. The size of wchar_t alone does not select a character encoding."
+        },
+        {
+          "id": "c-multibyte-need-more",
+          "difficulty": "advanced",
+          "prompt": "mbrtowc returns (size_t)-2 for a nonempty fragment. What should the next call do?",
+          "options": [
+            "Treat the output as a completed character",
+            "Send the prefix again with a new state",
+            "Use the same state and provide only the continuation bytes",
+            "Use the return value as a positive byte count"
+          ],
+          "answer": 2,
+          "explanation": "The call processed the fragment without completing a character. Its state already holds what the decoder needs from that fragment."
+        },
+        {
+          "id": "c-multibyte-eof-or-error",
+          "difficulty": "interview",
+          "prompt": "How do you classify EOF after an incomplete call versus a call that returned (size_t)-1?",
+          "options": [
+            "They both represent an unrecognized locale",
+            "EOF with a pending character is truncated input, while -1 with EILSEQ is malformed input",
+            "EOF always means a valid final character",
+            "Resetting the buffer address makes both inputs valid"
+          ],
+          "answer": 1,
+          "explanation": "Incomplete input was potentially valid until bytes ran out. An encoding error indicates bytes that cannot complete a valid character and leaves the state unspecified."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Read the basic-letter boundary",
+          "prompt": "Why can locale_result.c test a basic letter and its null terminator on a system without a UTF-8 locale?",
+          "solution": "The portable C locale is required. The example uses a letter shared by the basic execution character set and never assumes an ASCII code or UTF-8 octet sequence."
+        },
+        {
+          "level": "intermediate",
+          "title": "Keep the prefix once",
+          "prompt": "Split C3 A9 after its first byte in an installed UTF-8 locale. What arguments change on the second call?",
+          "solution": "Advance the byte pointer to the second byte and pass size one. Keep the state object from the incomplete call. The positive result one refers to that second call."
+        },
+        {
+          "level": "advanced",
+          "title": "Distinguish the two failures",
+          "prompt": "Compare EOF after C3, and receiving 28 after C3, under UTF-8.",
+          "solution": "The pending prefix followed by EOF is a truncated character. The attempted continuation 28 is malformed and gives EILSEQ. Reject the record and use a freshly initialized state before a different record."
+        },
+        {
+          "level": "interview",
+          "title": "Separate locale from storage",
+          "prompt": "Why are wchar_t bytes a poor interchange representation, even when the application decodes input successfully?",
+          "solution": "A wide character’s value and byte representation vary across implementations. Define a wire encoding independent of the host locale and use a corresponding encoder or decoder at the boundary."
+        }
+      ],
+      "revisionNotes": "Initial C17 lesson. Registered tests use the portable C locale. UTF-8 and unavailable-locale variants were checked separately on macOS."
+    },
+    {
       "id": "c-translation-units",
       "revision": 1,
       "title": "Build a module with a header and separate compilation",
@@ -5926,6 +6092,152 @@
       "projectIds": [
         "c-developer-binary-report"
       ]
+    },
+    {
+      "id": "c-time-clock-contracts",
+      "revision": 1,
+      "title": "Choose a C clock and format calendar time",
+      "summary": "Separate calendar timestamps, CPU measurements and elapsed deadlines. Format a leap-day timestamp and check for clock and buffer failures.",
+      "minutes": 26,
+      "skill": "C standard library and runtime",
+      "level": "intermediate",
+      "objectives": [
+        "Choose a calendar, CPU or monotonic clock from a stated requirement.",
+        "Translate between calendar fields and formatted text with a checked buffer.",
+        "Use difftime and CLOCKS_PER_SEC with the matching input type and success checks."
+      ],
+      "prerequisites": [
+        "c-files-errors"
+      ],
+      "timing": {
+        "study": 11,
+        "practice": 15
+      },
+      "flow": {
+        "title": "Follow a timestamp from requirement to output",
+        "steps": [
+          {
+            "label": "Identify the clock",
+            "detail": "Pick a wall timestamp, CPU measurement or elapsed deadline."
+          },
+          {
+            "label": "Validate the result",
+            "detail": "Check the acquisition or formatting function’s own return contract."
+          },
+          {
+            "label": "Keep the units",
+            "detail": "Separate calendar seconds, fractional fields and CPU ticks."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Choose the clock from the requirement",
+          "text": "An importer has three questions. When did the report finish? How much processor time did sorting consume? Has a two-second input deadline expired? Each question needs a different clock.\n\nCalendar time labels an event with a date. C’s time returns calendar time as time_t and reports an unavailable value with (time_t)-1. C places the encoding of time_t under the implementation’s control. Use difftime(end, start) to obtain the difference in seconds between two calendar values. Use gmtime for UTC calendar fields and localtime for local calendar fields. Each can fail and return a null pointer. Their returned objects can share storage with later time conversions, so copy a successful result before a later conversion needs that storage.\n\nC17’s timespec_get with TIME_UTC supplies calendar seconds and a nanosecond component. A nanosecond field specifies the unit of that field. It does not guarantee the clock is accurate to a nanosecond or that consecutive readings differ. A calendar clock can change because of synchronization or an administrator’s adjustment. A deadline needs a platform clock with a monotonic contract, such as CLOCK_MONOTONIC on POSIX. Decide separately whether waiting while the machine is suspended counts toward the deadline."
+        },
+        {
+          "title": "Format known calendar fields with a capacity check",
+          "text": "Build calendar_stamp.c with clang -std=c17 -Wall -Wextra -Werror -pedantic calendar_stamp.c -o calendar_stamp. The program chooses the required C time locale and formats 29 February 2024 using fixed fields. tm_year counts years since 1900 and tm_mon begins with zero for January. February is 1. tm_mday uses 1 for the first day of the month. tm_yday begins with zero on January 1, so leap day is the value 59. The code provides all fields explicitly without relying on current time or the machine’s time zone.\n\nThe format needs 19 output characters plus the final null. The 32-element array fits. The eight-element array is too small. For this known nonempty format, a return of zero means formatting failed to fit. Do not print the contents of the small array after that failure. A successful return counts the characters stored before the terminating null. Use the output as a display label. There is no UTC suffix or offset in this format, so a downstream reader needs further context to identify a unique instant.",
+          "code": "#include <locale.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <time.h>\n\nint main(void) {\n    const struct tm parts = {\n        .tm_year = 124, .tm_mon = 1, .tm_mday = 29,\n        .tm_hour = 9, .tm_min = 5, .tm_sec = 0,\n        .tm_wday = 4, .tm_yday = 59, .tm_isdst = 0\n    };\n    const char *format = \"%Y-%m-%d %H:%M:%S\";\n    char stamp[32];\n    char tiny[8];\n\n    if (setlocale(LC_TIME, \"C\") == NULL ||\n        strftime(stamp, sizeof stamp, format, &parts) == 0 ||\n        strftime(tiny, sizeof tiny, format, &parts) != 0) {\n        fputs(\"Unexpected calendar formatting result\\n\", stderr);\n        return EXIT_FAILURE;\n    }\n    puts(stamp);\n    puts(\"small buffer rejected\");\n    return EXIT_SUCCESS;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "calendar_stamp.c",
+            "expected": "2024-02-29 09:05:00\nsmall buffer rejected",
+            "standard": "c17"
+          }
+        },
+        {
+          "title": "Measure processor time with explicit units",
+          "text": "Build clock_contracts.c with the same C17 flags. timespec_get succeeds when it returns the requested base. difftime receives the same tv_sec twice, which makes the expected result independent of when the test runs. For two real samples, a duration requiring fractional precision must also handle the difference in tv_nsec and any borrow across a second boundary.\n\nclock measures processor time used by the program. Calculate a difference between samples after checking the failure sentinel (clock_t)-1. Divide by CLOCKS_PER_SEC to convert ticks to seconds. The example converts each operand before subtracting to avoid signed subtraction in the raw representation. This simple conversion may round when timestamps grow large. The function rejects an observed backwards reading. A long-running program also has to budget for representation limits and choose a clock appropriate to the platform.\n\nThe volatile accumulator keeps the short sample visible to the compiler. It is not a calibrated benchmark. Zero measured seconds can be a valid result. For benchmarking, use the same workload across runs, account for measurement overhead, and report the variation. The fixture checks its contracts, including failure without publishing an output, and prints stable result lines.",
+          "code": "#include <stdbool.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <time.h>\n\nstatic bool elapsed_cpu(clock_t begin, clock_t end, double *seconds) {\n    if (begin == (clock_t)-1 || end == (clock_t)-1 || end < begin) {\n        return false;\n    }\n    *seconds = ((double)end - (double)begin) / CLOCKS_PER_SEC;\n    return true;\n}\n\nint main(void) {\n    struct timespec stamp;\n    if (timespec_get(&stamp, TIME_UTC) != TIME_UTC) {\n        fputs(\"Calendar clock unavailable\\n\", stderr);\n        return EXIT_FAILURE;\n    }\n    printf(\"same calendar instant: %.0f seconds\\n\",\n           difftime(stamp.tv_sec, stamp.tv_sec));\n\n    const clock_t before = clock();\n    volatile unsigned total = 0;\n    for (unsigned i = 0; i < 1000u; ++i) {\n        total += i;\n    }\n    const clock_t after = clock();\n    double seconds = -1;\n    if (elapsed_cpu((clock_t)-1, after, &seconds) || seconds != -1 ||\n        !elapsed_cpu(before, after, &seconds) || seconds < 0) {\n        fputs(\"CPU clock sample unavailable or invalid\\n\", stderr);\n        return EXIT_FAILURE;\n    }\n    puts(\"CPU clock sample converted to seconds\");\n    return EXIT_SUCCESS;\n}",
+          "example": {
+            "runtime": "c",
+            "filename": "clock_contracts.c",
+            "expected": "same calendar instant: 0 seconds\nCPU clock sample converted to seconds",
+            "standard": "c17"
+          }
+        },
+        {
+          "title": "Decide which conversions belong at each boundary",
+          "text": "Use an absolute calendar timestamp for a report and a monotonic clock for an operating-system deadline. Keep durations in a documented unit. If your code accepts local calendar fields from a user, mktime interprets them as local time, normalizes fields on success, and uses tm_isdst as a daylight-saving hint. A local time can be ambiguous during a daylight-saving transition. When an interchange contract needs an unambiguous instant, include a defined offset or use a defined UTC format. Copying bytes from a time_t or struct tm would also expose platform-specific representations and padding.\n\nFor a support runbook, log the date independently of the measured duration. Compare a low-CPU wait and a busy loop. They can consume similar elapsed time while producing very different CPU measurements. To connect this idea to I/O, the lesson on socket framing and deadlines follows a monotonic budget through repeated reads."
+        }
+      ],
+      "exercise": "Compile both fixtures and compare their two output lines. Change stamp[32] to stamp[20]. It must still fit. Change it to stamp[19] and verify a checked failure. Restore it, change the large format to \"%j\", and separately retain the original long format for the small-array case. Verify that leap day prints 060.\n\nIn clock_contracts.c, call elapsed_cpu with the same valid reading twice. Expect success and zero elapsed CPU seconds. Then supply (clock_t)-1 and verify the output you initialized stays unchanged. Explain which clock you would use for an input deadline and why the printed report time is insufficient for that use.",
+      "references": [
+        {
+          "title": "WG14 N1570 · §7.27, components and contracts of time.h",
+          "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf#page=405"
+        },
+        {
+          "title": "POSIX · clock_gettime and CLOCK_MONOTONIC",
+          "url": "https://pubs.opengroup.org/onlinepubs/9799919799/functions/clock_gettime.html"
+        }
+      ],
+      "questions": [
+        {
+          "id": "c-time-format-index",
+          "difficulty": "beginner",
+          "prompt": "Which pair represents February 2024 in struct tm?",
+          "options": [
+            "tm_mon = 2, tm_year = 2024",
+            "tm_mon = 1, tm_year = 124",
+            "tm_mon = 1, tm_year = 2024"
+          ],
+          "answer": 1,
+          "explanation": "Months are zero-based and tm_year is the count since 1900."
+        },
+        {
+          "id": "c-time-tick-units",
+          "difficulty": "advanced",
+          "prompt": "After checking two usable clock() readings, what scales their tick difference to seconds?",
+          "options": [
+            "Divide by CLOCKS_PER_SEC",
+            "Multiply by 1000",
+            "Call localtime on the difference"
+          ],
+          "answer": 0,
+          "explanation": "CLOCKS_PER_SEC is the number of the reported CPU clock units per second."
+        },
+        {
+          "id": "c-time-deadline-choice",
+          "difficulty": "interview",
+          "prompt": "Report timestamps are jumping when the host syncs its clock. Which source belongs in the request deadline?",
+          "options": [
+            "The same calendar source, formatted with fewer fields",
+            "A CPU clock",
+            "A platform clock with a monotonic contract"
+          ],
+          "answer": 2,
+          "explanation": "The timeout should track elapsed time without discontinuous changes to calendar settings."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Size the label",
+          "prompt": "Why does the 19-character stamp need 20 array elements?",
+          "solution": "The result includes a final null byte. strftime counts only the preceding characters on success."
+        },
+        {
+          "level": "intermediate",
+          "title": "Retain a prior conversion",
+          "prompt": "Save the UTC fields and then inspect the local fields. How can you retain both results?",
+          "solution": "Check gmtime, copy the struct tm to your own object, then check and copy localtime. Their returned pointers can refer to shared static storage."
+        },
+        {
+          "level": "advanced",
+          "title": "Preserve units across a second",
+          "prompt": "The fractional readings are 10 seconds plus 900,000,000 ns and 11 seconds plus 100,000,000 ns. How much calendar time separates them?",
+          "solution": "The seconds difference is 1 and the fractional difference is -0.8, giving 0.2 seconds. In integer normalized fields borrow one second and store 200,000,000 ns."
+        },
+        {
+          "level": "interview",
+          "title": "Review a two-clock design",
+          "prompt": "The same system reports timestamps and imposes a two-second input deadline. What do you store, and where do you check for failures?",
+          "solution": "Store a calendar sample for human-readable or UTC reporting, and a monotonic deadline in the platform clock’s units. Independently check calendar acquisition, formatting capacity, and monotonic reads before using their results."
+        }
+      ],
+      "revisionNotes": "Initial C17 lesson with independent calendar-format and clock-status fixtures. Study and practice time estimates are listed separately."
     },
     {
       "id": "c-binary-streams-and-publication",

@@ -54,6 +54,59 @@
         ]
       },
       {
+        "title": "Follow the TCP setup",
+        "caption": "Frames 9, 10, and 11 belong to the connection that succeeds. The server answers the SYN, then the client acknowledges the server’s SYN. This confirms transport for this attempt. The reassembled HTTP response decoded at frame 16 adds the application result.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Frame 9 · client",
+            "detail": "SYN · 192.0.2.11:8080",
+            "kind": "active",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Frame 10 · server",
+            "detail": "SYN+ACK · flags 0x12",
+            "kind": "default",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Frame 11 · client",
+            "detail": "ACK · relative ACK 1",
+            "kind": "success",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "reply"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "confirm"
+          }
+        ],
+        "evidence": {
+          "kind": "capture",
+          "label": "Packet foundations, frames 9–11 and 16",
+          "href": "/captures#packet-foundations"
+        }
+      },
+      {
         "title": "Service refused, path still reachable",
         "caption": "A reset is an explicit response to the attempted transport connection. The separate echo reply checks IP reachability with different traffic.",
         "nodes": [
@@ -100,6 +153,57 @@
             "label": "Echo"
           }
         ]
+      },
+      {
+        "title": "Check the refusal control",
+        "caption": "The second SYN and reset belong to the same new TCP attempt. Echo request and reply use ICMP, so the successful echo establishes only the network path used for that independent probe.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "TCP frames 24–25",
+            "detail": "SYN → RST+ACK",
+            "kind": "warning",
+            "x": 52,
+            "y": 45,
+            "w": 236,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "ICMP frames 26–27",
+            "detail": "Type 8 → type 0",
+            "kind": "success",
+            "x": 52,
+            "y": 195,
+            "w": 236,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Diagnosis",
+            "detail": "Listener unavailable in lab",
+            "kind": "active",
+            "x": 512,
+            "y": 120,
+            "w": 236,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "2"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ],
+        "evidence": {
+          "kind": "capture",
+          "label": "Packet foundations, frames 24–27",
+          "href": "/captures#packet-foundations"
+        }
       }
     ],
     "notes": [
@@ -162,6 +266,59 @@
         ]
       },
       {
+        "title": "Resolve the first hop",
+        "caption": "Host A broadcasts an ARP request for 192.0.2.1 on VLAN 10. The reply supplies the router’s MAC. The following IPv4 frame uses that MAC at Layer 2 and still names 198.51.100.20 as the IP destination.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Frame 1 · request",
+            "detail": "VLAN 10 · who has .1?",
+            "kind": "active",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Frame 2 · ARP reply",
+            "detail": "MAC a2:94:c4:2d:47:70",
+            "kind": "default",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Frame 3 · echo",
+            "detail": "IP dst 198.51.100.20",
+            "kind": "success",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "answer"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "frame"
+          }
+        ],
+        "evidence": {
+          "kind": "capture",
+          "label": "Inter-VLAN routing, frames 1–3",
+          "href": "/captures#inter-vlan-routing"
+        }
+      },
+      {
         "title": "Read two forwarding boundaries",
         "caption": "The same target IP appears on both sides. R1 rebuilds Ethernet on VLAN 20 and decrements TTL.",
         "nodes": [
@@ -193,6 +350,59 @@
             "label": "route and rebuild"
           }
         ]
+      },
+      {
+        "title": "Resolve the egress neighbor",
+        "caption": "On VLAN 20 the router resolves 198.51.100.20, then emits frame 6 to that host’s MAC. The echo request keeps its IP destination and sequence. The IP TTL drops from 64 to 63 across the routed hop.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Frames 4–5 · ARP",
+            "detail": "VLAN 20 · target .20",
+            "kind": "active",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Frame 6 · Ethernet",
+            "detail": "MAC 92:f5:13:55:8f:24",
+            "kind": "default",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Frame 6 · IPv4",
+            "detail": "198.51.100.20 · TTL 63",
+            "kind": "success",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "build"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "holds"
+          }
+        ],
+        "evidence": {
+          "kind": "capture",
+          "label": "Inter-VLAN routing, frames 3–6",
+          "href": "/captures#inter-vlan-routing"
+        }
       }
     ],
     "notes": [
@@ -267,6 +477,59 @@
         ]
       },
       {
+        "title": "Separate IP reachability from transport",
+        "caption": "The lab records a TCP reset after a SYN for destination port 8080. The independent ICMP Echo Reply supports IP reachability for its own probe. Placing each observation at its boundary identifies transport as the first failing service check.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "IPv4 control",
+            "detail": "Frame 27 · Echo Reply",
+            "kind": "success",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "TCP attempt",
+            "detail": "Frame 25 · RST+ACK",
+            "kind": "active",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Application",
+            "detail": "No HTTP result for SYN",
+            "kind": "muted",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "compare"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "stops"
+          }
+        ],
+        "evidence": {
+          "kind": "capture",
+          "label": "Packet foundations, frames 24–27",
+          "href": "/captures#packet-foundations"
+        }
+      },
+      {
         "title": "Higher layer response changes the diagnosis",
         "caption": "A 403 demonstrates an application response for this request after successful transport, and narrows the debugging target.",
         "nodes": [
@@ -325,6 +588,58 @@
             "to": "3"
           }
         ]
+      },
+      {
+        "title": "Verify the responding component",
+        "caption": "In the authorization model the proposed result is HTTP 403. Correlate the request with the proxy or server that generated the response before assigning ownership. The status establishes that component handled HTTP for that attempt.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Client request",
+            "detail": "Expected URL and identity",
+            "kind": "active",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "HTTP responder",
+            "detail": "403 for that request",
+            "kind": "warning",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Owner check",
+            "detail": "Correlate response with logs",
+            "kind": "default",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "request"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "check"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "Constructed HTTP authorization case"
+        }
       }
     ],
     "notes": [
@@ -372,6 +687,58 @@
         ]
       },
       {
+        "title": "Compare simultaneous snapshots",
+        "caption": "For the synthetic FCS counter test, sample both receiving ends before and after one controlled send interval. A reset during that interval invalidates a simple difference. Received power, negotiated rate and FCS errors measure different stages.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Before",
+            "detail": "Read RX CRC counters",
+            "kind": "active",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Test interval",
+            "detail": "Send on the same link",
+            "kind": "default",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "After",
+            "detail": "Subtract matching counts",
+            "kind": "success",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "start"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "end"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "Synthetic physical counter snapshots"
+        }
+      },
+      {
         "title": "Separate the directional tests",
         "caption": "One receive path accumulated integrity failures while the other did not. Compare component diagnostics and ask what changed over the same interval.",
         "nodes": [
@@ -403,6 +770,58 @@
             "label": "inspect B transmit → A receive"
           }
         ]
+      },
+      {
+        "title": "Inspect the A receive direction",
+        "caption": "A’s rising receive CRC count points to damage observed in the B-to-A delivery direction. Inspect B transmit, that physical path and A receive. The value identifies the observed direction and supplies a next test for the components along it.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "B transmitter",
+            "detail": "B → A signal",
+            "kind": "default",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Cable or fiber path",
+            "detail": "Check media and optics",
+            "kind": "default",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "A receiver",
+            "detail": "RX CRC delta +14",
+            "kind": "active",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "send"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "observe"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "Synthetic directional diagnosis"
+        }
       }
     ],
     "notes": [
@@ -416,6 +835,59 @@
     "summary": "A request does not name the location of the unknown target. Its source is sufficient to populate a forwarding entry for A.",
     "lessonId": "network-ethernet",
     "frames": [
+      {
+        "title": "Read the two Ethernet addresses",
+        "caption": "Captured frame 1 carries ARP opcode 1 from 02:00:00:00:00:0a to the broadcast MAC. A bridge can learn the source address from the arrival port. Broadcast delivery is determined separately.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Destination",
+            "detail": "ff:ff:ff:ff:ff:ff",
+            "kind": "default",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Source",
+            "detail": "02:00:00:00:00:0a",
+            "kind": "active",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "EtherType",
+            "detail": "0x0806 · ARP request",
+            "kind": "default",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "next field"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "next field"
+          }
+        ],
+        "evidence": {
+          "kind": "capture",
+          "label": "Packet foundations, frame 1 fields",
+          "href": "/captures#packet-foundations"
+        }
+      },
       {
         "title": "A broadcast still has a source",
         "caption": "A request does not name the location of the unknown target. Its source is sufficient to populate a forwarding entry for A.",
@@ -511,6 +983,58 @@
             "label": "look up A"
           }
         ]
+      },
+      {
+        "title": "Send a later frame to the learned B",
+        "caption": "In the lesson’s modeled bridge, B’s reply previously installed B → p2. A later frame from p3 for B uses that entry and exits p2 alone, assuming p2 still forwards in the same VLAN.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Ingress p3",
+            "detail": "Frame destination B",
+            "kind": "active",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "FDB lookup",
+            "detail": "B → p2 in this VLAN",
+            "kind": "default",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Egress p2",
+            "detail": "One eligible port",
+            "kind": "success",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "lookup"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "send"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "Bridge model using the learned source"
+        }
       }
     ],
     "notes": [
@@ -741,6 +1265,58 @@
     "lessonId": "network-switch-forwarding",
     "frames": [
       {
+        "title": "Classify before looking up the destination",
+        "caption": "An untagged ingress is assigned to VLAN 20 in this model. The frame’s source can refresh (20, source) on its ingress port. The destination lookup uses the separate key (20, destination).",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Ingress p1",
+            "detail": "Untagged · PVID 20",
+            "kind": "active",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Learn source",
+            "detail": "(20, source) → p1",
+            "kind": "default",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Look up destination",
+            "detail": "(20, destination)",
+            "kind": "default",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "classify"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "then"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "Per-VLAN bridge forwarding model"
+        }
+      },
+      {
         "title": "Use a compound key",
         "caption": "A MAC learned on two bridge domains produces two rows, even though the address displayed in both rows is identical.",
         "nodes": [
@@ -833,6 +1409,56 @@
             "to": "2"
           }
         ]
+      },
+      {
+        "title": "Apply the spanning-tree boundary",
+        "caption": "Repeat the VLAN 20 unknown-unicast case with p3 in a nonforwarding state. Of the two admitted members, p1 is ingress and p3 cannot forward. The flood list is now empty.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Candidate p1",
+            "detail": "Ingress · exclude",
+            "kind": "muted",
+            "x": 52,
+            "y": 45,
+            "w": 236,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Candidate p3",
+            "detail": "STP nonforwarding",
+            "kind": "warning",
+            "x": 52,
+            "y": 195,
+            "w": 236,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Flood result",
+            "detail": "Zero eligible egresses",
+            "kind": "active",
+            "x": 512,
+            "y": 120,
+            "w": 236,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "2"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "Isolated forwarding-model variation"
+        }
       }
     ],
     "notes": [
@@ -893,6 +1519,111 @@
             "label": "emit tag"
           }
         ]
+      },
+      {
+        "title": "Decode the tag on the receiving side",
+        "caption": "Frames 3 and 6 expose the tags seen on two routed VLANs. Read TPID 0x8100 and the next 16-bit TCI. PCP occupies three bits, DEI one bit, and VID twelve bits. The example’s zero PCP and DEI leave VID 10 encoded as 0x000a.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "TPID",
+            "detail": "0x8100 · 16 bits",
+            "kind": "default",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "TCI",
+            "detail": "0x000a · VID 10",
+            "kind": "active",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Inner EtherType",
+            "detail": "0x0800 · IPv4",
+            "kind": "default",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "next"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "next"
+          }
+        ],
+        "evidence": {
+          "kind": "capture",
+          "label": "Inter-VLAN routing, frame 3 tag",
+          "href": "/captures#inter-vlan-routing"
+        }
+      },
+      {
+        "title": "Accept VLAN 20 before access egress",
+        "caption": "In the bridge model S1 inserts VID 20. S2 checks its trunk admission before it can forward in VLAN 20. The receiving access port then delivers an untagged frame to B.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "S1 uplink",
+            "detail": "Tagged, VID 20",
+            "kind": "active",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "S2 admission",
+            "detail": "VLAN 20 permitted",
+            "kind": "default",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "B access port",
+            "detail": "Untagged egress",
+            "kind": "success",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "trunk"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "egress"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "Constructed same-VLAN trunk path"
+        }
       },
       {
         "title": "Native-VLAN mismatch",
@@ -1019,6 +1750,58 @@
             "label": "compare BPDU vectors"
           }
         ]
+      },
+      {
+        "title": "Separate the winning role from forwarding state",
+        "caption": "In the tie, peer bridge 1 wins because root identity and total cost already match. Operational state still determines whether the selected port forwards user frames at the time of the check.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Equal fields",
+            "detail": "Root A · total cost 8",
+            "kind": "default",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Tie-break",
+            "detail": "Peer bridge 1 wins",
+            "kind": "active",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Operational check",
+            "detail": "Root role and port state",
+            "kind": "default",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "compare"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "verify"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "Spanning-tree priority-vector model"
+        }
       }
     ],
     "notes": [
@@ -1079,6 +1862,58 @@
         ]
       },
       {
+        "title": "Return agreement after local synchronization",
+        "caption": "On this compatible point-to-point RSTP path, the peer adopts the proposed root port, synchronizes the relevant other ports, then returns agreement to the proposing bridge. Verify forwarding state independently at both ends.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Designated side",
+            "detail": "Proposes role change",
+            "kind": "default",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Receiving bridge",
+            "detail": "Synchronizes other ports",
+            "kind": "active",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Return to proposer",
+            "detail": "Agreement",
+            "kind": "success",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "proposal"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "agreement"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "Modeled RSTP point-to-point exchange"
+        }
+      },
+      {
         "title": "MST boundary checks the complete map",
         "caption": "Equal name and revision are insufficient when VLAN 20 maps to a different instance.",
         "nodes": [
@@ -1110,6 +1945,58 @@
             "label": "mapping differs"
           }
         ]
+      },
+      {
+        "title": "Follow VLAN 20 through the region comparison",
+        "caption": "The two configurations map VLAN 20 differently. This is region-boundary evidence even with matching names and revisions. The local VLAN-to-instance mappings explain the mismatch. Independently verify which ports forward at that boundary.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Bridge A",
+            "detail": "VLAN 20 → instance 2",
+            "kind": "default",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Boundary",
+            "detail": "Different mapping",
+            "kind": "active",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Bridge B",
+            "detail": "VLAN 20 → instance 1",
+            "kind": "default",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "compare"
+          },
+          {
+            "from": "2",
+            "to": "1",
+            "label": "compare"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "MST configuration comparison model"
+        }
       }
     ],
     "notes": [
@@ -1123,6 +2010,58 @@
     "summary": "Two members are distributing. The third has link but does not contribute to outbound capacity.",
     "lessonId": "network-lacp",
     "frames": [
+      {
+        "title": "Exchange actor and partner information",
+        "caption": "The active endpoint initiates LACP. Compare actor system, port, key and state on each member and read the peer’s reported partner information. A physical link supplies no proof that the member is synchronized or distributing.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Active endpoint",
+            "detail": "Actor system/port/key",
+            "kind": "active",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Partner endpoint",
+            "detail": "Observed actor data",
+            "kind": "default",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Eligibility check",
+            "detail": "Synchronized, distributing?",
+            "kind": "default",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "LACPDU"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "check"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "Modeled LACP exchange"
+        }
+      },
       {
         "title": "Check members instead of just the logical port",
         "caption": "Two members are distributing. The third has link but does not contribute to outbound capacity.",
@@ -1203,6 +2142,58 @@
             "label": "remove eth1"
           }
         ]
+      },
+      {
+        "title": "Follow the surviving traffic candidate",
+        "caption": "When eth1 goes down in the fixture, eth2 remains eligible to distribute and eth3 still does not. The one-member 10 Gb/s upper bound assumes the bundle stays operational under its minimum-link policy.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "eth1",
+            "detail": "Link unavailable",
+            "kind": "warning",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "eth2",
+            "detail": "Distributing · 10 Gb/s",
+            "kind": "active",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Bundle condition",
+            "detail": "Minimum links satisfied?",
+            "kind": "default",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "reselect"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "check"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "Arithmetic capacity model, unmeasured throughput"
+        }
       }
     ],
     "notes": [
@@ -1277,6 +2268,58 @@
         ]
       },
       {
+        "title": "Follow the TLV parser’s cursor",
+        "caption": "In the decoder fixture, header 0x0602 yields type 3 and length 2. Value 0x0078 is 120 seconds. After exactly two value bytes, header 0x0000 terminates the LLDPDU.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "TTL header",
+            "detail": "0x0602 → type 3, len 2",
+            "kind": "active",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "TTL value",
+            "detail": "00 78 → 120 seconds",
+            "kind": "default",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "End header",
+            "detail": "00 00 · zero value bytes",
+            "kind": "success",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "consume"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "advance"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "Offline LLDPDU test payload"
+        }
+      },
+      {
         "title": "Distinguish expiration from a link outage",
         "caption": "A missing refresh removes discovery evidence. It does not by itself demonstrate the physical link failed.",
         "nodes": [
@@ -1321,6 +2364,58 @@
     "summary": "The C-tag sits in the Ethernet header. The IP packet still reports the same length as before tagging.",
     "lessonId": "network-l2-mtu-qinq",
     "frames": [
+      {
+        "title": "Measure the untagged baseline",
+        "caption": "Declare the counted boundary before comparing sizes. This model includes 14 Ethernet header bytes, a 1500-byte IPv4 datagram, and four bytes of FCS, adding up to 1518 bytes.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Ethernet header",
+            "detail": "14 B · MACs + selector",
+            "kind": "default",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "IP datagram",
+            "detail": "1500 B",
+            "kind": "active",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Ethernet FCS",
+            "detail": "4 B · total 1518 B",
+            "kind": "default",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "then"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "then"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "FCS-inclusive Ethernet size model"
+        }
+      },
       {
         "title": "One tag leaves one inner protocol selector",
         "caption": "The C-tag sits in the Ethernet header. The IP packet still reports the same length as before tagging.",
@@ -1426,6 +2521,58 @@
             "to": "3"
           }
         ]
+      },
+      {
+        "title": "Check the provider link budget",
+        "caption": "A 1500-byte IP datagram fits a 1522-byte FCS-inclusive limit with one tag. Pushing the four-byte service tag makes the frame 1526 bytes. The provider boundary is four bytes short in this model.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Customer frame",
+            "detail": "1522 B · one C-tag",
+            "kind": "default",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Provider ingress",
+            "detail": "Push S-tag · +4 B",
+            "kind": "active",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Link limit",
+            "detail": "1526 B exceeds 1522 B",
+            "kind": "warning",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "push"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "check"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "Illustrative FCS-inclusive provider size limit"
+        }
       }
     ],
     "notes": [
@@ -1471,6 +2618,58 @@
             "label": "check PVID and tags"
           }
         ]
+      },
+      {
+        "title": "Verify ingress classification",
+        "caption": "In the model the same physical edge port appears under the wrong service VLAN. Check the intended access VLAN and the observed ingress classification before modifying a trunk or spanning-tree role.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Expected service",
+            "detail": "VLAN 10 · edge2",
+            "kind": "default",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Observed ingress",
+            "detail": "Tagged or PVID → 99",
+            "kind": "active",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "MAC table",
+            "detail": "Learned on VLAN 99",
+            "kind": "warning",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "compare"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "learn"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "Constructed VLAN incident"
+        }
       },
       {
         "title": "Confirm the restored boundary",
@@ -2013,6 +3212,59 @@
         ]
       },
       {
+        "title": "Read a received OSPFv2 Hello",
+        "caption": "Frame 3 carries OSPFv2 type 1 and reports 48 protocol bytes. The packet contains a 24-byte common header, a 20-byte fixed Hello body, and one four-byte neighbor ID. A reciprocal Hello establishes two-way recognition; Full status and a selected route require separate evidence.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Common header",
+            "detail": "OSPFv2 · type 1 · 24 B",
+            "kind": "default",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Fixed Hello body",
+            "detail": "20 B · timers and options",
+            "kind": "active",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Neighbor list",
+            "detail": "One router ID · 4 B",
+            "kind": "default",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "then"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "then"
+          }
+        ],
+        "evidence": {
+          "kind": "capture",
+          "label": "OSPFv2 live link, frame 3",
+          "href": "/captures#ospf-live-link"
+        }
+      },
+      {
         "title": "Apply the length by type",
         "caption": "The v2 LS acknowledgment shown has one 20-byte header, whereas the Hello has a fixed body plus an ID.",
         "nodes": [
@@ -2057,6 +3309,58 @@
             "to": "2"
           }
         ]
+      },
+      {
+        "title": "Follow area state into a route",
+        "caption": "In the lesson’s Area 0 example, the two-hop path costs 20 and the direct path costs 50. Synchronize the LSDB first, calculate the lower-cost path from the advertisements, and verify the selected entry in the routing table.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Adjacency and LSDB",
+            "detail": "Verify synchronized state",
+            "kind": "default",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Shortest path",
+            "detail": "20 via R2 wins over 50",
+            "kind": "active",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Installed route",
+            "detail": "Check show ip route",
+            "kind": "success",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "SPF"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "verify"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "Modeled Area 0 routing decision"
+        }
       }
     ],
     "notes": [
@@ -2237,6 +3541,58 @@
         ]
       },
       {
+        "title": "Follow one selected route into the switch",
+        "caption": "In this control-to-data model, FRRouting selects a next hop, SONiC’s orchestration path requests installation, and the forwarding view checks the resulting entry. The exact database keys depend on platform and release.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "FRRouting",
+            "detail": "Selected prefix + next hop",
+            "kind": "default",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Orchestration",
+            "detail": "Submit forwarding state",
+            "kind": "active",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "ASIC evidence",
+            "detail": "Inspect programmed entry",
+            "kind": "success",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "intent"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "apply"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "Synthetic SONiC programming checkpoints"
+        }
+      },
+      {
         "title": "Start at the first divergence",
         "caption": "A selected route and missing programming evidence shift investigation to orchestration.",
         "nodes": [
@@ -2282,6 +3638,58 @@
             "to": "2"
           }
         ]
+      },
+      {
+        "title": "Verify the probe and egress together",
+        "caption": "A probe arriving on the expected ingress should leave from the interface associated with the installed next hop in this model. Compare captures or bounded counter deltas on both ports before locating divergence.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Ingress probe",
+            "detail": "Match destination and time",
+            "kind": "active",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Forwarding lookup",
+            "detail": "Expected next-hop port",
+            "kind": "default",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Observed egress",
+            "detail": "Verify matching traffic",
+            "kind": "default",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "lookup"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "send"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "Operational evidence model"
+        }
       }
     ],
     "notes": [
@@ -2342,6 +3750,44 @@
         ]
       },
       {
+        "title": "Match the IPv6 neighbor exchange",
+        "caption": "Frame 5 asks for 2001:db8:1::11 using solicited-node multicast. Frame 6 returns a unicast Neighbor Advertisement for the same target. Both have Hop Limit 255. The IPv4 ARP pair in frames 1 and 2 remains a separate exchange.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Frame 5 · NS",
+            "detail": "Type 135 · hop limit 255",
+            "kind": "active",
+            "x": 39,
+            "y": 113,
+            "w": 226,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Frame 6 · NA",
+            "detail": "Type 136 · same target",
+            "kind": "success",
+            "x": 533,
+            "y": 113,
+            "w": 226,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "advertise"
+          }
+        ],
+        "evidence": {
+          "kind": "capture",
+          "label": "Packet foundations, frames 5–6",
+          "href": "/captures#packet-foundations"
+        }
+      },
+      {
         "title": "Test the service independently",
         "caption": "The reset is a transport observation. The later echo reply supports a narrower IP reachability claim.",
         "nodes": [
@@ -2373,6 +3819,44 @@
             "label": "independent control"
           }
         ]
+      },
+      {
+        "title": "Match the refusal to its SYN",
+        "caption": "Frame 24 opens the attempted connection to 192.0.2.11 port 8080. Frame 25 replies from that endpoint with flags 0x14 (RST+ACK). The ACK accounts for the SYN’s sequence position. This is an explicit response to the attempted service connection.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Frame 24 · SYN",
+            "detail": "Client → 192.0.2.11:8080",
+            "kind": "active",
+            "x": 39,
+            "y": 113,
+            "w": 226,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Frame 25 · RST+ACK",
+            "detail": "0x14 · relative ACK 1",
+            "kind": "warning",
+            "x": 533,
+            "y": 113,
+            "w": 226,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "response"
+          }
+        ],
+        "evidence": {
+          "kind": "capture",
+          "label": "Packet foundations, frames 24–25",
+          "href": "/captures#packet-foundations"
+        }
       }
     ],
     "notes": [
@@ -2418,6 +3902,59 @@
             "label": "[1,22)"
           }
         ]
+      },
+      {
+        "title": "Compare the retransmitted interval",
+        "caption": "Find the captured client-to-server byte range at frame 4, then repeat the comparison for frames 5 and 6 in the same TCP connection and direction. All start at relative sequence 1 and carry 21 bytes.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Frame 4",
+            "detail": "Original interval [1, 22)",
+            "kind": "active",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Frame 5",
+            "detail": "Same seq and length",
+            "kind": "warning",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Frame 6",
+            "detail": "Same range again",
+            "kind": "warning",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "compare"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "compare"
+          }
+        ],
+        "evidence": {
+          "kind": "capture",
+          "label": "TCP retransmission, frames 4–6",
+          "href": "/captures#tcp-retransmission"
+        }
       },
       {
         "title": "Repeat before cumulative ACK",
@@ -2506,6 +4043,56 @@
         "edges": []
       },
       {
+        "title": "Check equal measurement windows",
+        "caption": "The fixture counts 2 retries from 100 attempts at A and 23 from 100 at B. Use matched observation windows and the same retry definitions. On a real capture or driver counter, confirm how retry and attempt events are counted before combining values.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "A sample",
+            "detail": "2 retries / 100 attempts",
+            "kind": "default",
+            "x": 52,
+            "y": 45,
+            "w": 236,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "B sample",
+            "detail": "23 retries / 100 attempts",
+            "kind": "warning",
+            "x": 52,
+            "y": 195,
+            "w": 236,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Compare like with like",
+            "detail": "Same measurement window",
+            "kind": "active",
+            "x": 512,
+            "y": 120,
+            "w": 236,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "2"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "Synthetic radio and retry fixture"
+        }
+      },
+      {
         "title": "Different outcome evidence",
         "caption": "Compare matched observation windows and preserve the retry measurement separately from the SNR calculation.",
         "nodes": [
@@ -2531,6 +4118,58 @@
           }
         ],
         "edges": []
+      },
+      {
+        "title": "Correlate a BSSID change with delivery",
+        "caption": "For a roaming diagnosis, match the client’s last response on the old BSSID and first response on the new BSSID. The same SSID can span both access points. The measured gap needs client timestamps.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Old access point",
+            "detail": "Last successful response",
+            "kind": "default",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Client transition",
+            "detail": "New BSSID observed",
+            "kind": "active",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "New access point",
+            "detail": "First successful response",
+            "kind": "success",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "observe"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "resume"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "Operational roaming checkpoint model"
+        }
       }
     ],
     "notes": [
@@ -2605,6 +4244,73 @@
         ]
       },
       {
+        "title": "Read the discovery code and direction",
+        "caption": "RFC 2516 Discovery traffic uses EtherType 0x8863. In the offline inputs, PADI 0x09 locates a concentrator, PADO 0x07 offers service, PADR 0x19 requests it, and PADS 0x65 confirms a selected session ID. The request code and direction qualify each observation.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Host",
+            "detail": "PADI · code 0x09",
+            "kind": "active",
+            "x": 24,
+            "y": 113,
+            "w": 145,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Concentrator",
+            "detail": "PADO · code 0x07",
+            "kind": "default",
+            "x": 226,
+            "y": 113,
+            "w": 145,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Host",
+            "detail": "PADR · code 0x19",
+            "kind": "default",
+            "x": 429,
+            "y": 113,
+            "w": 145,
+            "h": 84
+          },
+          {
+            "id": "3",
+            "label": "Concentrator",
+            "detail": "PADS · code 0x65",
+            "kind": "success",
+            "x": 631,
+            "y": 113,
+            "w": 145,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "find"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "offer"
+          },
+          {
+            "from": "2",
+            "to": "3",
+            "label": "ask"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "RFC 2516 offline discovery values"
+        }
+      },
+      {
         "title": "The session uses Ethernet payload space",
         "caption": "1500 bytes minus the PPPoE header and PPP selector leaves a 1492-byte base IP budget.",
         "nodes": [
@@ -2649,6 +4355,58 @@
             "to": "2"
           }
         ]
+      },
+      {
+        "title": "Carry an IP datagram in the session",
+        "caption": "Once a session exists, its frames use EtherType 0x8864. In the modeled common 1500-byte Ethernet-payload case, subtract six PPPoE bytes and two PPP protocol bytes before checking the complete IP datagram.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Session header",
+            "detail": "0x8864 · session ID",
+            "kind": "active",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "PPP protocol",
+            "detail": "2 B · protocol selector",
+            "kind": "default",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "IP datagram",
+            "detail": "1492 B maximum in model",
+            "kind": "success",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "carries"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "carries"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "RFC 2516 session payload calculation"
+        }
       }
     ],
     "notes": [
@@ -2709,6 +4467,58 @@
         ]
       },
       {
+        "title": "Follow the selected source downstream",
+        "caption": "The sample INCLUDE state picks source 192.0.2.8 for its group. At a router check the corresponding source/group path, then observe the expected outgoing interface. The listener’s record configures one checkpoint; payload reception closes the test.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Selected source",
+            "detail": "192.0.2.8 for the group",
+            "kind": "active",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Router forwarding",
+            "detail": "Expected RPF and egress",
+            "kind": "default",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Receiver observation",
+            "detail": "Verify payload arrival",
+            "kind": "default",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "check"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "observe"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "Source-specific membership model"
+        }
+      },
+      {
         "title": "Control checkpoints do not substitute for one another",
         "caption": "Receiver state, forwarding tree, and final delivery are separate tests.",
         "nodes": [
@@ -2753,6 +4563,53 @@
             "to": "2"
           }
         ]
+      },
+      {
+        "title": "Distinguish virtual gateway state",
+        "caption": "The fixture records gateway active and multicast data absent. A virtual gateway’s advertised role and this multicast tree are separate checks. Verify the source/group forwarding state and the actual downstream payload.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Virtual gateway",
+            "detail": "Active in model",
+            "kind": "success",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Multicast tree",
+            "detail": "Source / group path",
+            "kind": "active",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Data observation",
+            "detail": "Payload absent in model",
+            "kind": "warning",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "1",
+            "to": "2",
+            "label": "observe"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "Independent modeled control and data observations"
+        }
       }
     ],
     "notes": [
@@ -2811,6 +4668,58 @@
             "to": "2"
           }
         ]
+      },
+      {
+        "title": "Establish a new transport connection",
+        "caption": "After loss of the reply, reconnecting opens a new transport association. Submit the same application request identity to learn whether the server stored the prior effect. The fixture uses an in-memory record to model that decision.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Old connection",
+            "detail": "Reply missing",
+            "kind": "warning",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "New TCP association",
+            "detail": "Transport established",
+            "kind": "active",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Application request",
+            "detail": "Replay key job-42",
+            "kind": "default",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "reconnect"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "submit"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "In-memory request-identity fixture"
+        }
       },
       {
         "title": "A replay checks operation identity",
@@ -2904,6 +4813,58 @@
         ]
       },
       {
+        "title": "Count bytes before forming the record",
+        "caption": "The UTF-8 fixture encodes the four characters of café into five bytes. The receiver’s byte-oriented application field counts the encoded representation. TLS may place these bytes inside a protected record, whose outer length includes other record data.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Application string",
+            "detail": "café · four characters",
+            "kind": "default",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "UTF-8 output",
+            "detail": "63 61 66 c3 a9 · 5 B",
+            "kind": "active",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "TLS boundary",
+            "detail": "Protect encoded payload",
+            "kind": "default",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "encode"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "send"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "Local encoding fixture with modeled TLS boundary"
+        }
+      },
+      {
         "title": "Compare visibility at each location",
         "caption": "Endpoint logs may know the encoded body, while a network trace has only its observable framing and timing.",
         "nodes": [
@@ -2950,6 +4911,58 @@
             "label": "observe"
           }
         ]
+      },
+      {
+        "title": "Check both sides of a proxy",
+        "caption": "A reverse proxy that terminates TLS receives a protected front-side connection, then creates a separate backend connection. Confirm the client-facing identity and negotiated protocol, and independently verify the backend transport requirements.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Client to proxy",
+            "detail": "Front-side TLS connection",
+            "kind": "default",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Proxy",
+            "detail": "Terminates front-side TLS",
+            "kind": "active",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Proxy to backend",
+            "detail": "Separate connection",
+            "kind": "default",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "first"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "second"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "Modeled TLS termination topology"
+        }
       }
     ],
     "notes": [
@@ -3010,6 +5023,59 @@
         ]
       },
       {
+        "title": "Tie HTTP 200 to its request",
+        "caption": "The packet-foundations exchange shows GET /status in frame 12. At frame 16 the dissector reports HTTP 200 for the reassembled server response in the same flow. The returned status is evidence that an HTTP responder handled that request.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Frame 12 · client",
+            "detail": "GET /status",
+            "kind": "active",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Server direction",
+            "detail": "HTTP response reassembled",
+            "kind": "default",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Frame 16 decode",
+            "detail": "Status 200",
+            "kind": "success",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "handle"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "decode"
+          }
+        ],
+        "evidence": {
+          "kind": "capture",
+          "label": "Packet foundations, frames 12 and 16",
+          "href": "/captures#packet-foundations"
+        }
+      },
+      {
         "title": "An HTTP response narrows the incident",
         "caption": "Application outcomes can differ over equally valid transport connections.",
         "nodes": [
@@ -3054,6 +5120,58 @@
             "to": "2"
           }
         ]
+      },
+      {
+        "title": "Inspect the conditional request",
+        "caption": "The controlled 304 example refers to a conditional request for a cached representation. Compare the sent validator and returned status. A 304 means the response can reuse the cached representation under HTTP rules.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Conditional request",
+            "detail": "Validator from cached copy",
+            "kind": "active",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Response",
+            "detail": "304 · Not Modified",
+            "kind": "default",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Client cache",
+            "detail": "Use stored representation",
+            "kind": "success",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "check"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "reuse"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "RFC 9110 conditional request model"
+        }
       }
     ],
     "notes": [
@@ -3128,6 +5246,59 @@
         ]
       },
       {
+        "title": "Reconcile both IP lengths in frame 6",
+        "caption": "In the static VXLAN capture the inner IPv4 datagram is 84 bytes. Inner Ethernet, VXLAN, UDP and outer IPv4 add 50 bytes for an outer IP length of 134. Outer Ethernet adds 14 more, making the 148 captured bytes.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Inner IPv4",
+            "detail": "84 B",
+            "kind": "active",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Outer IPv4",
+            "detail": "134 B · VNI 1000 inside",
+            "kind": "default",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Frame capture",
+            "detail": "148 B · FCS omitted",
+            "kind": "success",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "+50 B"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "+14 B"
+          }
+        ],
+        "evidence": {
+          "kind": "capture",
+          "label": "VXLAN overlay, frame 6",
+          "href": "/captures#vxlan-overlay"
+        }
+      },
+      {
         "title": "Same underlay, wrong segment",
         "caption": "A VTEP may answer an ICMP probe while an unexpected VNI keeps tenant traffic from the intended overlay.",
         "nodes": [
@@ -3172,6 +5343,59 @@
             "to": "2"
           }
         ]
+      },
+      {
+        "title": "Compare frame 8 with a 1500-byte underlay",
+        "caption": "Frame 8 carries a 1500-byte inner IP datagram inside a 1550-byte outer IP datagram. Against a modeled 1500-byte underlay IP MTU, the header budget allows at most 1450 inner IP bytes with these headers.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Frame 8 · inner",
+            "detail": "1500 B",
+            "kind": "default",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Frame 8 · outer",
+            "detail": "1550 B",
+            "kind": "active",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Modeled IP limit",
+            "detail": "1500 B · 50 B short",
+            "kind": "warning",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "+50 B"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "compare"
+          }
+        ],
+        "evidence": {
+          "kind": "capture",
+          "label": "Frame 8 with a modeled limit",
+          "href": "/captures#vxlan-overlay"
+        }
       }
     ],
     "notes": [
@@ -3232,6 +5456,58 @@
         ]
       },
       {
+        "title": "Trace the target and control through the change",
+        "caption": "Before the controlled change, identify the target VLAN 10-to-20 service flow and record an unaffected control flow. After the change check the selected route at the device and observe the corresponding egress and reply within the test interval.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Target client",
+            "detail": "VLAN 10 → service VLAN 20",
+            "kind": "active",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Changed boundary",
+            "detail": "Check route and egress",
+            "kind": "default",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Two probes",
+            "detail": "Target and control result",
+            "kind": "default",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "trace"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "verify"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "Constructed rollout checkpoint"
+        }
+      },
+      {
         "title": "One failure is sufficient",
         "caption": "Even if the new target works, a failed unaffected control requires rollback under this model.",
         "nodes": [
@@ -3276,6 +5552,58 @@
             "to": "2"
           }
         ]
+      },
+      {
+        "title": "Retest after rollback",
+        "caption": "If an unaffected control fails during the synthetic rollout, restore the saved configuration. Repeat both probes with the same source, destination, and intervals. Record recovery independently from the rollback command.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Control failure",
+            "detail": "Predeclared stop condition",
+            "kind": "warning",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Rollback",
+            "detail": "Restore saved config",
+            "kind": "active",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Recovery check",
+            "detail": "Repeat target and control",
+            "kind": "default",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "restore"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "measure"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "Proposed rollback and recovery test"
+        }
       }
     ],
     "notes": [
@@ -3381,6 +5709,58 @@
             "to": "2"
           }
         ]
+      },
+      {
+        "title": "Define the integrated flow observation",
+        "caption": "A combined test could start a labeled client probe in one site. Match its chosen next hop, outgoing VNI at the encapsulating VTEP, and delivery to the correct remote service. This is a proposed test; the separate published labs do not supply its outcome.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Site A client",
+            "detail": "Tag a test probe",
+            "kind": "active",
+            "x": 40,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          },
+          {
+            "id": "1",
+            "label": "Transit and VTEP",
+            "detail": "Chosen route + outer VNI",
+            "kind": "default",
+            "x": 307,
+            "y": 113,
+            "w": 186,
+            "h": 84
+          },
+          {
+            "id": "2",
+            "label": "Site B service",
+            "detail": "Check delivery and reply",
+            "kind": "default",
+            "x": 575,
+            "y": 113,
+            "w": 185,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "route"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "deliver"
+          }
+        ],
+        "evidence": {
+          "kind": "model",
+          "label": "Proposed integrated multisite test"
+        }
       }
     ],
     "notes": [

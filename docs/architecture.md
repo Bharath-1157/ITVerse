@@ -32,6 +32,10 @@ The initial schema is in [001-initial.sql](../database/migrations/001-initial.sq
 | --- | --- | --- |
 | GET | `/`, `/learn`, `/tracks/:id`, `/lessons/:id` | Public catalog and lessons |
 | GET | `/curriculum-map`, `/glossary`, `/protocols/:id` | Scope filters, term lookup, and technical guides |
+| GET | `/start`, `/concept-map`, `/language-reference` | Guided goals, prerequisite graph, and language scope |
+| GET | `/c-workshop`, `/studio/network`, `/visual-inventory`, `/interview` | Source and packet simulations, visual inventory, and interview practice |
+| GET | `/language-workshops`, `/practice-lab` | Runtime exercises and case-based practice with browser-local evidence |
+| GET/HEAD | `/labs/network-studio/itverse-protocol-worksheet.py` | Offline WebSocket, PPP, and RIPv2 worksheet |
 | GET/HEAD | `/robots.txt`, `/sitemap.xml` | Indexable learning routes and crawler rules for the configured origin |
 | GET/POST | `/register`, `/login` | Account forms |
 | GET | `/dashboard`, `/profile` | Private learner views |

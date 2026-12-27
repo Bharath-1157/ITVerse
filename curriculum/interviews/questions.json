@@ -1,0 +1,574 @@
+[
+  {
+    "id": "c-first-reading-over-limit",
+    "role": "systems",
+    "level": "intermediate",
+    "kind": "code",
+    "minutes": 8,
+    "title": "Find the first reading above a threshold",
+    "prompt": "Write a C17 function that scans the first count integers and reports the index of the first value strictly above the threshold. A miss must leave the output index unchanged. The array pointer may be null only if count is zero. The caller provides a writable size_t output.",
+    "shortAnswer": "Scan from left to right and write the index only on the first match. Return false on a miss. An empty input also returns false and does not read the array.",
+    "reasoning": "At the start of each iteration, all preceding values have been checked and none exceeded the threshold. A match is therefore the first. If the loop exits, every value has been ruled out. Time is O(n) in the worst case and auxiliary space is O(1). The contract keeps an unchanged output value useful to a caller that needs a fallback.",
+    "hints": [
+      "What must be true of all earlier indices before examining index i?",
+      "Use a strict > test. Place the only write inside the matching branch."
+    ],
+    "rubric": {
+      "core": "Returns the earliest strictly greater value and reports a miss separately.",
+      "detail": "Describes the empty-input case and shows how a miss preserves the output.",
+      "misconception": "Using >= would accept an equal sample. Zeroing the output on a miss would break the caller’s contract."
+    },
+    "followUp": "If the input is sorted, what boundary would a binary search need to find, and which existing tests still matter?",
+    "lessonIds": [
+      "c-arrays-pointers",
+      "c-control-flow",
+      "c-testing-checks"
+    ],
+    "references": [
+      {
+        "title": "WG14 N1570, C language draft",
+        "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf"
+      }
+    ],
+    "sampleInput": "values = [14, 17, 19, 19], threshold = 17\ninitial output = 99",
+    "sampleOutput": "true, output = 2",
+    "testedExample": {
+      "filename": "first_over.c",
+      "language": "C17",
+      "command": "cc -std=c17 -Wall -Wextra -Wpedantic -Wconversion first_over.c -o first_over\n./first_over",
+      "expected": "first_over: 4 cases passed"
+    }
+  },
+  {
+    "id": "c-array-parameter-size",
+    "role": "systems",
+    "level": "beginner",
+    "kind": "prediction",
+    "minutes": 4,
+    "title": "Predict what sizeof measures in a parameter",
+    "prompt": "At the caller, samples is an array of 8 integers. A function declares void inspect(int samples[8]). Inside inspect, what does sizeof samples measure? Explain why the bracketed 8 cannot recover the size.",
+    "shortAnswer": "It measures an int pointer inside the function. The parameter is adjusted to a pointer. The caller must pass the element count explicitly when the function needs it.",
+    "reasoning": "An actual local array and an array declaration used as a function parameter have different types in this context. At the call site, sizeof on the declared array can measure its whole storage. C adjusts the array parameter to pointer type, so the pointer is what sizeof sees inside inspect. Its size depends on the implementation.",
+    "hints": [
+      "Separate the caller’s array object from the parameter declaration.",
+      "What type is left after parameter adjustment?"
+    ],
+    "rubric": {
+      "core": "Names the pointer and identifies where the adjustment happens.",
+      "detail": "Suggests passing a count and avoids assigning a universal byte width to pointers.",
+      "misconception": "Brackets alone in an ordinary parameter declaration do not carry a length."
+    },
+    "followUp": "How would a pointer-to-array parameter int (*samples)[8] express a different type?",
+    "lessonIds": [
+      "c-arrays-pointers",
+      "c-types-conversions"
+    ],
+    "references": [
+      {
+        "title": "WG14 N1570, C language draft",
+        "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf"
+      }
+    ],
+    "choices": [
+      {
+        "label": "The size of an int pointer",
+        "feedback": "Correct. The parameter has pointer type after adjustment.",
+        "correct": true
+      },
+      {
+        "label": "The size of eight ints",
+        "feedback": "That describes sizeof on the caller’s declared array. Inside inspect, samples has pointer type.",
+        "correct": false
+      },
+      {
+        "label": "Exactly eight bytes",
+        "feedback": "The printed 8 is an element count in the declaration, not a width in bytes.",
+        "correct": false
+      }
+    ]
+  },
+  {
+    "id": "c-owned-buffer-growth",
+    "role": "systems",
+    "level": "intermediate",
+    "kind": "debug",
+    "minutes": 5,
+    "title": "Keep the owner when growing a C buffer",
+    "prompt": "A buffer owner runs data = realloc(data, new_size) with a nonzero new_size and then checks data for null. If allocation fails, what has the assignment lost? Describe a safe repair.",
+    "shortAnswer": "A failed realloc leaves the allocation intact. Store the result in a temporary pointer, check it, and update the owner only after success.",
+    "reasoning": "On failure the temporary result is null while the previous pointer still identifies a live allocation. Preserve that pointer and retain the old capacity. On success the returned object may be elsewhere, so update the owner and any dependent views according to their contract. Decide how to handle a zero size separately.",
+    "hints": [
+      "Track the live allocation and the pointer variable separately.",
+      "Write down the old and new capacity before the call. Which one still describes the buffer after failure?"
+    ],
+    "rubric": {
+      "core": "Preserves the old pointer and capacity if a nonzero growth request fails.",
+      "detail": "Explains why interior pointers must be reconsidered after success.",
+      "misconception": "A null return from failed nonzero growth does not release the old buffer."
+    },
+    "followUp": "How would you check count times element size before asking the allocator for that many bytes?",
+    "lessonIds": [
+      "c-buffer-owner-resize",
+      "c-checked-integer-arithmetic"
+    ],
+    "references": [
+      {
+        "title": "WG14 N1570, C language draft",
+        "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf"
+      }
+    ]
+  },
+  {
+    "id": "c-translation-unresolved-definition",
+    "role": "systems",
+    "level": "advanced",
+    "kind": "explain",
+    "minutes": 4,
+    "title": "Find an unresolved definition at link time",
+    "prompt": "main.c calls int sample_read(void) through a header. Compilation succeeds. The linker reports an undefined symbol for sample_read. Explain what has and has not been established and name a concrete next check.",
+    "shortAnswer": "The declaration made the call type-check. The linker still needs a matching external definition from one of the linked objects or libraries. Check that the implementation object actually appears in the link command.",
+    "reasoning": "A prototype describes how to call the function. The compiler can emit a reference without owning the function body. Linker inputs must supply an appropriate externally visible symbol. Inspect the object list and use the toolchain’s symbol utility to confirm there is an external definition, rather than adding another copy of the prototype.",
+    "hints": [
+      "Which artifact is being built when the diagnostic appears?",
+      "Find the source file with the function body. What happened to its object file?"
+    ],
+    "rubric": {
+      "core": "Separates declaration, definition, and external symbol resolution.",
+      "detail": "Suggests checking the real link command and whether the definition has internal linkage.",
+      "misconception": "Including a header more than once does not provide an implementation."
+    },
+    "followUp": "What would a duplicate definition look like, and why would an include guard not necessarily prevent it?",
+    "lessonIds": [
+      "c-translation-units",
+      "c-build-graphs-and-libraries"
+    ],
+    "references": [
+      {
+        "title": "WG14 N1570, C language draft",
+        "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf"
+      }
+    ]
+  },
+  {
+    "id": "python-nested-list-sharing",
+    "role": "programming",
+    "level": "beginner",
+    "kind": "prediction",
+    "minutes": 3,
+    "title": "Predict a change through a nested Python list",
+    "prompt": "A report holds rows = [[3], [4]]. copy = rows[:] creates another top-level list. Then copy[0].append(7) runs. What does rows[0] contain? Which objects are shared?",
+    "shortAnswer": "rows[0] is [3, 7]. Slicing made a new outer list and kept references to the same inner lists.",
+    "reasoning": "The slice copies references from the original outer list. Appending mutates an inner list that both outer lists reference. Reassignment copy[0] = [7] would replace only the reference in the copy. If independent rows are required in this particular structure, copy each inner list as well.",
+    "hints": [
+      "Trace the two outer references and then the references inside their first slots.",
+      "Distinguish editing an existing inner object from replacing an outer slot."
+    ],
+    "rubric": {
+      "core": "Predicts [3, 7] and names the shared object.",
+      "detail": "Can explain the different result of replacing copy[0].",
+      "misconception": "A shallow copy does not recursively duplicate mutable contents."
+    },
+    "followUp": "What additional sharing might a second level of nesting leave behind?",
+    "lessonIds": [
+      "python-collections",
+      "python-collections-snapshots-and-text-grammar"
+    ],
+    "references": [
+      {
+        "title": "Python 3.12 copy operations",
+        "url": "https://docs.python.org/3.12/library/copy.html"
+      }
+    ],
+    "choices": [
+      {
+        "label": "[3, 7]",
+        "feedback": "Correct. Both outer lists can reach the same first inner list.",
+        "correct": true
+      },
+      {
+        "label": "[3]",
+        "feedback": "The outer lists are independent, but the first inner list is shared and was mutated.",
+        "correct": false
+      },
+      {
+        "label": "[7]",
+        "feedback": "append adds one item to the existing list instead of replacing the list or its first item.",
+        "correct": false
+      }
+    ]
+  },
+  {
+    "id": "shortest-path-queue",
+    "role": "programming",
+    "level": "intermediate",
+    "kind": "trace",
+    "minutes": 5,
+    "title": "Explain why breadth-first search finds a shortest path",
+    "prompt": "You start at A. You can move from A to B or C, from B to D, and from C to the exit E. All edges cost one step. Trace the queue until E is first discovered, starting with B before C. Explain why marking vertices when queued matters.",
+    "shortAnswer": "A queue visits nodes in distance layers. Here A queues B then C. B queues D and C discovers E at distance two. Mark each vertex as soon as it is queued to avoid repeated work.",
+    "reasoning": "Start by marking A and enqueuing it. After A the queue is B, C. After B it is C, D. After C it is D, E. E has distance two through C. With equal edge costs, a vertex first reached from distance d has distance d + 1. Marking upon enqueue means repeated edges cannot enter duplicate work in the queue. With adjacency lists the traversal takes O(V + E) time and O(V) extra space over the input graph.",
+    "hints": [
+      "Label each visit with its distance from A.",
+      "Place newly discovered vertices at the tail. Keep the markings separate from the queue."
+    ],
+    "rubric": {
+      "core": "Produces the right discovery order and distance.",
+      "detail": "Explains the FIFO layer invariant and the reason to mark on enqueue.",
+      "misconception": "Depth-first search can find a path but does not guarantee the minimum number of edges."
+    },
+    "followUp": "If one of the links costs five units, how do the algorithm and its invariant change?",
+    "lessonIds": [
+      "python-deque-breadth-first-traversal",
+      "go-heap-sort-and-breadth-first"
+    ],
+    "references": [
+      {
+        "title": "Python 3.12 collections.deque",
+        "url": "https://docs.python.org/3.12/library/collections.html#collections.deque"
+      }
+    ]
+  },
+  {
+    "id": "boundary-search-invariant",
+    "role": "programming",
+    "level": "advanced",
+    "kind": "explain",
+    "minutes": 5,
+    "title": "Describe a binary search for the first passing item",
+    "prompt": "A sorted integer list can include repeated values. Return the first index with a value at least target. If nothing qualifies, return the list length. State the search interval and why each update keeps the answer inside it.",
+    "shortAnswer": "Maintain a half-open interval. If the middle value is too small, every position through the middle is too small. Move the lower bound past it. Otherwise keep the middle as a possible boundary by moving the upper bound to it.",
+    "reasoning": "Start with [0, n] as bounds on the answer, using n as the sentinel when no element qualifies. While lo < hi, inspect mid = lo + (hi - lo) // 2. The index read is always below hi and therefore below n. A too-small value makes mid + 1 the new lower bound. Otherwise mid can itself be the answer, so hi becomes mid. The loop closes to a single index, shrinking on every update. Empty input returns zero without reading the array.",
+    "hints": [
+      "Define a predicate that is false before a boundary and true on or after it.",
+      "Use n as a possible result. Which variable should move when the middle already passes?"
+    ],
+    "rubric": {
+      "core": "Finds the leftmost qualifying item even with duplicated values.",
+      "detail": "Explains the sentinel and shrinking interval, including empty input.",
+      "misconception": "Returning at the first equality can find a match without finding the left boundary."
+    },
+    "followUp": "How would you test this function using a simple loop as a reference implementation?",
+    "lessonIds": [
+      "python-binary-search-boundaries",
+      "python-testing"
+    ],
+    "references": [
+      {
+        "title": "Python 3.12 bisect_left partition behavior",
+        "url": "https://docs.python.org/3.12/library/bisect.html#bisect.bisect_left"
+      }
+    ]
+  },
+  {
+    "id": "debugging-communication",
+    "role": "programming",
+    "level": "intermediate",
+    "kind": "behavior",
+    "minutes": 5,
+    "title": "Explain how you narrowed down a defect",
+    "prompt": "Describe a real or practice situation where the apparent cause of a failure was wrong. What observation changed your mind, what did you test next, and how did you communicate the outcome?",
+    "shortAnswer": "State the symptom and expected result, then describe the smallest experiment you ran and what it ruled out. Finish with the fix, a regression check, and what you shared with another person.",
+    "reasoning": "One plausible answer starts with a report missing exactly one row. A run with three input rows and a log before filtering showed all three rows were parsed. Logging which predicate rejected the row isolated a boundary condition. A focused unit case captured the failing input before the change. The update to the team separated the fix from unrelated cleanup.",
+    "hints": [
+      "Choose a small example and identify the expectation you could test.",
+      "Name the observation that caused you to drop your first hypothesis."
+    ],
+    "rubric": {
+      "core": "Presents concrete evidence and a testable hypothesis.",
+      "detail": "Explains personal actions, the test after the fix, and what teammates learned.",
+      "misconception": "Avoid a story consisting only of the eventual fix. The reasoning is what makes the example transferable."
+    },
+    "followUp": "What would you do differently if you could reproduce the bug only in production and could not inspect personal data?",
+    "lessonIds": [
+      "c-debugger-and-performance-workflow",
+      "python-testing"
+    ],
+    "references": []
+  },
+  {
+    "id": "invalid-json-versus-invalid-record",
+    "role": "backend",
+    "level": "beginner",
+    "kind": "debug",
+    "minutes": 3,
+    "title": "Distinguish a JSON parsing failure from a validation failure",
+    "prompt": "A service expects an integer field called minutes. It receives first a malformed JSON document and then a valid document containing {\"minutes\":\"5\"}. Describe where each request fails and what the client should be told.",
+    "shortAnswer": "Malformed JSON fails during parsing. The quoted value parses successfully as a string, then fails the integer field rule. The two failures need distinct, useful messages.",
+    "reasoning": "Parse once at the HTTP boundary and handle a decode error as a malformed payload. Perform field validation only after parsing succeeds. Check that the result is in the expected shape, that minutes exists, and that its value fits the value contract. Send a predictable error identifying the stage and field, with implementation details kept inside the service.",
+    "hints": [
+      "Ask whether a structured value exists after each input is parsed.",
+      "Read the quotes around the 5. What type survives parsing?"
+    ],
+    "rubric": {
+      "core": "Separates parser and application validation behavior.",
+      "detail": "Explains how to preserve an intentional input contract and give field-level feedback.",
+      "misconception": "Valid JSON syntax does not guarantee valid application data."
+    },
+    "followUp": "How should the service treat an absent field if the API specification makes minutes optional?",
+    "lessonIds": [
+      "python-files-errors",
+      "go-strict-stream-contracts"
+    ],
+    "references": [
+      {
+        "title": "Python 3.12 JSON library",
+        "url": "https://docs.python.org/3.12/library/json.html"
+      }
+    ]
+  },
+  {
+    "id": "bounded-retry-http",
+    "role": "backend",
+    "level": "intermediate",
+    "kind": "tradeoff",
+    "minutes": 5,
+    "title": "Decide whether to retry a timed-out request",
+    "prompt": "The client sent a request to create an export but timed out before hearing back. Explain why the outcome is uncertain and design a safe retry policy for this feature.",
+    "shortAnswer": "Timing out does not tell us whether the server finished. Retry the create request only with a reliable way to identify the same operation, such as a stable deduplication key backed by the service.",
+    "reasoning": "The request or its reply may have been lost, including after the operation committed. Define the operation identity at the boundary and store the key and result durably as part of the workflow. The same key with different inputs should be handled explicitly. Limit delay and total attempts and respect the original deadline. Method idempotency matters because repeated intended effects differ by method.",
+    "hints": [
+      "Imagine a timeline where the server committed before the client’s deadline passed.",
+      "What state does the server need to distinguish “repeat” from “new request”?"
+    ],
+    "rubric": {
+      "core": "Addresses the uncertain outcome and defines operation identity.",
+      "detail": "Explains durable deduplication, changed request data, and bounded retries.",
+      "misconception": "A timeout is not proof that an operation failed."
+    },
+    "followUp": "Two clients retry with the same operation key at once. How would you prevent them from both creating a job?",
+    "lessonIds": [
+      "go-http-client-deadlines-and-streams",
+      "sql-transactions-invariants"
+    ],
+    "references": [
+      {
+        "title": "RFC 9110 §9.2.2, idempotent methods",
+        "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2"
+      }
+    ]
+  },
+  {
+    "id": "postgresql-two-snapshots",
+    "role": "backend",
+    "level": "advanced",
+    "kind": "prediction",
+    "minutes": 5,
+    "title": "Predict what two PostgreSQL reads can observe",
+    "prompt": "Session A starts a PostgreSQL 16 transaction and reads value 10 from a row. Session B changes it to 20 and commits. Session A repeats the same plain SELECT. What can A see in Read Committed versus Repeatable Read? Assume A never writes that row.",
+    "shortAnswer": "Read Committed takes a new snapshot for the second read, so it can see 20. Repeatable Read keeps the transaction’s existing snapshot and still sees 10.",
+    "reasoning": "In PostgreSQL Read Committed, each ordinary SELECT sees a snapshot as of the start of that command. The change is already committed when the second query begins. In PostgreSQL Repeatable Read, the snapshot for A begins at the first non-transaction-control statement, so both reads see the same version in this example. A snapshot is an MVCC visibility rule and does not mean the database copied all rows.",
+    "hints": [
+      "Locate B’s commit on a two-session timeline.",
+      "Is the snapshot chosen per command or at the first snapshot-using command of the transaction?"
+    ],
+    "rubric": {
+      "core": "Names both expected values under the stated sequence.",
+      "detail": "States the PostgreSQL-specific snapshot lifetime and describes the effect of B’s commit.",
+      "misconception": "Starting a transaction does not give every supported isolation level a fixed read snapshot."
+    },
+    "followUp": "How would retry behavior change if A also tried to update a row modified concurrently?",
+    "lessonIds": [
+      "sql-mvcc-snapshot-workflow",
+      "sql-row-locks-and-retry-workflows"
+    ],
+    "references": [
+      {
+        "title": "PostgreSQL 16 transaction isolation",
+        "url": "https://www.postgresql.org/docs/16/transaction-iso.html"
+      }
+    ]
+  },
+  {
+    "id": "cache-stale-response",
+    "role": "backend",
+    "level": "advanced",
+    "kind": "design",
+    "minutes": 6,
+    "title": "Trace a stale response across a cache",
+    "prompt": "A lab service returns a product document with Cache-Control: max-age=60 and an ETag. A cache stored a response 75 seconds ago and has no permission to serve it stale. The client asks for the same product. Explain the validation request and what happens when the origin says 304.",
+    "shortAnswer": "After the freshness lifetime ends, the cache can ask the origin to validate the stored representation using If-None-Match. A matching validator can yield 304, letting the cache update stored metadata and reuse the existing body.",
+    "reasoning": "Compute freshness against the represented response age. With the assumptions given, the cache cannot serve a stale response directly. It can send the stored validator in a conditional request. A 304 has no response body for the representation itself. The cache updates metadata and, for an ordinary full request, reuses its stored representation. If the validator no longer matches, a full response can replace the stored representation.",
+    "hints": [
+      "Compare response age to the allowed freshness lifetime.",
+      "Distinguish what crosses the network during validation from what is already stored at the cache."
+    ],
+    "rubric": {
+      "core": "Explains stale age, conditional validation, and body reuse.",
+      "detail": "States the assumptions about serving stale and what a changed validator means.",
+      "misconception": "A 304 does not send a new copy of the document body."
+    },
+    "followUp": "What might prevent reuse of an otherwise fresh response if two requests differ in a header named by Vary?",
+    "lessonIds": [
+      "network-application-evidence",
+      "java-files-and-http-client-contracts"
+    ],
+    "references": [
+      {
+        "title": "RFC 9111 §4, constructing responses from caches",
+        "url": "https://www.rfc-editor.org/rfc/rfc9111.html#section-4"
+      }
+    ],
+    "protocolIds": [
+      "http"
+    ]
+  },
+  {
+    "id": "ipv4-next-hop-macs",
+    "role": "networking",
+    "level": "beginner",
+    "kind": "trace",
+    "minutes": 5,
+    "title": "Trace a frame through an IPv4 router",
+    "prompt": "On a lab network, client 192.0.2.10/24 sends a DNS query to 198.51.100.53/24. Its gateway is 192.0.2.1. The router has an interface on each subnet. Both ARP caches are empty. Trace the two link segments, naming the ARP targets, IP endpoints, link recipients, and TTL change. Assume no NAT or tunneling.",
+    "shortAnswer": "The client resolves its gateway’s MAC, so the first frame goes to the router. The router resolves the server’s MAC on the outgoing link and builds a new frame. The IP endpoints stay the same and the router decrements TTL.",
+    "reasoning": "On the client link, the next-hop IP is 192.0.2.1. ARP runs on that link to resolve the gateway interface, then the client sends the query in a frame addressed to the router. The router looks up 198.51.100.53, lowers TTL, updates the IPv4 header checksum and replaces the link-layer header. On the outgoing link it resolves 198.51.100.53, uses its own outgoing MAC as frame source and the server MAC as frame destination. The DNS request content is unchanged in this simplified trace.",
+    "hints": [
+      "Compare the destination with the client’s /24 prefix.",
+      "Separate the neighbor sending the next frame from the endpoint named in the IP header."
+    ],
+    "rubric": {
+      "core": "Uses the gateway on the first segment and server on the second.",
+      "detail": "Names the changed MACs, TTL and unchanged IP endpoints.",
+      "misconception": "ARP broadcasts are local to their link. It is the data packet that a router forwards."
+    },
+    "followUp": "If the first next-hop ARP cache is already warm, which event disappears and which fields stay the same?",
+    "lessonIds": [
+      "network-packet-journey",
+      "network-compare-routed-capture-views"
+    ],
+    "references": [
+      {
+        "title": "RFC 1812 §5.2.4, next-hop selection",
+        "url": "https://www.rfc-editor.org/rfc/rfc1812.html#section-5.2.4"
+      },
+      {
+        "title": "RFC 826, mapping a protocol address to a local link address",
+        "url": "https://www.rfc-editor.org/rfc/rfc826.html"
+      }
+    ],
+    "protocolIds": [
+      "ipv4",
+      "arp",
+      "dns"
+    ]
+  },
+  {
+    "id": "tcp-sequence-after-data",
+    "role": "networking",
+    "level": "intermediate",
+    "kind": "prediction",
+    "minutes": 4,
+    "title": "Predict the acknowledgment after five TCP bytes",
+    "prompt": "A sends SYN with initial sequence number 100. The handshake completes. A’s first data segment begins at sequence number 101 and carries exactly five bytes. The receiver gets all five in order. What next byte number does its cumulative ACK report?",
+    "shortAnswer": "It reports 106. The SYN consumed sequence space at 100, and the received data covers 101 through 105. The ACK names the next byte the receiver expects.",
+    "reasoning": "List the five sequence numbers to avoid an off-by-one error. A SYN occupies one position even when it contains no data. The sequence space advances by the bytes covered, so the first sequence position not yet received is 106. A pure acknowledgment from the receiver does not by itself consume a position in the reverse direction.",
+    "hints": [
+      "Write down all five byte positions starting at 101.",
+      "State what the receiver expects next rather than the last byte it saw."
+    ],
+    "rubric": {
+      "core": "Predicts ACK 106 and includes the SYN’s contribution.",
+      "detail": "Separates the two directions and explains the cumulative next-byte meaning.",
+      "misconception": "ACK 105 would describe receiving only through 104."
+    },
+    "followUp": "How would the acknowledgment change if a FIN followed those same five bytes in that segment?",
+    "lessonIds": [
+      "network-transport",
+      "network-tcp-flow-loss"
+    ],
+    "references": [
+      {
+        "title": "RFC 9293 §3.3, sequence numbers",
+        "url": "https://www.rfc-editor.org/rfc/rfc9293.html#section-3.3"
+      }
+    ],
+    "protocolIds": [
+      "tcp"
+    ],
+    "choices": [
+      {
+        "label": "106",
+        "feedback": "Correct. The data spans 101 to 105, so 106 is next.",
+        "correct": true
+      },
+      {
+        "label": "105",
+        "feedback": "105 is the last data byte. The ACK names the next byte expected.",
+        "correct": false
+      },
+      {
+        "label": "107",
+        "feedback": "There is no FIN or additional byte stated. The SYN was accounted for when the segment started at 101.",
+        "correct": false
+      }
+    ]
+  },
+  {
+    "id": "dns-response-missing",
+    "role": "networking",
+    "level": "advanced",
+    "kind": "debug",
+    "minutes": 5,
+    "title": "Diagnose a DNS timeout from a two-point capture",
+    "prompt": "A capture near a lab client shows a query to its recursive resolver. A capture at the resolver shows the same query arriving but no DNS reply leaving. What has the evidence ruled out, and which observations would narrow the remaining causes?",
+    "shortAnswer": "The request reached the resolver capture point. Check whether the resolver process received it, whether an upstream lookup stalled, and what the local logs show. Keep request delivery separate from reply generation and return delivery.",
+    "reasoning": "Confirm that the captured message is the same query using the addresses, ports, transaction ID, and question. A packet at the resolver interface is not proof that its process accepted the message. Inspect the local listener and service logs. If the process attempted an upstream lookup, follow that distinct flow. When a reply is eventually seen leaving, only then compare the return path and the incoming client capture.",
+    "hints": [
+      "Keep three checkpoints in mind: received at interface, handled by process, reply generated.",
+      "Which identifiers narrow down a query when several requests are captured together?"
+    ],
+    "rubric": {
+      "core": "Locates the furthest proven point and does not guess a single root cause.",
+      "detail": "Proposes concrete observations and can match the right DNS transaction.",
+      "misconception": "A request arriving does not establish that the process consumed it or that a reply was ever sent."
+    },
+    "followUp": "If the resolver sends a response but the client never sees it, where would you add the next capture point?",
+    "lessonIds": [
+      "network-capture-failure-triage",
+      "network-services"
+    ],
+    "references": [
+      {
+        "title": "RFC 1035 §4.1, DNS message format",
+        "url": "https://www.rfc-editor.org/rfc/rfc1035.html#section-4.1"
+      }
+    ],
+    "protocolIds": [
+      "dns"
+    ]
+  },
+  {
+    "id": "dhcp-say-it-simply",
+    "role": "networking",
+    "level": "beginner",
+    "kind": "teach-back",
+    "minutes": 3,
+    "title": "Explain a first DHCP lease simply",
+    "prompt": "A trainee thinks an IPv4 client can choose any free-looking address and start using it. Explain in plain language how the initial DHCP lease exchange works and name what the client waits for before using the configuration.",
+    "shortAnswer": "The client asks for configuration. A server offers an address and settings. The client requests one offer and waits for the server’s acknowledgment before using the lease.",
+    "reasoning": "In the normal initial IPv4 exchange, Discover looks for servers. Offer advertises a candidate address. Request identifies the chosen server and address during selection. ACK confirms the binding and supplies configuration for the lease. Specific deployments can use relay agents, and existing leases can follow different renewal paths.",
+    "hints": [
+      "Think of the messages as asking, proposing, choosing, and confirming.",
+      "Which server message completes the initial lease?"
+    ],
+    "rubric": {
+      "core": "Names the purpose of the four messages in order.",
+      "detail": "Distinguishes an offer from the acknowledgment and recognizes the lease can expire.",
+      "misconception": "Receiving an offer is not confirmation that the address is assigned."
+    },
+    "followUp": "What evidence in a capture would distinguish a client that never got an offer from one that never got confirmation?",
+    "lessonIds": [
+      "network-services",
+      "network-osi-troubleshooting"
+    ],
+    "references": [
+      {
+        "title": "RFC 2131 §3.1, allocating a new network address",
+        "url": "https://www.rfc-editor.org/rfc/rfc2131.html#section-3.1"
+      }
+    ],
+    "protocolIds": [
+      "dhcpv4"
+    ]
+  }
+]

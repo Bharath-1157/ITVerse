@@ -1,6 +1,7 @@
 import { getLesson, getSyllabus, tracks } from './curriculum.mjs';
 import { protocols } from './field-guides.mjs';
 import { filterGlossary } from './glossary.mjs';
+import { conceptSelection } from './guided-learning.mjs';
 import { lessonVisuals, trackEvidence } from './learning-evidence.mjs';
 import { matchesSearch, searchDocument, searchWords } from './search-terms.mjs';
 
@@ -62,8 +63,8 @@ export function catalogView(searchParams) {
   const courses = selectedCourse ? [selectedCourse] : availableCourses;
   const scope = { query, area, availableCourses, selectedCourse };
   const terms = [...new Set(searchWords(query).flatMap(word => /^l[1-7]$/.test(word) ? ['layer', word[1]] : [word]))];
-  if (!query) return { ...scope, courses, lessons: [], modules: [], guides: [], visuals: [], glossary: [] };
-  if (!terms.length) return { ...scope, courses: [], lessons: [], modules: [], guides: [], visuals: [], glossary: [] };
+  if (!query) return { ...scope, courses, lessons: [], modules: [], guides: [], visuals: [], glossary: [], concepts: [] };
+  if (!terms.length) return { ...scope, courses: [], lessons: [], modules: [], guides: [], visuals: [], glossary: [], concepts: [] };
   const courseIds = new Set(courses.map(track => track.id));
   return {
     ...scope,
@@ -74,5 +75,7 @@ export function catalogView(searchParams) {
       matches(guideIndex, terms, () => true, 12),
     visuals: matches(visualIndex, terms, visual => courseIds.has(getLesson(visual.lessonId).trackId), 12),
     glossary: filterGlossary({ terms, area, trackId: selectedCourse?.id, limit: 8 }),
+    concepts: conceptSelection(new URLSearchParams({ q: query })).matches
+      .filter(item => courseIds.has(item.lesson.trackId)).slice(0, 8),
   };
 }

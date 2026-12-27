@@ -33,3 +33,12 @@ test('curriculum lookup finds example source and protocol fields behind summary 
   assert.ok(tcp.glossary.some(term => term.id === 'tcp-byte-stream'));
   assert.equal(tcp.glossary.every(term => term.group === 'networking'), true);
 });
+
+test('curriculum lookup surfaces connected concepts for plain-language questions', () => {
+  const pointers = catalogView(new URLSearchParams({ q: 'Why did my pointer change?' }));
+  assert.ok(pointers.concepts.some(concept => concept.lesson.trackId === 'c-developer'));
+  const routes = catalogView(new URLSearchParams({ q: 'How does a router choose a path?', area: 'networking' }));
+  assert.ok(routes.concepts.some(concept => concept.title === 'Longest-prefix forwarding'));
+  const unrelated = catalogView(new URLSearchParams({ q: 'Why did my pointer change?', area: 'networking' }));
+  assert.deepEqual(unrelated.concepts, []);
+});

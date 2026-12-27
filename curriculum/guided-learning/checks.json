@@ -1,0 +1,86 @@
+[
+  {
+    "id": "value-copy",
+    "concept": "functions",
+    "title": "Predict a C function call",
+    "prompt": "A C function assigns a new value to its int parameter. What happens to the caller’s integer?",
+    "code": "#include <stdio.h>\n\nstatic void bump(int count) {\n    count += 1;\n    (void)count;\n}\n\nint main(void) {\n    int count = 4;\n    bump(count);\n    printf(\"%d\\n\", count);\n    return 0;\n}",
+    "choices": [
+      [
+        "It stays 4.",
+        "The argument value initializes a separate parameter. The function changes that parameter."
+      ],
+      [
+        "It becomes 5.",
+        "The name count appears twice, but each declaration belongs to a different scope."
+      ],
+      [
+        "It becomes indeterminate.",
+        "The caller’s object keeps its initialized value. Passing an int by value gives the function no address at which to update it."
+      ]
+    ],
+    "answer": 0,
+    "hint": "Find the declaration of the object each assignment targets.",
+    "recap": "Arguments carry values. A parameter has its own declaration. Return a new value or pass a pointer if the caller must observe an update.",
+    "source": {
+      "title": "WG14 N1570 §6.5.2.2 · Function calls",
+      "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf"
+    }
+  },
+  {
+    "id": "route-choice",
+    "concept": "routes",
+    "title": "Choose a route for one packet",
+    "prompt": "In this simplified IPv4 forwarding table, where should a packet for 203.0.113.42 be sent?",
+    "code": "Prefix              Outgoing link\n0.0.0.0/0           uplink\n203.0.113.0/24      east\n203.0.113.32/27     west",
+    "choices": [
+      [
+        "uplink",
+        "The default route matches any destination, but this table has two more specific matches."
+      ],
+      [
+        "east",
+        "The /24 route matches. Check whether a longer prefix in the table also covers this address."
+      ],
+      [
+        "west",
+        "203.0.113.42 falls in the .32–.63 block. The /27 prefix is the longest matching prefix."
+      ]
+    ],
+    "answer": 2,
+    "hint": "A /27 leaves five host bits. The block starting at .32 contains 32 addresses.",
+    "recap": "Find every match. Prefer the longest matching prefix. Use the default route only if it is the most specific match available.",
+    "source": {
+      "title": "RFC 1812 §5.2.4.3 · Next-hop selection",
+      "url": "https://www.rfc-editor.org/rfc/rfc1812.html#section-5.2.4.3"
+    }
+  },
+  {
+    "id": "stream-read",
+    "concept": "tcp-stream",
+    "title": "Find the message boundary",
+    "prompt": "Your protocol prefixes each message with a byte length. TCP delivers only half that message in the next read. What should the receiver do?",
+    "code": "Header: length = 4\nFirst read after header: \"PI\"\nSecond read: not received yet",
+    "choices": [
+      [
+        "Treat PI as the full message.",
+        "This read is shorter than the application message length. The stream can split a message."
+      ],
+      [
+        "Keep the two bytes and wait for the remaining two.",
+        "The application length defines the message boundary. Accumulate up to that length, subject to input limits and timeout."
+      ],
+      [
+        "Discard PI and read a fresh message.",
+        "Discarding partial data loses the start of the message and can put the decoder out of sync."
+      ]
+    ],
+    "answer": 1,
+    "hint": "Which rule sets a message boundary here, the socket read or the application header?",
+    "recap": "TCP supplies ordered bytes. Reads can split or combine messages. Keep partial data until the application framing rule is satisfied.",
+    "source": {
+      "title": "RFC 9293 §2.2 · TCP service",
+      "url": "https://www.rfc-editor.org/rfc/rfc9293.html#section-2.2"
+    }
+  }
+]

@@ -5,13 +5,25 @@ import { captureLibrary } from './capture-library.mjs';
 import { escapeHtml } from './html.mjs';
 import { arcadeGamePage, arcadeLeaderboard, arcadePage, learningModes } from './arcade-views.mjs';
 import { gamesForLesson } from './arcade.mjs';
-import { lessonVisuals, trackEvidence, visualsForLesson, visualsForProject } from './learning-evidence.mjs';
+import { trackEvidence, visualsForLesson, visualsForProject } from './learning-evidence.mjs';
 import { getChecklist } from './curriculum-coverage.mjs';
 import { computerSciencePage, masterChecklistPage, subjectChecklist } from './coverage-views.mjs';
 import { curriculumMapPage } from './curriculum-scope-view.mjs';
 import { glossaryPage } from './glossary-views.mjs';
+import { conceptMapPage, guidedStartPage, lessonHelp } from './guided-learning-view.mjs';
+import { networkStudioPage } from './network-studio-view.mjs';
+import { cWorkshopPage } from './c-workshop-view.mjs';
+import { cWorkshopLabs } from './c-workshop.mjs';
+import { interviewPage } from './interview-views.mjs';
+import { interviewHref, interviewsForLesson } from './interview.mjs';
+import { protocolStudioLinks, visualInventoryPage } from './visual-inventory.mjs';
+import { languageReferencePage } from './language-reference.mjs';
+import { practiceLabPage } from './practice-lab-view.mjs';
+import { languageWorkshopsPage } from './language-workshops-view.mjs';
 import { studyHref, studyNavigation } from './study-modes.mjs';
-import { cTypeModels, codeWorkspace, coveragePage, visualIndex, visualPreview, walkthrough } from './study-views.mjs';
+import { cTypeModels, codeWorkspace, coveragePage, visualIndex, walkthrough } from './study-views.mjs';
+import { conversionLab } from './conversion-lab-view.mjs';
+import { lessonIllustration } from './lesson-illustrations.mjs';
 
 const difficultyLabels = {
   beginner: 'Beginner',
@@ -20,7 +32,8 @@ const difficultyLabels = {
 };
 const challengeLabels = { ...difficultyLabels, intermediate: 'Intermediate' };
 const catalogPages = new Set(['home', 'learn', 'visual-index', 'visual', 'coverage-index', 'track-coverage', 'cs-coverage', 'protocols',
-  'protocol', 'standards', 'osi-tool', 'packet-tool', 'captures', 'configurations', 'practice', 'project', 'scope-map', 'glossary']);
+  'protocol', 'standards', 'osi-tool', 'packet-tool', 'captures', 'configurations', 'practice', 'project', 'scope-map', 'glossary',
+  'guided-start', 'concept-map', 'network-studio', 'c-workshop', 'interview', 'visual-inventory', 'language-reference', 'practice-lab', 'language-workshops']);
 
 const pageTitles = {
   home: 'Your complete IT learning universe',
@@ -36,6 +49,15 @@ const pageTitles = {
   'cs-coverage': 'Computer science coverage',
   'scope-map': 'Curriculum map and scope',
   glossary: 'Glossary',
+  'guided-start': 'Guided Start',
+  'concept-map': 'Concept map',
+  'network-studio': 'Network Visualization Studio',
+  'c-workshop': 'C Workshop',
+  interview: 'Interview Prep',
+  'visual-inventory': 'Protocol visualization inventory',
+  'language-reference': 'Language reference',
+  'practice-lab': 'Practice Lab',
+  'language-workshops': 'Language Workshops',
   practice: 'Programming projects',
   arcade: 'ITVerse Arcade',
   'arcade-leaderboard': 'Arcade leaderboard',
@@ -115,10 +137,11 @@ function brand() {
 
 function siteHeader(page, model) {
   const links = [
-    ['learn', 'Learn', ['track', 'lesson', 'quiz', 'result', 'coverage-index', 'track-coverage', 'cs-coverage', 'scope-map', 'glossary']],
-    ['visuals', 'Visuals', ['visual']],
+    ['learn', 'Learn', ['track', 'lesson', 'quiz', 'result', 'coverage-index', 'track-coverage', 'cs-coverage', 'scope-map', 'glossary',
+      'guided-start', 'concept-map', 'interview', 'language-reference', 'language-workshops']],
+    ['visuals', 'Visuals', ['visual', 'network-studio', 'c-workshop', 'visual-inventory']],
     ['protocols', 'Networking', ['protocol', 'standards', 'osi-tool', 'packet-tool', 'captures', 'configurations']],
-    ['practice', 'Projects', ['project']],
+    ['practice', 'Projects', ['project', 'practice-lab']],
     ['arcade', 'Arcade', ['arcade-game', 'arcade-leaderboard']],
     ...(model.mentorAvailable ? [['mentor', 'Mentor', []]] : []),
     ...(model.user ? [['dashboard', 'Dashboard', []]] : []),
@@ -198,30 +221,44 @@ function emptyCatalog(title, message, href, action) {
 function home(model) {
   const featured = featuredTracks(model.tracks);
   const more = model.tracks.filter(track => !featured.includes(track));
-  const preview = lessonVisuals.find(visual => visual.lessonId === 'c-pointer-address-walk') ?? lessonVisuals[0];
+  const studios = [
+    ['code', 'C Workshop', 'Step through compilation, memory, and search.', '/c-workshop'],
+    ['network', 'Network Studio', 'Follow packets through real protocol decisions.', '/studio/network'],
+    ['practice', 'Practice Lab', 'Test an algorithm against edge cases.', '/practice-lab'],
+    ['language', 'Language Workshops', 'Run examples and try a new language.', '/language-workshops'],
+    ['interview', 'Interview Prep', 'Explain a concept and check your reasoning.', '/interview'],
+  ];
   return `<div class="site-home"><section class="hero">
     <div class="container hero-inner">
       <div class="hero-copy">
         ${alerts(model)}
-        <p class="eyebrow">Programming and network engineering</p>
-        <h1>See how <span>systems work.</span></h1>
-        <p class="lede">Trace a program from source to memory. Follow a packet across a network. Then use what you learned in a project, a lab, or a quiz.</p>
+        <h1>Learn programming <em>and networking.</em></h1>
+        <p class="lede">Trace a program through memory, follow a packet across a network, and test what you understand in a hands-on lab.</p>
         <div class="button-row">
-          <a class="button button--primary" href="${model.user ? '/dashboard' : '/learn'}">${model.user ? 'Open dashboard' : 'Explore courses'} →</a>
-          <a class="button button--secondary" href="/visuals">Try a walkthrough</a>
+          <a class="button button--primary" href="${model.user ? '/dashboard' : '/start'}">${model.user ? 'Open dashboard' : 'Start learning'} →</a>
+          <a class="button button--secondary" href="/learn">Browse courses</a>
         </div>
+        <form class="ui-toolbar home-quick-search" action="/learn" role="search" aria-label="Find a lesson">
+          <div class="ui-field"><label for="home-search">Search lessons and examples</label>
+            <input id="home-search" name="q" type="search" maxlength="80" placeholder="Try pointers, C functions, or DNS"></div>
+          <button type="submit" class="button button--secondary">Search</button>
+        </form>
         <ul class="hero-metrics" aria-label="Curriculum at a glance">
           <li><strong>${model.tracks.length}</strong> learning paths</li>
-          <li><strong>${model.tracks.reduce((total, track) => total + track.lessons.length, 0)}</strong> published lessons</li>
+          <li><strong>${model.tracks.reduce((total, track) => total + track.lessons.length, 0)}</strong> lessons</li>
         </ul>
       </div>
-      ${preview ? visualPreview(preview) : ''}
-      <nav class="home-journey" aria-label="Ways to learn">${[
-      ['Learn', 'Find a course', '/learn'], ['Visualize', 'Trace a concept', '/visuals'],
-      ['Play', 'Try a mission', '/arcade'], ['Code', 'Build a project', '/practice'],
-      ['Challenge', 'Take on a boss', '/arcade?view=bosses#missions'],
-      ].map(([label, description, href]) => `<a class="panel" href="${href}"><strong>${label}</strong><span>${description}</span></a>`).join('')}</nav>
+      <figure class="home-instrument">
+        <img src="/signal-lab-hero.jpg" width="1100" height="825" alt="" fetchpriority="high">
+        <figcaption><div><strong>Network Studio</strong><span>Trace a DNS packet from host to resolver.</span></div>
+          <a class="button button--secondary" href="/studio/network">Open studio <span aria-hidden="true">↗</span></a></figcaption>
+      </figure>
     </div>
+  </section>
+  <section class="container section home-labs" aria-labelledby="home-lab-heading">
+    <div class="section-heading"><h2 id="home-lab-heading">Hands-on learning</h2><a href="/concept-map">Find a concept →</a></div>
+    <ul class="home-lab-grid">${studios.map(([kind, label, description, href]) => `<li class="home-lab home-lab--${kind}">
+      <a href="${href}"><h3>${label}</h3><p>${description}</p><span class="home-lab-arrow" aria-hidden="true">↗</span></a></li>`).join('')}</ul>
   </section>
   <section class="container section section--last home-paths">
     <div class="section-heading"><h2>Choose a place to start</h2><a class="text-link" href="/learn">All paths →</a></div>
@@ -229,9 +266,10 @@ function home(model) {
     ${more.length ? `<nav class="path-links" aria-label="Other programming languages">
       ${more.map(track => `<a href="${trackUrl(track)}">${escapeHtml(track.shortTitle)}</a>`).join('')}
     </nav>` : ''}
-    <div class="home-study-links"><a class="panel" href="/captures"><strong>Analyze real traffic</strong><span>Wireshark captures and validated network labs →</span></a>
+    <div class="home-study-links"><a class="panel" href="/arcade"><strong>Play an Arcade mission</strong><span>Practice a skill or try a course boss →</span></a>
+      <a class="panel" href="/captures"><strong>Analyze real traffic</strong><span>Wireshark captures and validated network labs →</span></a>
       <a class="panel" href="/practice"><strong>Build something</strong><span>Runnable projects by course and level →</span></a>
-      <a class="panel" href="/coverage"><strong>Inspect the curriculum</strong><span>Concepts taught and work still planned →</span></a></div>
+      <a class="panel" href="/visuals"><strong>Browse visual walkthroughs</strong><span>Step through memory, code, and packet diagrams →</span></a></div>
   </section></div>`;
 }
 
@@ -263,9 +301,13 @@ function moduleStatus(module) {
 }
 
 function searchResults(model, shown, reset) {
-  const { courses, lessons, modules, guides, visuals, glossary, query } = model.catalog;
+  const { courses, lessons, modules, guides, visuals, glossary, concepts, query } = model.catalog;
   if (!shown) return emptyCatalog('No matches', 'Try a different topic or broaden your course filter.', reset, 'Browse all paths');
   return `<div class="catalog-results" aria-label="Results for ${escapeHtml(query)}">
+    ${concepts.length ? `<section><h2>Related concepts</h2><ul class="guide-links">
+      ${concepts.map(concept => `<li class="panel guide-tile"><a href="/concept-map?concept=${escapeHtml(concept.id)}">
+        <strong>${escapeHtml(concept.title)}</strong><span>${escapeHtml(concept.outcome)}</span></a></li>`).join('')}
+    </ul></section>` : ''}
     ${guides.length ? `<section><h2>Protocol field guides</h2>${guideLinks(guides)}</section>` : ''}
     ${visuals.length ? `<section><h2>Visual walkthroughs</h2><ul class="visual-card-grid">
       ${visuals.map(visual => `<li class="panel"><a href="/visuals/${visual.id}"><strong>${escapeHtml(visual.title)}</strong><span>${escapeHtml(visual.summary)}</span></a></li>`).join('')}
@@ -292,12 +334,15 @@ function learn(model) {
   const networking = courses.filter(track => track.icon === 'network');
   const reset = '/learn?mode=' + encodeURIComponent(model.learningMode);
   const count = query ? model.catalog.lessons.length + model.catalog.modules.length + model.catalog.guides.length +
-    model.catalog.visuals.length + model.catalog.glossary.length + courses.length : courses.length;
+    model.catalog.visuals.length + model.catalog.glossary.length + model.catalog.concepts.length + courses.length : courses.length;
   return `<div class="container page-shell catalog-learn">
     <header class="resource-header catalog-head">
       <h1>Curriculum</h1><p class="lede">Find a lesson, or choose a learning path and open its syllabus.</p>
       <div class="resource-actions"><a class="text-link" href="/curriculum-map">View the curriculum map</a>
-        <a class="text-link" href="/glossary">Browse the glossary</a></div>
+        <a class="text-link" href="/glossary">Browse the glossary</a>
+        <a class="text-link" href="/start">Guided Start</a><a class="text-link" href="/concept-map">Concept map</a>
+        <a class="text-link" href="/language-workshops">Language Workshops</a>
+        <a class="text-link" href="/interview">Interview Prep</a></div>
       ${alerts(model)}
     </header>
     ${learningModes(model.learningMode)}
@@ -506,11 +551,17 @@ function lessonPage(model) {
   const bookmarked = learning?.bookmarks.includes(lesson.id);
   const module = getSyllabus(track.id).modules.find(entry => entry.lessonIds.includes(lesson.id));
   const isSwitchLesson = lesson.id === 'network-switch-forwarding';
+  const isConversionLesson = lesson.id === 'c-types-conversions';
   const relatedGuides = protocols.filter(guide => guide.lessonIds.includes(lesson.id));
   const relatedCaptures = captureLibrary.filter(entry => entry.lesson === lesson.id);
   const relatedProjects = projects.filter(item => lesson.projectIds?.includes(item.id));
   const arcade = gamesForLesson(lesson.id);
   const visuals = visualsForLesson(lesson.id);
+  const illustrationNext = isConversionLesson
+    ? { href: showVisual ? '#conversion-lab' : studyHref(baseUrl, 'visual', 'conversion-lab'), label: 'Trace the two expressions' }
+    : visuals.length && { href: showVisual ? '#' + visuals[0].id : studyHref(baseUrl, 'visual', visuals[0].id), label: 'Step through the diagram' };
+  const [interview] = interviewsForLesson(lesson.id);
+  const workshop = cWorkshopLabs.find(lab => lab.lessonIds.includes(lesson.id));
   return `<div class="container page-shell lesson-page" data-study-mode="${mode ?? 'all'}">
     ${lessonBreadcrumbs(track, lesson)}
     <div class="lesson-layout">
@@ -527,15 +578,18 @@ function lessonPage(model) {
           </div>` : ''}
           ${studyNavigation(baseUrl, mode)}
           <nav class="lesson-jumps" aria-label="Lesson actions">
-            ${visuals.length ? `<a href="${showVisual ? '#' + visuals[0].id : studyHref(baseUrl, 'visual', visuals[0].id)}">Walkthrough</a>` : ''}
+            ${visuals.length ? `<a href="${showVisual ? '#' + visuals[0].id : studyHref(baseUrl, 'visual', visuals[0].id)}">${track.icon === 'network' ? 'Packet and device flow' : 'Code execution'}</a>` : ''}
             <a href="${showPractice ? '#practice' : studyHref(baseUrl, 'practice', 'practice')}">Practice</a>
             <a href="${showPractice ? '#assessment' : studyHref(baseUrl, 'practice', 'assessment')}">Quiz</a>
+            ${workshop ? `<a href="/c-workshop?lab=${workshop.id}">C Workshop lab</a>` : ''}
+            ${interview ? `<a href="${escapeHtml(interviewHref(interview.id))}">Interview Prep</a>` : ''}
             ${arcade.length ? `<a href="${showPractice ? '#arcade-practice' : studyHref(baseUrl, 'practice', 'arcade-practice')}">Arcade</a>` : ''}
             <a href="/mentor?lesson=${lesson.id}">Study with Mentor</a>
           </nav>
         </header>
+        ${showRead || showVisual ? lessonIllustration(lesson.id, illustrationNext) : ''}
         <div class="lesson-navigation">
-        ${lesson.objectives ? `<details class="panel lesson-objectives">
+        ${lesson.objectives ? `<details class="panel lesson-objectives" open>
           <summary>Objectives and prerequisites</summary>
           <h2 class="learner-section-label">What you’ll be able to do</h2>
           <ul class="scope-list">${lesson.objectives.map(objective => `<li>${escapeHtml(objective)}</li>`).join('')}</ul>
@@ -550,23 +604,26 @@ function lessonPage(model) {
           <ul>${showVisual ? visuals.map(visual => `<li><a href="#${visual.id}">${escapeHtml(visual.title)}</a></li>`).join('') : ''}
             ${showRead || mode === 'practice' ? lesson.body.map((section, sectionIndex) => showRead || section.code ?
     `<li><a href="#section-${sectionIndex + 1}">${escapeHtml(section.title)}</a></li>` : '').join('') : ''}
-            ${lesson.id === 'c-types-conversions' && (showRead || showVisual) ? '<li><a href="#type-models">Compare C data models</a></li>' : ''}
+            ${isConversionLesson && (showVisual || showPractice) ? '<li><a href="#conversion-lab">Trace cast timing</a></li>' : ''}
+            ${isConversionLesson && (showRead || showVisual) ? '<li><a href="#type-models">Compare C data models</a></li>' : ''}
             ${isSwitchLesson && (showPractice || showVisual) ? '<li><a href="#switch-lab">Trace a frame through the switch</a></li>' : ''}
             <li><a href="${showPractice ? '#practice' : studyHref(baseUrl, 'practice', 'practice')}">Practice exercise</a></li>
           </ul>
         </details>
         </div>
+        ${lessonHelp(lesson, !model.user, visuals, mode)}
         <div class="study-sections" id="study-content">
-        ${showRead ? lesson.body.map((section, sectionIndex) => `${lesson.id === 'c-types-conversions' && section.example?.filename === 'type_model.c' ? cTypeModels() : ''}
+        ${isConversionLesson && (showVisual || showPractice) ? conversionLab() : ''}
+        ${showRead ? lesson.body.map((section, sectionIndex) => `${isConversionLesson && section.example?.filename === 'type_model.c' ? cTypeModels() : ''}
           <section class="lesson-section" id="section-${sectionIndex + 1}"><h2>${escapeHtml(section.title)}</h2>
           ${paragraphs(section.text)}${section.code ? codeWorkspace(section, track, 'code-' + (sectionIndex + 1)) : ''}</section>`).join('') : ''}
         ${showRead && lesson.flow ? `<section class="lesson-section panel content-panel"><h2>Quick recap</h2>
           <p>${escapeHtml(lesson.flow.title)}</p>
           <ol class="learning-flow">${lesson.flow.steps.map(step => `<li><strong>${escapeHtml(step.label)}</strong><span>${escapeHtml(step.detail)}</span></li>`).join('')}</ol>
         </section>` : ''}
-        ${showVisual ? visuals.map(walkthrough).join('') : ''}
+        ${showVisual ? visuals.map(visual => walkthrough(visual)).join('') : ''}
         ${mode === 'visual' && !visuals.length ? '<p class="panel content-panel">A walkthrough has yet to be published for this lesson.</p>' : ''}
-        ${mode === 'visual' && lesson.id === 'c-types-conversions' ? cTypeModels() : ''}
+        ${mode === 'visual' && isConversionLesson ? cTypeModels() : ''}
         ${isSwitchLesson && (showVisual || showPractice) ? switchLab() : ''}
         ${mode === 'practice' ? lesson.body.map((section, index) => section.code ? `<section class="lesson-section" id="section-${index + 1}">
           <h2>${escapeHtml(section.title)}</h2>${codeWorkspace(section, track, 'code-' + (index + 1))}</section>` : '').join('') : ''}
@@ -735,7 +792,8 @@ function dashboard(model) {
     <header class="page-head learner-page-head">
       <h1>Welcome, ${escapeHtml(user.name)}</h1>${alerts(model)}
       <nav class="ui-toolbar learner-quick-links" aria-label="Learning shortcuts">
-        <a class="text-link" href="/learn">Learning paths</a><a class="text-link" href="/visuals">Walkthroughs</a>
+        <a class="text-link" href="/start">Guided Start</a><a class="text-link" href="/learn">Learning paths</a>
+        <a class="text-link" href="/interview">Interview Prep</a><a class="text-link" href="/visuals">Walkthroughs</a>
         <a class="text-link" href="/practice">Projects</a><a class="text-link" href="/arcade">Arcade</a>
       </nav>
     </header>
@@ -865,10 +923,12 @@ function privacyPage() {
       <p>ITVerse stores your display name, sign-in email address, a password hash, and your course activity. Your progress, quiz scores, bookmarks, and notes are available from your account.</p>
       <p>Arcade saves your game scores, progress, activity dates, hints and attempts. Public rankings show XP and a generated alias when you opt in. Manage visibility in <a href="/arcade#preferences">Arcade preferences</a>.</p>
       <p>ITVerse uses cookies to keep you signed in and protect forms. Theme and Arcade sound preferences are saved in your browser.</p>
+      <p>Guided Start saves practice results, bookmarks, and notes in this browser. Interview Prep saves review choices and retry dates here. Written interview answers stay in the open page.</p>
     </section>
     <section class="lesson-section">
       <h2>Manage your data</h2>
       <p>You can change or remove your notes from the lesson page. To delete your account and its learning records, sign in and open <a href="/profile">Account</a>. Hosting backups may retain older records until those backups expire.</p>
+      <p>Use <a href="/start#local-progress">browser progress</a> to export or reset guided study data. Manage interview review items in <a href="/interview#interview-deck-title">Interview Prep</a>.</p>
     </section>
   </article>`;
 }
@@ -929,7 +989,8 @@ function protocolIndex(model) {
       <a class="text-link resource-crumb" href="/tracks/networking-engineer">← Networking syllabus</a>
       <h1>Network protocol field guide</h1>
       <p class="lede">Follow the exchange, read the frame or packet field by field, and verify what the device does using the CLI or a capture.</p>
-      <div class="resource-actions"><a class="text-link" href="/curriculum-map?kind=protocols">View the protocol register</a></div>
+      <div class="resource-actions"><a class="text-link" href="/curriculum-map?kind=protocols">View the protocol register</a>
+        <a class="text-link" href="/studio/network">Network Studio</a><a class="text-link" href="/visual-inventory">Visualization inventory</a></div>
     </header>
     <form class="ui-toolbar panel catalog-toolbar" action="/protocols" method="get" role="search">
       <div class="ui-field"><label for="protocol-query">Search protocols</label><input id="protocol-query" name="q" type="search" value="${escapeHtml(model.search)}" maxlength="80" placeholder="Ethernet, OSPF, TCP…"></div>
@@ -1048,9 +1109,11 @@ function protocolPage({ guide }) {
     <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/protocols">Protocol field guide</a><span> / </span><span aria-current="page">${escapeHtml(guide.title)}</span></nav>
     <article class="technical-layout">
       <header class="resource-header technical-heading"><p class="eyebrow">${escapeHtml(guide.layer)} · ${escapeHtml(guide.stage)}</p>
-          <h1>${escapeHtml(guide.title)}</h1><p class="lede">${escapeHtml(guide.summary)}</p></header>
+          <h1>${escapeHtml(guide.title)}</h1><p class="lede">${escapeHtml(guide.summary)}</p>
+          ${protocolStudioLinks(guide.id)}</header>
       ${technicalContents('Guide contents', outline)}
       <div class="lesson-article technical-guide">
+        ${guide.id === 'ethernet' ? lessonIllustration('network-ethernet', { href: '#wire-format', label: 'Inspect the frame format' }) : ''}
         ${profile ? `<section class="lesson-section" id="protocol-profile"><h2>Protocol context</h2>
           <dl class="checklist-checks">
             <div><dt>Family</dt><dd>${escapeHtml(profile.family)}</dd></div>
@@ -1294,6 +1357,7 @@ function practiceIndex({ trackFilter, levelFilter, tracks }) {
   return `<div class="container page-shell"><header class="resource-header">
     <a class="text-link resource-crumb" href="/learn?area=programming">← Programming syllabus</a>
     <h1>Guided programming projects</h1><p class="lede">Build a small program, run it on your machine, then check its normal output and failure cases. Every project includes a reference implementation and suggested reading.</p>
+    <div class="resource-actions"><a class="button button--secondary" href="/practice-lab">Open Practice Lab</a></div>
     </header>
     <form class="ui-toolbar panel catalog-toolbar" action="/practice" method="get" aria-label="Filter projects">
       <div class="ui-field"><label for="project-track">Course</label><select id="project-track" name="track">
@@ -1362,7 +1426,7 @@ function projectPage({ project, track, studyMode: requested }) {
           <ol class="technical-steps">${project.steps.map(step => `<li><h3>${escapeHtml(step.title)}</h3>${paragraphs(step.text)}</li>`).join('')}</ol>
           <details class="panel content-panel"><summary>Reference implementation</summary>${codeBlock(project.code)}</details>
         </section>` : ''}
-        ${showVisual ? visuals.map(walkthrough).join('') : ''}
+        ${showVisual ? visuals.map(visual => walkthrough(visual)).join('') : ''}
         ${mode === 'practice' ? `<section class="lesson-section"><h2>Reference source</h2>
           ${codeWorkspace({ title: project.title, code: project.code, filename: project.filename }, track, 'project-source')}</section>` : ''}
         ${showPractice ? `
@@ -1375,7 +1439,7 @@ function projectPage({ project, track, studyMode: requested }) {
         </ul></section>` : ''}
         <section class="lesson-section references" id="reading"><h2>Suggested reading</h2><ul>${project.references.map(referenceItem).join('')}</ul></section>
         <script src="/copy-code.js" defer></script>
-        ${showVisual && visuals.length ? '<script src="/lesson-visuals.js" defer></script>' : ''}
+        ${showVisual && visuals.length ? '<script src="/lesson-visuals.js?v=trace-player" defer></script>' : ''}
         ${mode === 'practice' ? '<script src="/code-workspace.js" defer></script>' : ''}
       </div>
     </article>
@@ -1395,11 +1459,21 @@ function renderBody(page, model) {
     case 'visual-index': return visualIndex(model.visualFilters);
     case 'visual': return `<div class="container page-shell"><header class="resource-header">
       <a class="text-link resource-crumb" href="/visuals">← Visual walkthroughs</a>
-      <h1>${escapeHtml(model.visual.title)}</h1>
+      <h1 id="${model.visual.id}-heading">${escapeHtml(model.visual.title)}</h1>
+      <p class="lede">${escapeHtml(model.visual.summary)}</p>
       <a class="text-link" href="${lessonUrl(model.lesson)}">Read ${escapeHtml(model.lesson.title)} →</a></header>
-      ${walkthrough(model.visual)}<script src="/lesson-visuals.js" defer></script></div>`;
+      ${walkthrough(model.visual, { pageTitle: true })}<script src="/lesson-visuals.js?v=trace-player" defer></script></div>`;
     case 'coverage-index': return masterChecklistPage();
     case 'scope-map': return curriculumMapPage(model.scopeFilters);
+    case 'guided-start': return guidedStartPage(model.guidedFilters);
+    case 'concept-map': return conceptMapPage(model.guidedFilters);
+    case 'network-studio': return networkStudioPage(model.studioFilters);
+    case 'c-workshop': return cWorkshopPage(model.workshopFilters);
+    case 'interview': return interviewPage(model.interviewFilters);
+    case 'visual-inventory': return visualInventoryPage(model.inventoryFilters);
+    case 'language-reference': return languageReferencePage(model.referenceFilters);
+    case 'practice-lab': return practiceLabPage(model.practiceLabFilters);
+    case 'language-workshops': return languageWorkshopsPage(model.languageWorkshopFilters);
     case 'glossary': return glossaryPage(model.glossaryFilters);
     case 'track-coverage': return coveragePage(model.evidence, subjectChecklist(getChecklist(model.evidence.trackId), model.coverageFilters));
     case 'cs-coverage': return computerSciencePage(model.checklist, model.coverageFilters);
@@ -1444,13 +1518,20 @@ export function renderPage(page, model) {
   <script src="/site-shell.js" defer></script>
   <link rel="stylesheet" href="/design-system.css">
   <link rel="stylesheet" href="/app.css">
-  <link rel="stylesheet" href="/study.css">
+  <link rel="stylesheet" href="/study.css?v=trace-player">
   ${['lesson', 'visual', 'project', 'coverage-index', 'track-coverage', 'cs-coverage'].includes(page) ? '<link rel="stylesheet" href="/study-modes.css">' : ''}
+  ${page === 'lesson' && model.lesson.id === 'c-types-conversions' ? '<link rel="stylesheet" href="/conversion-lab.css?v=branch-diagram"><script src="/conversion-lab.js?v=branch-diagram" defer></script>' : ''}
   ${catalogPages.has(page) ? '<link rel="stylesheet" href="/catalog.css">' : ''}
+  ${['guided-start', 'concept-map', 'lesson'].includes(page) ? '<link rel="stylesheet" href="/guided-learning.css">' : ''}
+  ${page === 'network-studio' ? '<link rel="stylesheet" href="/network-studio.css">' : ''}
+  ${page === 'c-workshop' ? '<link rel="stylesheet" href="/c-workshop.css">' : ''}
+  ${page === 'interview' ? '<link rel="stylesheet" href="/interview.css">' : ''}
+  ${page === 'practice-lab' ? '<link rel="stylesheet" href="/practice-lab.css">' : ''}
+  ${page === 'language-workshops' ? '<link rel="stylesheet" href="/language-workshops.css">' : ''}
   ${['dashboard', 'profile', 'login', 'register', 'track', 'lesson', 'quiz', 'result', 'mentor'].includes(page) ? '<link rel="stylesheet" href="/learner.css">' : ''}
   ${page.startsWith('arcade') || page === 'learn' ? '<link rel="stylesheet" href="/arcade.css">' : ''}
   ${page === 'arcade-game' ? '<link rel="stylesheet" href="/arcade-scene.css"><link rel="stylesheet" href="/arcade-challenge.css">' : ''}
-  ${page === 'lesson' ? '<script src="/lesson-visuals.js" defer></script><script src="/code-workspace.js" defer></script>' : ''}
+  ${page === 'lesson' ? '<script src="/lesson-visuals.js?v=trace-player" defer></script><script src="/code-workspace.js" defer></script>' : ''}
   ${['quiz', 'mentor'].includes(page) ? '<script src="/study-controls.js" defer></script>' : ''}
 </head>
 <body data-page="${escapeHtml(page)}">

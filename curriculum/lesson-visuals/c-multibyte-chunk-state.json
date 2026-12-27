@@ -1,0 +1,290 @@
+[
+  {
+    "id": "c-multibyte-chunk-state",
+    "lessonId": "c-multibyte-locale-decoding",
+    "title": "See what a multibyte decoder remembers",
+    "summary": "Separate raw byte fragments, conversion state and output. Compare a useful continuation with a truncated record and an encoding error.",
+    "notes": [
+      "The example octets use UTF-8 with a matching installed locale and eight-bit C bytes. The portable C locale example is separate.",
+      "The conversion state is opaque. The diagram depicts the pending prefix conceptually and does not assert a machine representation for mbstate_t or wchar_t."
+    ],
+    "frames": [
+      {
+        "title": "Decode a portable basic letter",
+        "caption": "The required C locale decodes the basic execution character A. The example checks the corresponding wide letter without assuming either character’s numeric value or memory width.",
+        "nodes": [
+          {
+            "id": "bytes",
+            "label": "Required C locale",
+            "detail": "Basic letter A",
+            "x": 20,
+            "y": 128,
+            "w": 222,
+            "h": 75,
+            "kind": "active"
+          },
+          {
+            "id": "state",
+            "label": "mbrtowc",
+            "detail": "1 byte consumed",
+            "x": 288,
+            "y": 128,
+            "w": 222,
+            "h": 75,
+            "kind": "default"
+          },
+          {
+            "id": "out",
+            "label": "Wide letter",
+            "detail": "L'A', platform value",
+            "x": 556,
+            "y": 128,
+            "w": 222,
+            "h": 75,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "bytes",
+            "to": "state"
+          },
+          {
+            "from": "state",
+            "to": "out"
+          }
+        ]
+      },
+      {
+        "title": "Start in a known locale",
+        "caption": "The application has selected the UTF-8 locale for the optional experiment. The fresh decoder state describes the start of a character.",
+        "nodes": [
+          {
+            "id": "bytes",
+            "label": "Input chunk",
+            "detail": "First octet C3",
+            "x": 20,
+            "y": 128,
+            "w": 222,
+            "h": 75,
+            "kind": "active"
+          },
+          {
+            "id": "state",
+            "label": "Fresh state",
+            "detail": "Zero-initialized",
+            "x": 288,
+            "y": 128,
+            "w": 222,
+            "h": 75,
+            "kind": "default"
+          },
+          {
+            "id": "out",
+            "label": "Output",
+            "detail": "No value written yet",
+            "x": 556,
+            "y": 128,
+            "w": 222,
+            "h": 75,
+            "kind": "default"
+          }
+        ],
+        "edges": [
+          {
+            "from": "bytes",
+            "to": "state"
+          },
+          {
+            "from": "state",
+            "to": "out"
+          }
+        ]
+      },
+      {
+        "title": "Keep the first byte",
+        "caption": "C3 can begin a valid two-octet UTF-8 character but needs a continuation. The decoder processed one input octet and wrote no output.",
+        "nodes": [
+          {
+            "id": "bytes",
+            "label": "Chunk 1",
+            "detail": "C3",
+            "x": 20,
+            "y": 128,
+            "w": 222,
+            "h": 75,
+            "kind": "active"
+          },
+          {
+            "id": "state",
+            "label": "State pending",
+            "detail": "Keep for next call",
+            "x": 288,
+            "y": 128,
+            "w": 222,
+            "h": 75,
+            "kind": "warning"
+          },
+          {
+            "id": "out",
+            "label": "(size_t)-2",
+            "detail": "Incomplete",
+            "x": 556,
+            "y": 128,
+            "w": 222,
+            "h": 75,
+            "kind": "default"
+          }
+        ],
+        "edges": [
+          {
+            "from": "bytes",
+            "to": "state"
+          },
+          {
+            "from": "state",
+            "to": "out"
+          }
+        ]
+      },
+      {
+        "title": "Supply only A9 next",
+        "caption": "A9 completes the character. The positive result counts only the one octet in this second call. The output now matches whole-character decoding.",
+        "nodes": [
+          {
+            "id": "bytes",
+            "label": "Chunk 2",
+            "detail": "A9 without C3",
+            "x": 20,
+            "y": 128,
+            "w": 222,
+            "h": 75,
+            "kind": "active"
+          },
+          {
+            "id": "state",
+            "label": "Same state",
+            "detail": "Character completed",
+            "x": 288,
+            "y": 128,
+            "w": 222,
+            "h": 75,
+            "kind": "default"
+          },
+          {
+            "id": "out",
+            "label": "Result 1",
+            "detail": "Wide value available",
+            "x": 556,
+            "y": 128,
+            "w": 222,
+            "h": 75,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "bytes",
+            "to": "state"
+          },
+          {
+            "from": "state",
+            "to": "out"
+          }
+        ]
+      },
+      {
+        "title": "Handle EOF after the prefix",
+        "caption": "In this alternate case the input ended after C3. A return of -2 could mean wait while more input is available. EOF turns the pending character into truncation.",
+        "nodes": [
+          {
+            "id": "bytes",
+            "label": "Chunk 1 then EOF",
+            "detail": "C3 without a tail",
+            "x": 20,
+            "y": 128,
+            "w": 222,
+            "h": 75,
+            "kind": "active"
+          },
+          {
+            "id": "state",
+            "label": "State pending",
+            "detail": "No completion at EOF",
+            "x": 288,
+            "y": 128,
+            "w": 222,
+            "h": 75,
+            "kind": "warning"
+          },
+          {
+            "id": "out",
+            "label": "Truncated record",
+            "detail": "Reject incomplete input",
+            "x": 556,
+            "y": 128,
+            "w": 222,
+            "h": 75,
+            "kind": "warning"
+          }
+        ],
+        "edges": [
+          {
+            "from": "bytes",
+            "to": "state"
+          },
+          {
+            "from": "state",
+            "to": "out"
+          }
+        ]
+      },
+      {
+        "title": "Handle an invalid octet",
+        "caption": "In another independent example, FF cannot start a UTF-8 character. The conversion reports EILSEQ. Drop the rejected record and initialize fresh state for the next.",
+        "nodes": [
+          {
+            "id": "bytes",
+            "label": "Independent input",
+            "detail": "FF",
+            "x": 20,
+            "y": 128,
+            "w": 222,
+            "h": 75,
+            "kind": "active"
+          },
+          {
+            "id": "state",
+            "label": "State unspecified",
+            "detail": "Replace before retry",
+            "x": 288,
+            "y": 128,
+            "w": 222,
+            "h": 75,
+            "kind": "warning"
+          },
+          {
+            "id": "out",
+            "label": "(size_t)-1",
+            "detail": "Encoding error",
+            "x": 556,
+            "y": 128,
+            "w": 222,
+            "h": 75,
+            "kind": "warning"
+          }
+        ],
+        "edges": [
+          {
+            "from": "bytes",
+            "to": "state"
+          },
+          {
+            "from": "state",
+            "to": "out"
+          }
+        ]
+      }
+    ]
+  }
+]

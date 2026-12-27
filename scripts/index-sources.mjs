@@ -5,6 +5,13 @@ import { layouts, osiModel } from '../src/packet-tools.mjs';
 import { trackEvidence } from '../src/learning-evidence.mjs';
 import { glossaryEntries } from '../src/glossary.mjs';
 import { languageScope } from '../src/curriculum-scope.mjs';
+import { cWorkshopLabs } from '../src/c-workshop.mjs';
+import { guidedChecks } from '../src/guided-learning.mjs';
+import { interviewHref, interviewQuestions } from '../src/interview.mjs';
+import { networkScenarios, networkStudioUrl } from '../src/network-studio.mjs';
+import { cDialectReference, languageReferenceHref } from '../src/language-reference.mjs';
+import { languageWorkshops, languageWorkshopHref } from '../src/language-workshops.mjs';
+import { mergeLab } from '../src/practice-lab.mjs';
 
 const entries = new Map();
 const rfcByNumber = new Map(rfcReadingIndex.map(record => [record.number, record]));
@@ -75,6 +82,21 @@ for (const guide of protocols) {
 for (const term of glossaryEntries) {
   for (const ref of term.references) register(ref, term.url);
 }
+for (const lab of cWorkshopLabs) {
+  for (const ref of lab.sources) register({ ...ref, title: ref.label }, '/c-workshop?lab=' + lab.id);
+}
+for (const check of guidedChecks) register(check.source, '/start#guided-check');
+for (const question of interviewQuestions) {
+  for (const ref of question.references) register(ref, interviewHref(question.id));
+}
+for (const scenario of networkScenarios) {
+  for (const ref of scenario.references) register(ref, networkStudioUrl(scenario.id));
+}
+register(cDialectReference, languageReferenceHref('c-developer'));
+for (const workshop of languageWorkshops) {
+  register({ title: workshop.title + ' official documentation', url: workshop.reference }, languageWorkshopHref(workshop.id));
+}
+for (const ref of mergeLab.references) register(ref, '/practice-lab');
 for (const entry of languageScope) {
   if (entry.source) {
     const query = new URLSearchParams({ q: entry.title });

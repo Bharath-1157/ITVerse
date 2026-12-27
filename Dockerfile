@@ -13,6 +13,7 @@ COPY networking-labs/tcp-retransmission/tcp-retransmission.pcap networking-labs/
 COPY networking-labs/vxlan-overlay/vxlan-overlay.pcap networking-labs/vxlan-overlay/
 COPY networking-labs/bgp-prefix-policy/bgp-policy.pcap networking-labs/bgp-prefix-policy/
 COPY networking-labs/sctp-chunks/inspect_sctp.py networking-labs/sctp-chunks/
+COPY networking-labs/studio-protocols/inspect_fixture.py networking-labs/studio-protocols/
 COPY scripts/backup-sqlite.mjs scripts/arcade-practice-kit.mjs scripts/
 RUN install -d -m 0700 -o node -g node /app/data
 ENV ITVERSE_HOST=0.0.0.0 PORT=3000

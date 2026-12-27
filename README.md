@@ -26,6 +26,8 @@ Every programming course and the networking path have an editable project and a 
 
 ## Frontend design
 
+Open **Visual** in any published lesson to step through code execution, browser interpretation, SQL results, or network flow. Select a node to inspect its current state and follow its connections. Mapped programming steps link to the relevant source. Network traces link to available packets and simulations.
+
 The frontend shares theme tokens, navigation, fields, buttons, and panel styles across public pages and the learner workspace. See the [design system and verification scope](docs/FRONTEND_DESIGN.md).
 
 ## Run locally
@@ -54,6 +56,10 @@ npm run check:lessons
 
 ## Project guide
 
+- Start with `/start`, follow the prerequisite graph at `/concept-map`, and open `/language-reference` for version scope and library areas. [Playable learning plan](docs/PLAYABLE_LEARNING_PLAN.md)
+- Open `/c-workshop` for build, memory, and search labs, `/studio/network` for packet scenarios, and `/visual-inventory` for protocol visualization coverage.
+- Use `/language-workshops` for standalone examples in additional languages and `/practice-lab` to verify a stable merge against six cases. Network Studio includes a downloadable Python worksheet for WebSocket, PPP, and RIPv2.
+- Use `/interview` for role-based practice, hints, worked answers, and an optional local review deck.
 - Open `/curriculum-map` on a running instance for the shared learning order, language comparison, and planned protocol work. Use `/glossary` for definitions and examples, or search both from `/learn`. [Scope and staged implementation plan](docs/CURRICULUM_SCOPE_PLAN.md)
 - [Protocol field guides](https://itverse-production.up.railway.app/protocols) · [CLI configuration library](https://itverse-production.up.railway.app/configurations) · [RFC study index](https://itverse-production.up.railway.app/standards) · [Guided programming projects](https://itverse-production.up.railway.app/practice)
 - [Interactive OSI walkthrough and packet decoders](https://itverse-production.up.railway.app/tools/osi) · [Packet capture library](https://itverse-production.up.railway.app/captures)

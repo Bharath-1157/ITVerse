@@ -1,0 +1,152 @@
+[
+  {
+    "id": "rip",
+    "title": "RIPv2",
+    "layer": "Layer 3",
+    "stage": "Intermediate",
+    "summary": "Decode a RIPv2 Response, apply the incoming link cost, and see how a known route is withdrawn and later removed.",
+    "profile": {
+      "family": "IPv4 distance-vector routing",
+      "layerNote": "RIPv2 exchanges reachability information between rip-speaking IPv4 routers over UDP. The datagram advertises routes whose forwarding takes place separately.",
+      "standardsStatus": "RFC 2453 · Internet Standard",
+      "lifecycle": "legacy",
+      "relatedIds": [
+        "ipv4",
+        "ospfv2"
+      ],
+      "reviewed": "2026-12-27"
+    },
+    "sections": [
+      {
+        "title": "Learn reachability from a neighbor",
+        "text": "A distance-vector router advertises destinations and distances derived from its routing table. Peers can use the learned distance to choose an outgoing path after considering the incoming link cost. RIPv2 supports subnet masks in each entry, so peers can distinguish prefixes of different lengths. The example uses a directly connected neighbor and no competing route. A single advertisement does not describe the rest of the network topology."
+      },
+      {
+        "title": "Read the route fields before installing a path",
+        "text": "RIPv2 uses UDP port 520. A normal version 2 periodic Response is generally sent to local multicast 224.0.0.9 on an enabled link. This response has command 2, version 2, reserved value zero, and one 20-byte IPv4 route. Its Next Hop field is 0.0.0.0, which directs the recipient to use the advertising router. The recipient adds its configured incoming network cost, capped at 16. With advertised metric 2 and local cost 1, its result is 3 and the advertising router becomes the next hop.",
+        "code": "02 02 00 00 | 00 02 00 00 | cb 00 71 00 | ff ff ff 00 | 00 00 00 00 | 00 00 00 02\nResponse v2 | IPv4, tag 0 | 203.0.113.0 | /24 mask    | sender next   | metric 2"
+      },
+      {
+        "title": "Stop forwarding before removing the entry",
+        "text": "The example’s next hop later learns its path is gone and sends a triggered update with metric 16. The receiver recognizes 16 as infinity. If the sender is the selected next hop, that change makes the route unusable immediately. The route entry stays long enough to advertise the withdrawal and is eventually deleted. Without a withdrawal, the route timeout can reach the same invalidation path. Other candidates or policy can alter which path is installed.",
+        "code": "Previously: response metric 2 + incoming cost 1 → local metric 3\nWithdrawn: response metric 16 + incoming cost 1, capped at 16 → unusable"
+      },
+      {
+        "title": "Interpret timers and split horizon",
+        "text": "RFC 2453 describes nominal 30-second periodic advertisements with scheduling variation, a 180-second timeout for a route, and a 120-second garbage-collection timer beginning when a route first becomes invalid. Triggered updates communicate changes without waiting for the next periodic advertisement, with rate limiting. Split horizon reduces loops in which two peers repeat each other’s route. With poisoned reverse, an advertisement sent back toward the source marks that learned destination unreachable. The withdrawal in this trace travels in its original advertisement direction. It is not the split-horizon return message."
+      },
+      {
+        "title": "Verify before changing forwarding",
+        "text": "In authorized lab observations, compare the advertised subnet mask, next hop, and metric with the receiving route table. Distinguish a route learned from the current selected neighbor from a competing advertisement. Check the route before the withdrawal, immediately after it becomes unusable, and after deletion. Observe which interface captured the announcement and whether the route is in a forwarding table or only retained in protocol state. The fixed worksheet has no live routing daemon and models one Response entry."
+      }
+    ],
+    "wire": [
+      {
+        "title": "One RIPv2 Response entry",
+        "note": "Offsets are counted from the beginning of the UDP payload. This ordinary IPv4 entry uses no authentication field.",
+        "fields": [
+          {
+            "name": "Command / Version / Reserved, bytes 0–3",
+            "size": "8 + 8 + 16 bits",
+            "meaning": "Response command 2, version 2, reserved value zero."
+          },
+          {
+            "name": "Address Family Identifier / Route Tag, bytes 4–7",
+            "size": "16 + 16 bits",
+            "meaning": "IPv4 is family value 2. The tag carries route-origin context."
+          },
+          {
+            "name": "IPv4 address and mask, bytes 8–15",
+            "size": "32 + 32 bits",
+            "meaning": "The address and mask define the advertised destination prefix."
+          },
+          {
+            "name": "Next Hop, bytes 16–19",
+            "size": "32 bits",
+            "meaning": "Zero means use the advertiser. An explicit useful next hop is directly reachable."
+          },
+          {
+            "name": "Metric, bytes 20–23",
+            "size": "32 bits",
+            "meaning": "Values 1 to 15 represent usable distances. Value 16 denotes infinity."
+          }
+        ]
+      }
+    ],
+    "cli": [
+      {
+        "platform": "Offline · Python 3",
+        "context": "From the ITVerse repository root, run the fixed-byte worksheet. It does not open sockets.",
+        "steps": [
+          {
+            "command": "python3 -B networking-labs/studio-protocols/inspect_fixture.py rip",
+            "purpose": "Check your field and length predictions against the saved bytes.",
+            "expected": "Normal advertised metric 2 produces a local metric of 3. Metric 16 is reported as unusable."
+          }
+        ]
+      }
+    ],
+    "lab": {
+      "title": "Inspect a route change",
+      "setup": "Read the two fixed response messages in Python and compare them in the Network Studio scenario.",
+      "tasks": [
+        "Calculate the local metric for the normal advertised metric and cost 1.",
+        "Predict whether a metric 16 entry can still forward packets while waiting for garbage collection."
+      ],
+      "expected": [
+        "Normal advertised metric 2 produces a local metric of 3. Metric 16 is reported as unusable.",
+        "A retained invalid entry communicates a withdrawal but is not a forwarding candidate."
+      ]
+    },
+    "knowledgeChecks": [
+      {
+        "prompt": "Which field makes the route 203.0.113.0/24 rather than 203.0.113.0/25?",
+        "answer": "The subnet mask field. 255.255.255.0 specifies /24."
+      },
+      {
+        "prompt": "What is the local metric if an advertisement gives 15 and the incoming cost is 1?",
+        "answer": "It becomes 16, which is unreachable."
+      },
+      {
+        "prompt": "What does next hop 0.0.0.0 say in a normal route entry?",
+        "answer": "Use the advertising neighbor as the route’s next hop."
+      }
+    ],
+    "references": [
+      {
+        "title": "RFC 2453 §3.6 · Packet format",
+        "url": "https://www.rfc-editor.org/rfc/rfc2453.html#section-3.6",
+        "accessed": "2026-12-27"
+      },
+      {
+        "title": "RFC 2453 §3.8 · Timers",
+        "url": "https://www.rfc-editor.org/rfc/rfc2453.html#section-3.8",
+        "accessed": "2026-12-27"
+      },
+      {
+        "title": "RFC 2453 §3.9.2 · Response processing",
+        "url": "https://www.rfc-editor.org/rfc/rfc2453.html#section-3.9.2",
+        "accessed": "2026-12-27"
+      },
+      {
+        "title": "RFC 2453 §3.10.1 · Triggered updates",
+        "url": "https://www.rfc-editor.org/rfc/rfc2453.html#section-3.10.1",
+        "accessed": "2026-12-27"
+      },
+      {
+        "title": "RFC 2453 §4.4 · Next hop",
+        "url": "https://www.rfc-editor.org/rfc/rfc2453.html#section-4.4",
+        "accessed": "2026-12-27"
+      },
+      {
+        "title": "RFC 2453 §4.5 · Multicast",
+        "url": "https://www.rfc-editor.org/rfc/rfc2453.html#section-4.5",
+        "accessed": "2026-12-27"
+      }
+    ],
+    "lessonIds": [
+      "network-ripv2-route-expiry",
+      "network-ipv4"
+    ]
+  }
+]

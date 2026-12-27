@@ -7,7 +7,8 @@ import { openStore } from '../src/store.mjs';
 const pages = ['/', '/learn', '/tracks/c-developer', '/lessons/c-types-conversions',
   '/lessons/c-types-conversions/quiz?difficulty=beginner', '/visuals', '/coverage', '/protocols',
   '/protocols/ethernet', '/captures', '/tools/osi', '/configurations', '/practice', '/mentor',
-  '/arcade', '/arcade/js-build-warning-logic', '/login', '/register', '/privacy'];
+  '/arcade', '/arcade/js-build-warning-logic', '/login', '/register', '/privacy', '/start',
+  '/studio/network', '/c-workshop', '/interview', '/language-workshops', '/practice-lab'];
 const viewportWidths = [320, 768, 1440];
 const colors = [
   ['--text', '--background', 4.5], ['--muted', '--surface-raised', 4.5], ['--primary', '--accent-ink', 4.5],
@@ -75,6 +76,13 @@ try {
   }
   await page.reload();
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
+  await page.goto(origin);
+  const hero = page.locator('img[src="/signal-lab-hero.jpg"]');
+  await hero.evaluate(image => image.decode());
+  assert.ok(await hero.evaluate(image => image.naturalWidth >= 1000));
+  for (const name of ['C Workshop', 'Network Studio', 'Practice Lab', 'Language Workshops', 'Interview Prep']) {
+    assert.ok(await page.getByRole('main').getByRole('link', { name: new RegExp(name, 'i') }).first().isVisible(), name);
+  }
   await page.goto(origin + '/register');
   const field = page.getByLabel('Email address');
   assert.ok((await field.boundingBox()).height >= 44);

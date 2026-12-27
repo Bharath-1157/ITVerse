@@ -1,8 +1,10 @@
 import { escapeHtml as html } from './html.mjs';
 import { getTrack, getLesson } from './curriculum.mjs';
 import { lessonVisuals, visualHeight, visualWidth } from './learning-evidence.mjs';
+import { traceForVisual } from './lesson-traces.mjs';
 import { cCompileArguments, cppCompileArguments } from './compiled-examples.mjs';
 import { colorCodeLines } from './code-colors.mjs';
+import { studyHref } from './study-modes.mjs';
 
 function wrapWords(text, maximum, rows) {
   const lines = [];
@@ -33,8 +35,9 @@ function edgePoint(node, other) {
   return { x: x + dx / scale, y: y + dy / scale };
 }
 
-function figure(frame, id) {
+function figure(frame, id, inspectable = false) {
   const byId = new Map(frame.nodes.map(node => [node.id, node]));
+  const nodeIndex = new Map(frame.nodes.map((node, index) => [node.id, index]));
   return `<div class="visual-viewport" tabindex="0" aria-label="Diagram canvas"><svg viewBox="0 0 ${visualWidth} ${visualHeight}" aria-hidden="true" class="lesson-diagram">
     <defs><marker id="${id}-arrow" viewBox="0 0 10 10" markerWidth="7" markerHeight="7" refX="9" refY="5" orient="auto"><path d="M0 0L10 5 0 10z" class="visual-arrowhead"/></marker></defs>
     ${frame.edges.map(edge => {
@@ -42,14 +45,17 @@ function figure(frame, id) {
       const b = byId.get(edge.to);
       const start = edgePoint(a, b);
       const end = edgePoint(b, a);
-      return `<path class="visual-connector" d="M${start.x},${start.y} L${end.x},${end.y}" marker-end="url(#${id}-arrow)"/>`;
+      const path = `M${start.x},${start.y} L${end.x},${end.y}`;
+      const focused = a.kind === 'active' || b.kind === 'active';
+      return `<path class="visual-connector${focused ? ' visual-connector--focused' : ''}" d="${path}" marker-end="url(#${id}-arrow)"${inspectable ? ` data-trace-from="${nodeIndex.get(edge.from)}" data-trace-to="${nodeIndex.get(edge.to)}"` : ''}/>
+        ${focused ? `<path class="visual-signal" d="${path}" pathLength="100"/>` : ''}`;
     }).join('')}
-    ${frame.nodes.map(node => {
+    ${frame.nodes.map((node, index) => {
       const title = wrapWords(node.label, Math.max(6, Math.floor((node.w - 24) / 8.5)), node.h >= 76 ? 2 : 1);
       const details = wrapWords(node.detail, Math.max(8, Math.floor((node.w - 24) / 7)),
         Math.max(1, Math.floor((node.h - 30 - (title.length - 1) * 17) / 15)));
       const offset = node.y + (node.h - title.length * 17 - details.length * 15) / 2;
-      return `<g class="visual-node visual-node--${node.kind ?? 'default'}"><rect x="${node.x}" y="${node.y}" width="${node.w}" height="${node.h}" rx="10"/>
+      return `<g class="visual-node visual-node--${node.kind ?? 'default'}"${inspectable ? ` data-trace-node="${index}"` : ''}><rect x="${node.x}" y="${node.y}" width="${node.w}" height="${node.h}" rx="10"/>
         ${title.map((line, index) => `<text class="visual-node-label" x="${node.x + 12}" y="${offset + 13 + index * 17}">${html(line)}</text>`).join('')}
         ${details.map((line, index) => `<text x="${node.x + 12}" y="${offset + title.length * 17 + 12 + index * 15}">${html(line)}</text>`).join('')}</g>`;
     }).join('')}
@@ -64,47 +70,132 @@ function figure(frame, id) {
   </svg></div>`;
 }
 
-export function visualPreview(visual) {
-  return `<div class="hero-visual panel">
-    <div class="hero-visual-meta"><span>Interactive walkthrough</span><span>${visual.frames.length} steps</span></div>
-    ${figure(visual.frames[0], 'hero-' + visual.id)}
-    <div class="hero-visual-copy"><h2>${html(visual.title)}</h2>
-      <a class="text-link" href="/visuals/${visual.id}">Step through the diagram →</a>
+function diagramText(frame, label, caption = '') {
+  const names = new Map(frame.nodes.map(node => [node.id, node.label]));
+  return `<details class="module-scope"><summary>${html(label)}</summary>
+    ${caption ? `<p>${html(caption)}</p>` : ''}
+    <dl class="visual-node-list">
+      ${frame.nodes.map(node => `<div><dt>${html(node.label)}</dt><dd>${html(node.detail)}</dd></div>`).join('')}
+    </dl>
+    ${frame.edges.length ? `<ul class="scope-list">${frame.edges.map(edge =>
+      `<li>${html(names.get(edge.from))} → ${html(names.get(edge.to))}${edge.label ? ' (' + html(edge.label) + ')' : ''}</li>`).join('')}</ul>` : ''}
+  </details>`;
+}
+
+function traceInspector(frame, id, network) {
+  const nodeNames = new Map(frame.nodes.map(node => [node.id, node.label]));
+  const relationship = (label, connections, other) => connections.length
+    ? `<div><dt>${label}</dt><dd>${connections.map(edge => html(nodeNames.get(edge[other])) +
+      (edge.label ? ` <small>(${html(edge.label)})</small>` : '')).join(' · ')}</dd></div>` : '';
+  return `<div class="visual-inspector" hidden data-visual-inspector>
+    <div class="ui-field visual-inspector-select">
+      <label for="${id}-inspect">${network ? 'Inspect a hop or device state' : 'Inspect a value or stage'}</label>
+      <select id="${id}-inspect" data-visual-inspect-select>
+        ${frame.nodes.map((node, index) => `<option value="${index}">${html(node.label)}</option>`).join('')}
+      </select>
     </div>
+    <div aria-live="polite">${frame.nodes.map((node, index) => `<dl class="visual-inspector-details" data-visual-inspect-state="${index}" hidden>
+      <div><dt>${html(node.label)}</dt><dd>${html(node.detail)}</dd></div>
+      ${relationship(network ? 'Incoming path' : 'Receives from', frame.edges.filter(edge => edge.to === node.id), 'from')}
+      ${relationship(network ? 'Outgoing path' : 'Passes to', frame.edges.filter(edge => edge.from === node.id), 'to')}
+    </dl>`).join('')}</div>
   </div>`;
 }
 
-export function walkthrough(visual) {
-  return `<section class="visual-workbench panel" id="${visual.id}" data-lesson-visual aria-labelledby="${visual.id}-heading">
-    <header class="visual-head">
+function traceExample(lesson, source) {
+  const { example, exact, snippet } = source;
+  const start = exact ? Math.max(1, source.line - 1) : 1;
+  const end = exact ? Math.min(example.lines.length, source.endLine + 1) : Math.min(6, example.lines.length);
+  const excerpt = snippet === undefined ? example.lines.slice(start - 1, end) : snippet.split('\n');
+  const href = studyHref('/lessons/' + lesson.id, 'read', 'section-' + (example.index + 1));
+  return `<details class="visual-source module-scope"${exact ? ' open' : ''} data-visual-code>
+    <summary>${exact ? 'Source for this step' : 'Related lesson code'}${example.filename ? ` · <code>${html(example.filename)}</code>` : ''}</summary>
+    <pre class="visual-source-code" aria-label="Code excerpt" tabindex="0"><code>${excerpt.map((line, index) => {
+      const number = (snippet === undefined ? start : source.line) + index;
+      const highlighted = exact && number >= source.line && number <= source.endLine;
+      return `<span class="visual-source-line${highlighted ? ' visual-source-line--active' : ''}"><span aria-hidden="true">${number}</span>${html(line)}</span>`;
+    }).join('\n')}</code></pre>
+    <a class="text-link" href="${href}">Open full example <span aria-hidden="true">→</span></a>
+  </details>`;
+}
+
+function traceEvidence(evidence) {
+  if (!evidence) return '';
+  return `<p class="visual-evidence"><strong>${evidence.kind === 'capture' ? 'Capture evidence' : 'Teaching model'}</strong>
+    ${evidence.href ? `<a href="${html(evidence.href)}">${html(evidence.label)}</a>` : html(evidence.label)}</p>`;
+}
+
+export function lessonHelpSteps(lesson, visuals, mode) {
+  const path = '/lessons/' + lesson.id;
+  const prerequisites = (lesson.prerequisites ?? []).map(getLesson);
+  const workedExample = lesson.body.findIndex(section => section.code);
+  const visual = visuals[0];
+  const firstFrame = visual?.frames[0];
+  const readable = !mode || mode === 'read';
+  const visualPath = mode === 'read' || mode === 'practice' ? 'visual' : null;
+  const codePath = mode === 'visual' ? 'read' : null;
+  const practicePath = mode === 'visual' || mode === 'read' ? 'practice' : null;
+  const href = (view, anchor) => view ? studyHref(path, view, anchor) : '#' + anchor;
+
+  return `<div class="ui-stack lesson-help-steps">
+    <p><strong>Focus on this goal</strong> ${html(lesson.objectives?.[0] ?? lesson.summary)}</p>
+    <ol class="lesson-help-sequence">
+      ${prerequisites.length ? `<li><strong>Review the prerequisites</strong>
+        <ul class="lesson-help-prerequisites">${prerequisites.map(entry =>
+          `<li><a href="/lessons/${entry.id}">${html(entry.title)}</a></li>`).join('')}</ul></li>` :
+        `<li><a href="${href(readable ? null : 'read', 'section-1')}">Reread ${html(lesson.body[0].title)}</a></li>`}
+      ${firstFrame ? `<li>
+        <a href="${href(visualPath, visual.id)}">See the walkthrough · ${html(visual.title)}</a>
+        ${diagramText(firstFrame, 'Read the first diagram as text', firstFrame.caption)}
+      </li>` : ''}
+      ${workedExample >= 0 ? `<li><a href="${href(codePath, 'section-' + (workedExample + 1))}">
+        Trace the example · ${html(lesson.body[workedExample].title)}</a></li>` : ''}
+      <li><a href="${href(practicePath, 'practice')}">Try the practice exercise</a></li>
+    </ol>
+  </div>`;
+}
+
+export function walkthrough(visual, { pageTitle = false } = {}) {
+  const frameHeading = pageTitle ? 'h2' : 'h3';
+  const trace = traceForVisual(visual.id);
+  const network = trace?.kind === 'packet';
+  return `<section class="visual-workbench panel" id="${visual.id}" data-lesson-visual${trace ? ` data-lesson-trace="${trace.kind}"` : ''} aria-labelledby="${visual.id}-heading">
+    ${pageTitle ? '' : `<header class="visual-head">
+      ${trace ? `<p class="visual-trace-type">${network ? 'Packet and device flow' : 'Code execution'}</p>` : ''}
       <h2 id="${visual.id}-heading">${html(visual.title)}</h2>
       <p>${html(visual.summary)}</p>
-    </header>
+    </header>`}
     <div class="visual-controls" hidden data-visual-controls>
       <div class="visual-step-tabs" role="group" aria-label="Choose a walkthrough step">
         ${visual.frames.map((frame, index) => `<button class="button button--secondary button--small" type="button" data-visual-step aria-pressed="false" aria-controls="${visual.id}-frame-${index + 1}">${html(frame.title)}</button>`).join('')}
       </div>
       <div class="visual-pager">
-        <p class="small muted" data-visual-status role="status"></p>
+        <div class="visual-step-progress">
+          <p class="small muted" data-visual-status role="status"></p>
+          <progress data-visual-progress aria-label="Walkthrough progress" value="1" max="${visual.frames.length}"></progress>
+        </div>
         <div class="button-row"><button type="button" class="button button--secondary button--small" data-visual-previous>Previous step</button>
           <button type="button" class="button button--secondary button--small" data-visual-next>Next step</button>
           <button type="button" class="button button--quiet button--small" data-visual-play>Play steps</button>
+          ${trace ? '<button type="button" class="button button--quiet button--small" aria-pressed="false" data-visual-fit>Fit diagram</button>' : ''}
           <button type="button" class="button button--quiet button--small" data-visual-reset>Reset steps</button></div>
       </div>
     </div>
     ${visual.frames.map((frame, index) => {
       const id = visual.id + '-frame-' + (index + 1);
-      const names = new Map(frame.nodes.map(node => [node.id, node.label]));
+      const context = trace?.frames[index];
       return `<div class="visual-frame" id="${id}" data-visual-frame>
-        ${figure(frame, id)}
-        <div class="visual-caption"><h3>${html(frame.title)}</h3><p>${html(frame.caption)}</p>
-        ${frame.line ? `<p class="small muted">Code reference <code>${html(frame.line)}</code></p>` : ''}
-        <details class="module-scope"><summary>Text description of the diagram</summary><dl class="visual-node-list">
-          ${frame.nodes.map(node => `<div><dt>${html(node.label)}</dt><dd>${html(node.detail)}</dd></div>`).join('')}</dl>
-          ${frame.edges.length ? `<ul class="scope-list">${frame.edges.map(edge => `<li>${html(names.get(edge.from))} → ${html(names.get(edge.to))}${edge.label ? ' (' + html(edge.label) + ')' : ''}</li>`).join('')}</ul>` : ''}
-        </details></div>
+        ${figure(frame, id, Boolean(trace))}
+        <div class="visual-caption"><${frameHeading}>${html(frame.title)}</${frameHeading}><p>${html(frame.caption)}</p>
+        ${frame.line && !context?.source?.exact ? `<p class="small muted">Trace expression <code>${html(frame.line)}</code></p>` : ''}
+        ${traceEvidence(context?.evidence)}
+        ${trace ? traceInspector(frame, id, network) : ''}
+        ${context?.source ? traceExample(trace.lesson, context.source) : ''}
+        ${diagramText(frame, 'Text description of the diagram')}</div>
       </div>`;
     }).join('')}
+    ${trace?.links.length ? `<nav class="visual-trace-links resource-actions" aria-label="Packet scenarios and capture evidence">${trace.links.map(link =>
+      `<a href="${html(link.href)}">${html(link.label)}</a>`).join('')}</nav>` : ''}
     <details class="visual-notes module-scope"><summary>How to read this model</summary>
       <ul class="scope-list">${visual.notes.map(note => `<li>${html(note)}</li>`).join('')}</ul>
     </details>

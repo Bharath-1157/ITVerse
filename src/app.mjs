@@ -8,6 +8,7 @@ import { getProject, getProtocol, projects, protocols } from './field-guides.mjs
 import { getLayout, layouts } from './packet-tools.mjs';
 import { captureLibrary } from './capture-library.mjs';
 import { getVisual, lessonVisuals, trackEvidence } from './learning-evidence.mjs';
+import { illustrationAssets } from './lesson-illustrations.mjs';
 import { coverageReport, getChecklist } from './curriculum-coverage.mjs';
 import { studyMode } from './study-modes.mjs';
 import { SESSION_MAX_AGE_SECONDS } from './store.mjs';
@@ -37,9 +38,25 @@ const staticFiles = new Map([
   ['/arcade-challenge.js', ['text/javascript; charset=utf-8', '../public/arcade-challenge.js']],
   ['/arcade-challenge.css', ['text/css; charset=utf-8', '../public/arcade-challenge.css']],
   ['/app.css', ['text/css; charset=utf-8', '../public/app.css']],
+  ['/signal-lab-hero.jpg', ['image/jpeg', '../public/signal-lab-hero.jpg']],
   ['/design-system.css', ['text/css; charset=utf-8', '../public/design-system.css']],
   ['/study.css', ['text/css; charset=utf-8', '../public/study.css']],
   ['/study-modes.css', ['text/css; charset=utf-8', '../public/study-modes.css']],
+  ['/conversion-lab.css', ['text/css; charset=utf-8', '../public/conversion-lab.css']],
+  ['/conversion-lab.js', ['text/javascript; charset=utf-8', '../public/conversion-lab.js']],
+  ...illustrationAssets,
+  ['/guided-learning.css', ['text/css; charset=utf-8', '../public/guided-learning.css']],
+  ['/guided-learning.js', ['text/javascript; charset=utf-8', '../public/guided-learning.js']],
+  ['/practice-lab.css', ['text/css; charset=utf-8', '../public/practice-lab.css']],
+  ['/practice-lab.js', ['text/javascript; charset=utf-8', '../public/practice-lab.js']],
+  ['/practice-lab.engine.js', ['text/javascript; charset=utf-8', '../public/practice-lab.engine.js']],
+  ['/language-workshops.css', ['text/css; charset=utf-8', '../public/language-workshops.css']],
+  ['/network-studio.css', ['text/css; charset=utf-8', '../public/network-studio.css']],
+  ['/network-studio.js', ['text/javascript; charset=utf-8', '../public/network-studio.js']],
+  ['/c-workshop.css', ['text/css; charset=utf-8', '../public/c-workshop.css']],
+  ['/c-workshop.js', ['text/javascript; charset=utf-8', '../public/c-workshop.js']],
+  ['/interview.css', ['text/css; charset=utf-8', '../public/interview.css']],
+  ['/interview.js', ['text/javascript; charset=utf-8', '../public/interview.js']],
   ['/theme.js', ['text/javascript; charset=utf-8', '../public/theme.js']],
   ['/site-shell.js', ['text/javascript; charset=utf-8', '../public/site-shell.js']],
   ['/catalog.css', ['text/css; charset=utf-8', '../public/catalog.css']],
@@ -53,11 +70,13 @@ const staticFiles = new Map([
   ['/study-controls.js', ['text/javascript; charset=utf-8', '../public/study-controls.js']],
   ['/labs/ospf/hello-sample.pcap', ['application/vnd.tcpdump.pcap', '../networking-labs/ospf-basics/hello-sample.pcap', 'hello-sample.pcap']],
   ['/labs/sctp/inspect_sctp.py', ['text/plain; charset=utf-8', '../networking-labs/sctp-chunks/inspect_sctp.py', 'inspect_sctp.py']],
+  ['/labs/network-studio/itverse-protocol-worksheet.py', ['text/plain; charset=utf-8', '../networking-labs/studio-protocols/inspect_fixture.py', 'itverse-protocol-worksheet.py']],
   ...captureLibrary.map(entry => ['/captures/' + entry.id + '/download', [entry.type, entry.file, entry.filename]]),
 ]);
 const sitemapPaths = [
   '/', '/learn', '/curriculum-map', '/coverage', '/coverage/computer-science', '/glossary', '/protocols',
-  '/configurations', '/standards', '/captures', '/tools/osi', '/visuals', '/practice',
+  '/configurations', '/standards', '/captures', '/tools/osi', '/visuals', '/practice', '/start', '/concept-map', '/studio/network', '/c-workshop',
+  '/interview', '/visual-inventory', '/language-reference', '/practice-lab', '/language-workshops',
   ...tracks.flatMap(track => ['/tracks/' + track.id, '/tracks/' + track.id + '/coverage',
     ...track.lessons.map(lesson => '/lessons/' + lesson.id)]),
   ...protocols.map(guide => '/protocols/' + guide.id),
@@ -428,6 +447,15 @@ export function createApp({ store, origin, railwayIngress = false, mentor = null
         if (path === '/visuals') return page('visual-index', { visualFilters: url.searchParams });
         if (path === '/coverage') return page('coverage-index');
         if (path === '/curriculum-map') return page('scope-map', { scopeFilters: url.searchParams });
+        if (path === '/start') return page('guided-start', { guidedFilters: url.searchParams });
+        if (path === '/concept-map') return page('concept-map', { guidedFilters: url.searchParams });
+        if (path === '/studio/network') return page('network-studio', { studioFilters: url.searchParams });
+        if (path === '/c-workshop') return page('c-workshop', { workshopFilters: url.searchParams });
+        if (path === '/interview') return page('interview', { interviewFilters: url.searchParams });
+        if (path === '/visual-inventory') return page('visual-inventory', { inventoryFilters: url.searchParams });
+        if (path === '/language-reference') return page('language-reference', { referenceFilters: url.searchParams });
+        if (path === '/practice-lab') return page('practice-lab', { practiceLabFilters: url.searchParams });
+        if (path === '/language-workshops') return page('language-workshops', { languageWorkshopFilters: url.searchParams });
         if (path === '/glossary') return page('glossary', { glossaryFilters: url.searchParams });
         if (path === '/coverage/checklist.json') {
           res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8',

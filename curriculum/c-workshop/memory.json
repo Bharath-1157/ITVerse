@@ -1,0 +1,467 @@
+{
+  "version": 1,
+  "id": "memory",
+  "title": "Follow a C pointer through memory",
+  "summary": "Follow a pointer to a live array element. Change the requested index and watch the guard select a different branch.",
+  "goal": "Identify the pointer object, its target, the valid index range, and when the target stops being live.",
+  "minutes": 14,
+  "lessonIds": [
+    "c-arrays-pointers",
+    "c-pointer-lifetimes",
+    "c-storage-duration-map",
+    "c-allocation-lifecycle"
+  ],
+  "files": [
+    {
+      "name": "memory.c",
+      "code": "#include <stdio.h>\n#include <stdlib.h>\n\nstatic const int initial[] = { 4, 7, 9 };\n\nstatic int update(int *cells, size_t count, size_t index) {\n    if (index >= count) {\n        return 0;\n    }\n    int *target = cells + index;\n    *target = 12;\n    return 1;\n}\n\nint main(int argc, char **argv) {\n    (void)argv;\n    const size_t count = sizeof initial / sizeof initial[0];\n    const size_t index = argc == 1 ? 1u : 3u;\n\n    int *cells = malloc(sizeof initial);\n    if (cells == NULL) {\n        fputs(\"Could not reserve storage\\n\", stderr);\n        return EXIT_FAILURE;\n    }\n    for (size_t i = 0; i < count; ++i) {\n        cells[i] = initial[i];\n    }\n    const int changed = update(cells, count, index);\n    printf(\"index=%zu changed=%s\\n\", index, changed ? \"yes\" : \"no\");\n    printf(\"cells=%d %d %d\\n\", cells[0], cells[1], cells[2]);\n    free(cells);\n    cells = NULL;\n    return EXIT_SUCCESS;\n}"
+    }
+  ],
+  "environment": "C17 on a hosted toolchain. The diagram uses conceptual storage and symbolic addresses. The trace follows a successful allocation. It includes the failure check in the source.",
+  "local": {
+    "setup": "Save memory.c in an empty working directory. The first invocation selects index 1. The sample invocation with an argument selects index 3.",
+    "commands": "cc -std=c17 -Wall -Wextra -Wconversion -Werror -pedantic memory.c -o memory-demo\n./memory-demo\n./memory-demo outside",
+    "cleanup": "Remove memory-demo when you finish running both cases."
+  },
+  "sources": [
+    {
+      "label": "WG14 N1570 · §6.2.4 storage duration and object lifetime",
+      "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf"
+    },
+    {
+      "label": "WG14 N1570 · §6.5.6 pointer addition and one-past boundary",
+      "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf"
+    },
+    {
+      "label": "WG14 N1570 · §§7.22.3.3–4 free and malloc",
+      "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf"
+    }
+  ],
+  "sharedSteps": [
+    {
+      "title": "Separate the data from its address",
+      "summary": "initial names a static array with three values. The helper parameter cells will hold an address into a different row. The address and the addressed integer are separate objects.",
+      "source": {
+        "file": "memory.c",
+        "start": 4,
+        "end": 7
+      },
+      "evidence": "initial[0] = 4\ninitial[1] = 7\ninitial[2] = 9",
+      "state": [
+        {
+          "name": "initial",
+          "value": "Static storage"
+        },
+        {
+          "name": "cells in update",
+          "value": "Pointer parameter"
+        },
+        {
+          "name": "Allocated row",
+          "value": "Created by main"
+        }
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "inside",
+      "label": "Index 1",
+      "summary": "Follow a call that changes the second element.",
+      "prediction": {
+        "step": 2,
+        "prompt": "Which result follows when index is 1 and count is 3?",
+        "correct": 0,
+        "choices": [
+          {
+            "label": "The second cell changes to 12",
+            "feedback": "Correct. Index 1 selects the second element."
+          },
+          {
+            "label": "The function returns without writing",
+            "feedback": "The guard accepts index 1 because 1 < 3."
+          },
+          {
+            "label": "The array gains another element",
+            "feedback": "Pointer arithmetic cannot extend the allocated array."
+          }
+        ]
+      },
+      "steps": [
+        {
+          "title": "Allocate and initialize the row",
+          "summary": "malloc reserves storage for three ints. In the successful branch the loop writes each slot before the later read. cells is an automatic pointer object and the row uses allocated storage.",
+          "source": {
+            "file": "memory.c",
+            "start": 20,
+            "end": 27
+          },
+          "evidence": "Main stores a base pointer and copies 4, 7, and 9 into the allocated row.",
+          "state": [
+            {
+              "name": "count",
+              "value": "3"
+            },
+            {
+              "name": "index",
+              "value": "1"
+            },
+            {
+              "name": "cells points to",
+              "value": "First live int of the row"
+            }
+          ],
+          "slots": {
+            "label": "Allocated elements · addresses are symbolic",
+            "labels": [
+              "cells + 0",
+              "cells + 1",
+              "cells + 2"
+            ],
+            "values": [
+              "4",
+              "7",
+              "9"
+            ]
+          }
+        },
+        {
+          "title": "Check the caller’s index",
+          "summary": "The helper gets three values from the call: a pointer copy, the element count and the index. The pointer itself carries no count. Valid element indices satisfy index < count.",
+          "source": {
+            "file": "memory.c",
+            "start": 7,
+            "end": 8
+          },
+          "evidence": "if (index >= count) {\n    return 0;\n}",
+          "state": [
+            {
+              "name": "count",
+              "value": "3"
+            },
+            {
+              "name": "index supplied",
+              "value": "1"
+            },
+            {
+              "name": "Range of element indices",
+              "value": "0 through 2"
+            }
+          ],
+          "slots": {
+            "label": "Allocated elements · addresses are symbolic",
+            "labels": [
+              "cells + 0",
+              "cells + 1",
+              "cells + 2"
+            ],
+            "values": [
+              "4",
+              "7",
+              "9"
+            ]
+          }
+        },
+        {
+          "title": "Write through the interior pointer",
+          "summary": "The parameter cells holds a copy of the caller’s base pointer. The local target points at the second live element of that same allocation. Writing through target changes what the caller can observe.",
+          "source": {
+            "file": "memory.c",
+            "start": 10,
+            "end": 12
+          },
+          "evidence": "target = cells + 1\n*target = 12",
+          "state": [
+            {
+              "name": "Decision",
+              "value": "1 < 3"
+            },
+            {
+              "name": "target points to",
+              "value": "cells[1]"
+            },
+            {
+              "name": "changed",
+              "value": "1"
+            }
+          ],
+          "slots": {
+            "label": "Allocated elements · addresses are symbolic",
+            "labels": [
+              "cells + 0",
+              "cells + 1",
+              "cells + 2"
+            ],
+            "values": [
+              "4",
+              "12",
+              "9"
+            ],
+            "active": 1
+          }
+        },
+        {
+          "title": "Read the caller’s observed result",
+          "summary": "The helper’s local pointer objects are no longer in use. The allocated row survives the return and main prints what it sees.",
+          "source": {
+            "file": "memory.c",
+            "start": 28,
+            "end": 30
+          },
+          "evidence": "index=1 changed=yes\ncells=4 12 9",
+          "state": [
+            {
+              "name": "Function result",
+              "value": "Accepted"
+            },
+            {
+              "name": "Allocated row",
+              "value": "Still live"
+            }
+          ],
+          "slots": {
+            "label": "Allocated elements · addresses are symbolic",
+            "labels": [
+              "cells + 0",
+              "cells + 1",
+              "cells + 2"
+            ],
+            "values": [
+              "4",
+              "12",
+              "9"
+            ],
+            "active": 1
+          }
+        },
+        {
+          "title": "End the allocation’s lifetime",
+          "summary": "free ends the allocation’s lifetime. The code then overwrites cells with a null pointer without reading its old value. The static initial array remains available until program termination.",
+          "source": {
+            "file": "memory.c",
+            "start": 31,
+            "end": 33
+          },
+          "evidence": "free(cells);\ncells = NULL;",
+          "state": [
+            {
+              "name": "Allocated row",
+              "value": "Lifetime ended"
+            },
+            {
+              "name": "cells",
+              "value": "Null pointer"
+            },
+            {
+              "name": "Dereference allowed",
+              "value": "No"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "outside",
+      "label": "Index 3",
+      "summary": "Follow the guard when an index equals the element count.",
+      "prediction": {
+        "step": 2,
+        "prompt": "Which result follows when index is 3 and count is 3?",
+        "correct": 1,
+        "choices": [
+          {
+            "label": "The second cell changes to 12",
+            "feedback": "The guard returns before pointer arithmetic. The second cell remains 7."
+          },
+          {
+            "label": "The function returns without writing",
+            "feedback": "Correct. Index 3 is equal to count, so it lies outside the element range."
+          },
+          {
+            "label": "The array gains another element",
+            "feedback": "Pointer arithmetic cannot extend the allocated array."
+          }
+        ]
+      },
+      "steps": [
+        {
+          "title": "Allocate and initialize the row",
+          "summary": "malloc reserves storage for three ints. In the successful branch the loop writes each slot before the later read. cells is an automatic pointer object and the row uses allocated storage.",
+          "source": {
+            "file": "memory.c",
+            "start": 20,
+            "end": 27
+          },
+          "evidence": "Main stores a base pointer and copies 4, 7, and 9 into the allocated row.",
+          "state": [
+            {
+              "name": "count",
+              "value": "3"
+            },
+            {
+              "name": "index",
+              "value": "3"
+            },
+            {
+              "name": "cells points to",
+              "value": "First live int of the row"
+            }
+          ],
+          "slots": {
+            "label": "Allocated elements · addresses are symbolic",
+            "labels": [
+              "cells + 0",
+              "cells + 1",
+              "cells + 2"
+            ],
+            "values": [
+              "4",
+              "7",
+              "9"
+            ]
+          }
+        },
+        {
+          "title": "Check the caller’s index",
+          "summary": "The helper gets three values from the call: a pointer copy, the element count and the index. The pointer itself carries no count. Valid element indices satisfy index < count.",
+          "source": {
+            "file": "memory.c",
+            "start": 7,
+            "end": 8
+          },
+          "evidence": "if (index >= count) {\n    return 0;\n}",
+          "state": [
+            {
+              "name": "count",
+              "value": "3"
+            },
+            {
+              "name": "index supplied",
+              "value": "3"
+            },
+            {
+              "name": "Range of element indices",
+              "value": "0 through 2"
+            }
+          ],
+          "slots": {
+            "label": "Allocated elements · addresses are symbolic",
+            "labels": [
+              "cells + 0",
+              "cells + 1",
+              "cells + 2"
+            ],
+            "values": [
+              "4",
+              "7",
+              "9"
+            ]
+          }
+        },
+        {
+          "title": "Return before the attempted access",
+          "summary": "The bound is an element count. Index 3 is outside a three-element array. The guard returns without forming target or dereferencing an invalid element. A pointer one past the last element may be formed for a range boundary, but it cannot be dereferenced.",
+          "source": {
+            "file": "memory.c",
+            "start": 7,
+            "end": 9
+          },
+          "evidence": "if (index >= count) {\n    return 0;\n}",
+          "state": [
+            {
+              "name": "Decision",
+              "value": "3 ≥ 3"
+            },
+            {
+              "name": "Pointer formed inside update",
+              "value": "None"
+            },
+            {
+              "name": "changed",
+              "value": "0"
+            }
+          ],
+          "slots": {
+            "label": "Allocated elements · addresses are symbolic",
+            "labels": [
+              "cells + 0",
+              "cells + 1",
+              "cells + 2"
+            ],
+            "values": [
+              "4",
+              "7",
+              "9"
+            ]
+          }
+        },
+        {
+          "title": "Read the caller’s observed result",
+          "summary": "The helper’s local pointer objects are no longer in use. The allocated row survives the return and main prints what it sees.",
+          "source": {
+            "file": "memory.c",
+            "start": 28,
+            "end": 30
+          },
+          "evidence": "index=3 changed=no\ncells=4 7 9",
+          "state": [
+            {
+              "name": "Function result",
+              "value": "Rejected"
+            },
+            {
+              "name": "Allocated row",
+              "value": "Still live"
+            }
+          ],
+          "slots": {
+            "label": "Allocated elements · addresses are symbolic",
+            "labels": [
+              "cells + 0",
+              "cells + 1",
+              "cells + 2"
+            ],
+            "values": [
+              "4",
+              "7",
+              "9"
+            ]
+          }
+        },
+        {
+          "title": "End the allocation’s lifetime",
+          "summary": "free ends the allocation’s lifetime. The code then overwrites cells with a null pointer without reading its old value. The static initial array remains available until program termination.",
+          "source": {
+            "file": "memory.c",
+            "start": 31,
+            "end": 33
+          },
+          "evidence": "free(cells);\ncells = NULL;",
+          "state": [
+            {
+              "name": "Allocated row",
+              "value": "Lifetime ended"
+            },
+            {
+              "name": "cells",
+              "value": "Null pointer"
+            },
+            {
+              "name": "Dereference allowed",
+              "value": "No"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "recap": [
+    "A pointer value does not supply an array’s length.",
+    "Check the bound before dereferencing an element.",
+    "Freeing storage ends the whole allocation’s lifetime."
+  ],
+  "interview": {
+    "prompt": "Why does a helper take a count alongside a pointer to the first element?",
+    "answer": "The pointer identifies a starting position. The count describes the live range the caller promises. Use it to reject out-of-range subscripts. Also confirm ownership and lifetime separately before using the pointer."
+  }
+}

@@ -1,0 +1,450 @@
+{
+  "version": 1,
+  "id": "search",
+  "title": "Search a sorted range",
+  "summary": "Find the first place a value can go in sorted data. Trace one binary-search invariant in C and try the equivalent Python program.",
+  "goal": "Explain why the result is an insertion position and when it can safely be read as an element index.",
+  "minutes": 16,
+  "lessonIds": [
+    "python-binary-search-boundaries",
+    "c-arrays-pointers",
+    "python-collections"
+  ],
+  "files": [
+    {
+      "name": "lower-bound.c",
+      "code": "#include <stdio.h>\n\nstatic size_t lower_bound(const int *data, size_t count, int key) {\n    size_t low = 0;\n    size_t high = count;\n    while (low < high) {\n        const size_t mid = low + (high - low) / 2;\n        if (data[mid] < key) {\n            low = mid + 1;\n        } else {\n            high = mid;\n        }\n    }\n    return low;\n}\n\nint main(int argc, char **argv) {\n    (void)argv;\n    const int data[] = { 3, 5, 5, 8, 12, 16 };\n    const size_t count = sizeof data / sizeof data[0];\n    const int key = argc == 1 ? 5 : 18;\n    const size_t at = lower_bound(data, count, key);\n    const int found = at < count && data[at] == key;\n    printf(\"key=%d boundary=%zu found=%s\\n\", key, at, found ? \"yes\" : \"no\");\n    return 0;\n}"
+    },
+    {
+      "name": "lower_bound.py",
+      "code": "import sys\n\n\ndef lower_bound(data, key):\n    low, high = 0, len(data)\n    while low < high:\n        mid = low + (high - low) // 2\n        if data[mid] < key:\n            low = mid + 1\n        else:\n            high = mid\n    return low\n\n\nif __name__ == \"__main__\":\n    numbers = [3, 5, 5, 8, 12, 16]\n    key = 5 if len(sys.argv) == 1 else 18\n    at = lower_bound(numbers, key)\n    found = at < len(numbers) and numbers[at] == key\n    print(f\"key={key} boundary={at} found={'yes' if found else 'no'}\")"
+    }
+  ],
+  "environment": "The examples use C17 and Python 3. The trace uses sorted integers and one random-access read per comparison step. It does not sort the data.",
+  "local": {
+    "setup": "Save both files in a clean directory. Start with key 5. Run both files again with the argument high to choose key 18.",
+    "commands": "cc -std=c17 -Wall -Wextra -Wconversion -Werror -pedantic lower-bound.c -o search-demo\n./search-demo\npython3 lower_bound.py\n./search-demo high\npython3 lower_bound.py high",
+    "cleanup": "Remove search-demo when you finish. Both programs should report the same boundary and membership for each input."
+  },
+  "sources": [
+    {
+      "label": "WG14 N1570 · §6.5.2.1 subscripting, §6.5.13 short-circuit and",
+      "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf"
+    },
+    {
+      "label": "Python documentation · insertion boundary of bisect_left",
+      "url": "https://docs.python.org/3/library/bisect.html#bisect.bisect_left"
+    }
+  ],
+  "sharedSteps": [
+    {
+      "title": "Name the search invariant",
+      "summary": "Elements before low are smaller than the key. Elements at or beyond high are at least the key. At first, both known regions are empty. The unexamined interval includes low and excludes high.",
+      "source": {
+        "file": "lower-bound.c",
+        "start": 3,
+        "end": 7
+      },
+      "evidence": "Initial interval [0, 6)",
+      "state": [
+        {
+          "name": "low",
+          "value": "0"
+        },
+        {
+          "name": "high",
+          "value": "6"
+        },
+        {
+          "name": "Possible returned boundaries",
+          "value": "0 through 6"
+        }
+      ],
+      "slots": {
+        "label": "Sorted data by index",
+        "labels": [
+          "index 0",
+          "index 1",
+          "index 2",
+          "index 3",
+          "index 4",
+          "index 5"
+        ],
+        "values": [
+          "3",
+          "5",
+          "5",
+          "8",
+          "12",
+          "16"
+        ]
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "duplicates",
+      "label": "Key 5 · repeated value",
+      "summary": "There are two fives. Find the first position where five could appear.",
+      "prediction": {
+        "step": 1,
+        "prompt": "The next midpoint is index 1 and it contains the key. Which bound changes?",
+        "correct": 0,
+        "choices": [
+          {
+            "label": "Set high to 1",
+            "feedback": "This keeps index 1 as a possible insertion boundary and continues checking to the left."
+          },
+          {
+            "label": "Set low to 2",
+            "feedback": "This would move past a qualifying zero-based position. The exercise asks for the first one."
+          },
+          {
+            "label": "Return the rightmost 5",
+            "feedback": "The lower-bound contract returns the earliest possible position."
+          }
+        ]
+      },
+      "steps": [
+        {
+          "title": "Test index 3",
+          "summary": "The element at index 3 is 8. The midpoint could be the first qualifying position. Move high to mid and leave that position as a possible boundary.",
+          "source": {
+            "file": "lower-bound.c",
+            "start": 7,
+            "end": 11
+          },
+          "evidence": "[0, 6) → [0, 3)",
+          "state": [
+            {
+              "name": "Midpoint",
+              "value": "3"
+            },
+            {
+              "name": "Comparison",
+              "value": "8 ≥ 5"
+            },
+            {
+              "name": "Next range",
+              "value": "[0, 3)"
+            }
+          ],
+          "slots": {
+            "label": "Sorted data by index",
+            "labels": [
+              "index 0",
+              "index 1",
+              "index 2",
+              "index 3",
+              "index 4",
+              "index 5"
+            ],
+            "values": [
+              "3",
+              "5",
+              "5",
+              "8",
+              "12",
+              "16"
+            ],
+            "active": 3
+          }
+        },
+        {
+          "title": "Test index 1",
+          "summary": "The element at index 1 is 5. The midpoint could be the first qualifying position. Move high to mid and leave that position as a possible boundary.",
+          "source": {
+            "file": "lower-bound.c",
+            "start": 7,
+            "end": 11
+          },
+          "evidence": "[0, 3) → [0, 1)",
+          "state": [
+            {
+              "name": "Midpoint",
+              "value": "1"
+            },
+            {
+              "name": "Comparison",
+              "value": "5 ≥ 5"
+            },
+            {
+              "name": "Next range",
+              "value": "[0, 1)"
+            }
+          ],
+          "slots": {
+            "label": "Sorted data by index",
+            "labels": [
+              "index 0",
+              "index 1",
+              "index 2",
+              "index 3",
+              "index 4",
+              "index 5"
+            ],
+            "values": [
+              "3",
+              "5",
+              "5",
+              "8",
+              "12",
+              "16"
+            ],
+            "active": 1
+          }
+        },
+        {
+          "title": "Test index 0",
+          "summary": "The element at index 0 is 3. Every element through midpoint is too small, so move low beyond it.",
+          "source": {
+            "file": "lower-bound.c",
+            "start": 7,
+            "end": 11
+          },
+          "evidence": "[0, 1) → [1, 1)",
+          "state": [
+            {
+              "name": "Midpoint",
+              "value": "0"
+            },
+            {
+              "name": "Comparison",
+              "value": "3 < 5"
+            },
+            {
+              "name": "Next range",
+              "value": "[1, 1)"
+            }
+          ],
+          "slots": {
+            "label": "Sorted data by index",
+            "labels": [
+              "index 0",
+              "index 1",
+              "index 2",
+              "index 3",
+              "index 4",
+              "index 5"
+            ],
+            "values": [
+              "3",
+              "5",
+              "5",
+              "8",
+              "12",
+              "16"
+            ],
+            "active": 0
+          }
+        },
+        {
+          "title": "Confirm the first match",
+          "summary": "When low equals high, no unexamined elements remain. At 1 is in bounds and data[1] equals the key. The lower-bound search takes logarithmically many comparisons on random-access input and uses a constant number of index variables.",
+          "source": {
+            "file": "lower-bound.c",
+            "start": 22,
+            "end": 24
+          },
+          "evidence": "key=5 boundary=1 found=yes",
+          "state": [
+            {
+              "name": "Insertion boundary",
+              "value": "1"
+            },
+            {
+              "name": "Membership",
+              "value": "Yes"
+            },
+            {
+              "name": "First duplicate",
+              "value": "Index 1"
+            }
+          ],
+          "slots": {
+            "label": "Sorted data by index",
+            "labels": [
+              "index 0",
+              "index 1",
+              "index 2",
+              "index 3",
+              "index 4",
+              "index 5"
+            ],
+            "values": [
+              "3",
+              "5",
+              "5",
+              "8",
+              "12",
+              "16"
+            ],
+            "active": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "after-end",
+      "label": "Key 18 · beyond the last value",
+      "summary": "All of the elements are smaller. Find the insertion boundary and avoid reading past the end.",
+      "prediction": {
+        "step": 1,
+        "prompt": "What if the returned boundary is the element count?",
+        "correct": 1,
+        "choices": [
+          {
+            "label": "Read data[count] to check for a match",
+            "feedback": "Index count lies outside the array. A caller must test the bound before reading."
+          },
+          {
+            "label": "Keep the boundary and report no match",
+            "feedback": "Count is the valid insertion position after the last element. It cannot be read as an element index."
+          }
+        ]
+      },
+      "steps": [
+        {
+          "title": "Test index 3",
+          "summary": "The element at index 3 is 8. Every element through midpoint is too small, so move low beyond it.",
+          "source": {
+            "file": "lower-bound.c",
+            "start": 7,
+            "end": 11
+          },
+          "evidence": "[0, 6) → [4, 6)",
+          "state": [
+            {
+              "name": "Midpoint",
+              "value": "3"
+            },
+            {
+              "name": "Comparison",
+              "value": "8 < 18"
+            },
+            {
+              "name": "Next range",
+              "value": "[4, 6)"
+            }
+          ],
+          "slots": {
+            "label": "Sorted data by index",
+            "labels": [
+              "index 0",
+              "index 1",
+              "index 2",
+              "index 3",
+              "index 4",
+              "index 5"
+            ],
+            "values": [
+              "3",
+              "5",
+              "5",
+              "8",
+              "12",
+              "16"
+            ],
+            "active": 3
+          }
+        },
+        {
+          "title": "Test index 5",
+          "summary": "The element at index 5 is 16. Every element through midpoint is too small, so move low beyond it.",
+          "source": {
+            "file": "lower-bound.c",
+            "start": 7,
+            "end": 11
+          },
+          "evidence": "[4, 6) → [6, 6)",
+          "state": [
+            {
+              "name": "Midpoint",
+              "value": "5"
+            },
+            {
+              "name": "Comparison",
+              "value": "16 < 18"
+            },
+            {
+              "name": "Next range",
+              "value": "[6, 6)"
+            }
+          ],
+          "slots": {
+            "label": "Sorted data by index",
+            "labels": [
+              "index 0",
+              "index 1",
+              "index 2",
+              "index 3",
+              "index 4",
+              "index 5"
+            ],
+            "values": [
+              "3",
+              "5",
+              "5",
+              "8",
+              "12",
+              "16"
+            ],
+            "active": 5
+          }
+        },
+        {
+          "title": "Keep the boundary without reading it",
+          "summary": "Python and C both test the bound before indexing. Python and and C && both skip the right operand when the left side is false. The boundary remains useful as an insertion point.",
+          "source": {
+            "file": "lower_bound.py",
+            "start": 18,
+            "end": 20
+          },
+          "evidence": "key=18 boundary=6 found=no",
+          "state": [
+            {
+              "name": "Insertion boundary",
+              "value": "6"
+            },
+            {
+              "name": "Membership",
+              "value": "No"
+            },
+            {
+              "name": "Read at index 6",
+              "value": "Skipped"
+            }
+          ],
+          "slots": {
+            "label": "Sorted data by index",
+            "labels": [
+              "index 0",
+              "index 1",
+              "index 2",
+              "index 3",
+              "index 4",
+              "index 5"
+            ],
+            "values": [
+              "3",
+              "5",
+              "5",
+              "8",
+              "12",
+              "16"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "recap": [
+    "Maintain a boundary between smaller and qualifying values.",
+    "A matching midpoint can still have a match to its left.",
+    "The returned boundary may equal the sequence length."
+  ],
+  "interview": {
+    "prompt": "Why is a lower-bound result not always a matching index?",
+    "answer": "It is the first insertion position that preserves the order. It can point at a larger value or be the sequence length. Check the bound first and then equality if you need membership."
+  }
+}

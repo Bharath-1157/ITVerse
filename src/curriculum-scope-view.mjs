@@ -1,6 +1,8 @@
 import { getLesson } from './curriculum.mjs';
 import { escapeHtml as html } from './html.mjs';
 import { scopeStatuses, scopeView, sharedFoundations } from './curriculum-scope.mjs';
+import { languageReferenceHref } from './language-reference.mjs';
+import { languageWorkshops, languageWorkshopHref } from './language-workshops.mjs';
 
 const route = '/curriculum-map';
 
@@ -58,6 +60,9 @@ function languageEntry(entry) {
     <p>${html(entry.comparison)}</p>${progress}
     <p><strong>Next curriculum work</strong><br>${html(entry.next)}</p>
     <div class="resource-actions">${details}
+      <a href="${html(languageReferenceHref(entry.id))}">Versions and library</a>
+      ${languageWorkshops.some(workshop => workshop.id === entry.id) ?
+        `<a href="${html(languageWorkshopHref(entry.id))}">Open language workshop</a>` : ''}
       ${entry.source ? `<a href="${html(entry.source)}">Official reference</a>` : ''}</div>
   </li>`;
 }
