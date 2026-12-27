@@ -1,0 +1,48 @@
+# ITVerse Arcade audit and design
+
+The baseline has 247 programming lessons in 12 languages, 33 networking lessons, 280 walkthroughs and an existing practice editor. Programming chapters carry study and practice estimates, executable evidence, references, three quiz levels and four worked challenges. The Arcade adds a route through those same chapters.
+
+| Existing component | Arcade integration |
+| --- | --- |
+| Curriculum IDs and syllabi | Each mission points to an existing lesson. The catalog adds a learning objective, difficulty, game format and author-reviewed rounds. |
+| Cookie sessions, CSRF and SQLite | Signed-in learners use the existing account. A migration adds Arcade records and account deletion cascades to these records. |
+| Quizzes and readiness | Arcade scores measure game objectives. The course dashboard shows demonstrated game concepts alongside lesson completion. Interview readiness continues to use scored quizzes. |
+| Code workspace and reference fixture checks | Reuse the browser worker and native commands for verified lesson examples. Arcade scoring compares structured answers. Submitted code stays data in the app. |
+| Packet tools, guides and traces | Networking missions use published RFC-linked chapters, diagram steps and bounded model assumptions. |
+
+## First release coverage plan
+
+| Path | Beginner | Intermediate | Advanced | Professional |
+| --- | --- | --- | --- | --- |
+| C | Types and integer division | Arrays and address arithmetic | Failure-safe file handling | Framed transfer and ownership |
+| C++ | Value and alias decisions | Container and iterator behavior | Forwarding and ownership | Safe worker handoff |
+| Python | Branch ordering | Generator state | Method resolution | Transaction and API behavior |
+| Java | Calls and primitive values | Generic collections | Initialization and dispatch | Versioned publication |
+| JavaScript | Values and scope | DOM and events | Asynchronous control flow | Bounded stream or service behavior |
+| TypeScript | Typed values and narrowing | Generics and inferred shape | Strict external contracts | Package or runtime boundaries |
+| HTML | Document structure | Forms and keyboard interaction | Accessible media or components | Browser rendering and validation |
+| CSS | Cascade and computed values | Grid and flex | Motion and browser preferences | Responsive layout diagnosis |
+| SQL | Select and filter | Join and aggregate | Plans or transactions | Database consistency and failure handling |
+| Bash | Arguments and expansion | Pipeline and status | Process cleanup | Repeatable automation |
+| Go | Values and control flow | Collections and interfaces | Goroutine synchronization | Service deadlines and profiling |
+| Rust | Borrowing and ownership | Collections and errors | Threads and channels | Future polling and shutdown |
+| Networking | Layers, ARP and prefixes | Handshakes, VLANs and DNS | Routing and adjacency | Overlay forwarding and fault isolation |
+| Computer science | Stack, queue and scheduling foundations | Data representations | Execution and memory | Bounded reasoning and tradeoffs |
+
+The generated coverage index records exact missions and lessons. The curriculum inventory remains the source of truth for other lesson and concept coverage.
+
+## Scoring and learning evidence
+
+A mission presents a series of authored rounds. Round inputs include selecting a line, typing a prediction or patch, arranging a program, and matching state to its owner. Game feedback shows the causal trace. Native outputs reference verified snippets or author-provided fixtures run by the development test suite. Browser execution uses the existing isolated worker for supported verified JavaScript.
+
+A successful first response without a hint earns independent credit for that round. A clean full run demonstrates the mission objective and opens the next difficulty in that path. A lesson can be linked to several missions, so the course view counts demonstrated lesson concepts once. Retrying is useful practice. XP follows the best independent result for a mission, with a fixed ceiling. Account data tracks attempts, mistakes, hints, rounds, active runs, best scores and completion time. Weekly missions count distinct game completions. Daily challenges and play streaks use UTC calendar days. Competitive ranking is opt-in and displays a generated alias.
+
+## Lesson quality benchmark
+
+Use C Types and Conversions as an example of an explanation, worked trace, runnable code, boundary case, practice and references. Group depth checks into foundation, technical proficiency and professional application. The catalog audit checks structure across all published programming lessons. Technical review samples arguments, failure cases and expected outputs. A linked lesson or a passed game provides evidence for a specific objective, while a full course proficiency claim requires broader projects and decisions under realistic conditions.
+
+## Verification
+
+`node scripts/audit-lessons.mjs` checks every programming lesson against the observable benchmark structure. Use `--json` to inspect the evidence for individual lesson IDs. Pacing and technical depth also need editorial review.
+
+Run `node --test tests/arcade.test.mjs` for scoring, persistence and account behavior. Run `node scripts/check-arcade-fixtures.mjs` for the standalone code proofs. Linked references run through the existing lesson and project fixture commands. `node scripts/check-arcade-ui.mjs` uses Playwright Chromium to exercise the assembled program, keyboard moves, timer, CSS breakpoints and script-free forms. Regenerate the [mission-to-concept coverage matrix](ARCADE_COVERAGE.md) with `node scripts/index-arcade.mjs` after content changes.
