@@ -9,19 +9,20 @@ const levels = arcadeLevels.map(level => level[0].toUpperCase() + level.slice(1)
 const programming = tracks.filter(track => track.icon !== 'network');
 const transferRounds = arcadeGames.reduce((sum, game) => sum + (game.transfer?.length ?? 0), 0);
 const allRounds = arcadeGames.reduce((sum, game) => sum + game.rounds.length, 0);
+const workspaces = arcadeGames.filter(game => game.challenge);
 const labels = [...programming.map(track => [track.shortTitle, track.id]), ['Networking', 'networking-engineer'],
   ['Computer science', 'computer-science']];
 const categoryCounts = labels.map(([label, group]) => {
   const games = arcadeGames.filter(game => game.group === group);
   return row([label, ...arcadeLevels.map(level => games.filter(game => game.level === level).length),
-    new Set(games.map(game => game.lessonId)).size]);
+    new Set(games.map(game => game.lessonId)).size, games.filter(game => game.challenge).length]);
 });
 const coverageSections = Object.entries(arcadeAreas).map(([area, label]) => {
   const selected = arcadeGames.filter(game => game.area === area);
   return [
     '## ' + label,
     '',
-    row(['Mission', 'Objective', 'Lesson', 'Difficulty', 'Format', 'Reference fixtures']),
+    row(['Mission', 'Objective', 'Lesson', 'Difficulty', 'Format', 'Practice evidence']),
     row(['---', '---', '---', '---', '---', '---']),
     ...selected.map(game => {
       const lesson = getLesson(game.lessonId);
@@ -32,7 +33,9 @@ const coverageSections = Object.entries(arcadeAreas).map(([area, label]) => {
         game.objective,
         '[' + lesson.title + '](' + site + '/lessons/' + lesson.id + ')',
         levels[arcadeLevels.indexOf(game.level)], arcadeFormats[game.format],
-        filenames.length ? filenames.map(name => '`' + name + '`').join(', ') : 'Lesson trace or modeled case',
+        game.challenge ? '[' + game.challenge.execution + ' workspace](' + site + '/arcade/' + game.id + '#coding-challenge) · ' +
+          game.challenge.cases.length + ' acceptance cases' :
+          filenames.length ? filenames.map(name => '`' + name + '`').join(', ') : 'Lesson trace or modeled case',
       ]);
     }),
   ].join('\n');
@@ -44,12 +47,14 @@ const content = [
   'Each verified reference points to a published fixture or a standalone reference checked by the Arcade fixture runner.',
   'Modeled cases describe their assumptions and give a worked answer. ' +
     arcadeGames.filter(game => game.transfer).length + ' missions also have a fresh transfer case for replay.',
+  workspaces.length + ' editable workspaces have ' + workspaces.reduce((total, game) => total + game.challenge.cases.length, 0) +
+    ' authored acceptance cases, checked in CI. The workspace identifies whether it runs in the browser or on the learner’s computer.',
   '',
-  row(['Path', ...levels, 'Linked lessons']),
-  row(['---', '---:', '---:', '---:', '---:', '---:']),
+  row(['Path', ...levels, 'Linked lessons', 'Workspaces']),
+  row(['---', '---:', '---:', '---:', '---:', '---:', '---:']),
   ...categoryCounts,
   '',
-  'This matrix tracks the playable launch catalog. The wider [lesson quality benchmark](ARCADE_DESIGN.md) and [programming completion matrix](CURRICULUM_COMPLETION_MATRIX.md) track the rest of the curriculum.',
+  'The [lesson benchmark matrix](LESSON_BENCHMARK_MATRIX.md) and the [programming completion matrix](CURRICULUM_COMPLETION_MATRIX.md) track the wider curriculum.',
   '',
   coverageSections.join('\n\n'),
   '',

@@ -827,7 +827,7 @@
     "id": "java-versioned-inventory-capstone-walkthrough",
     "lessonId": "java-versioned-inventory-capstone",
     "title": "Check a revision when publishing an update",
-    "summary": "Compare a successful conditional write with a stale retry.",
+    "summary": "Follow a conditional write and compare two writers that started from the same revision.",
     "frames": [
       {
         "title": "Commit one update",
@@ -920,10 +920,105 @@
             "to": "result"
           }
         ]
+      },
+      {
+        "title": "Make both workers read version zero",
+        "caption": "The timer-bounded barrier releases both workers only after they have saved the same two-unit stock state.",
+        "line": "bothRead.await(10, TimeUnit.SECONDS)",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Worker one",
+            "detail": "Read v0, two units",
+            "kind": "active",
+            "x": 26,
+            "y": 121,
+            "w": 215,
+            "h": 79
+          },
+          {
+            "id": "node-1",
+            "label": "Rendezvous",
+            "detail": "Both saved v0",
+            "kind": "default",
+            "x": 291,
+            "y": 121,
+            "w": 215,
+            "h": 79
+          },
+          {
+            "id": "node-2",
+            "label": "Worker two",
+            "detail": "Read v0, two units",
+            "kind": "active",
+            "x": 560,
+            "y": 121,
+            "w": 215,
+            "h": 79
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-2",
+            "to": "node-1"
+          }
+        ]
+      },
+      {
+        "title": "Check acknowledgements",
+        "caption": "Ordinary set accepts both candidates for version one and one remaining unit. Compare-and-set accepts only the candidate that still expects the stored original.",
+        "line": "VersionedRace.java",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "get/set",
+            "detail": "Two acknowledgements",
+            "kind": "warning",
+            "x": 26,
+            "y": 121,
+            "w": 215,
+            "h": 79
+          },
+          {
+            "id": "node-1",
+            "label": "Final stock",
+            "detail": "One unit either way",
+            "kind": "default",
+            "x": 291,
+            "y": 121,
+            "w": 215,
+            "h": 79
+          },
+          {
+            "id": "node-2",
+            "label": "Compare-and-set",
+            "detail": "One acknowledgement",
+            "kind": "success",
+            "x": 560,
+            "y": 121,
+            "w": 215,
+            "h": 79
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-2",
+            "to": "node-1"
+          }
+        ]
       }
     ],
     "notes": [
-      "Clients use the revision they read with the data snapshot."
+      "Clients use the revision they read with the data snapshot.",
+      "The number of successful requests and the quantity deducted should agree."
     ]
   }
 ]

@@ -662,15 +662,15 @@
     },
     {
       "id": "network-ethernet-wire",
-      "revision": 1,
+      "revision": 2,
       "title": "Read Ethernet frames and frame errors",
       "summary": "Decode MAC addresses, EtherType, payload, padding and FCS, and account for what a normal capture leaves out.",
-      "minutes": 16,
+      "minutes": 29,
       "skill": "Ethernet framing",
       "body": [
         {
           "title": "Locate the fields on the link",
-          "text": "The transmitting interface sends a preamble and start frame delimiter before the MAC frame. In the basic untagged layout, the frame then carries a 6-byte destination address, a 6-byte source address, a 2-byte Length/Type field, a data field with any necessary padding, and a 4-byte frame check sequence. A value such as 0x0800 is an EtherType identifying IPv4. Values up to 1500 in the Length/Type field identify data length, so look for the format indicated by the field before interpreting following bytes."
+          "text": "The transmitting interface sends a preamble and start frame delimiter before the MAC frame. In the basic untagged layout, the frame then carries a 6-byte destination address, a 6-byte source address, a 2-byte Length/Type field, a data field with any necessary padding, and a 4-byte frame check sequence. A value such as 0x0800 is an EtherType identifying IPv4. Values up to 1500 in the Length/Type field identify data length, so look for the format indicated by the field before interpreting following bytes. In Ethernet II examples here, values 1536 and above identify EtherTypes. Values from 1501 to 1535 are outside those two defined ranges. One tag inserts four bytes before the inner Length/Type field, so verify the capture layout before applying untagged offsets."
         },
         {
           "title": "Separate addressing from integrity",
@@ -682,8 +682,13 @@
           "code": "Synthetic untagged capture\nDestination: 02:00:00:00:00:20\nSource:      02:00:00:00:00:10\nEtherType:   0x0800\nData:        1500 bytes\nAdapter supplies 1514 bytes to capture"
         },
         {
+          "title": "Walk through frame 3 one field at a time",
+          "text": "Start at capture offset 0, the first Ethernet destination byte. Bytes 0–5 point to the peer interface ending in 0b. The source at 6–11 ends in 0a. Offset 12 contains 08 00, so offset 14 begins the untagged IPv4 packet. The first IP byte is 45: its high nibble is version 4, and the low nibble gives five 32-bit words, or 20 bytes. IPv4 Total Length at offsets 16–17 is 00 54, hexadecimal 0x0054 or decimal 84. The protocol field at offset 23 is 01 for ICMP. The IPv4 source then begins at offset 26 and the destination at 30. The ICMP Echo header begins at 14 + 20 = 34.\n\nThese offsets are all relative to the frame bytes, not to the PCAP file header. A TShark offset or Wireshark selection at the application field can use a different starting point. Verify the layer and count before comparing.",
+          "code": "00–05  02 00 00 00 00 0b  destination MAC\n06–11  02 00 00 00 00 0a  source MAC\n12–13  08 00              EtherType IPv4\n14     45                 version 4, IHL 5 words\n16–17  00 54              IPv4 Total Length 84\n23     01                 IPv4 Protocol ICMP\n26–29  c0 00 02 0a        source 192.0.2.10\n30–33  c0 00 02 0b        destination 192.0.2.11\n34     08                 ICMP Echo Request type"
+        },
+        {
           "title": "Worked trace · Separate captured bytes, MAC frame bytes and transmission time",
-          "text": "In packet-foundations frame 3, the capture includes an untagged Ethernet header of 14 bytes and an IPv4 total length of 84. The result is 98 captured bytes. If a physical capture includes an Ethernet FCS, substitute four more bytes at the end: the MAC frame example is then 102 bytes. For a physical Ethernet occupancy calculation, preamble and delimiter consume eight additional byte-times and the nominal interpacket gap is another 12 byte-times. This final 122 byte-times is an occupancy calculation, not a capture length or overhead included in the IPv4 packet.\n\nFrame 3’s 84 consists of the 20-byte IPv4 header, an eight-byte ICMP Echo header, and 56 payload bytes. Your NIC or Virtual Ethernet device can omit Ethernet FCS or padding in captures and can show software-offload artifacts. Always report the capture boundary first, then any assumed on-wire representation. With a one-tag VLAN frame, add four bytes to the Ethernet header, but the IPv4 Total Length still describes the IP packet and does not include the tag."
+          "text": "In packet-foundations frame 3, the capture includes an untagged Ethernet header of 14 bytes and an IPv4 total length of 84. The result is 98 captured bytes. Add four bytes for an assumed Ethernet FCS to model the corresponding 102-byte MAC frame. In a physical capture that preserves FCS, these bytes may be observable. For a physical Ethernet occupancy calculation, preamble and delimiter consume eight additional byte-times and the nominal interpacket gap is another 12 byte-times. This final 122 byte-times is an occupancy calculation, not a capture length or overhead included in the IPv4 packet.\n\nFrame 3’s 84 consists of the 20-byte IPv4 header, an eight-byte ICMP Echo header, and 56 payload bytes. Your NIC or Virtual Ethernet device can omit Ethernet FCS or padding in captures and can show software-offload artifacts. Always report the capture boundary first, then any assumed on-wire representation. With a one-tag VLAN frame, add four bytes to the Ethernet header, but the IPv4 Total Length still describes the IP packet and does not include the tag."
         },
         {
           "title": "Verify locally · check captured and modeled wire sizes",
@@ -694,9 +699,24 @@
             "filename": "ethernet_wire_check.py",
             "expected": "untagged frame 3: capture=98; occupancy=122 byte-times\ntagged frame 6: capture=102; occupancy=126 byte-times"
           }
+        },
+        {
+          "title": "Verify actual bytes and reject a truncated save",
+          "text": "Run the parser on two complete frames taken verbatim from foundations.pcap. It checks the protocol discriminator and minimum header before indexing. IHL determines the start of the IP payload even if options are present. IPv4 Total Length bounds the datagram. Extra bytes after that boundary may be padding or capture-specific data, depending on the link and metadata. The third test deliberately shortens only the saved frame. Addresses can remain readable while later packet bytes have gone missing. In frame 9 the IP header is still 20 bytes. The 40 following bytes are a TCP header with options, not IPv4 options or application data.",
+          "code": "def ipv4_lengths(frame):\n    if len(frame) < 34 or frame[12:14] != bytes.fromhex('0800'):\n        raise ValueError('expected an untagged Ethernet IPv4 header')\n    ip = frame[14:]\n    ihl = (ip[0] & 0x0f) * 4\n    total = int.from_bytes(ip[2:4], 'big')\n    if ip[0] >> 4 != 4 or not 20 <= ihl <= total:\n        raise ValueError('invalid IP header length')\n    if total > len(ip):\n        raise ValueError(f'captured {len(ip)} of {total} IP bytes')\n    return ihl, total, ip[9]\n\n\necho = bytes.fromhex('02000000000b02000000000a080045000054823540004001345ec000020ac000020b0800958c0b440001e3ed2f6b000000007f02060000000000101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f3031323334353637')\nsyn = bytes.fromhex('02000000000b02000000000a08004500003c40a94000400675fdc000020ac000020bbe161f9017316fb300000000a002faf084440000020405b40402080a02ede610000000000103030a')\nfor label, frame in [('3', echo), ('9', syn), ('3 shortened', echo[:41])]:\n    try:\n        ihl, total, protocol = ipv4_lengths(frame)\n        print(f'{label}: capture={len(frame)} IHL={ihl} IP={total} protocol={protocol}')\n    except ValueError as error:\n        print(f'{label}: {error}')",
+          "example": {
+            "runtime": "python",
+            "filename": "ethernet_ipv4_bytes.py",
+            "expected": "3: capture=98 IHL=20 IP=84 protocol=1\n9: capture=74 IHL=20 IP=60 protocol=6\n3 shortened: captured 27 of 84 IP bytes"
+          }
+        },
+        {
+          "title": "Separate a capture limit from a link fault",
+          "text": "Read frame.cap_len alongside frame.len. If capture length is lower than the PCAP record’s original frame length, the saved bytes were truncated. If both lengths agree, the adapter may still have omitted FCS before capture. A rising switch input CRC counter points to an ingress integrity problem at that port. Pair it with interface error deltas, link state and the actual switch port in the path. A shortened frame in this exercise was a deliberate file edit and supplies no evidence of a wire CRC error. Use the controlled archive only. These commands read existing files and do not open a live capture.",
+          "code": "tshark -r networking-labs/packet-foundations/foundations.pcap \\\n  -Y \"frame.number == 3 || frame.number == 9\" -T fields \\\n  -e frame.number -e frame.cap_len -e frame.len -e eth.type \\\n  -e ip.hdr_len -e ip.len -e tcp.hdr_len -e tcp.len"
         }
       ],
-      "exercise": "Predict the results before running the verification example (2 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nPredict the size with two tags under the same assumptions. Write whether including FCS in the capture changes IPv4 Total Length. Allow about 4 min for this check.\n\nOptional extension outside this estimate: Compute the frame size for 28 bytes of data in an untagged frame using the 64-byte minimum. The data field needs 18 bytes of padding to reach 46 bytes. The 14-byte header, 46-byte data field and 4-byte FCS total 64. Predict what a capture may show without FCS, then explain why a switch's input error counter provides evidence a normal host capture can miss.",
+      "exercise": "Open the archived foundations capture or use the embedded bytes. Mark offsets 0, 6, 12, 14, 16 and 34 before running the code (4 min).\n\nRun ethernet_wire_check.py and ethernet_ipv4_bytes.py. Compare the example results with a TShark or Wireshark view of frames 3 and 9. Identify which header has options in frame 9 (5 min).\n\nChange the truncation point to show the shortest capture the parser accepts. Then describe what you would report if a switch’s CRC counter grows while the host capture contains ordinary, complete frames (5 min). The proof questions and Arcade exercise are separate practice.",
       "references": [
         {
           "title": "IEEE 802.3-2022 · Standard for Ethernet",
@@ -705,6 +725,27 @@
         {
           "title": "Wireshark · Ethernet fields and capture visibility",
           "url": "https://wiki.wireshark.org/Ethernet"
+        },
+        {
+          "title": "RFC 791 §3.1 · IPv4 header length, protocol and Total Length",
+          "url": "https://www.rfc-editor.org/rfc/rfc791.html#section-3.1",
+          "organization": "IETF and RFC Editor",
+          "authority": "IPv4 base header format and the unit of each length field.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "RFC 894 · IP over Ethernet and Ethernet padding",
+          "url": "https://www.rfc-editor.org/rfc/rfc894.html",
+          "organization": "IETF and RFC Editor",
+          "authority": "IPv4 EtherType and the relationship between Ethernet padding and IP Total Length.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "ITVerse packet foundations · originals and isolated Linux reproducer",
+          "url": "https://github.com/Bharath-1157/ITVerse/tree/main/networking-labs/packet-foundations",
+          "organization": "ITVerse",
+          "authority": "Published source PCAP for the byte-exact examples.",
+          "accessed": "2026-12-27"
         }
       ],
       "questions": [
@@ -746,12 +787,108 @@
           ],
           "answer": 1,
           "explanation": "Capture visibility depends on the adapter and driver. Switch hardware can count received errors regardless of what the host delivers to capture software."
+        },
+        {
+          "id": "ihl-word-units",
+          "difficulty": "beginner",
+          "prompt": "What does a first IPv4 byte of 0x45 tell you?",
+          "options": [
+            "Version 4 and a 20-byte header",
+            "Version 5 and a 16-byte header",
+            "Version 4 and a 5-byte header",
+            "IPv4 Total Length is 45 bytes"
+          ],
+          "answer": 0,
+          "explanation": "The high nibble gives the IPv4 version. The low nibble counts five 32-bit words, totaling 20 header bytes."
+        },
+        {
+          "id": "captured-prefix",
+          "difficulty": "advanced",
+          "prompt": "An untagged Ethernet capture contains 41 bytes and IPv4 Total Length is 84. What is the immediate proven observation?",
+          "options": [
+            "A 41-byte packet was sent over the physical wire",
+            "The last 57 declared IP bytes are absent from the provided bytes",
+            "Ethernet FCS must be invalid",
+            "The IP packet has 41 bytes of payload"
+          ],
+          "answer": 1,
+          "explanation": "The 14-byte Ethernet header leaves 27 available IP bytes, so the provided bytes are 57 short of the declared IP size. The saved prefix alone does not establish why."
+        },
+        {
+          "id": "frame-capture-comparison",
+          "difficulty": "interview",
+          "prompt": "The PCAP record shows frame.cap_len 64 and frame.len 98. Which initial conclusion follows from those two fields?",
+          "options": [
+            "The source’s IP MTU is 64",
+            "The network driver measured a bad FCS",
+            "This record contains 64 of the 98 bytes reported to the capture process",
+            "The Ethernet packet contained 34 bytes of padding"
+          ],
+          "answer": 2,
+          "explanation": "The record stores a prefix shorter than its reported original length. Interpret hardware and offload behavior separately."
         }
       ],
       "timing": {
-        "study": 8,
-        "practice": 8
-      }
+        "study": 15,
+        "practice": 14
+      },
+      "level": "beginner",
+      "prerequisites": [
+        "network-ethernet"
+      ],
+      "objectives": [
+        "Locate source and destination MAC, Length/Type and IPv4 fields by zero-based offset in an untagged capture.",
+        "Calculate captured, IP and nominal wire occupancy sizes without confusing FCS, padding and tags.",
+        "Distinguish a snaplen-truncated save, a non-IPv4 frame and evidence of an Ethernet receive error."
+      ],
+      "revisionNotes": "Revision 2 adds field-by-field reading of published frames, independent capture commands, a runnable parser with a truncated-input case, and four worked practice levels.",
+      "flow": {
+        "title": "Read the boundary before judging the packet",
+        "steps": [
+          {
+            "label": "Name the capture point",
+            "detail": "Use the foundations veth capture. Record the link type and whether bytes start at the destination MAC."
+          },
+          {
+            "label": "Trace field offsets",
+            "detail": "Read EtherType first, then compute IHL and read the big-endian IPv4 Total Length."
+          },
+          {
+            "label": "Cross-check lengths",
+            "detail": "Compare captured length against the required datagram length. Separate FCS and modeled wire occupancy."
+          },
+          {
+            "label": "Test a shortened save",
+            "detail": "Remove bytes only in your offline example. Predict what remains readable and what becomes unprovable."
+          }
+        ]
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Locate the first IP field",
+          "prompt": "Given MACs at offsets 0–11 and EtherType 0800 at offsets 12–13, locate the IPv4 version and IHL byte and decode 46.",
+          "solution": "The untagged IPv4 packet starts at offset 14. The high nibble gives version 4. IHL 6 means 24 bytes."
+        },
+        {
+          "level": "intermediate",
+          "title": "Separate Ethernet and TCP budgets",
+          "prompt": "Frame 9 has 74 captured bytes, 20 bytes of IPv4 header and 60 bytes of IPv4 Total Length. How much TCP header and payload does Wireshark report for this SYN, and what is the source of evidence?",
+          "solution": "The IP payload is 40 bytes. The TCP Data Offset is 10 words, so the 40 bytes are all TCP header. TShark ip.hdr_len, ip.len, tcp.hdr_len and tcp.len can distinguish both layers."
+        },
+        {
+          "level": "advanced",
+          "title": "Classify an incomplete saved frame",
+          "prompt": "Frame 3 is cut after byte offset 40. Reconstruct the minimum captured bytes the parser needs before it considers the advertised datagram complete.",
+          "solution": "The IPv4 Total Length is 84. Add the 14-byte untagged header for a minimum capture length of 98. The original PCAP independently establishes that length."
+        },
+        {
+          "level": "interview",
+          "title": "Find the useful fault evidence",
+          "prompt": "An application times out. Host captures show complete-looking Ethernet records without FCS, and one switch port’s CRC counter increased. Explain the strength and limits of that evidence and what to check next.",
+          "solution": "The host capture can omit FCS or lose bad frames before capture begins. Verify that the port is on the affected path and correlate time windows, direction and counter deltas. Compare peer-port statistics and repeat with a known good isolated probe."
+        }
+      ]
     },
     {
       "id": "network-switch-forwarding",
@@ -2532,11 +2669,11 @@
     },
     {
       "id": "network-vlan-routing-fib",
-      "revision": 1,
+      "revision": 2,
       "level": "intermediate",
       "title": "Route between VLANs and prove the forwarding decision",
       "summary": "Predict the lookup, next hop, new Ethernet frame, and TTL at an IPv4 gateway, then isolate a missing VLAN or route with Linux CLI and capture evidence.",
-      "minutes": 26,
+      "minutes": 39,
       "skill": "routing-and-forwarding",
       "objectives": [
         "Apply longest-prefix match inside a selected table and distinguish it from route preference.",
@@ -2548,7 +2685,7 @@
         "network-vlan-trunks",
         "network-ipv4"
       ],
-      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions. Adds a timed verification exercise and an independently checked output fixture.",
+      "revisionNotes": "Revision 2 adds byte-exact decoding of the ICMP quote, a matched original probe, evidence for disambiguating route and adjacency failures, and timed capture practice.",
       "flow": {
         "title": "Build a prediction and check it against evidence",
         "steps": [
@@ -2612,9 +2749,24 @@
             "filename": "vlan_routing_fib_check.py",
             "expected": "oversized IPv4 fits: False\nmaximum Echo data: 1172\n1172 fits: True\n1173 fits: False"
           }
+        },
+        {
+          "title": "Verify the original probe inside the ICMP reply",
+          "text": "This fixture uses the first 46 bytes of frame 72 and the first 74 bytes of frame 73, not the full packets. The tagged frame’s inner EtherType appears at byte 16. IPv4 starts at byte 18, so an outer IHL of five places the ICMP message at 18 + 20 = 38. The Next-Hop MTU is the two-byte value at offsets 44–45. The quoted IPv4 header begins at offset 46, and its first eight payload bytes begin at 66 after the quoted header’s own IHL. Compare the quoted source, destination, protocol and first Echo bytes with the original probe. In this controlled trace the complete quoted header prefix agrees. A router can quote only part of the datagram. The embedded header’s Total Length still describes the original-sized packet.",
+          "code": "# Header prefixes from inter-vlan.pcap frames 72 and 73.\nrequest = bytes.fromhex('a294c42d47707e3fdcee76b58100000a0800450004cc00004000400149dfc000020ac633641408008af70d7d0001')\nresponse = bytes.fromhex('7e3fdcee76b5a294c42d47708100000a080045c002406425000040018fccc0000201c000020a03047319000004b0450004cc00004000400149dfc000020ac633641408008af70d7d0001')\n\n\ndef u16(data, offset):\n    return int.from_bytes(data[offset:offset + 2], 'big')\n\n\nassert u16(response, 12) == 0x8100 and u16(response, 16) == 0x0800\nvlan = u16(response, 14) & 0x0fff\nip = 18\nicmp = ip + (response[ip] & 0x0f) * 4\nquote = icmp + 8\nquote_header = (response[quote] & 0x0f) * 4\nassert response[icmp:icmp + 2] == bytes.fromhex('0304')\nassert response[quote:quote + quote_header + 8] == request[18:]\nassert u16(response, quote + 6) & 0x4000\nprint(f'frame 73: VLAN {vlan}, ICMP at byte {icmp}')\nprint(f'outer: {u16(response, ip + 2)} IPv4 bytes; ICMP 3/4; next-hop MTU {u16(response, icmp + 6)}')\nprint(f'quote: starts at byte {quote}; original IPv4 size {u16(response, quote + 2)}; DF set')\nprint('match: original IPv4 header and first 8 payload bytes')",
+          "example": {
+            "runtime": "python",
+            "filename": "vlan_icmp_quote.py",
+            "expected": "frame 73: VLAN 10, ICMP at byte 38\nouter: 576 IPv4 bytes; ICMP 3/4; next-hop MTU 1200\nquote: starts at byte 46; original IPv4 size 1228; DF set\nmatch: original IPv4 header and first 8 payload bytes"
+          }
+        },
+        {
+          "title": "Choose the next measurement for three similar failures",
+          "text": "A /32 blackhole in the FIB wins over a valid /24 route to the remote loopback. Ask the kernel for the selected route and keep a control probe to the directly attached next hop. If the route exists but VLAN 20 membership is missing, the local lookup can still select lan.20. Compare bridge VLAN membership and ARP at both ends of that trunk before changing route metrics. A warm neighbor entry can persist during the fault, so use actual delivery and capture evidence alongside neighbor state. If small packets cross while only the large DF probe fails and a matching Type 3 Code 4 reply comes back, inspect the reported MTU and repeat at and just above the boundary. If there is no ICMP reply, confirm the route, observe both sides and test feedback visibility before making a path MTU claim.\n\nUse the first command for a concise field view of the four published frames. The response can expose multiple ip.len occurrences. Use full decode of frame 73 to inspect the outer and embedded headers in their nesting order. For a live reproduction, the linked isolated Linux lab provides the full access/trunk configuration, controlled changes and cleanup.",
+          "code": "tshark -r networking-labs/inter-vlan-routing/inter-vlan.pcap \\\n  -Y \"frame.number >= 72 && frame.number <= 75\" -T fields \\\n  -e frame.number -e frame.cap_len -e vlan.id -e ip.len -e icmp.type -e icmp.code -e icmp.mtu\n\ntshark -r networking-labs/inter-vlan-routing/inter-vlan.pcap -Y \"frame.number == 73\" -V"
         }
       ],
-      "exercise": "Predict the results before running the verification example (3 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nRead both ip.len values in frame 73 and label outer and quoted. Confirm the corrected size at both frames 74 and 75. Allow about 7 min for this check.\n\nOptional extension outside this estimate: Run the repository lab networking-labs/inter-vlan-routing/lab.sh on your isolated Linux lab host. Make an evidence table that includes client A’s gateway, the router’s egress interface for client B, and the next-hop IP on each link. Compare two echo request observations from the trunk. Record the VLAN change from 10 to 20, the outgoing MAC rewrite, and the one-hop TTL difference. Follow the script’s three separate failure cases. First add and remove the blackhole for 203.0.113.77/32 and compare the broad route with the more specific discard. Then remove VLAN 20 on the bridge-side trunk. Rerun the router FIB and neighbor checks. Expect the connected route to remain while VLAN 20 delivery fails if the parent and router subinterface stay up. Restore the membership and prove delivery returns. If an ARP entry was already warm, use a fresh address or wait for resolution before writing your conclusion. Trace the reverse path as well. In the final case the router lowers the VLAN 20 IP MTU from 1500 to 1200. A 1172-byte ICMP data probe fills 1200 IPv4 bytes with minimal headers; a larger DF probe crosses that threshold. Compare the small and large probes and identify the reported MTU before the script restores normal operation.",
+      "exercise": "Predict the next-hop IP, VLAN and forwarding TTL for frame 3 before looking at frame 6 (4 min).\n\nRun both Python examples, then draw frame 73 as tagged Ethernet, outer IP, ICMP and quoted IP. Locate the advertised MTU and compare the quoted 1228 bytes with the outer 576 bytes (6 min).\n\nCompare archived frames 72–75 in Wireshark or TShark, including the configured threshold and the successful pair. Use VLAN ID, endpoints, TTL and Echo identity as independent checks (6 min).\n\nWrite one line each for lost VLAN membership, /32 blackhole and an MTU failure. Name the first command or capture field that would distinguish them (3 min). Run the isolated Linux topology and rollback exercise separately if you want to recreate the observations.",
       "references": [
         {
           "title": "RFC 1812 §5.2.4.3 · IPv4 next-hop selection",
@@ -2650,6 +2802,20 @@
           "organization": "Linux kernel project",
           "accessed": "2026-12-26",
           "authority": "Explains VRF devices and Linux routing-table scope."
+        },
+        {
+          "title": "RFC 1191 §4 · Next-Hop MTU in ICMP Destination Unreachable",
+          "url": "https://www.rfc-editor.org/rfc/rfc1191.html#section-4",
+          "organization": "IETF and RFC Editor",
+          "authority": "Explains which field reports the IPv4 next-hop MTU and how to interpret it.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "ITVerse inter-VLAN routing lab · CLI configuration, failure and recovery",
+          "url": "https://github.com/Bharath-1157/ITVerse/tree/main/networking-labs/inter-vlan-routing",
+          "organization": "ITVerse",
+          "authority": "Published isolated namespace topology and source PCAP for frames 3, 6 and 72–75.",
+          "accessed": "2026-12-27"
         }
       ],
       "questions": [
@@ -2737,9 +2903,35 @@
         }
       ],
       "timing": {
-        "study": 14,
-        "practice": 12
-      }
+        "study": 20,
+        "practice": 19
+      },
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Trace the first hop",
+          "prompt": "The client 192.0.2.10/24 sends to 198.51.100.20. Which IP and Ethernet destinations go into its first data frame on VLAN 10?",
+          "solution": "The IP destination is 198.51.100.20. The Ethernet destination is the MAC the client learned for gateway 192.0.2.1 on VLAN 10."
+        },
+        {
+          "level": "intermediate",
+          "title": "Identify an egress copy",
+          "prompt": "Frame 6 has the same endpoint IPs, Echo identifier and sequence as frame 3. Give two additional checks that support the claim that a router forwarded the packet.",
+          "solution": "Frame 3 is VLAN 10, TTL 64. Frame 6 is VLAN 20, TTL 63. Both Ethernet addresses are rewritten for the new link and the IP size remains 84 bytes."
+        },
+        {
+          "level": "advanced",
+          "title": "Read a quoted oversized probe",
+          "prompt": "With tagged Ethernet and a 24-byte outer IPv4 header, where would ICMP and its inner IPv4 quote begin? What does the inner ip.len field mean?",
+          "solution": "ICMP begins at offset 18 + 24 = 42. Its quote starts at 42 + 8 = 50. The inner Total Length is the original datagram’s advertised size, which can exceed the bytes the ICMP response carries."
+        },
+        {
+          "level": "interview",
+          "title": "Build a minimal evidence table",
+          "prompt": "The path fails for a remote loopback, for all destinations behind one VLAN, or only for large DF packets in three separate runs. Give the minimum pair of observations needed to defend each diagnosis.",
+          "solution": "Compare the exact /32 lookup with next-hop connectivity for routing. Compare the selected egress and trunk or ARP evidence at both ends for VLAN reachability. Compare a passing small request with a failed large one and require a matching ICMP MTU report for the size claim."
+        }
+      ]
     },
     {
       "id": "network-tcp-flow-loss",

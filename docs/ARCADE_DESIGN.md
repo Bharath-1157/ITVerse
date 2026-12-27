@@ -37,6 +37,14 @@ A mission presents a series of authored rounds. Round inputs include selecting a
 
 A successful first response without a hint earns independent credit for that round. A clean full run opens the next difficulty in that path. A clean first run or a clean fresh transfer case contributes course evidence. Combined progress counts each lesson once, using lesson completion or Arcade evidence. Retrying is useful practice. XP follows the best independent result for a mission, with a fixed ceiling. Account data tracks attempts, mistakes, hints, rounds, active runs, best scores and completion time. Weekly missions count distinct game completions. Daily challenges and play streaks use UTC calendar days. Competitive ranking is opt-in and displays a generated alias.
 
+## Editable projects
+
+Each course has a project and a professional boss, stored with lesson-linked mission metadata, an editable starter, a reference solution and acceptance cases. Open the workspace from a mission or the Arcade catalog. Workspaces remain available for practice while scored difficulty unlocks follow the skill tree.
+
+JavaScript receives fixture input and runs in a time-limited worker in a sandboxed frame. The HTML and CSS checks inspect the rendered document at authored widths inside the frame. The other runtimes use a downloadable Node.js checker that prepares a scratch directory, invokes the learner’s installed compiler or interpreter, and compares exit status and outputs. Source stays in the tab or on the learner’s computer. The server scores the separate reasoning rounds and records qualifying first runs or transfer evidence.
+
+To add a workspace, use a `challenges-<group>.json` catalog with matching `challenges/<group>/<mission-id>/starter` and `solution` directories. Supply a usable starter, meaningful acceptance cases, an explicit input and output contract, and a worked solution the learner can explain. A transfer pack should change the input and decision while exercising the same skill. See the [lesson benchmark matrix](LESSON_BENCHMARK_MATRIX.md).
+
 ## Lesson quality benchmark
 
 Use C Types and Conversions as an example of an explanation, worked trace, runnable code, boundary case, practice and references. Group depth checks into foundation, technical proficiency and professional application. The catalog audit checks structure across all published programming lessons. Technical review samples arguments, failure cases and expected outputs. A linked lesson or a passed game provides evidence for a specific objective, while a full course proficiency claim requires broader projects and decisions under realistic conditions.
@@ -46,6 +54,8 @@ Use C Types and Conversions as an example of an explanation, worked trace, runna
 `node scripts/audit-lessons.mjs` checks every programming lesson against the observable benchmark structure. Use `--json` to inspect the evidence for individual lesson IDs. Pacing and technical depth also need editorial review.
 
 Run `node --test tests/arcade.test.mjs` for scoring, persistence and account behavior. Run `node scripts/check-arcade-fixtures.mjs` for the standalone code proofs. Linked references run through the existing lesson and project fixture commands. `node scripts/check-arcade-ui.mjs` uses Playwright Chromium to exercise the assembled program, keyboard moves, timer, CSS breakpoints and script-free forms. Regenerate the [mission-to-concept coverage matrix](ARCADE_COVERAGE.md) with `node scripts/index-arcade.mjs` after content changes.
+
+Run `npm run check:arcade-projects` to execute the native solutions and grade the editable browser projects. The browser test also downloads the actual checker, initializes its starter, observes an incomplete check and passes all cases with the reference solution.
 
 ## Review follow-up
 

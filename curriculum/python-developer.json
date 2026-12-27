@@ -1273,8 +1273,8 @@
       "id": "python-lazy-pipelines",
       "revision": 1,
       "title": "Stream records with iterators and generators",
-      "summary": "Build a bounded event reader and predict exactly when its source advances, stops, or reports malformed data.",
-      "minutes": 21,
+      "summary": "Build a bounded event reader, trace a deferred input error, and measure the raw records consumed by two equivalent reports.",
+      "minutes": 25,
       "skill": "Python iteration",
       "level": "intermediate",
       "objectives": [
@@ -1287,7 +1287,7 @@
         "python-collections",
         "python-data-structures"
       ],
-      "revisionNotes": "Review the flow, predict the original output, and reproduce the failing case in the exercise before attempting the interview questions.",
+      "revisionNotes": "Adds an observable comparison of lazy and eager pipelines and an independent boundary test. The quiz continues to assess the same iterator contracts.",
       "flow": {
         "title": "Trace the program",
         "steps": [
@@ -1333,11 +1333,25 @@
           "text": "enumerate(lines, start=1) pairs each raw string with its original row number. The clean text is split once on the first comma. Requiring the separator and a nonempty name prevents a missing column from being mistaken for a valid event. int may reject nonnumeric input, and the error is chained so both the row-level message and underlying conversion error are available for debugging. The count budget applies to valid events, not scanned lines.\n\nAt first next, the generator skips the comment and yields switch-a. At the second, it resumes, reads switch-b, and suspends. islice then ends without asking for the next item. The final explicit next asks for row four, where validation raises ValueError. A partial read has validated only the rows consumed."
         },
         {
+          "title": "Measure the rows the program actually reads",
+          "text": "Imagine a scoreboard that needs its first two valid scores. It passes over a blank card and stops as soon as it has both scores. Save the program as measure_window.py. The six-item tuple contains four scores and two blanks represented by None. Before running it, predict how many source positions each version will inspect, especially when the requested limit is zero.",
+          "code": "from dataclasses import dataclass\nfrom itertools import islice\n\n\n@dataclass\nclass Meter:\n    read: int = 0\n\n\ndef accepted(rows, meter):\n    for row in rows:\n        meter.read += 1\n        if row is not None:\n            yield row\n\n\ndef show(label, rows, limit, *, eager=False):\n    meter = Meter()\n    stream = accepted(rows, meter)\n    if eager:\n        stream = list(stream)\n    result = list(islice(stream, limit))\n    print(f\"{label} values={result} raw_rows={meter.read}\")\n\n\nraw = (3, None, 5, 8, None, 13)\nshow(\"lazy\", raw, 2)\nshow(\"eager\", raw, 2, eager=True)\nshow(\"zero limit\", raw, 0)",
+          "example": {
+            "runtime": "python",
+            "filename": "measure_window.py",
+            "expected": "lazy values=[3, 5] raw_rows=3\neager values=[3, 5] raw_rows=6\nzero limit values=[] raw_rows=0"
+          }
+        },
+        {
+          "title": "Explain the count before changing the pipeline",
+          "text": "Creating the generator leaves the meter at zero. Its first yield consumes 3. Its second request reads None and then 5. The bounded consumer stops there, so the lazy result has two values and three raw reads. In the eager run the inner list drains the source to make four accepted values before islice keeps two. The outputs agree even though the I/O work differs. The last call requests zero results, so the program never enters accepted.\n\nKeep your units explicit. If the generator examines R raw records to supply K results, its traversal runs in O(R) time when each check costs constant time. The final list keeps O(K) accepted items. The eager branch also holds all accepted items at once. Moving islice before accepted gives a different contract. With a raw limit of two, the iterator sees 3 and a blank and returns only one valid score.\n\nThe tuple in this experiment already exists in memory. With a file iterator, the lazy branch can keep just the row under inspection and the K retained results."
+        },
+        {
           "title": "Operational use and failure cases",
           "text": "Process large exports using a streaming reader when consumers only need the first matching incidents, a rolling aggregate, or a limited dashboard view. A bare split defines a simple record format. It has no quoted CSV support, so use csv.reader if commas or newlines may be embedded in a field. Treat schema changes as input errors rather than an opportunity to reinterpret malformed records.\n\nPassing two references to the same generator gives both callers the same cursor. Replaying captured iterator values requires an explicit buffer. File ownership also matters: consume a generator inside the with block that owns its file unless the generator owns and manages that file itself."
         }
       ],
-      "exercise": "Replace switch-c,bad with switch-c,7 and print next(records). It should return ('switch-c', 7). Then call next(records, None) twice and verify both results are None. In a second test, make row two blank. Explain why a consumer asking for two accepted records must scan one extra line. Finally sketch a time and memory estimate in terms of raw rows read and records retained.",
+      "exercise": "Core practice. Run stream_events.py and explain why its first two results appear before the malformed-row diagnostic. Replace switch-c,bad with switch-c,7. Predict next(records), then verify that two calls to next(records, None) after exhaustion both return None.\n\nRun measure_window.py. Move the first blank to the front and change the limit of both readers to three. Write down both output values and raw read counts before running it. Then put the same limit before the validator for a separate trial. Explain the different result and when that raw-row limit would be an intended contract.\n\nOptional project. Compare the measured consumption of two designs for a dashboard reading a large file, and write a test that proves a zero-sized result leaves the source untouched.",
       "references": [
         {
           "title": "Python Language Reference, yield expressions",
@@ -1399,7 +1413,7 @@
             "A generator validates only even rows"
           ],
           "answer": 2,
-          "explanation": "islice bounds the number of yielded events. Work downstream of the last requested item is not evaluated."
+          "explanation": "islice bounds the number of yielded events. The generator leaves its upstream source untouched after it supplies the last requested item."
         },
         {
           "id": "separate-cursors",
@@ -1442,8 +1456,8 @@
         }
       ],
       "timing": {
-        "study": 10,
-        "practice": 11
+        "study": 12,
+        "practice": 13
       },
       "challenges": [
         {
@@ -4497,10 +4511,10 @@
     {
       "id": "python-atomic-reading-import",
       "title": "Build an atomic reading import",
-      "summary": "Stream typed CSV records into SQLite while guaranteeing that a failed batch leaves no partial rows.",
+      "summary": "Stream typed CSV records into SQLite and test which readings survive a failed batch and a fresh connection.",
       "skill": "Python",
       "level": "advanced",
-      "minutes": 35,
+      "minutes": 40,
       "revision": 2,
       "prerequisites": [
         "python-package-build-release",
@@ -4553,6 +4567,20 @@
           "text": "A header mismatch and a malformed number are parsing errors. A repeated primary key is a storage error. The transaction helper rolls back when either interrupts ingestion, and re-raises the original failure. The sample CLI translates input and constraint errors into a short diagnostic and a nonzero exit code. Programmers should preserve unexpected operational errors somewhere observable and avoid claiming a successful import. The separate closing context manager owns the database connection, independently of the begin/commit/rollback lifecycle."
         },
         {
+          "title": "Reopen a database after rejecting a second batch",
+          "text": "Use a fresh temporary database to observe what a later connection actually reads. The first batch saves a-17. The second tentatively inserts b-11, then attempts another a-17 and violates the primary key. Before you run rollback_and_reopen.py, list the IDs that should appear after the file is reopened.",
+          "code": "from contextlib import closing\nfrom pathlib import Path\nimport sqlite3\nfrom tempfile import TemporaryDirectory\n\n\ndef publish(connection, readings):\n    connection.execute(\"BEGIN\")\n    try:\n        connection.executemany(\n            \"INSERT INTO reading (id, millivolts) VALUES (?, ?)\", readings\n        )\n        connection.execute(\"COMMIT\")\n    except sqlite3.Error:\n        if connection.in_transaction:\n            connection.execute(\"ROLLBACK\")\n        raise\n\n\nwith TemporaryDirectory() as directory:\n    database = Path(directory) / \"readings.sqlite\"\n    with closing(sqlite3.connect(database, isolation_level=None)) as writer:\n        writer.execute(\n            \"CREATE TABLE reading (id TEXT PRIMARY KEY NOT NULL, \"\n            \"millivolts INTEGER NOT NULL CHECK (millivolts BETWEEN 100 AND 5000))\"\n        )\n        publish(writer, [(\"a-17\", 1500)])\n        print(\"first batch committed\")\n        try:\n            publish(writer, [(\"b-11\", 1700), (\"a-17\", 1800)])\n        except sqlite3.IntegrityError:\n            print(\"second batch rejected\")\n        publish(writer, [(\"c-09\", 1200)])\n\n    with closing(sqlite3.connect(database)) as reader:\n        for event_id, volts in reader.execute(\n            \"SELECT id, millivolts FROM reading ORDER BY id\"\n        ):\n            print(f\"{event_id} {volts} mV\")",
+          "example": {
+            "runtime": "python",
+            "filename": "rollback_and_reopen.py",
+            "expected": "first batch committed\nsecond batch rejected\na-17 1500 mV\nc-09 1200 mV"
+          }
+        },
+        {
+          "title": "Trace the scope of each transaction",
+          "text": "The first COMMIT makes a-17 part of the collected readings. The second BEGIN opens a new transaction. Its first INSERT stages b-11. When the second INSERT hits the duplicate ID, SQLite rejects that statement and the exception reaches publish. The explicit ROLLBACK ends the transaction and removes its staged b-11. The function re-raises the original database error, which the caller handles. The connection can then begin a third batch and commit c-09.\n\nClose the writer and open a reader from the same file. Seeing both a-17 at its original voltage and c-09 verifies the successful transactions. The missing b-11 verifies that the failed batch left no partial row. The example observes committed state across connections in one process. Power-loss durability requires separate tests with the chosen journal and synchronization settings."
+        },
+        {
           "title": "Exercise exact behavior with more than one unit",
           "text": "Unit-test records with a StringIO fixture for bad headers, extra columns, missing columns and range errors. For an integration test, seed a durable record or an in-memory row, invoke the full batch with one valid line and a duplicate, then query both the original row and the missing partial row. A CLI test additionally checks status, stderr and an empty stdout. If operators need idempotent replay, decide whether to reject or ignore an existing identifier. Do not suppress all integrity failures just to allow one duplication policy."
         },
@@ -4561,7 +4589,7 @@
           "text": "Start with a synthetic deterministic workload and fresh databases at multiple row counts. Measure parsing, writing, transaction and reporting boundaries separately with repeated runs, capturing interpreter and SQLite versions. Use cProfile on the same workload to see high-cost functions. For a service extension, use a queue bounded by a defined size and explicitly choose when to admit jobs. A Python generator lowers intermediate Python memory usage, but database journal, input field size and transaction duration need separate operational limits. An async HTTP wrapper does not by itself make sqlite3 execution nonblocking."
         }
       ],
-      "exercise": "Run reading_import.py and rerun it with --invalid. Add a unit test for a number of 9999 and a transactional test that verifies a previously committed row survives a failed new batch. Add a file argument with explicit encoding and no change to records(). On fixed synthetic inputs, compare one transaction to one commit per row, state the correctness cost of per-row commits, and record repeated timings and tool versions.",
+      "exercise": "Core practice. Run reading_import.py with and without --invalid. Check stdout, stderr and status, and predict how many records the transaction leaves. Add a parser test for 9999 and explain which validation boundary rejects it.\n\nRun rollback_and_reopen.py. Change the duplicate ID in the second batch to d-22 and predict all four values the reader now sees. Still using the fresh ID, change its voltage to 9999 for a third run and verify that b-11 still rolls back under the database CHECK constraint. Explain what changes if a program commits each successful INSERT on its own.\n\nOptional project. Add a UTF-8 file input and compare per-row commits with one transaction on fixed synthetic inputs. Record input size, repeated timings and tool versions. State the change in failure behavior.",
       "references": [
         {
           "title": "Python 3.11 sqlite3 — Database transactions and parameter binding",
@@ -4576,9 +4604,16 @@
           "organization": "Python Software Foundation",
           "authority": "Interpreter documentation for importer, package hierarchy and relative imports.",
           "accessed": "2026-12-26"
+        },
+        {
+          "title": "SQLite · Transaction control and statement errors",
+          "url": "https://www.sqlite.org/lang_transaction.html",
+          "organization": "SQLite",
+          "authority": "Defines BEGIN, COMMIT, ROLLBACK and behavior when statements fail inside a transaction.",
+          "accessed": "2026-12-26"
         }
       ],
-      "revisionNotes": "Revision 2 clarifies that SQL placeholders bind data values, including a reading ID, and keeps SQL table and column identifiers distinct.",
+      "revisionNotes": "Revision 2 clarifies value binding. A separate file-backed experiment now verifies rollback across a fresh connection and the practice distinguishes rejected and previously committed rows.",
       "questions": [
         {
           "id": "python-atomic-reading-import-q1",
@@ -4660,8 +4695,8 @@
         }
       ],
       "timing": {
-        "study": 13,
-        "practice": 22
+        "study": 16,
+        "practice": 24
       },
       "challenges": [
         {

@@ -1,0 +1,892 @@
+[
+  {
+    "id": "c-calibrate-sample-window",
+    "lesson": "c-arrays-pointers",
+    "title": "Calibrate a sample window",
+    "objective": "Find the longest sustained run over an inclusive threshold without crossing the array boundary.",
+    "level": "intermediate",
+    "format": "build",
+    "rounds": [
+      {
+        "kind": "text",
+        "prompt": "A window contains 7, -2, 7, and 7. What is the longest consecutive run at or above a threshold of 7?",
+        "answer": "2",
+        "hint": "The negative reading splits the qualifying values into two runs.",
+        "explanation": "The run before the negative reading lasts one sample. The run after it lasts two, which is the result."
+      },
+      {
+        "kind": "choice",
+        "prompt": "The helper receives a const int pointer and a count. Which value defines its last permissible subscript when count is positive?",
+        "choices": [
+          "sizeof(pointer) - 1",
+          "count - 1",
+          "count"
+        ],
+        "answer": 1,
+        "hint": "Subscript 0 consumes the first item.",
+        "explanation": "There are count elements at indices 0 through count − 1. The pointer itself carries no array length."
+      }
+    ],
+    "challenge": {
+      "runtime": "c",
+      "filename": "sample_window.c",
+      "brief": "A station needs to measure sustained readings, so a brief dip breaks a run. Complete longest_run. The harness reads one line containing N, the threshold, and N signed samples separated by whitespace. N is 0–8 and the threshold and samples are in −1000…1000.",
+      "requirements": [
+        "Find the longest consecutive sequence of readings greater than or equal to threshold. Restart the current count at every lower reading.",
+        "Read exactly count elements and do not modify the array.",
+        "Return zero for an empty window. Leave the input parser and output unchanged."
+      ],
+      "walkthrough": [
+        "Keep current length, longest length and index as size_t because they count array elements.",
+        "Visit indices from zero up to, but excluding, count. Start over below threshold, otherwise grow the current run and update the maximum if it increases.",
+        "The parser rejects invalid boundaries before the helper is called. With count equal to zero the loop body never reads through values."
+      ],
+      "minutes": 19,
+      "references": [
+        {
+          "title": "WG14 N1570 · §§6.5.2.1 and 6.7.6.3 on subscripts and array parameters",
+          "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Equality counts and gaps break runs",
+          "input": "5 7 -2 7 12 6 7\n",
+          "stdout": "2\n"
+        },
+        {
+          "name": "A later run wins",
+          "input": "8 0 4 2 -1 0 0 5 8 -2\n",
+          "stdout": "4\n"
+        },
+        {
+          "name": "Negative threshold",
+          "input": "4 -3 -4 -3 -2 9\n",
+          "stdout": "3\n"
+        },
+        {
+          "name": "Empty window",
+          "input": "0 20\n",
+          "stdout": "0\n"
+        },
+        {
+          "name": "Capacity violation",
+          "input": "9 0 0 0 0 0 0 0 0 0 0\n",
+          "stdout": "",
+          "stderr": "invalid sample window\n",
+          "status": 1
+        },
+        {
+          "name": "Unexpected extra integer",
+          "input": "2 0 4 9 9\n",
+          "stdout": "",
+          "stderr": "invalid sample window\n",
+          "status": 1
+        }
+      ],
+      "standard": "c17"
+    },
+    "transfer": [
+      {
+        "kind": "text",
+        "prompt": "The threshold is -4 and the samples are -4, -4, -3, -6, -4, -3. What is the longest qualifying run?",
+        "answer": "3",
+        "hint": "Use signed comparison and start a new run after -6.",
+        "explanation": "The first three samples qualify. The fourth resets the current run, and the last two qualify in a shorter run. The maximum stays three."
+      },
+      {
+        "kind": "choice",
+        "prompt": "A run of four samples is followed by a dip below the threshold. The current run becomes zero. What should happen to the longest run already recorded?",
+        "choices": [
+          "Clear the longest run too",
+          "Change the threshold",
+          "Keep the longest run at four"
+        ],
+        "answer": 2,
+        "hint": "Track the current suffix separately from the best completed run.",
+        "explanation": "The dip ends the current run. The earlier maximum remains a valid part of the input history and will change only if a longer run appears."
+      }
+    ]
+  },
+  {
+    "id": "c-boss-framed-batch",
+    "lesson": "c-socket-framing-and-deadlines",
+    "title": "Boss battle · Verify a framed batch",
+    "objective": "Decode a complete framed stream with C, distinguish malformed boundaries, and publish totals only on clean EOF.",
+    "level": "professional",
+    "format": "boss",
+    "rounds": [
+      {
+        "kind": "text",
+        "prompt": "The two header octets are 00 04. How many payload octets must the decoder consume before looking for the next header?",
+        "answer": "4",
+        "hint": "The first octet is the most significant byte. Length excludes the header.",
+        "explanation": "The decoded length is 0 × 256 + 4. The byte after four payload octets is the next header's first octet, if present."
+      },
+      {
+        "kind": "choice",
+        "prompt": "One complete frame is followed by a header that promises two payload octets. The stream ends after one of them. What can this batch publish?",
+        "choices": [
+          "The first frame's summary",
+          "A successful summary for two frames",
+          "A truncated-payload error and no summary"
+        ],
+        "answer": 2,
+        "hint": "The contract promises a single summary only after every frame has passed.",
+        "explanation": "EOF between frames is success. EOF while reading a claimed body fails the whole batch, including the previously read frame."
+      }
+    ],
+    "challenge": {
+      "runtime": "c",
+      "filename": "framed_batch.c",
+      "brief": "An offline relay exports byte values as two-digit hexadecimal tokens separated by whitespace. Read a sequence of frames. A frame contains a two-octet big-endian length followed by 1–8 payload octets. A batch has at most 32 frames. Complete scan_batch. No sockets or privileged operations are needed.",
+      "requirements": [
+        "Interpret header bytes in big-endian order and sum payload bytes using bounded arithmetic.",
+        "Treat EOF before a new header as success. Treat EOF within a header or payload as truncation.",
+        "Reject invalid hex tokens and length or frame count outside bounds. Print the single final summary only on success.",
+        "Leave the existing main, diagnostics and token helper as the public I/O contract."
+      ],
+      "walkthrough": [
+        "Check the first header read before deciding whether EOF is valid. Test the second header byte separately.",
+        "Combine the two validated octets as high × 256 + low. Validate length and frame count before consuming or adding a body.",
+        "Update the caller's summary only after all octets arrive. The caller prints it after successful return, so a later failure cannot publish partial success."
+      ],
+      "minutes": 34,
+      "references": [
+        {
+          "title": "WG14 N1570 · §§7.21.3 and 7.21.10 on streams and I/O indicators",
+          "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf"
+        },
+        {
+          "title": "WG14 N1570 · §§6.5.2.1 and 6.7.6.3 on subscripts and array parameters",
+          "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Two frames",
+          "input": "00 03 01 02 03\n00 02 FF 00\n",
+          "stdout": "frames=2 bytes=5 sum=261\n"
+        },
+        {
+          "name": "Empty input",
+          "input": "",
+          "stdout": "frames=0 bytes=0 sum=0\n"
+        },
+        {
+          "name": "Incomplete header",
+          "input": "00 01 02\n00\n",
+          "stdout": "",
+          "stderr": "truncated header\n",
+          "status": 1
+        },
+        {
+          "name": "Incomplete later body",
+          "input": "00 01 02\n00 03 AA BB\n",
+          "stdout": "",
+          "stderr": "truncated payload\n",
+          "status": 1
+        },
+        {
+          "name": "Invalid octet",
+          "input": "00 01 ZY\n",
+          "stdout": "",
+          "stderr": "invalid hex octet\n",
+          "status": 1
+        },
+        {
+          "name": "Length outside contract",
+          "input": "01 00\n",
+          "stdout": "",
+          "stderr": "frame length out of range\n",
+          "status": 1
+        },
+        {
+          "name": "Frame limit",
+          "input": "00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n00 01 01\n",
+          "stdout": "",
+          "stderr": "too many frames\n",
+          "status": 1
+        }
+      ],
+      "standard": "c17"
+    },
+    "transfer": [
+      {
+        "kind": "text",
+        "prompt": "Decode 00 02 0A 14 00 01 FF. What decimal sum should the report give for the payload octets?",
+        "answer": "285",
+        "hint": "After each two-octet length, consume exactly that many payload bytes. The final octet FF is 255.",
+        "explanation": "The first frame contributes 10 + 20 and the second contributes 255. Header octets are framing metadata, so the payload sum is 285."
+      },
+      {
+        "kind": "choice",
+        "prompt": "A stream starts with 00 00, then has proper header and payload bytes for another frame. Which diagnostic belongs to the first frame?",
+        "choices": [
+          "frame length out of range",
+          "truncated header",
+          "too many frames"
+        ],
+        "answer": 0,
+        "hint": "Both header octets are present. Check the allowed payload length.",
+        "explanation": "The header encodes zero, outside the specified range of one through eight. The batch fails when that first length is decoded."
+      }
+    ]
+  },
+  {
+    "id": "cpp-read-service-port",
+    "lesson": "cpp-boundary-tests",
+    "title": "Read a complete service endpoint",
+    "objective": "Validate a canonical port/transport pair using a non-owning view, exact numeric conversion and an enum.",
+    "level": "intermediate",
+    "format": "build",
+    "rounds": [
+      {
+        "kind": "text",
+        "prompt": "If the endpoint token is 443tail/tcp and from_chars stops at t, what does the program print?",
+        "answer": "invalid",
+        "hint": "The characters before the separator must all belong to the numeric field.",
+        "explanation": "A successful numeric prefix does not establish full consumption. ptr must equal the end of the port field."
+      },
+      {
+        "kind": "choice",
+        "prompt": "Where does the 1 through 65535 range check belong?",
+        "choices": [
+          "In the application after lexical checks",
+          "Inside vector bounds checks",
+          "The type unsigned guarantees the full range"
+        ],
+        "answer": 0,
+        "hint": "The domain contract is narrower than the parsed numeric type.",
+        "explanation": "An unsigned type can hold zero and may hold integers outside the service-port range. Check the user's actual numeric result."
+      }
+    ],
+    "challenge": {
+      "runtime": "cpp",
+      "filename": "service_port.cpp",
+      "brief": "A configuration tool accepts one endpoint on the first line, formatted PORT/TRANSPORT. Implement service_port. PORT is a decimal integer from 1 through 65535 and may have leading zeros. TRANSPORT must be exactly tcp or udp. The harness prints port=<number> transport=<name> or invalid.",
+      "requirements": [
+        "Split at the slash and use from_chars on the port view. Verify both its result code and ending pointer.",
+        "Reject missing or extra separators, junk suffixes, signs, spaces, unknown transports, and out-of-range values.",
+        "Return std::nullopt as an ordinary validation result. Preserve the CLI harness."
+      ],
+      "walkthrough": [
+        "Find the slash and validate the named transport. Check that the port view is nonempty before calling from_chars.",
+        "Parse into an unsigned long. A successful conversion still needs result.ptr to reach the end.",
+        "Apply the port bounds after lexical validation. Return a number and an enum, so the result neither preserves leading zeros nor borrows the original token storage."
+      ],
+      "minutes": 19,
+      "references": [
+        {
+          "title": "C++ working draft · from_chars integer conversion and result",
+          "url": "https://eel.is/c++draft/charconv.from.chars"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Leading zeros and TCP",
+          "input": "00443/tcp\n",
+          "stdout": "port=443 transport=tcp\n"
+        },
+        {
+          "name": "Highest service port and UDP",
+          "input": "65535/udp\n",
+          "stdout": "port=65535 transport=udp\n"
+        },
+        {
+          "name": "Zero port",
+          "input": "0/tcp\n",
+          "stdout": "invalid\n"
+        },
+        {
+          "name": "Junk numeric suffix",
+          "input": "443tail/tcp\n",
+          "stdout": "invalid\n"
+        },
+        {
+          "name": "Stray sign",
+          "input": "+443/udp\n",
+          "stdout": "invalid\n"
+        },
+        {
+          "name": "Out-of-range integer",
+          "input": "99999999999999999999999999999999999999/tcp\n",
+          "stdout": "invalid\n"
+        },
+        {
+          "name": "Missing separator",
+          "input": "53udp\n",
+          "stdout": "invalid\n"
+        },
+        {
+          "name": "Unknown transport",
+          "input": "53/tls\n",
+          "stdout": "invalid\n"
+        }
+      ],
+      "standard": "c++20"
+    },
+    "transfer": [
+      {
+        "kind": "text",
+        "prompt": "The token is 00009/udp. What normalized decimal port number appears in the report?",
+        "answer": "9",
+        "hint": "Leading zeroes are allowed, and the conversion explicitly uses base ten.",
+        "explanation": "The port view contains all five decimal digits, base-ten conversion yields 9, and udp is a supported transport. The number is printed without padding."
+      },
+      {
+        "kind": "choice",
+        "prompt": "A token is 2200/tcp/backup. The port field parses entirely and passes its range check. What decides the final result?",
+        "choices": [
+          "Take the first three letters of the transport and accept",
+          "Reject because the whole suffix must match one supported transport",
+          "Treat backup as a comment and accept"
+        ],
+        "answer": 1,
+        "hint": "Consider where the first slash leaves the complete suffix.",
+        "explanation": "Splitting at the first slash leaves tcp/backup. The entire suffix must equal tcp or udp, so this token produces the invalid outcome."
+      }
+    ]
+  },
+  {
+    "id": "cpp-boss-stable-dispatch",
+    "lesson": "cpp-ranges-invalidation",
+    "title": "Boss battle · Build a fair dispatch board",
+    "objective": "Maintain unique ticket IDs in a class, validate the full batch, and stably order priority with the STL.",
+    "level": "professional",
+    "format": "boss",
+    "rounds": [
+      {
+        "kind": "text",
+        "prompt": "The input is K1 high, Y8 low, and B2 high in that order. Which high-priority ID appears first?",
+        "answer": "K1",
+        "hint": "Equal priority retains relative arrival order.",
+        "explanation": "K1 reached the board before B2. Stable sort leaves their relative order unchanged."
+      },
+      {
+        "kind": "choice",
+        "prompt": "Which comparator is valid for descending severity with stable ties?",
+        "choices": [
+          "lhs.priority >= rhs.priority",
+          "lhs.priority > rhs.priority",
+          "lhs.id < rhs.id"
+        ],
+        "answer": 1,
+        "hint": "The comparator must return false for two items of equal severity.",
+        "explanation": "Strict greater-than defines a strict weak ordering across the three severities. Stable sorting preserves the order within each equal-severity group."
+      }
+    ],
+    "challenge": {
+      "runtime": "cpp",
+      "filename": "dispatch_board.cpp",
+      "brief": "Turn an incoming list of incident tickets into a deterministic dispatch board. Each line contains an ID and severity token separated by whitespace. IDs contain 1–12 uppercase ASCII letters, digits, or hyphens and start with a letter. Severity is high, medium, or low. Empty input is allowed. The row parser is provided.",
+      "requirements": [
+        "Complete DispatchBoard::push and print. Exact duplicate IDs fail the entire batch and produce its diagnostic on stderr.",
+        "Print IDs in descending severity. Keep arrival order within the same severity.",
+        "Emit the board only after successful parsing and admission of the whole stream. An empty board prints empty."
+      ],
+      "walkthrough": [
+        "Use the ID set to detect duplicates. Move admitted ticket values into the vector and avoid retaining references that push_back can invalidate.",
+        "Use stable_sort with a strict comparison. An equal-severity pair must compare false in both directions.",
+        "Keep the parsing loop separate from publication. If parsing or insertion rejects a row, the board prints nothing."
+      ],
+      "minutes": 34,
+      "references": [
+        {
+          "title": "C++ working draft · stable_sort and preservation of equivalent element order",
+          "url": "https://eel.is/c++draft/alg.sorting#stable.sort"
+        },
+        {
+          "title": "C++ working draft · unordered associative containers",
+          "url": "https://eel.is/c++draft/unord.req"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Priority and fair ties",
+          "input": "K1 high\nY8 low\nB2 high\nQ7 medium\n",
+          "stdout": "K1\nB2\nQ7\nY8\n"
+        },
+        {
+          "name": "Equal priorities preserve all arrivals",
+          "input": "Z9 medium\nA4 medium\nC3 medium\n",
+          "stdout": "Z9\nA4\nC3\n"
+        },
+        {
+          "name": "Duplicate aborts entire board",
+          "input": "AA high\nBB low\nAA medium\n",
+          "stdout": "",
+          "stderr": "invalid ticket at line 3\n",
+          "status": 1
+        },
+        {
+          "name": "Malformed severity aborts prior valid row",
+          "input": "M5 high\nC7 urgent\n",
+          "stdout": "",
+          "stderr": "invalid ticket at line 2\n",
+          "status": 1
+        },
+        {
+          "name": "Invalid ID",
+          "input": "1A high\n",
+          "stdout": "",
+          "stderr": "invalid ticket at line 1\n",
+          "status": 1
+        },
+        {
+          "name": "No tickets",
+          "input": "",
+          "stdout": "empty\n"
+        }
+      ],
+      "standard": "c++20"
+    },
+    "transfer": [
+      {
+        "kind": "text",
+        "prompt": "Tickets arrive as T5 low, P4 medium, D8 high, S2 medium, A9 high. Which ID prints third?",
+        "answer": "P4",
+        "hint": "Put high first, then medium, then low. Preserve arrival order for ties.",
+        "explanation": "The stable order is D8, A9, P4, S2, T5. P4 is the first medium-priority ticket and the third overall."
+      },
+      {
+        "kind": "choice",
+        "prompt": "Rows R1 low, Q2 high, and R1 medium arrive in a batch. The parser accepts each row shape. What should publication do?",
+        "choices": [
+          "Print Q2 and the later R1",
+          "Print the first two IDs before reporting failure",
+          "Publish no IDs and report line 3 as invalid"
+        ],
+        "answer": 2,
+        "hint": "Validation includes admission to the board, where the IDs must be unique.",
+        "explanation": "The board rejects the second R1. The CLI publishes a board only after the full batch is admitted."
+      }
+    ]
+  },
+  {
+    "id": "python-lazy-reading-window",
+    "lesson": "python-lazy-pipelines",
+    "title": "Collect only the requested readings",
+    "objective": "Compose a lazy input filter with islice so rejected rows do not consume the requested quota.",
+    "level": "intermediate",
+    "format": "build",
+    "rounds": [
+      {
+        "kind": "text",
+        "prompt": "A request wants two valid readings. Rows yield 12, invalid, 35, and 77. What is the sum printed?",
+        "answer": "47",
+        "hint": "The invalid row neither contributes a number nor fills one of the two slots.",
+        "explanation": "The generator emits 12 and 35. islice stops after those two values, so 77 is not part of this sum."
+      },
+      {
+        "kind": "choice",
+        "prompt": "Where must islice be applied to stop after N valid readings?",
+        "choices": [
+          "Outside the validating generator",
+          "Directly on the raw input lines before validation",
+          "After materializing every valid reading in a list"
+        ],
+        "answer": 0,
+        "hint": "Consider how rejected raw lines interact with the valid-reading count.",
+        "explanation": "islice on the validating iterator counts yielded readings and only requests as many valid results as needed."
+      }
+    ],
+    "challenge": {
+      "runtime": "python",
+      "filename": "reading_window.py",
+      "brief": "A terminal monitor asks for the first N valid readings. The first line specifies N from 0 to 5. Subsequent lines are sensor:reading where the sensor is one ASCII uppercase letter and the reading is one to three ASCII digits. Invalid rows are skipped.",
+      "requirements": [
+        "Implement valid_readings as a lazy iterable of integers. Consume source rows only as they are requested.",
+        "Keep 0 as a legitimate reading and treat other invalid rows as missing.",
+        "Use the provided islice consumer. The report exposes consumed rows so the tests can distinguish lazy filtering from an eager full-input read."
+      ],
+      "walkthrough": [
+        "The parser returns None for a malformed row. Test against None explicitly so a valid zero is yielded.",
+        "The for loop resumes after each yield. It may inspect multiple input rows before finding the next valid value.",
+        "islice bounds requested values before the list is built. The instrumented iterator counts raw rows as it yields them, including rejected rows."
+      ],
+      "minutes": 20,
+      "references": [
+        {
+          "title": "Python 3.12 tutorial · generators and their retained execution state",
+          "url": "https://docs.python.org/3.12/tutorial/classes.html#generators"
+        },
+        {
+          "title": "Python 3.12 library · itertools.islice",
+          "url": "https://docs.python.org/3.12/library/itertools.html#itertools.islice"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Reject a row before reaching quota",
+          "input": "2\nA:12\ninvalid\nB:35\nA:77\n",
+          "stdout": "count=2 sum=47 lines=3\n"
+        },
+        {
+          "name": "Zero remains a reading",
+          "input": "2\nA:0\nZ:009\nB:80\n",
+          "stdout": "count=2 sum=9 lines=2\n"
+        },
+        {
+          "name": "Fewer valid rows than requested",
+          "input": "3\nAB:7\nQ:7\nA:1234\n",
+          "stdout": "count=1 sum=7 lines=3\n"
+        },
+        {
+          "name": "No readings requested",
+          "input": "0\nL:11\n",
+          "stdout": "count=0 sum=0 lines=0\n"
+        },
+        {
+          "name": "Invalid request",
+          "input": "6\nA:2\n",
+          "stdout": "",
+          "stderr": "invalid quota\n",
+          "status": 1
+        }
+      ]
+    },
+    "transfer": [
+      {
+        "kind": "text",
+        "prompt": "The quota is 3. Rows are A:0, invalid, B:15, C:08, and D:20. How many raw rows does the instrumented reader consume?",
+        "answer": "4",
+        "hint": "Count each inspected row, including the rejected one, until it yields three valid values.",
+        "explanation": "A:0, B:15 and C:08 yield the needed values. The generator inspects the invalid row on the way, so there are four raw reads. D:20 remains unread."
+      },
+      {
+        "kind": "choice",
+        "prompt": "A parser returns integer 0 for a valid reading and None for an invalid row. Which test in the generator preserves the distinction?",
+        "choices": [
+          "if value",
+          "if value is not None",
+          "if value > 0"
+        ],
+        "answer": 1,
+        "hint": "Zero is false in Python truth testing, but represents a valid reading here.",
+        "explanation": "Use an identity check against the parser’s specific missing-value marker. Boolean truth tests and a positive-only check both drop the valid zero."
+      }
+    ]
+  },
+  {
+    "id": "python-boss-import-rollback",
+    "lesson": "python-atomic-reading-import",
+    "title": "Boss battle · Protect a reading import",
+    "objective": "Validate JSON records, write through parameterized SQLite statements, and roll back partial batches when a later insert fails.",
+    "level": "professional",
+    "format": "boss",
+    "rounds": [
+      {
+        "kind": "text",
+        "prompt": "The table contains alpha=7. A batch inserts beta=2 and then hits the UNIQUE constraint for alpha. How many rows should this batch add?",
+        "answer": "0",
+        "hint": "Both INSERT operations belong to one transaction.",
+        "explanation": "The constraint failure interrupts the batch. Rolling back the transaction removes beta as well, so alpha=7 remains the sole prior reading."
+      },
+      {
+        "kind": "choice",
+        "prompt": "Which change checks both the JSON type boundary and the SQL value boundary?",
+        "choices": [
+          "Accept bool as an integer and interpolate SQL",
+          "Require type(reading) is int and bind the validated ID and reading as SQL parameters",
+          "Convert every value to str before concatenating it into the query"
+        ],
+        "answer": 1,
+        "hint": "True is a Python bool even though isinstance(True, int) returns true.",
+        "explanation": "An exact int type check excludes booleans. Parameter binding keeps data separate from the SQL statement."
+      }
+    ],
+    "challenge": {
+      "runtime": "python",
+      "filename": "import_batch.py",
+      "brief": "Build a local reading importer. Each input line is a JSON array of 1–12 objects containing exactly device and reading. Devices use lowercase letters, digits and hyphens, start with a lowercase letter, and are at most eight characters. Reading is a JSON integer from 0 through 4095. IDs must be unique across every accepted batch.",
+      "requirements": [
+        "Validate all record shapes and values before writing. Reject booleans and extra or missing fields.",
+        "Insert every validated row inside one SQLite transaction. If any row conflicts, remove all changes from that batch and continue to the next line.",
+        "Print accepted N or rejected per input line. After the final line, print every stored device=reading pair in device order."
+      ],
+      "walkthrough": [
+        "Decode a line and validate its array size and field set before producing any SQL parameters.",
+        "Open one transaction per line, then pass a row sequence to executemany with placeholders for both values.",
+        "Catch IntegrityError after the transaction context exits. Its rollback keeps both previously accepted data and the rejected batch's atomic boundary."
+      ],
+      "minutes": 36,
+      "references": [
+        {
+          "title": "Python 3.12 library · SQLite parameter substitution and connection context manager",
+          "url": "https://docs.python.org/3.12/library/sqlite3.html#how-to-use-the-connection-context-manager"
+        },
+        {
+          "title": "SQLite · BEGIN, COMMIT and ROLLBACK",
+          "url": "https://www.sqlite.org/lang_transaction.html"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Valid batches and sorted publication",
+          "input": "[{\"device\":\"omega\",\"reading\":4095}]\n[{\"device\":\"alpha\",\"reading\":0}]\n",
+          "stdout": "accepted 1\naccepted 1\nalpha=0\nomega=4095\n"
+        },
+        {
+          "name": "Later insert failure removes an earlier insert from the same batch",
+          "input": "[{\"device\":\"alpha\",\"reading\":7}]\n[{\"device\":\"beta\",\"reading\":2},{\"device\":\"alpha\",\"reading\":8}]\n[{\"device\":\"gamma\",\"reading\":3}]\n",
+          "stdout": "accepted 1\nrejected\naccepted 1\nalpha=7\ngamma=3\n"
+        },
+        {
+          "name": "Boolean and extra fields fail shape check",
+          "input": "[{\"device\":\"a\",\"reading\":true}]\n[{\"device\":\"b\",\"reading\":4,\"zone\":2}]\n",
+          "stdout": "rejected\nrejected\n"
+        },
+        {
+          "name": "Malformed JSON does not stop next batch",
+          "input": "not JSON\n[{\"device\":\"x-1\",\"reading\":13}]\n",
+          "stdout": "rejected\naccepted 1\nx-1=13\n"
+        },
+        {
+          "name": "Duplicate within an otherwise valid batch",
+          "input": "[{\"device\":\"a\",\"reading\":1},{\"device\":\"a\",\"reading\":2}]\n",
+          "stdout": "rejected\n"
+        }
+      ]
+    },
+    "transfer": [
+      {
+        "kind": "text",
+        "prompt": "An accepted batch stores floor=3 and zone=6. A later batch tries temp=9 then a duplicate zone=14. A final accepted batch stores west=4. What is the sum of saved readings?",
+        "answer": "13",
+        "hint": "The middle batch rolls back as a unit. Add the rows from the first and last batches.",
+        "explanation": "The second transaction adds no durable rows. The first and final transactions retain floor=3, zone=6, and west=4, for a sum of 13."
+      },
+      {
+        "kind": "choice",
+        "prompt": "An importer should report accepted only after its SQLite transaction succeeds. Where should the success status be sent?",
+        "choices": [
+          "Immediately after validation",
+          "Inside the transaction before its commit",
+          "After the transaction block exits successfully"
+        ],
+        "answer": 2,
+        "hint": "A successful SQL statement and a successful whole transaction are different events.",
+        "explanation": "Leaving the transaction context normally completes its commit. Report acceptance afterward, so a subsequent statement or commit failure cannot turn an already announced success into an error."
+      }
+    ]
+  },
+  {
+    "id": "java-summarize-service-warnings",
+    "lesson": "java-generics-collections-contracts",
+    "title": "Summarize service warnings",
+    "objective": "Implement a typed map reduction with deterministic order, duplicate warning aggregation, and input validation.",
+    "level": "intermediate",
+    "format": "build",
+    "rounds": [
+      {
+        "kind": "text",
+        "prompt": "The input includes mail WARN, cache WARN, and mail WARN. How many warnings should the mail key report?",
+        "answer": "2",
+        "hint": "Combine repeated WARN rows for the same key.",
+        "explanation": "There are two qualifying observations for mail. cache has a separate count and does not affect mail."
+      },
+      {
+        "kind": "choice",
+        "prompt": "Which map can make the report's service order deterministic without a separate sorting step?",
+        "choices": [
+          "HashMap",
+          "TreeMap with natural String ordering",
+          "IdentityHashMap"
+        ],
+        "answer": 1,
+        "hint": "Select the map that specifies key order under ordinary iteration.",
+        "explanation": "TreeMap iterates in the order of its keys. With these lowercase service names, String's natural order gives the required alphabetical report."
+      }
+    ],
+    "challenge": {
+      "runtime": "java",
+      "filename": "WarningSummary.java",
+      "brief": "Read service-level events as lines of two tokens separated by whitespace. A service is 1–10 lowercase ASCII letters. The level is WARN or INFO. Print one service=count line for each service that has warnings, sorted by service. A malformed line rejects the full report.",
+      "requirements": [
+        "Reduce validated WARN events into a typed map. Combine repeated events for the same service key.",
+        "INFO must never create a zero-count row. Report none when no WARN events are present.",
+        "Use the provided parser. Propagate validation errors so the harness publishes no partial result."
+      ],
+      "walkthrough": [
+        "Read one line at a time so the program does not hold a list of raw events.",
+        "Use TreeMap<String, Integer> for counts. merge can insert a missing count or add one to the existing count.",
+        "Only return a map after reaching clean EOF. The harness prints after return and handles bad records separately."
+      ],
+      "minutes": 22,
+      "references": [
+        {
+          "title": "Java SE 21 API · TreeMap ordering and map operations",
+          "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/TreeMap.html"
+        },
+        {
+          "title": "Java SE 21 API · Map.merge",
+          "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Map.html#merge(K,V,java.util.function.BiFunction)"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Duplicate warnings and stable key order",
+          "input": "mail WARN\ncache WARN\nmail WARN\nlogs INFO\n",
+          "stdout": "cache=1\nmail=2\n"
+        },
+        {
+          "name": "Only informational events",
+          "input": "mail INFO\ncache INFO\n",
+          "stdout": "none\n"
+        },
+        {
+          "name": "Reject after a valid first row",
+          "input": "mail WARN\ncache NOTICE\n",
+          "stdout": "",
+          "stderr": "invalid event\n",
+          "status": 1
+        },
+        {
+          "name": "Empty input",
+          "input": "",
+          "stdout": "none\n"
+        },
+        {
+          "name": "Trailing token",
+          "input": "mail WARN now\n",
+          "stdout": "",
+          "stderr": "invalid event\n",
+          "status": 1
+        }
+      ],
+      "standard": "21"
+    },
+    "transfer": [
+      {
+        "kind": "text",
+        "prompt": "The input is queue WARN, auth WARN, queue WARN, proxy INFO. Type the first full report line.",
+        "answer": "auth=1",
+        "hint": "Only warning services appear, and the report orders by key.",
+        "explanation": "The map contains auth=1 and queue=2. Its key order prints auth before queue, and the informational proxy row adds nothing."
+      },
+      {
+        "kind": "choice",
+        "prompt": "The first row is valid. A later row contains queue WARN extra. What should the command emit?",
+        "choices": [
+          "A partial report for the first row",
+          "A queue counter based on dropping the extra token",
+          "An invalid event diagnostic with no report"
+        ],
+        "answer": 2,
+        "hint": "The parser expects exactly two tokens. The CLI prints the map only after it has finished reading.",
+        "explanation": "The structural error prevents warnings from returning a result. The CLI catches the invalid event and emits only the diagnostic."
+      }
+    ]
+  },
+  {
+    "id": "java-boss-versioned-reservation",
+    "lesson": "java-versioned-inventory-capstone",
+    "title": "Boss battle · Coordinate stock reservations",
+    "objective": "Implement an inventory boundary that rejects stale snapshots and returns a consistent versioned stock view.",
+    "level": "professional",
+    "format": "boss",
+    "rounds": [
+      {
+        "kind": "text",
+        "prompt": "The stock version is 4. A valid reservation against version 4 succeeds. What expected version must the next fresh client send?",
+        "answer": "5",
+        "hint": "The successful mutation increments the version once.",
+        "explanation": "The store increments the version after debiting stock. A subsequent request based on the new state carries 5."
+      },
+      {
+        "kind": "choice",
+        "prompt": "Why must validation of the expected version and the debit run under the same inventory lock?",
+        "choices": [
+          "A second reservation can otherwise change the version between the check and the debit",
+          "The lock makes the unsigned inventory type larger",
+          "A map sorted by SKU prevents stale snapshots without locking"
+        ],
+        "answer": 0,
+        "hint": "Consider two callers that both begin with the same current version.",
+        "explanation": "Holding the same lock makes the version check and mutation one operation. A second caller sees the first mutation before checking its own expected version."
+      }
+    ],
+    "challenge": {
+      "runtime": "java",
+      "filename": "VersionedReservations.java",
+      "brief": "Two clients share a small inventory. The input contains reserve VERSION SKU QUANTITY, snapshot, or race VERSION lines. Initial version is 0 with bolt=10 and relay=3. The race harness releases two workers together, both trying to reserve one bolt from the named version, and prints their statuses in sorted order.",
+      "requirements": [
+        "Implement reserve and snapshot on the same Inventory object. Protect stock and version together using its monitor.",
+        "A stale expected version returns STALE before evaluating stock availability. A fresh request beyond available stock returns INSUFFICIENT.",
+        "A successful debit increments the shared version once and returns OK followed by that version. A snapshot returns v=<version> bolt=<remaining> relay=<remaining>.",
+        "A negative, zero-quantity, unknown-SKU or malformed command is INVALID and changes nothing."
+      ],
+      "walkthrough": [
+        "Parse and validate the command before obtaining inventory state. In the race fixture a cyclic barrier lets two workers start with the same expected version.",
+        "Inside reserve compare the expected version with the current one, then check quantity against current stock. Both failure branches return before mutating any state.",
+        "Use the same monitor for reserve and snapshot. In the race case only one worker can debit the stock, even though both started with the same expected version."
+      ],
+      "minutes": 38,
+      "references": [
+        {
+          "title": "Java SE 21 JLS §17.4.5 · order of locks and visibility",
+          "url": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-17.html#jls-17.4.5"
+        },
+        {
+          "title": "Java SE 21 API · CyclicBarrier",
+          "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/CyclicBarrier.html"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Successful reservation and stale client",
+          "input": "snapshot\nreserve 0 bolt 7\nreserve 0 relay 2\nsnapshot\n",
+          "stdout": "v=0 bolt=10 relay=3\nOK 1\nSTALE\nv=1 bolt=3 relay=3\n"
+        },
+        {
+          "name": "Sold-out and invalid request preserve prior state",
+          "input": "reserve 0 relay 3\nreserve 1 relay 1\nreserve 1 relay 0\nsnapshot\n",
+          "stdout": "OK 1\nINSUFFICIENT\nINVALID\nv=1 bolt=10 relay=0\n"
+        },
+        {
+          "name": "Stale check precedes availability",
+          "input": "reserve 0 bolt 4\nreserve 0 bolt 100\nsnapshot\n",
+          "stdout": "OK 1\nSTALE\nv=1 bolt=6 relay=3\n"
+        },
+        {
+          "name": "Invalid command then successful operation",
+          "input": "reserve 0 clip 2\nreserve -1 bolt 2\nreserve 0 relay 2\nsnapshot\n",
+          "stdout": "INVALID\nINVALID\nOK 1\nv=1 bolt=10 relay=1\n"
+        },
+        {
+          "name": "Concurrent requests share one expected version",
+          "input": "race 0\nrace 1\nsnapshot\n",
+          "stdout": "OK 1 | STALE\nOK 2 | STALE\nv=2 bolt=8 relay=3\n"
+        },
+        {
+          "name": "Version changes across both items",
+          "input": "reserve 0 bolt 3\nreserve 1 relay 2\nreserve 2 bolt 7\nsnapshot\n",
+          "stdout": "OK 1\nOK 2\nOK 3\nv=3 bolt=0 relay=1\n"
+        }
+      ],
+      "standard": "21"
+    },
+    "transfer": [
+      {
+        "kind": "text",
+        "prompt": "Run race 0 twice against a new inventory. Two workers compete in each run. How many reservations succeed across both runs?",
+        "answer": "1",
+        "hint": "The first successful reservation advances the version. Both runs send version zero.",
+        "explanation": "Exactly one fresh request wins the first race and advances the inventory to version one. Both requests in the second race are stale, so the successful total stays one."
+      },
+      {
+        "kind": "choice",
+        "prompt": "After reserve 0 relay 3 succeeds, reserve 1 relay 1 reports INSUFFICIENT. What version should the following snapshot show?",
+        "choices": [
+          "Version 2 because the request was evaluated",
+          "Version 0 because zero stock resets the revision",
+          "Version 1 because insufficient stock is a nonmutating outcome"
+        ],
+        "answer": 2,
+        "hint": "Track which branch changes the stock and increments the version.",
+        "explanation": "The first debit advances the inventory to version one. The second request checks availability and returns before updating either balance or version."
+      }
+    ]
+  }
+]

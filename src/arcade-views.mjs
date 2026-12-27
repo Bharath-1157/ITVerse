@@ -3,6 +3,7 @@ import { getLesson, getTrack, tracks } from './curriculum.mjs';
 import { codeWorkspace } from './study-views.mjs';
 import { visualsForLesson } from './learning-evidence.mjs';
 import { arcadeAreas, arcadeFixture, arcadeFormats, arcadeGames, arcadeLevels, arcadeRounds, courseEvidenceDate, isUnlocked } from './arcade.mjs';
+import { codingChallengeView } from './arcade-challenge-view.mjs';
 
 const gameUrl = game => '/arcade/' + game.id;
 const levelName = level => level[0].toUpperCase() + level.slice(1);
@@ -24,37 +25,46 @@ export function learningModes(selected = 'combined') {
   </nav>`;
 }
 
-function demoCircuit() {
-  return `<div class="arcade-circuit" aria-hidden="true">
-    <svg viewBox="0 0 440 246" focusable="false">
-      <defs><pattern id="arcade-grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20"/></pattern></defs>
-      <rect width="440" height="246" fill="url(#arcade-grid)"/>
-      <path class="arcade-wire" d="M37 67h99l45 57h77l45-57h99M37 179h99l45-55m77 0 45 55h99"/>
-      <path class="arcade-wire arcade-wire-accent" d="M37 67h99l45 57h77l45 55h99"/>
-      <circle cx="37" cy="67" r="6"/><circle cx="37" cy="179" r="6"/>
-      <circle cx="402" cy="67" r="6"/><circle cx="402" cy="179" r="6"/>
-      <rect class="arcade-chip" x="180" y="93" width="80" height="62" rx="13"/>
-      <path class="arcade-chip-icon" d="m204 115-8 9 8 9m32-18 8 9-8 9m-12-23-8 28"/>
-      <circle class="arcade-signal" cx="319" cy="179" r="4"/>
-    </svg>
-  </div>`;
-}
-
 function rankLabel(game) {
   return game.area === 'computer-science' ? arcadeAreas[game.area] : getTrack(game.trackId).shortTitle;
+}
+
+function challengeLabel(game) {
+  if (game.challenge?.execution === 'browser') return 'Runs in browser';
+  if (game.challenge?.execution === 'local') return 'Download and run';
+  return '';
 }
 
 function missionTile(game, arcade, user) {
   const locked = user && !isUnlocked(game, arcade.states);
   const state = arcade.states.get(game.id);
-  return `<li class="arcade-tile">
+  const progress = locked ? 'Locked' : state?.mastered ? 'Mastered' :
+    state?.phase && state.phase !== 'complete' ? 'In progress' : '';
+  return `<li class="arcade-tile" data-format="${game.format}">
     <div class="arcade-tile-meta"><span>${html(rankLabel(game))}</span><span>${levelName(game.level)}</span></div>
     <h3><a href="${gameUrl(game)}">${html(game.title)}</a></h3>
     <p>${html(game.objective)}</p>
-    <div class="arcade-tile-footer"><span>${html(arcadeFormats[game.format])}</span>
-      <span>${locked ? 'Locked' : state?.mastered ? 'Mastered' : state?.phase && state.phase !== 'complete' ? 'In progress' : game.rounds.length + ' rounds'}</span>
+    <div class="arcade-tile-footer"><span>${challengeLabel(game) || html(arcadeFormats[game.format])}</span>
+      <span>${progress || game.rounds.length + ' rounds'}</span><span class="arcade-tile-arrow" aria-hidden="true">↗</span>
     </div>
   </li>`;
+}
+
+function featuredBoss(arcade, user) {
+  const game = arcadeGames.find(candidate => candidate.id === 'js-catalog-release-boss');
+  if (!game) return '';
+  const locked = user && !isUnlocked(game, arcade.states);
+  return `<aside class="arcade-feature" aria-labelledby="featured-boss">
+    <div class="arcade-feature-bar"><span>Boss battle</span><span>JavaScript</span></div>
+    <div class="arcade-feature-content">
+      <h2 id="featured-boss">${html(game.title)}</h2>
+      <p>Repair a search tool, then run five cases covering duplicate IDs, filter boundaries, and sorting.</p>
+      <pre class="arcade-feature-code"><code><span>function</span> solve(input) {
+  <span>//</span> Validate, filter, then sort.
+}</code></pre>
+      <a href="${gameUrl(game)}#coding-challenge">${locked ? 'View boss workspace' : 'Play the boss battle'} <span aria-hidden="true">↗</span></a>
+    </div>
+  </aside>`;
 }
 
 function preferences(model) {
@@ -96,50 +106,103 @@ function missionPlan(arcade, user) {
   </div>`;
 }
 
+function missionCatalogUrl(criteria = {}) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(criteria)) {
+    if (value) query.set(key, value);
+  }
+  return '/arcade' + (query.size ? '?' + query.toString() : '') + '#missions';
+}
+
+const catalogViews = { all: 'All missions', code: 'Code projects', bosses: 'Boss battles' };
+const pageSize = 18;
+
+function missionCatalog(filters, arcade, user) {
+  const area = Object.hasOwn(arcadeAreas, filters.get('area')) ? filters.get('area') : '';
+  const track = tracks.some(course => course.id === filters.get('track')) ? filters.get('track') : '';
+  const level = arcadeLevels.includes(filters.get('level')) ? filters.get('level') : '';
+  const view = Object.hasOwn(catalogViews, filters.get('view')) ? filters.get('view') : '';
+  const format = view !== 'bosses' && Object.hasOwn(arcadeFormats, filters.get('format')) ? filters.get('format') : '';
+  const q = (filters.get('q') ?? '').trim().replace(/\s+/g, ' ').slice(0, 70);
+  const criteria = { view: view === 'all' ? '' : view, area, track, level, format, q };
+  const terms = q.toLowerCase().split(' ').filter(Boolean);
+  const missions = arcadeGames.filter(game => {
+    if ((view === 'code' && !game.challenge) || (view === 'bosses' && game.format !== 'boss')) return false;
+    if ((area && game.area !== area) || (track && game.trackId !== track) ||
+        (level && game.level !== level) || (format && game.format !== format)) return false;
+    if (!terms.length) return true;
+    const lesson = getLesson(game.lessonId);
+    const words = [game.title, game.objective, rankLabel(game), lesson.title, lesson.summary,
+      ...(lesson.objectives ?? []), arcadeFormats[game.format]].join(' ').toLowerCase();
+    return terms.every(term => words.includes(term));
+  });
+  const pageCount = Math.max(1, Math.ceil(missions.length / pageSize));
+  const requestedPage = Number(filters.get('page'));
+  const page = Number.isSafeInteger(requestedPage) ? Math.min(pageCount, Math.max(1, requestedPage)) : 1;
+  const offset = (page - 1) * pageSize;
+  const shown = missions.slice(offset, offset + pageSize);
+  const filtered = Object.values(criteria).some(Boolean);
+  return `<section id="missions" class="arcade-catalog section" tabindex="-1" aria-labelledby="arcade-catalog-title">
+    <div class="section-heading"><h2 id="arcade-catalog-title">Mission catalog</h2>
+      <span class="arcade-catalog-count">${missions.length} ${missions.length === 1 ? 'mission' : 'missions'}</span></div>
+    <nav class="arcade-catalog-tabs" aria-label="Mission type">
+      ${Object.entries(catalogViews).map(([name, label]) =>
+    `<a href="${html(missionCatalogUrl({ ...criteria, format: '', view: name === 'all' ? '' : name }))}"${name === (view || 'all') ? ' aria-current="page"' : ''}>${label}</a>`).join('')}
+    </nav>
+    <form method="get" action="/arcade#missions" class="arcade-filters panel" aria-label="Filter missions">
+      ${criteria.view ? hidden('view', criteria.view) : ''}
+      <div class="arcade-filter-search"><label for="arcade-search">Search missions</label><input name="q" id="arcade-search" type="search" value="${html(q)}" placeholder="Try pointers, Python, or VLAN" maxlength="70"></div>
+      <div><label for="arcade-area">Subject</label><select name="area" id="arcade-area">${options({ '': 'All subjects', ...arcadeAreas }, area)}</select></div>
+      <div><label for="arcade-track">Course</label><select name="track" id="arcade-track">${options({ '': 'All courses',
+        ...Object.fromEntries(tracks.map(course => [course.id, course.shortTitle])) }, track)}</select></div>
+      <div><label for="arcade-level">Difficulty</label><select name="level" id="arcade-level">${options({ '': 'All difficulties',
+        ...Object.fromEntries(arcadeLevels.map(item => [item, levelName(item)])) }, level)}</select></div>
+      ${view === 'bosses' ? '' : `<div><label for="arcade-format">Format</label><select name="format" id="arcade-format">${options({
+        '': 'All formats', ...arcadeFormats }, format)}</select></div>`}
+      <button class="button button--secondary" type="submit">Apply filters</button>
+    </form>
+    ${filtered ? '<p class="arcade-reset"><a href="/arcade#missions">Clear filters</a></p>' : ''}
+    ${shown.length ? `<ul class="arcade-tiles">${shown.map(game => missionTile(game, arcade, user)).join('')}</ul>`
+    : '<p class="panel content-panel">No missions match these filters. Try another subject or search term.</p>'}
+    ${pageCount > 1 ? `<nav class="arcade-pagination" aria-label="Mission pages">
+      <span>${offset + 1}–${offset + shown.length} of ${missions.length}</span>
+      <div>
+        ${page > 1 ? `<a class="button button--secondary" href="${html(missionCatalogUrl({ ...criteria, page: page - 1 }))}">Previous page</a>` : ''}
+        ${page < pageCount ? `<a class="button button--secondary" href="${html(missionCatalogUrl({ ...criteria, page: page + 1 }))}">Next page</a>` : ''}
+      </div>
+    </nav>` : ''}
+  </section>`;
+}
+
+function arcadeProgress(arcade) {
+  const stats = [
+    [arcade.level, 'Level'], [arcade.xp, 'XP'], [arcade.skills.size, 'Concepts mastered'], [arcade.streak, 'Day streak'],
+  ];
+  return `<dl class="arcade-stats" aria-label="Arcade progress">${stats.map(([value, label]) => `
+    <div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
+}
+
 export function arcadePage(model) {
   const { arcade, filters, user } = model;
-  const area = Object.hasOwn(arcadeAreas, filters.get('area')) ? filters.get('area') : '';
-  const selectedTrack = tracks.some(track => track.id === filters.get('track')) ? filters.get('track') : '';
-  const level = arcadeLevels.includes(filters.get('level')) ? filters.get('level') : '';
-  const selectedFormat = Object.hasOwn(arcadeFormats, filters.get('format')) ? filters.get('format') : '';
-  const query = (filters.get('q') ?? '').trim().slice(0, 70);
-  const view = arcadeGames.filter(game => (!area || game.area === area) && (!selectedTrack || game.trackId === selectedTrack) &&
-    (!level || game.level === level) && (!selectedFormat || game.format === selectedFormat) &&
-    (!query || (game.title + ' ' + game.objective + ' ' + rankLabel(game)).toLowerCase().includes(query.toLowerCase())));
-  const counts = user ? `<div class="arcade-stats" aria-label="Arcade progress">
-      <div><strong>${arcade.level}</strong><span>Level</span></div>
-      <div><strong>${arcade.xp}</strong><span>XP</span></div>
-      <div><strong>${arcade.skills.size}</strong><span>Demonstrated concepts</span></div>
-      <div><strong>${arcade.streak}</strong><span>Day streak</span></div>
-    </div>` : '';
-  return `<div class="container page-shell arcade-page">
+  return `<div class="container page-shell arcade-page arcade-hub">
     ${learningModes('arcade')}
     <header class="arcade-hero">
-      <div class="arcade-hero-main"><h1>ITVerse Arcade</h1><p class="arcade-tagline">Learn. Play. Code.</p>
-        <p>Trace a program, fix a bug, or follow a packet. Every mission takes you back to the concept it teaches.</p>
+      <div class="arcade-hero-main">
+        <h1>ITVerse Arcade</h1>
+        <p class="arcade-tagline">Learn. Play. Code.</p>
+        <p>Build programs, diagnose network failures, and put your skills to work in boss battles.</p>
         <div class="button-row">
-          <a class="button button--primary" href="${arcade.resume ? gameUrl(arcade.resume) : '#missions'}">${arcade.resume ? 'Resume mission' : 'Explore missions'} <span aria-hidden="true">→</span></a>
-          ${user ? '<a class="button button--secondary" href="#skill-tree">Skill tree</a>' : '<a class="button button--secondary" href="/register">Create an account</a>'}
+          <a class="button button--primary" href="${arcade.resume ? gameUrl(arcade.resume) + '#mission' : '#missions'}">${arcade.resume ? 'Resume mission' : 'Explore missions'} <span aria-hidden="true">↓</span></a>
+          ${user ? '<a class="button button--secondary" href="#skill-tree">Skill tree</a>' : '<a class="button button--secondary" href="/register">Create account</a>'}
         </div>
       </div>
-      ${demoCircuit()}
+      ${featuredBoss(arcade, user)}
     </header>
-    ${counts}
-    ${missionPlan(arcade, user)}
-    <section id="missions" class="arcade-catalog section">
-      <div class="section-heading"><h2>Find a mission</h2><span class="muted">${view.length} ${view.length === 1 ? 'mission' : 'missions'}</span></div>
-      <form method="get" action="/arcade#missions" class="arcade-filters panel">
-        <div><label for="arcade-area">Focus</label><select name="area" id="arcade-area">${options({ '': 'All subjects', ...arcadeAreas }, area)}</select></div>
-        <div><label for="arcade-track">Course</label><select name="track" id="arcade-track">${options({ '': 'All courses',
-          ...Object.fromEntries(tracks.map(track => [track.id, track.shortTitle])) }, selectedTrack)}</select></div>
-        <div><label for="arcade-level">Difficulty</label><select name="level" id="arcade-level">${options({ '': 'All difficulties',
-          ...Object.fromEntries(arcadeLevels.map(item => [item, levelName(item)])) }, level)}</select></div>
-        <div><label for="arcade-format">Format</label><select name="format" id="arcade-format">${options({ '': 'All formats', ...arcadeFormats }, selectedFormat)}</select></div>
-        <div><label for="arcade-search">Search missions</label><input name="q" id="arcade-search" type="search" value="${html(query)}" maxlength="70"></div>
-        <button class="button button--secondary" type="submit">Filter</button>
-      </form>
-      ${view.length ? `<ul class="arcade-tiles">${view.map(game => missionTile(game, arcade, user)).join('')}</ul>`
-    : '<p class="panel content-panel">No missions match these filters. <a href="/arcade#missions">Clear filters</a>.</p>'}
+    ${user ? arcadeProgress(arcade) : ''}
+    ${missionCatalog(filters, arcade, user)}
+    <section class="section arcade-challenges" aria-labelledby="arcade-challenges-title">
+      <h2 id="arcade-challenges-title">Daily and weekly challenges</h2>
+      ${missionPlan(arcade, user)}
     </section>
     ${user ? `<section id="skill-tree" class="section">
       <h2>Skill tree</h2>
@@ -341,6 +404,7 @@ export function arcadeGamePage(model) {
           ${turnButton(model, 'Study solution', 'reveal')}</div>`}`}
       </section>
       <aside class="arcade-side panel">
+        ${game.challenge ? `<a class="button button--secondary" href="#coding-challenge">Open coding workspace ↓</a>` : ''}
         <h2>Learn the concept</h2><p><a href="${lessonUrl}">${html(lesson.title)} →</a></p>
         <p class="small muted">${html(lesson.summary)}</p>
         ${visual ? `<p><a href="/visuals/${visual.id}">Step through the lesson diagram →</a></p>` : ''}
@@ -349,6 +413,7 @@ export function arcadeGamePage(model) {
           <div><dt>Runs finished</dt><dd>${state.runs}</dd></div></dl>` : ''}
       </aside>
     </div>
+    ${codingChallengeView(game, model.csrfToken)}
     <script src="/arcade.js" defer></script><script src="/arcade-draft.js" defer></script><script src="/code-workspace.js" defer></script>
     ${state?.phase === 'review' && round?.scene ? '<script src="/arcade-scene.js" defer></script>' : ''}
   </div>`;

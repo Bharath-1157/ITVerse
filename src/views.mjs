@@ -454,18 +454,9 @@ function lessonPage(model) {
   const relatedProjects = projects.filter(item => lesson.projectIds?.includes(item.id));
   const arcade = gamesForLesson(lesson.id);
   const visuals = visualsForLesson(lesson.id);
-  return `<div class="container page-shell">
+  return `<div class="container page-shell lesson-page">
     ${lessonBreadcrumbs(track, lesson)}
     <div class="lesson-layout">
-      <aside class="lesson-sidebar panel">
-        <nav aria-label="Curriculum">
-          <a class="lesson-sidebar-title" href="${trackUrl(track)}">${escapeHtml(track.title)}</a>
-          <p class="current-module">${escapeHtml(module.title)}</p>
-          <ol>${module.lessonIds.map(getLesson).map((item) => `<li><a href="${lessonUrl(item)}"${item.id === lesson.id ? ' aria-current="page"' : ''}>${escapeHtml(item.title)}
-            ${learning?.completed.includes(item.id) ? '<span class="success-text" aria-label="Complete">✓</span>' : ''}</a></li>`).join('')}</ol>
-          <a class="syllabus-link" href="${trackUrl(track)}#module-${escapeHtml(module.id)}">See the full syllabus →</a>
-        </nav>
-      </aside>
       <article class="lesson-article">
         <header class="page-head lesson-head">
           <p class="eyebrow">Lesson ${index + 1} of ${track.lessons.length} <span aria-hidden="true">·</span> ${lessonDuration(lesson)}${lesson.level ? ' · ' + escapeHtml(lesson.level) : ''}</p>
@@ -520,8 +511,11 @@ function lessonPage(model) {
             <details class="chapter-solution"><summary>Worked solution</summary>${paragraphs(challenge.solution)}</details>
           </section>`).join('')}</div>` : ''}</section>
         ${arcade.length ? `<section class="panel content-panel lesson-practice arcade-lesson-link" id="arcade-practice">
-          <h2>Play this concept in Arcade</h2><ul class="reference-links">${arcade.map(game =>
-            `<li><a href="/arcade/${game.id}">${escapeHtml(game.title)} →</a></li>`).join('')}</ul></section>` : ''}
+          <h2>Play this concept in Arcade</h2><ul class="lesson-mission-list">${arcade.map(game =>
+            `<li><a href="/arcade/${game.id}"><strong>${escapeHtml(game.title)}</strong>
+              <span>${game.level[0].toUpperCase() + game.level.slice(1)} · ${game.challenge?.execution === 'browser' ?
+    'Runs in browser' : game.challenge?.execution === 'local' ? 'Download and run' : game.rounds.length + ' rounds'}</span>
+              <b aria-hidden="true">↗</b></a></li>`).join('')}</ul></section>` : ''}
         ${relatedProjects.length ? `<section class="panel content-panel lesson-practice"><h2>Apply it in a project</h2>
           <ul class="reference-links">${relatedProjects.map(project => `<li><a href="/practice/${project.id}">${escapeHtml(project.title)} →</a></li>`).join('')}</ul></section>` : ''}
         ${lesson.id === 'network-ospf' ? `<section class="panel content-panel lesson-practice">
@@ -555,6 +549,15 @@ function lessonPage(model) {
           ${next ? `<a class="pagination-next" href="${lessonUrl(next)}"><span>Next →</span> ${escapeHtml(next.title)}</a>` : ''}
         </nav>
       </article>
+      <aside class="lesson-sidebar panel">
+        <nav aria-label="Curriculum">
+          <a class="lesson-sidebar-title" href="${trackUrl(track)}">${escapeHtml(track.title)}</a>
+          <p class="current-module">${escapeHtml(module.title)}</p>
+          <ol>${module.lessonIds.map(getLesson).map((item) => `<li><a href="${lessonUrl(item)}"${item.id === lesson.id ? ' aria-current="page"' : ''}>${escapeHtml(item.title)}
+            ${learning?.completed.includes(item.id) ? '<span class="success-text" aria-label="Complete">✓</span>' : ''}</a></li>`).join('')}</ol>
+          <a class="syllabus-link" href="${trackUrl(track)}#module-${escapeHtml(module.id)}">See the full syllabus →</a>
+        </nav>
+      </aside>
     </div>
   </div>`;
 }
@@ -1267,7 +1270,7 @@ export function renderPage(page, model) {
   <link rel="stylesheet" href="/app.css">
   <link rel="stylesheet" href="/study.css">
   ${page.startsWith('arcade') || page === 'learn' ? '<link rel="stylesheet" href="/arcade.css">' : ''}
-  ${page === 'arcade-game' ? '<link rel="stylesheet" href="/arcade-scene.css">' : ''}
+  ${page === 'arcade-game' ? '<link rel="stylesheet" href="/arcade-scene.css"><link rel="stylesheet" href="/arcade-challenge.css">' : ''}
   ${page === 'lesson' ? '<script src="/lesson-visuals.js" defer></script><script src="/code-workspace.js" defer></script>' : ''}
   ${['quiz', 'mentor'].includes(page) ? '<script src="/study-controls.js" defer></script>' : ''}
 </head>

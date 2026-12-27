@@ -1,0 +1,960 @@
+[
+  {
+    "id": "js-settings-recovery-project",
+    "lesson": "js-origin-storage-contracts",
+    "title": "Repair a saved preferences import",
+    "objective": "Decode versioned storage data and preserve valid false or zero values.",
+    "level": "intermediate",
+    "format": "build",
+    "rounds": [
+      {
+        "kind": "text",
+        "prompt": "Which literal retryLimit should a valid version 2 record with retryLimit 0 retain?",
+        "answer": "0",
+        "hint": "Zero is within the documented range.",
+        "explanation": "A type and range check preserves 0. A fallback based on truthiness would substitute 3."
+      },
+      {
+        "kind": "choice",
+        "prompt": "Where should version-specific interpretation happen?",
+        "choices": [
+          "Before parsing",
+          "After verifying the object and version",
+          "After storing the upgraded record"
+        ],
+        "answer": 1,
+        "hint": "The meaning of dark and theme depends on the version.",
+        "explanation": "Inspect the parsed version before reading fields. This also keeps unknown versions out of the migration path."
+      }
+    ],
+    "challenge": {
+      "runtime": "javascript",
+      "filename": "settings.mjs",
+      "brief": "A dashboard imports preferences from local browser storage. Implement solve(input). It receives the raw stored text and returns a JSON string containing theme, compact, and retryLimit in that order. The importer may upgrade a version 1 record. Invalid records restore defaults without breaking the page.",
+      "requirements": [
+        "Default to system theme, compact false, and retryLimit 3. Accept only normal objects tagged with version 1 or 2.",
+        "Version 1 maps dark true to dark and dark false to light. Version 2 only accepts system, dark, or light as the theme.",
+        "Retain a boolean compact and an integer retry limit in the range 0–5. Apply defaults field by field."
+      ],
+      "walkthrough": [
+        "Parse in a narrow try block so missing or damaged storage becomes the same recoverable outcome.",
+        "Confirm the object shape and version before interpreting any fields. Arrays and null require distinct checks.",
+        "Check the type of each value. Boolean false and integer zero communicate real preference choices."
+      ],
+      "minutes": 30,
+      "references": [
+        {
+          "title": "MDN · Web Storage API",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Web_Storage_API"
+        },
+        {
+          "title": "MDN · JSON.parse",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/parse"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Valid false and zero",
+          "input": "{\"version\":2,\"theme\":\"light\",\"compact\":false,\"retryLimit\":0}",
+          "stdout": "{\"theme\":\"light\",\"compact\":false,\"retryLimit\":0}"
+        },
+        {
+          "name": "Recover a legacy record",
+          "input": "{\"version\":1,\"dark\":false,\"compact\":true,\"retryLimit\":-1}",
+          "stdout": "{\"theme\":\"light\",\"compact\":true,\"retryLimit\":3}"
+        },
+        {
+          "name": "Damaged storage",
+          "input": "{\"version\":",
+          "stdout": "{\"theme\":\"system\",\"compact\":false,\"retryLimit\":3}"
+        },
+        {
+          "name": "Unknown version",
+          "input": "{\"version\":9,\"theme\":\"dark\",\"compact\":true,\"retryLimit\":1}",
+          "stdout": "{\"theme\":\"system\",\"compact\":false,\"retryLimit\":3}"
+        }
+      ]
+    },
+    "transfer": [
+      {
+        "kind": "text",
+        "prompt": "The saved version 1 record has dark: true and retryLimit: 2. Which theme does the recovered record contain?",
+        "answer": "dark",
+        "hint": "Check the legacy boolean-to-theme map.",
+        "explanation": "Version 1 explicitly maps true to dark. Retry data is independent of the theme."
+      },
+      {
+        "kind": "choice",
+        "prompt": "A supported record has compact: true and the string retryLimit: \"2\". What should change when it is recovered?",
+        "choices": [
+          "Reset both fields",
+          "Keep compact and default retryLimit to 3",
+          "Automatically coerce both fields"
+        ],
+        "answer": 1,
+        "hint": "Each property has its own type contract.",
+        "explanation": "The valid boolean survives. The imported string does not fulfill the integer contract, so the importer uses the numeric default."
+      }
+    ]
+  },
+  {
+    "id": "js-catalog-release-boss",
+    "lesson": "js-search-delivery",
+    "title": "Ship a deterministic catalog search",
+    "objective": "Validate imported rows, apply composable filters, and produce a deterministic catalog order.",
+    "level": "professional",
+    "format": "boss",
+    "rounds": [
+      {
+        "kind": "text",
+        "prompt": "Which ID owns the title TCP Timer if a later row with the same ID b2 says ARP Timer?",
+        "answer": "b2",
+        "hint": "The first valid record reserves the identifier.",
+        "explanation": "Reserve b2 before filtering. Otherwise an ignored duplicate could change results when the learner picks a different facet."
+      },
+      {
+        "kind": "choice",
+        "prompt": "Which final comparator keeps tied titles deterministic?",
+        "choices": [
+          "Compare row IDs",
+          "Compare durations as strings",
+          "Return a random value"
+        ],
+        "answer": 0,
+        "hint": "Two rows may share the same normalized title.",
+        "explanation": "IDs provide an explicit second key, so the output does not depend on the source ordering of tied rows."
+      }
+    ],
+    "challenge": {
+      "runtime": "javascript",
+      "filename": "search.mjs",
+      "brief": "Implement solve(input) for a release tool that imports catalog rows, searches by title, and returns a JSON array of matching IDs. Normalize query whitespace and case and require every word to occur in the title. The first structurally valid row owns an ID. A blank facet includes all three tiers. Unsupported requests return the string INVALID.",
+      "requirements": [
+        "Validate the outer request and each row. A row needs a nonempty string ID, a nonempty string title and one of beginner, intermediate or advanced.",
+        "Reserve each valid ID before filtering. A later row with the same ID cannot reappear in another tier.",
+        "Sort matches by lowercase title and then ID using JavaScript string comparison, independent of host locale."
+      ],
+      "walkthrough": [
+        "Validate the request envelope separately from individual rows so one damaged catalog record does not stop valid results.",
+        "Deduplicate first, then apply all search words and the optional tier. This preserves the import contract across facets.",
+        "Compute a stable sort key once per row. Title ties then fall through to the explicit ID comparison."
+      ],
+      "minutes": 50,
+      "references": [
+        {
+          "title": "ECMAScript · Array.prototype.sort",
+          "url": "https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.sort"
+        },
+        {
+          "title": "ECMAScript · Set.prototype.add",
+          "url": "https://tc39.es/ecma262/multipage/keyed-collections.html#sec-set.prototype.add"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Multiple normalized search words",
+          "input": "{\"rows\":[{\"id\":\"d3\",\"title\":\"OSPF Timer\",\"tier\":\"advanced\"},{\"id\":\"b2\",\"title\":\"TCP Timer\",\"tier\":\"beginner\"},{\"id\":\"a1\",\"title\":\"TCP Abort\",\"tier\":\"advanced\"},{\"id\":\"b2\",\"title\":\"ARP Timer\",\"tier\":\"advanced\"},{\"id\":\"c4\",\"title\":\"TCP Window\",\"tier\":\"advanced\"},{\"id\":\"z\",\"title\":null,\"tier\":\"advanced\"}],\"query\":\"  TiMer   TCP \",\"tier\":\"\"}",
+          "stdout": "[\"b2\"]"
+        },
+        {
+          "name": "First valid ID owns its facet",
+          "input": "{\"rows\":[{\"id\":\"d3\",\"title\":\"OSPF Timer\",\"tier\":\"advanced\"},{\"id\":\"b2\",\"title\":\"TCP Timer\",\"tier\":\"beginner\"},{\"id\":\"a1\",\"title\":\"TCP Abort\",\"tier\":\"advanced\"},{\"id\":\"b2\",\"title\":\"ARP Timer\",\"tier\":\"advanced\"},{\"id\":\"c4\",\"title\":\"TCP Window\",\"tier\":\"advanced\"},{\"id\":\"z\",\"title\":null,\"tier\":\"advanced\"}],\"query\":\"timer\",\"tier\":\"advanced\"}",
+          "stdout": "[\"d3\"]"
+        },
+        {
+          "name": "Sorted advanced TCP lessons",
+          "input": "{\"rows\":[{\"id\":\"d3\",\"title\":\"OSPF Timer\",\"tier\":\"advanced\"},{\"id\":\"b2\",\"title\":\"TCP Timer\",\"tier\":\"beginner\"},{\"id\":\"a1\",\"title\":\"TCP Abort\",\"tier\":\"advanced\"},{\"id\":\"b2\",\"title\":\"ARP Timer\",\"tier\":\"advanced\"},{\"id\":\"c4\",\"title\":\"TCP Window\",\"tier\":\"advanced\"},{\"id\":\"z\",\"title\":null,\"tier\":\"advanced\"}],\"query\":\"tcp\",\"tier\":\"advanced\"}",
+          "stdout": "[\"a1\",\"c4\"]"
+        },
+        {
+          "name": "Unknown facet",
+          "input": "{\"rows\":[{\"id\":\"d3\",\"title\":\"OSPF Timer\",\"tier\":\"advanced\"},{\"id\":\"b2\",\"title\":\"TCP Timer\",\"tier\":\"beginner\"},{\"id\":\"a1\",\"title\":\"TCP Abort\",\"tier\":\"advanced\"},{\"id\":\"b2\",\"title\":\"ARP Timer\",\"tier\":\"advanced\"},{\"id\":\"c4\",\"title\":\"TCP Window\",\"tier\":\"advanced\"},{\"id\":\"z\",\"title\":null,\"tier\":\"advanced\"}],\"query\":\"\",\"tier\":\"expert\"}",
+          "stdout": "INVALID"
+        },
+        {
+          "name": "Valid empty catalog",
+          "input": "{\"rows\":[],\"query\":\"\",\"tier\":\"\"}",
+          "stdout": "[]"
+        }
+      ]
+    },
+    "transfer": [
+      {
+        "kind": "text",
+        "prompt": "Two valid beginner rows are r8 “DNS Timers” and r1 “DNS Cache”. Query dns CACHE with tier beginner. Type the only matching ID.",
+        "answer": "r1",
+        "hint": "Both query words need to occur in one title.",
+        "explanation": "r1 contains both normalized words. r8 matches only DNS."
+      },
+      {
+        "kind": "choice",
+        "prompt": "The first input row with ID p2 is invalid, but a later p2 row is valid. When should p2 enter the seen set?",
+        "choices": [
+          "On the first raw row",
+          "On the later valid row",
+          "Only after sorting"
+        ],
+        "answer": 1,
+        "hint": "The contract reserves IDs for valid rows.",
+        "explanation": "Validate before reserving an ID. The later valid row is the first eligible owner even if a damaged record had the same ID."
+      }
+    ]
+  },
+  {
+    "id": "ts-unknown-job-project",
+    "lesson": "ts-runtime-status-decoding",
+    "title": "Decode an unknown job response",
+    "objective": "Turn unknown JSON into a discriminated union before interpreting application state.",
+    "level": "intermediate",
+    "format": "build",
+    "rounds": [
+      {
+        "kind": "text",
+        "prompt": "What TypeScript type should the JSON value have before a validation guard?",
+        "answer": "unknown",
+        "hint": "This type requires narrowing before reading fields.",
+        "explanation": "unknown preserves the boundary between decoding JSON and validating its shape."
+      },
+      {
+        "kind": "choice",
+        "prompt": "Which check keeps a valid running job with progress 0?",
+        "choices": [
+          "Boolean(progress)",
+          "Integer plus range checks",
+          "typeof progress === string"
+        ],
+        "answer": 1,
+        "hint": "Zero is deliberately accepted.",
+        "explanation": "Integer and range checks allow zero while rejecting strings, fractions, and overflow of the allowed range."
+      }
+    ],
+    "challenge": {
+      "runtime": "typescript",
+      "filename": "job.ts",
+      "brief": "Build a small adapter for a job-status endpoint. Read JSON from stdin as unknown. Decode only queued, running, or failed records. Emit QUEUED id, RUNNING id progress, FAILED id reason, or INVALID. Keep the union discriminated throughout the program and pass the strict compiler.",
+      "requirements": [
+        "Every ID must be a nonempty string. A running job needs an integer progress from 0 through 100.",
+        "A failed job needs a nonempty reason. Reject arrays, null, malformed JSON, and unsupported states.",
+        "Use a union of object types with a shared status literal. Avoid any and avoid claiming an input already has the desired type."
+      ],
+      "walkthrough": [
+        "Use a record guard to access untrusted fields as unknown. The guard confirms the shape without assuming a valid status.",
+        "Build each valid union variant only after checking its fields. The rendering switch can then narrow from the discriminant.",
+        "Return INVALID from a separate path so a missing progress never silently becomes zero."
+      ],
+      "minutes": 35,
+      "references": [
+        {
+          "title": "TypeScript Handbook · Narrowing",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html"
+        }
+      ],
+      "cases": [
+        {
+          "name": "A real zero progress value",
+          "input": "{\"status\":\"running\",\"id\":\"m14\",\"progress\":0}",
+          "stdout": "RUNNING m14 0"
+        },
+        {
+          "name": "Queued job",
+          "input": "{\"status\":\"queued\",\"id\":\"q2\"}",
+          "stdout": "QUEUED q2"
+        },
+        {
+          "name": "Failed job",
+          "input": "{\"status\":\"failed\",\"id\":\"f4\",\"reason\":\"deadline\"}",
+          "stdout": "FAILED f4 deadline"
+        },
+        {
+          "name": "A status with the wrong scalar type",
+          "input": "{\"status\":\"running\",\"id\":\"m14\",\"progress\":\"42\"}",
+          "stdout": "INVALID"
+        },
+        {
+          "name": "Malformed JSON",
+          "input": "[",
+          "stdout": "INVALID"
+        }
+      ]
+    },
+    "transfer": [
+      {
+        "kind": "text",
+        "prompt": "A JSON response has status running, id R7, and progress 100. Type the exact adapter output.",
+        "answer": "RUNNING R7 100",
+        "hint": "The permitted interval includes both endpoints.",
+        "explanation": "100 is an integer at the upper limit and the ID is present. Rendering uses the running variant."
+      },
+      {
+        "kind": "choice",
+        "prompt": "The parsed response is an array holding one well-formed queued record. How does the single-record adapter respond?",
+        "choices": [
+          "Treat it as queued",
+          "Return INVALID",
+          "Read the first record implicitly"
+        ],
+        "answer": 1,
+        "hint": "An array and its first element have different shapes.",
+        "explanation": "The adapter accepts a single object. Reject the unexpected container before attempting to read a status."
+      }
+    ]
+  },
+  {
+    "id": "ts-versioned-intake-boss",
+    "lesson": "ts-validated-events",
+    "title": "Gate a versioned event intake",
+    "objective": "Decode two event versions and use an exhaustive typed dispatcher to aggregate accepted events.",
+    "level": "professional",
+    "format": "boss",
+    "rounds": [
+      {
+        "kind": "text",
+        "prompt": "What TypeScript type should an exhaustive switch default parameter have?",
+        "answer": "never",
+        "hint": "The default should become unreachable after handling every declared variant.",
+        "explanation": "Assigning the remaining variant to never creates a compiler error when another event type is introduced without a handler."
+      },
+      {
+        "kind": "choice",
+        "prompt": "Which collection best treats every valid project ID as data?",
+        "choices": [
+          "Array plus arithmetic index",
+          "Map keyed by project string",
+          "A plain object tested with the in operator"
+        ],
+        "answer": 1,
+        "hint": "Projects are not property names of the aggregation object.",
+        "explanation": "Map has no inherited data keys. Each project name is looked up only among keys explicitly inserted."
+      }
+    ],
+    "challenge": {
+      "runtime": "typescript",
+      "filename": "intake.ts",
+      "brief": "A service receives a JSON array of status events. Version 1 places project and count on the record. Version 2 has the same payload under data. An event kind is opened or closed. Count must be an integer 1–100 and project an ASCII identifier containing letters, digits, hyphen or underscore. Print one alphabetically ordered line per project in the format PROJECT opened=N closed=N, followed by rejected=N.",
+      "requirements": [
+        "Use unknown at the input boundary. Reject malformed envelopes with INVALID.",
+        "Decode each event into a shared discriminated union. Drop invalid events while still processing valid events.",
+        "Aggregate opens and closes separately. Preserve zero counts, and avoid special object-key behavior for arbitrary project identifiers."
+      ],
+      "walkthrough": [
+        "Check the version before selecting a payload; move common scalar checks after payload selection.",
+        "Build a tagged union and use an exhaustive switch. Changes to the event vocabulary then need a deliberate handler.",
+        "Map treats names as data. The sorted output gives repeatable evidence while preserving separate counters."
+      ],
+      "minutes": 55,
+      "references": [
+        {
+          "title": "TypeScript Handbook · Narrowing",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html"
+        },
+        {
+          "title": "TypeScript · The never type",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html#the-never-type"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Mixed event versions",
+          "input": "[{\"version\":2,\"kind\":\"closed\",\"data\":{\"project\":\"api\",\"count\":4}},{\"version\":1,\"kind\":\"opened\",\"project\":\"api\",\"count\":2},{\"version\":1,\"kind\":\"opened\",\"project\":\"canary\",\"count\":1}]",
+          "stdout": "api opened=2 closed=4\ncanary opened=1 closed=0\nrejected=0"
+        },
+        {
+          "name": "Reject bad count, kind, and envelope",
+          "input": "[{\"version\":1,\"kind\":\"closed\",\"project\":\"api\",\"count\":0},{\"version\":2,\"kind\":\"opened\",\"data\":{\"project\":\"ui\",\"count\":2}},{\"version\":2,\"kind\":\"other\",\"data\":{\"project\":\"ui\",\"count\":8}},null]",
+          "stdout": "ui opened=2 closed=0\nrejected=3"
+        },
+        {
+          "name": "Identifier stays plain data",
+          "input": "[{\"version\":1,\"kind\":\"opened\",\"project\":\"__proto__\",\"count\":1}]",
+          "stdout": "__proto__ opened=1 closed=0\nrejected=0"
+        },
+        {
+          "name": "Request was not a batch",
+          "input": "{}",
+          "stdout": "INVALID"
+        }
+      ]
+    },
+    "transfer": [
+      {
+        "kind": "text",
+        "prompt": "A version 1 opened event has project core and count 3. A version 2 closed event for core has count 2 in data. Type the resulting project line.",
+        "answer": "core opened=3 closed=2",
+        "hint": "Decode both layouts before aggregating.",
+        "explanation": "Both inputs create valid core variants, so the counters share a key but retain distinct fields."
+      },
+      {
+        "kind": "choice",
+        "prompt": "A version 2 record places project and count at the top level and omits data. What should the intake do?",
+        "choices": [
+          "Interpret it as version 1",
+          "Reject the record and keep processing the batch",
+          "Accept an empty project"
+        ],
+        "answer": 1,
+        "hint": "The version chooses its own layout.",
+        "explanation": "Do not guess a different schema for a tagged record. Count the rejection independently, then continue with other events."
+      }
+    ]
+  },
+  {
+    "id": "html-validation-feedback-project",
+    "lesson": "html-form-feedback",
+    "title": "Wire up a form recovery state",
+    "objective": "Connect a label, rejected input, field guidance, and submission status through HTML semantics.",
+    "level": "intermediate",
+    "format": "build",
+    "rounds": [
+      {
+        "kind": "text",
+        "prompt": "Which attribute points an input at a separate explanatory error element?",
+        "answer": "aria-describedby",
+        "hint": "The attribute contains the ID of the prompt.",
+        "explanation": "aria-describedby associates details with the field while its label supplies the name."
+      },
+      {
+        "kind": "choice",
+        "prompt": "What should stay available after a rejected request?",
+        "choices": [
+          "A div with pointer-only click",
+          "A native submit button",
+          "A disabled email input"
+        ],
+        "answer": 1,
+        "hint": "The learner needs to correct and resubmit.",
+        "explanation": "A native submit button has established form, keyboard, and assistive technology behavior."
+      }
+    ],
+    "challenge": {
+      "runtime": "html",
+      "filename": "request.html",
+      "brief": "Write the form fragment for a rejected access request. A learner should see an email control, its name, a precise correction, and a way to retry. Keep native email validation and make the relationships discoverable through DOM semantics.",
+      "requirements": [
+        "Use an explicit label for the element with ID requester and set its input type to email.",
+        "Express the rejected state with aria-invalid and associate the exact helper message with aria-describedby.",
+        "Provide a native submit button and an independent status region for submission feedback."
+      ],
+      "walkthrough": [
+        "Match the label for attribute to the input ID so mouse and keyboard interaction use the real control.",
+        "Use the error element ID as an aria-describedby token so the correction can be discovered with the named field.",
+        "Keep server feedback in a status region and retain the submit button. Build the same semantics at mobile and desktop widths."
+      ],
+      "minutes": 30,
+      "references": [
+        {
+          "title": "W3C WAI · Labeling controls",
+          "url": "https://www.w3.org/WAI/tutorials/forms/labels/"
+        },
+        {
+          "title": "W3C WAI · User notification",
+          "url": "https://www.w3.org/WAI/tutorials/forms/notifications/"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Field semantics at 340 px",
+          "width": 340,
+          "checks": [
+            {
+              "name": "Label points to the email field",
+              "selector": "label[for=\"requester\"]",
+              "text": "Work email"
+            },
+            {
+              "name": "Email field is required and marked invalid",
+              "selector": "#requester[type=\"email\"][required][aria-invalid=\"true\"]",
+              "count": 1
+            },
+            {
+              "name": "Field names the error element",
+              "selector": "#requester",
+              "attribute": [
+                "aria-describedby",
+                "requester-error"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Recovery controls at 720 px",
+          "width": 720,
+          "checks": [
+            {
+              "name": "Give a specific field correction",
+              "selector": "#requester-error",
+              "text": "Enter a work email such as name@example.org."
+            },
+            {
+              "name": "Retain the retry button",
+              "selector": "form button[type=\"submit\"]",
+              "text": "Retry request"
+            },
+            {
+              "name": "Show independent submission feedback",
+              "selector": "[role=\"status\"]",
+              "text": "Request needs correction."
+            }
+          ]
+        }
+      ]
+    },
+    "transfer": [
+      {
+        "kind": "text",
+        "prompt": "The email instructions use id delivery-error and the control points to them. What exact string belongs in aria-describedby?",
+        "answer": "delivery-error",
+        "hint": "A programmatic relationship uses the target ID.",
+        "explanation": "The attribute carries an ID reference without a hash. The label remains the accessible name."
+      },
+      {
+        "kind": "choice",
+        "prompt": "On a rerender, the same input has aria-describedby=\"shipping-error\" but the error element now has id delivery-error. Which repair reconnects them?",
+        "choices": [
+          "Change the label text",
+          "Update the description ID reference",
+          "Add tabindex to the error"
+        ],
+        "answer": 1,
+        "hint": "Trace the literal IDs across the relationship.",
+        "explanation": "The ID reference must match an existing element. Focusability does not resolve a stale reference."
+      }
+    ]
+  },
+  {
+    "id": "html-operations-handoff-boss",
+    "lesson": "html-handoff-document",
+    "title": "Publish a shift handoff document",
+    "objective": "Combine landmark navigation, a usable service table, a disclosure, and a labeled action form.",
+    "level": "professional",
+    "format": "boss",
+    "rounds": [
+      {
+        "kind": "text",
+        "prompt": "What scope value associates a service-name header with its status row?",
+        "answer": "row",
+        "hint": "The name heads one row.",
+        "explanation": "scope=\"row\" identifies a header for the data cells in the same row."
+      },
+      {
+        "kind": "choice",
+        "prompt": "Which native element provides a collapse and expand pattern without scripts?",
+        "choices": [
+          "section",
+          "details",
+          "output"
+        ],
+        "answer": 1,
+        "hint": "This element has a summary child.",
+        "explanation": "details exposes the disclosure interaction through the browser and keeps the summary keyboard-operable."
+      }
+    ],
+    "challenge": {
+      "runtime": "html",
+      "filename": "handoff.html",
+      "brief": "Write the reusable handoff fragment for a night operations shift. Keep the service summary accessible without scripts. A teammate must be able to skip to handoff content, understand two service states, expand a rollback note, and submit an acknowledged incident identifier.",
+      "requirements": [
+        "Provide a jump link to #handoff, a single h1 Shift handoff, and a navigation region labeled Handoff.",
+        "Use a caption Current service state, two column headers, and one row header for each service. Mark API Degraded and Workers Healthy.",
+        "Use native details with summary Rollback notes and a form with a label Incident ID, a required incident input, and a submit button Acknowledge."
+      ],
+      "walkthrough": [
+        "Landmarks and the jump link reduce navigation time. Keep IDs unique so relationships resolve predictably.",
+        "Use scope on row and column headers. A caption identifies the purpose of the whole table.",
+        "Native details and submit controls maintain interaction when enhancement scripts are unavailable."
+      ],
+      "minutes": 50,
+      "references": [
+        {
+          "title": "W3C WAI · Labeling controls",
+          "url": "https://www.w3.org/WAI/tutorials/forms/labels/"
+        },
+        {
+          "title": "W3C WAI · User notification",
+          "url": "https://www.w3.org/WAI/tutorials/forms/notifications/"
+        },
+        {
+          "title": "W3C WAI · Tables with two headers",
+          "url": "https://www.w3.org/WAI/tutorials/tables/two-headers/"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Landmarks and native controls on mobile",
+          "width": 340,
+          "checks": [
+            {
+              "name": "Jump control resolves to the handoff target",
+              "selector": "a[href=\"#handoff\"]",
+              "text": "Skip to handoff"
+            },
+            {
+              "name": "Single handoff heading",
+              "selector": "h1",
+              "count": 1
+            },
+            {
+              "name": "Handoff region is present",
+              "selector": "#handoff h1",
+              "text": "Shift handoff"
+            },
+            {
+              "name": "Named navigation region",
+              "selector": "nav[aria-label=\"Handoff\"]",
+              "count": 1
+            },
+            {
+              "name": "Rollback uses a disclosure",
+              "selector": "details summary",
+              "text": "Rollback notes"
+            }
+          ]
+        },
+        {
+          "name": "Data and action contracts",
+          "width": 740,
+          "checks": [
+            {
+              "name": "Table identifies its purpose",
+              "selector": "table caption",
+              "text": "Current service state"
+            },
+            {
+              "name": "Both column headers have scope",
+              "selector": "thead th[scope=\"col\"]",
+              "count": 2
+            },
+            {
+              "name": "Both service rows have row headers",
+              "selector": "tbody th[scope=\"row\"]",
+              "count": 2
+            },
+            {
+              "name": "API status is Degraded",
+              "selector": "tbody tr:first-child td",
+              "text": "Degraded"
+            },
+            {
+              "name": "Workers status is Healthy",
+              "selector": "tbody tr:nth-child(2) td",
+              "text": "Healthy"
+            },
+            {
+              "name": "Incident form label resolves",
+              "selector": "label[for=\"incident\"]",
+              "text": "Incident ID"
+            },
+            {
+              "name": "Native action is available",
+              "selector": "form:has(#incident[required]) button[type=\"submit\"]",
+              "text": "Acknowledge"
+            }
+          ]
+        }
+      ]
+    },
+    "transfer": [
+      {
+        "kind": "text",
+        "prompt": "A handoff’s skip target has id=\"shift-main\". Type the jump link href value.",
+        "answer": "#shift-main",
+        "hint": "Use the fragment identifier for the existing destination.",
+        "explanation": "The hash identifies a location within the same document. An exact matching ID makes the link useful."
+      },
+      {
+        "kind": "choice",
+        "prompt": "A new data table describes each incident with an ID as the first cell and a status after it. Which markup exposes the ID as the row heading?",
+        "choices": [
+          "td with bold text",
+          "th scope=\"row\" around the incident ID",
+          "caption per incident row"
+        ],
+        "answer": 1,
+        "hint": "The ID names the remaining cells in that row.",
+        "explanation": "A row header carries the relationship programmatically. Visual emphasis alone does not establish which cells it labels."
+      }
+    ]
+  },
+  {
+    "id": "css-service-grid-project",
+    "lesson": "css-grid-implicit-subgrid",
+    "title": "Build a responsive service queue",
+    "objective": "Control the implicit grid with safe track sizes and switch layouts at a useful reading width.",
+    "level": "intermediate",
+    "format": "build",
+    "rounds": [
+      {
+        "kind": "text",
+        "prompt": "Which fraction unit distributes available track space proportionally?",
+        "answer": "fr",
+        "hint": "The unit is the suffix in 1fr.",
+        "explanation": "fr allocates a share of leftover space in an explicit grid track."
+      },
+      {
+        "kind": "choice",
+        "prompt": "Which track lowers the automatic minimum to zero?",
+        "choices": [
+          "minmax(0, 1fr)",
+          "1fr with no minimum change",
+          "max-content"
+        ],
+        "answer": 0,
+        "hint": "Choose the track that declares the minimum explicitly.",
+        "explanation": "1fr can carry an automatic minimum. minmax(0, 1fr) explicitly permits shrinking below the min-content size."
+      }
+    ],
+    "challenge": {
+      "runtime": "css",
+      "filename": "queue.css",
+      "brief": "Style the provided queue component. At 340 px, stack the cards in source order with a 12 px gap. At 680 px, show the first two cards side by side and leave the third on the next row. The card’s left and right padding should be 12 px. Keep long words from overflowing the grid.",
+      "requirements": [
+        "Apply display: grid to .queue and use one column at the narrow width.",
+        "At 580px and above, create two equal tracks with a zero minimum.",
+        "Add a 12px grid gap and 12px card padding. Keep card contents inside the allocated track."
+      ],
+      "walkthrough": [
+        "Start from a single explicit track and let the grid auto-place new cards.",
+        "Use minmax(0, 1fr) so the min-content size of a long title cannot force a track wider than the layout.",
+        "Allow long unbroken content to wrap. Avoid changing source order at any viewport size."
+      ],
+      "minutes": 30,
+      "references": [
+        {
+          "title": "W3C · CSS Grid Layout Level 2",
+          "url": "https://www.w3.org/TR/css-grid-2/"
+        },
+        {
+          "title": "MDN · CSS container queries",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Containment/Container_queries"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Stacked at 340 px",
+          "width": 340,
+          "checks": [
+            {
+              "name": "Queue is a grid",
+              "selector": ".queue",
+              "style": [
+                "display",
+                "grid"
+              ]
+            },
+            {
+              "name": "First and second cards stack",
+              "selector": ".queue > article",
+              "layout": "stacked"
+            },
+            {
+              "name": "Gap is 12 px",
+              "selector": ".queue",
+              "style": [
+                "row-gap",
+                "12px"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Two cards across at 680 px",
+          "width": 680,
+          "checks": [
+            {
+              "name": "First two cards share a row",
+              "selector": ".queue > article",
+              "layout": "same-row"
+            },
+            {
+              "name": "Card padding is 12 px",
+              "selector": ".queue > article",
+              "style": [
+                "padding-inline-start",
+                "12px"
+              ]
+            },
+            {
+              "name": "Unbroken text may wrap",
+              "selector": ".queue > article",
+              "style": [
+                "overflow-wrap",
+                "anywhere"
+              ]
+            }
+          ]
+        }
+      ],
+      "markup": "<section class=\"queue\" aria-label=\"Service queue\">\n  <article><h2>Queue</h2><p>east-worker-dispatch-delivery-congestion</p></article>\n  <article><h2>Gateway</h2><p>Ready</p></article>\n  <article><h2>Storage</h2><p>Verifying</p></article>\n</section>\n"
+    },
+    "transfer": [
+      {
+        "kind": "text",
+        "prompt": "The layout area is 612px wide. Two equal tracks share one 12px gap. How many CSS pixels does each track get?",
+        "answer": "300",
+        "hint": "Remove the gap before splitting the available width.",
+        "explanation": "The tracks share 600px after subtracting the one 12px gap, so each receives 300px."
+      },
+      {
+        "kind": "choice",
+        "prompt": "A long hostname sticks out of a 0-minimum grid track. Which declaration lets that text break even without normal word boundaries?",
+        "choices": [
+          "overflow-wrap: anywhere",
+          "white-space: nowrap",
+          "display: contents on the grid"
+        ],
+        "answer": 0,
+        "hint": "The track size and the text’s break opportunities are separate.",
+        "explanation": "A zero track minimum allows shrinkage. Overflow-wrap adds break opportunities so the actual text fits."
+      }
+    ]
+  },
+  {
+    "id": "css-shift-console-boss",
+    "lesson": "css-shift-review-interface",
+    "title": "Ship a portable shift console",
+    "objective": "Build a container-responsive, keyboard-visible operations component with a distinct critical state.",
+    "level": "professional",
+    "format": "boss",
+    "rounds": [
+      {
+        "kind": "text",
+        "prompt": "Which container-type value enables queries on the component’s inline dimension?",
+        "answer": "inline-size",
+        "hint": "Only the component’s width should drive the visual breakpoint.",
+        "explanation": "inline-size establishes a size query container for that dimension while allowing its block size to grow."
+      },
+      {
+        "kind": "choice",
+        "prompt": "At a wide viewport, which component can still need one column?",
+        "choices": [
+          "A small sidebar instance",
+          "Every console instance",
+          "Only the widest console"
+        ],
+        "answer": 0,
+        "hint": "A container can be narrower than the window.",
+        "explanation": "A narrow sidebar stays stacked even when the dashboard beside it meets the query threshold."
+      }
+    ],
+    "challenge": {
+      "runtime": "css",
+      "filename": "shift.css",
+      "brief": "The same shift console runs in a wide dashboard and a constrained sidebar. Use component-container width to lay out two cards only when their containing panel is at least 520px wide. Keep a clear 3px keyboard focus outline and a 4px logical start border for critical cards. Keep the supplied HTML order.",
+      "requirements": [
+        "Give each .shift-shell an inline-size query container. The sidebar is intentionally constrained even in a wide viewport.",
+        "Use a one-column .shift-cards grid with a 16px gap by default and two columns in a container at least 520px wide.",
+        "Mark .critical using a logical 4px start border. Keep a 3px solid outline on the supplied focus-state preview and real :focus-visible controls."
+      ],
+      "walkthrough": [
+        "Use container queries for reusable components. The compact sidebar and flexible dashboard can share a viewport with different available space.",
+        "Choose explicit grid tracks that adapt to shorter columns while preserving DOM order. Test placement by measuring both cards, not by screenshot alone.",
+        "Use a logical start border and an offset outline. The incident stays identifiable and the keyboard indicator sits outside the button."
+      ],
+      "minutes": 55,
+      "references": [
+        {
+          "title": "W3C · CSS Grid Layout Level 2",
+          "url": "https://www.w3.org/TR/css-grid-2/"
+        },
+        {
+          "title": "MDN · CSS container queries",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Containment/Container_queries"
+        },
+        {
+          "title": "MDN · :focus-visible",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Selectors/:focus-visible"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Narrow console preserves reading order",
+          "width": 340,
+          "checks": [
+            {
+              "name": "Both dashboard cards stack",
+              "selector": ".shift-main .shift-card",
+              "layout": "stacked"
+            },
+            {
+              "name": "Gap stays 16 px",
+              "selector": ".shift-main .shift-cards",
+              "style": [
+                "row-gap",
+                "16px"
+              ]
+            },
+            {
+              "name": "Critical card has a logical marker",
+              "selector": ".critical",
+              "style": [
+                "border-inline-start-width",
+                "4px"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Wide dashboard and narrow sidebar coexist",
+          "width": 760,
+          "checks": [
+            {
+              "name": "Dashboard is a width query container",
+              "selector": ".shift-main",
+              "style": [
+                "container-type",
+                "inline-size"
+              ]
+            },
+            {
+              "name": "Dashboard cards share a row",
+              "selector": ".shift-main .shift-card",
+              "layout": "same-row"
+            },
+            {
+              "name": "Sidebar stays stacked",
+              "selector": ".shift-sidebar .shift-card",
+              "layout": "stacked"
+            },
+            {
+              "name": "Focus treatment has 3 px width",
+              "selector": ".focus-preview",
+              "style": [
+                "outline-width",
+                "3px"
+              ]
+            },
+            {
+              "name": "Focus treatment is solid",
+              "selector": ".focus-preview",
+              "style": [
+                "outline-style",
+                "solid"
+              ]
+            }
+          ]
+        }
+      ],
+      "markup": "<section class=\"shift-shell shift-main\" aria-label=\"Shift dashboard\">\n  <div class=\"shift-cards\">\n    <article class=\"shift-card critical\"><h2>Gateway</h2><p>Critical</p><button class=\"focus-preview\">Review gateway</button></article>\n    <article class=\"shift-card\"><h2>Worker</h2><p>Healthy</p><button>Review worker</button></article>\n  </div>\n</section>\n<section class=\"shift-shell shift-sidebar\" aria-label=\"Sidebar replica\">\n  <div class=\"shift-cards\">\n    <article class=\"shift-card\"><h2>Database</h2><p>Ready</p></article>\n    <article class=\"shift-card\"><h2>Cache</h2><p>Ready</p></article>\n  </div>\n</section>\n"
+    },
+    "transfer": [
+      {
+        "kind": "text",
+        "prompt": "An inline-size query enables two columns at 520px. The dashboard slot is 544px wide and the viewport is 820px. How many columns does this slot have?",
+        "answer": "2",
+        "hint": "Only the container width is compared with 520px.",
+        "explanation": "The 544px container satisfies its own query, independent of the viewport and nearby components."
+      },
+      {
+        "kind": "choice",
+        "prompt": "An incident card is shown in right-to-left text. Which property keeps its marker on the reading start side?",
+        "choices": [
+          "border-left",
+          "border-inline-start",
+          "outline-offset"
+        ],
+        "answer": 1,
+        "hint": "Choose a logical box side.",
+        "explanation": "A logical start border follows writing direction and can move to the right automatically in a right-to-left layout."
+      }
+    ]
+  }
+]

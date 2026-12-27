@@ -22,8 +22,9 @@ const frameHash = createHash('sha256').update(frameScript).digest('base64');
 const framePolicy = "default-src 'none'; script-src 'sha256-" + frameHash +
   "'; style-src 'unsafe-inline'; img-src data:; media-src data:; font-src data:; worker-src blob:; connect-src 'none'; " +
   "base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts";
-const framePage = '<!doctype html><html lang="en"><meta charset="utf-8"><title>Study example</title>' +
+const framePage = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Study example</title>' +
   '<body><main></main><script>' + frameScript + '</script></body></html>';
+const practiceKit = readFileSync(new URL('../scripts/arcade-practice-kit.mjs', import.meta.url), 'utf8');
 const staticFiles = new Map([
   ['/arcade.css', ['text/css; charset=utf-8', '../public/arcade.css']],
   ['/arcade-scene.css', ['text/css; charset=utf-8', '../public/arcade-scene.css']],
@@ -31,6 +32,8 @@ const staticFiles = new Map([
   ['/c-type-models.js', ['text/javascript; charset=utf-8', '../public/c-type-models.js']],
   ['/arcade.js', ['text/javascript; charset=utf-8', '../public/arcade.js']],
   ['/arcade-draft.js', ['text/javascript; charset=utf-8', '../public/arcade-draft.js']],
+  ['/arcade-challenge.js', ['text/javascript; charset=utf-8', '../public/arcade-challenge.js']],
+  ['/arcade-challenge.css', ['text/css; charset=utf-8', '../public/arcade-challenge.css']],
   ['/app.css', ['text/css; charset=utf-8', '../public/app.css']],
   ['/study.css', ['text/css; charset=utf-8', '../public/study.css']],
   ['/theme.js', ['text/javascript; charset=utf-8', '../public/theme.js']],
@@ -317,6 +320,22 @@ export function createApp({ store, origin, railwayIngress = false, mentor = null
         res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
         res.end(req.method === 'HEAD' ? undefined : 'ok\n');
         return;
+      }
+      const practiceDownload = /^\/arcade\/([a-z0-9-]+)\/(kit|starter)$/.exec(path);
+      if (practiceDownload && req.method !== 'POST') {
+        const [, id, resource] = practiceDownload;
+        const project = getArcadeGame(id)?.challenge;
+        if (project && (resource === 'starter' || project.execution === 'local')) {
+          const filename = resource === 'starter' ? project.filename : id + '.mjs';
+          const content = resource === 'starter' ? project.starter : practiceKit + '\nrunPracticeKit(' + JSON.stringify({
+            runtime: project.runtime, filename: project.filename, standard: project.standard,
+            starter: project.starter, cases: project.cases,
+          }) + ', process.argv.slice(2));\n';
+          res.setHeader('Content-Disposition', 'attachment; filename="' + filename + '"');
+          res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+          res.end(req.method === 'HEAD' ? undefined : content);
+          return;
+        }
       }
 
       user = session ? store.getSession(session) : null;

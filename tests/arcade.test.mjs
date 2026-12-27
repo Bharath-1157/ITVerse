@@ -318,7 +318,7 @@ test('guest practice is stateless and separates browser CSRF, mission state and 
   await register(guest, 'Previous Guest Learner', 'arcade-former-guest@example.test');
   assert.match((await guest.get(path)).body, /Ready to play/);
   assert.match((await guest.get(gamePath('sql-ticket-fanout'))).body, /Mission locked/);
-  assert.match((await guest.get('/arcade')).body, /<strong>0<\/strong><span>XP/);
+  assert.match((await guest.get('/arcade')).body, /<dt>XP<\/dt><dd>0<\/dd>/);
 });
 
 test('public rankings require opt-in and durable Arcade state survives reopening SQLite', async t => {
@@ -374,7 +374,7 @@ test('public rankings require opt-in and durable Arcade state survives reopening
   assert.match((await guest.get('/arcade/leaderboard')).body, /Public rankings are empty/);
   const traditional = await publicLearner.get('/dashboard');
   assert.doesNotMatch(traditional.body, /Resume Arcade mission/);
-  assert.match((await publicLearner.get('/arcade')).body, /<strong>30<\/strong><span>XP/);
+  assert.match((await publicLearner.get('/arcade')).body, /<dt>XP<\/dt><dd>30<\/dd>/);
 });
 
 test('rankings only count current catalog revisions', async () => {

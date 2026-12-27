@@ -20,7 +20,9 @@ Browse lessons as a visitor. Create an account to choose a career goal, take ass
 
 Choose traditional lessons, game-based learning, or a combined path. Each mission links to an existing lesson and its evidence. Guests can practice, and signed-in learners build a private skill tree with saved progress. The leaderboard uses opt-in aliases.
 
-[Open ITVerse Arcade](https://itverse-production.up.railway.app/arcade) · [Mission-to-concept matrix](docs/ARCADE_COVERAGE.md) · [Game design and scoring](docs/ARCADE_DESIGN.md)
+Every programming course and the networking path have an editable project and a professional boss battle with a starter, acceptance cases and worked solution. JavaScript, HTML and CSS projects run in the browser. Download the native checkers for the other projects.
+
+[Open ITVerse Arcade](https://itverse-production.up.railway.app/arcade) · [Mission-to-concept matrix](docs/ARCADE_COVERAGE.md) · [Lesson benchmark audit](docs/LESSON_BENCHMARK_MATRIX.md)
 
 ## Run locally
 

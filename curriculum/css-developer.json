@@ -1756,7 +1756,7 @@
       "revision": 1,
       "title": "Transforms, keyframes, and reduced motion",
       "summary": "Use decorative animation without making feedback depend on motion.",
-      "minutes": 27,
+      "minutes": 33,
       "skill": "Transforms, keyframes, and reduced motion",
       "level": "intermediate",
       "prerequisites": [
@@ -1797,14 +1797,24 @@
         },
         {
           "title": "Trace keyframes and transforms",
-          "text": "The running class applies a one-second animation. @keyframes interpolates transform from translateX(0) to translateX(20px), and both fill mode retains the endpoint. A transform changes visual rendering without relocating surrounding normal-flow boxes. Animation and compositing behavior depend on the browser; profile actual rendering rather than assuming a transform is free."
+          "text": "The running class applies a one-second animation. @keyframes interpolates transform from translateX(0) to translateX(20px), and both fill mode retains the endpoint. A transform changes visual rendering without relocating surrounding normal-flow boxes. Animation and compositing behavior depend on the browser; profile actual rendering rather than assuming a transform is free.\n\nThe layout box and its painted position can differ. A translated marker can visually overlap a neighbor that still occupies its original layout position. It can extend scrollable overflow, and a non-none transform can establish a stacking context and a containing block for positioned descendants. These are separate from the question of whether the browser can composite the animation efficiently. Use margin or grid placement when you intend the surrounding layout to change."
         },
         {
           "title": "Respect reduced motion",
           "text": "When prefers-reduced-motion:reduce matches, a later rule removes animation and transform. The same click still sets Reviewed; it does not wait for an animationend event that may never occur. Test both preference settings, keyboard activation and computed animation-name. The disabled animation is a deliberate fallback rather than a loss of task feedback."
+        },
+        {
+          "title": "Measure layout and visual coordinates in endpoint.html",
+          "text": "Open endpoint.html and activate Measure endpoint. The track is positioned so the marker’s offsetParent is the track. offsetLeft reads the marker’s layout position relative to that parent. getBoundingClientRect returns viewport coordinates after CSS transforms. Subtract the two rectangle left edges so the visual measurement is relative to the track. Here the simple track has neither padding nor a border, which keeps both measurements on the same origin.\n\nThe animation is paused and starts with a negative one-second delay. The lab samples the endpoint immediately and the forwards part of both retains the last keyframe. With the standard preference, expect layout x = 0 and visual x = 24. With reduced motion, animation:none removes the transformation, so both measurements are 0. The same keyboard action still produces a meaningful status in either case.",
+          "filename": "endpoint.html",
+          "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>Measure a transform endpoint</title>\n  <style>\n    .track {\n      position: relative;\n      inline-size: 90px;\n      background: #e0e7ec;\n    }\n\n    .marker {\n      inline-size: 12px;\n      block-size: 12px;\n      background: #135a4d;\n    }\n\n    .preview .marker {\n      /* The lab freezes the timeline at its endpoint for a repeatable measurement. */\n      animation: shift 1s linear -1s 1 both paused;\n    }\n\n    @keyframes shift {\n      from { transform: translateX(0); }\n      to { transform: translateX(24px); }\n    }\n\n    @media (prefers-reduced-motion: reduce) {\n      .preview .marker { animation: none; }\n    }\n  </style>\n</head>\n<body>\n  <main>\n    <h1>Measure a transform endpoint</h1>\n    <div class=\"track\" aria-hidden=\"true\"><div class=\"marker\"></div></div>\n    <button type=\"button\" id=\"measure\">Measure endpoint</button>\n    <p id=\"readings\" role=\"status\">Measure to compare layout and visual coordinates.</p>\n  </main>\n  <script>\n    const track = document.querySelector('.track');\n    const marker = track.querySelector('.marker');\n    const readings = document.querySelector('#readings');\n\n    document.querySelector('#measure').addEventListener('click', () => {\n      track.classList.add('preview');\n      const layout = marker.offsetLeft;\n      const visual = Math.round(marker.getBoundingClientRect().left - track.getBoundingClientRect().left);\n      readings.textContent = 'Layout x: ' + layout + ' px. Visual x: ' + visual + ' px.';\n    });\n  </script>\n</body>\n</html>"
+        },
+        {
+          "title": "Debug an animation that snaps back or traps feedback",
+          "text": "In browser DevTools, leave the standard motion preference active and remove the forwards fill by replacing both with none in the paused lab. At the end of the active interval the animation stops supplying transform, so the visual coordinate returns to 0. Restore both to retain 24 px. Change the shift endpoint to 40 px and verify that the layout coordinate remains 0, then use margin-inline-start: 40px with animation disabled to compare a true layout change.\n\nIf a production icon moves but its status remains stale when users request less motion, look for an animationend-only update in the interaction handler. Removing the animation can prevent that event from firing. Update the status when work succeeds, then decorate the feedback separately. Verify with DevTools emulation in both preference modes, using the computed animation-name and the visible status."
         }
       ],
-      "exercise": "Run the example, inspect the specified computed values, and complete the four worked challenges. Compare the browser result with your prediction.",
+      "exercise": "1. Run motion.html and activate its native button with Enter. Confirm both motion settings produce Reviewed while only the standard preference uses the slide animation.\n\n2. Run endpoint.html and predict layout x and visual x. Compare both preference settings. Replace the endpoint with 40 px, remove the fill mode and measure again. Explain how constant layout differs from transient painting.\n\n3. Add a second confirmation control with independent status text. Simulate reduced motion and test both controls with Tab and Space. Keep their status updates in the interaction handlers.",
       "challenges": [
         {
           "level": "beginner",
@@ -1919,11 +1929,25 @@
         {
           "title": "MDN CSS animations",
           "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Animations/Using"
+        },
+        {
+          "title": "CSS Transforms Level 1 · Transform rendering model",
+          "url": "https://drafts.csswg.org/css-transforms-1/#transform-rendering",
+          "organization": "CSS Working Group",
+          "authority": "Explains transformed coordinate systems, overflow, stacking contexts, and containing blocks.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "CSS Animations Level 1 · Fill mode",
+          "url": "https://drafts.csswg.org/css-animations/#animation-fill-mode",
+          "organization": "CSS Working Group",
+          "authority": "Defines when animation values apply before and after the active interval.",
+          "accessed": "2026-12-27"
         }
       ],
       "timing": {
-        "study": 13,
-        "practice": 14
+        "study": 14,
+        "practice": 19
       },
       "relatedLessonIds": [
         "html-document-structure"

@@ -1,0 +1,1078 @@
+[
+  {
+    "id": "sql-active-service-checks",
+    "lesson": "sql-join-cardinality-and-row-preservation",
+    "title": "Keep silent services in the report",
+    "objective": "Retain services with zero recent failures while counting matching check rows.",
+    "level": "intermediate",
+    "format": "build",
+    "rounds": [
+      {
+        "kind": "choice",
+        "prompt": "Which relation defines how many rows the report needs?",
+        "choices": [
+          "Services",
+          "Failed checks",
+          "The newest check timestamp"
+        ],
+        "answer": 0,
+        "hint": "Use the table whose rows have to survive the join.",
+        "explanation": "One output row is needed per service, including services without any checks."
+      },
+      {
+        "kind": "text",
+        "prompt": "Service 6 has no check rows and service 7 has three matches. Enter the report rows in order with format 6|x,7|y.",
+        "answer": "6|0,7|3",
+        "hint": "Start from both services. An unmatched status contributes nothing to COUNT(checks.service_id).",
+        "explanation": "The left join retains service 6 through a null-extended row. COUNT checks the joined column and yields 0 there. The three matches for service 7 all count."
+      }
+    ],
+    "challenge": {
+      "runtime": "sqlite",
+      "filename": "report.sql",
+      "brief": "Operations wants one row for every service in the seed database. Return its integer ID and how many check records have the exact outcome fail. Run the report against empty and populated databases.",
+      "requirements": [
+        "Read services(id) and checks(service_id, outcome).",
+        "Return exactly two columns, service ID and failure count, in ascending service ID order.",
+        "Preserve services with no failure and count repeated fail rows."
+      ],
+      "walkthrough": [
+        "Begin with services because it defines the required output grain.",
+        "Attach only matching failure rows in ON. A service with no such row receives a null-extended row.",
+        "Count the joined service ID so a null-extended row contributes zero. Order rows explicitly."
+      ],
+      "minutes": 18,
+      "references": [
+        {
+          "title": "SQLite SELECT · outer-join processing and WHERE",
+          "url": "https://www.sqlite.org/lang_select.html#whereclause"
+        },
+        {
+          "title": "SQLite aggregate functions · count and sum",
+          "url": "https://www.sqlite.org/lang_aggfunc.html"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Failures, successes, and a quiet service",
+          "input": "CREATE TABLE services(id INTEGER PRIMARY KEY);\nCREATE TABLE checks(service_id INTEGER REFERENCES services, outcome TEXT NOT NULL);\nINSERT INTO services VALUES (9),(2),(5);\nINSERT INTO checks VALUES (2,'fail'),(2,'ok'),(2,'fail'),(9,'ok');\n",
+          "stdout": "2|2\n5|0\n9|0\n",
+          "stderr": "",
+          "status": 0
+        },
+        {
+          "name": "Services exist but no checks have arrived",
+          "input": "CREATE TABLE services(id INTEGER PRIMARY KEY);\nCREATE TABLE checks(service_id INTEGER REFERENCES services, outcome TEXT NOT NULL);\nINSERT INTO services VALUES (8),(1);\n",
+          "stdout": "1|0\n8|0\n",
+          "stderr": "",
+          "status": 0
+        },
+        {
+          "name": "New database has no services",
+          "input": "CREATE TABLE services(id INTEGER PRIMARY KEY);\nCREATE TABLE checks(service_id INTEGER REFERENCES services, outcome TEXT NOT NULL);\n",
+          "stdout": "",
+          "stderr": "",
+          "status": 0
+        }
+      ]
+    },
+    "transfer": [
+      {
+        "kind": "choice",
+        "prompt": "A refactor moves `checks.outcome = 'fail'` from ON to WHERE. What disappears from the report?",
+        "choices": [
+          "All failed checks",
+          "Services with zero failing checks",
+          "Only services with duplicate primary keys"
+        ],
+        "answer": 1,
+        "hint": "Ask how the WHERE predicate evaluates for the right side of the unmatched row.",
+        "explanation": "After null extension, a comparison against the missing outcome yields NULL and the WHERE clause removes that row."
+      },
+      {
+        "kind": "text",
+        "prompt": "Service 4 recorded one fail and three ok checks. Service 9 recorded only an ok check. Enter the ordered output as ID|count,ID|count.",
+        "answer": "4|1,9|0",
+        "hint": "Only failed check records match. Keep both services.",
+        "explanation": "The qualifying failure contributes one for service 4. Service 9 survives the left join but contributes zero to COUNT(checks.service_id)."
+      }
+    ]
+  },
+  {
+    "id": "sql-incident-review-boss",
+    "lesson": "sql-cte-window-metrics",
+    "title": "Build the incident review report",
+    "objective": "Combine a per-team aggregate with deterministic top-row selection without losing empty teams.",
+    "level": "professional",
+    "format": "boss",
+    "rounds": [
+      {
+        "kind": "choice",
+        "prompt": "Two incidents have the same severity. How do you guarantee incident ID 7 ranks before incident ID 12?",
+        "choices": [
+          "Sort the outer report by team",
+          "Use ORDER BY severity DESC, id ASC in the window",
+          "Group by severity"
+        ],
+        "answer": 1,
+        "hint": "The final report order and the order within each window are independent.",
+        "explanation": "The secondary window key breaks the tie before ROW_NUMBER assigns ranks."
+      },
+      {
+        "kind": "text",
+        "prompt": "Team api has resolved incident ID 9 with severity 3 and 8 minutes, and resolved incident ID 5 with severity 3 and 0 minutes. Enter its row as team|count|minutes|winning_id.",
+        "answer": "api|2|8|5",
+        "hint": "Zero minutes is a legitimate resolved duration. Break a tie on severity using the smaller incident ID.",
+        "explanation": "Both rows contribute to the count and their minutes total 8. The severity tie is broken by ID, so 5 is the winner."
+      }
+    ],
+    "challenge": {
+      "runtime": "sqlite",
+      "filename": "review.sql",
+      "brief": "The incident review dashboard needs one row per team with its resolved incident count, total resolved minutes, and the ID of its most severe resolved incident. For tied severity, smaller incident ID wins. For no resolutions, emit count 0, minutes 0 and a NULL incident ID.",
+      "requirements": [
+        "Use only outcome resolved in both the ranking and the aggregate.",
+        "Use a deterministic ordering inside each team and retain teams with zero resolutions.",
+        "Emit team, count, minutes and incident ID, in ascending team name order. SQLite prints NULL as an empty field in the fixtures."
+      ],
+      "walkthrough": [
+        "Build one CTE for resolved rows so both the counts and the winner use the same subset.",
+        "Group those rows per team and rank the same rows independently by severity descending, then incident ID ascending.",
+        "Left join the one-row aggregates and rank-one results to teams. Apply COALESCE only to the numerical totals."
+      ],
+      "minutes": 42,
+      "references": [
+        {
+          "title": "SQLite WITH clause · ordinary common table expressions",
+          "url": "https://www.sqlite.org/lang_with.html"
+        },
+        {
+          "title": "SQLite window functions · partitioning, window order and row_number",
+          "url": "https://www.sqlite.org/windowfunctions.html"
+        },
+        {
+          "title": "SQLite SELECT · outer-join processing and WHERE",
+          "url": "https://www.sqlite.org/lang_select.html#whereclause"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Tied severity, open work, and a quiet queue",
+          "input": "CREATE TABLE teams(name TEXT PRIMARY KEY NOT NULL);\nCREATE TABLE incidents(id INTEGER PRIMARY KEY, team TEXT NOT NULL REFERENCES teams, severity INTEGER NOT NULL, minutes INTEGER NOT NULL, outcome TEXT NOT NULL);\nINSERT INTO teams VALUES ('net'),('db'),('app');\nINSERT INTO incidents VALUES (12,'net',4,10,'resolved'),(7,'net',4,20,'resolved'),(8,'net',5,200,'open'),(11,'db',3,0,'resolved'),(13,'db',2,9,'resolved');\n",
+          "stdout": "app|0|0|\ndb|2|9|11\nnet|2|30|7\n",
+          "stderr": "",
+          "status": 0
+        },
+        {
+          "name": "A zero-minute resolution and an unresolved-only team",
+          "input": "CREATE TABLE teams(name TEXT PRIMARY KEY NOT NULL);\nCREATE TABLE incidents(id INTEGER PRIMARY KEY, team TEXT NOT NULL REFERENCES teams, severity INTEGER NOT NULL, minutes INTEGER NOT NULL, outcome TEXT NOT NULL);\nINSERT INTO teams VALUES ('beta'),('alpha');\nINSERT INTO incidents VALUES (1,'alpha',9,3,'open'),(2,'beta',1,0,'resolved');\n",
+          "stdout": "alpha|0|0|\nbeta|1|0|2\n",
+          "stderr": "",
+          "status": 0
+        },
+        {
+          "name": "No teams yet",
+          "input": "CREATE TABLE teams(name TEXT PRIMARY KEY NOT NULL);\nCREATE TABLE incidents(id INTEGER PRIMARY KEY, team TEXT NOT NULL REFERENCES teams, severity INTEGER NOT NULL, minutes INTEGER NOT NULL, outcome TEXT NOT NULL);\n",
+          "stdout": "",
+          "stderr": "",
+          "status": 0
+        }
+      ]
+    },
+    "transfer": [
+      {
+        "kind": "choice",
+        "prompt": "A team’s only incident is open and has severity 10. Where must the resolved filter act so that it cannot win?",
+        "choices": [
+          "In the final ORDER BY expression",
+          "Only after selecting each team’s winning row",
+          "On the rows supplied to the aggregate and rank calculations"
+        ],
+        "answer": 2,
+        "hint": "The underlying candidates must agree in both parts of the report.",
+        "explanation": "Supplied through the resolved CTE, open incidents never enter the aggregate or the ranking, and the team remains through the left join."
+      },
+      {
+        "kind": "text",
+        "prompt": "Team ops has resolved incident 6 with severity 2 and 12 minutes, resolved incident 8 with severity 4 and 7 minutes, and open incident 4 with severity 9 and 1 minute. Enter team|count|minutes|winner.",
+        "answer": "ops|2|19|8",
+        "hint": "Ignore the open incident before summing or ranking.",
+        "explanation": "Count the two resolved incidents and total 19 minutes. Incident 8 wins on severity, regardless of the open incident or smaller resolved ID."
+      }
+    ]
+  },
+  {
+    "id": "bash-forward-records",
+    "lesson": "bash-read-input-and-status",
+    "title": "Keep line boundaries intact",
+    "objective": "Read check records literally and handle a final line with no newline.",
+    "level": "intermediate",
+    "format": "build",
+    "rounds": [
+      {
+        "kind": "choice",
+        "prompt": "Which Bash read form keeps the spaces and backslashes in a record?",
+        "choices": [
+          "read line",
+          "IFS= read -r line",
+          "echo \"$line\""
+        ],
+        "answer": 1,
+        "hint": "Look for one option that changes escape handling and one setting that preserves whitespace.",
+        "explanation": "An empty IFS keeps surrounding whitespace. The -r switch stops read from consuming backslashes."
+      },
+      {
+        "kind": "text",
+        "prompt": "The producer supplies a valid FAIL record, then BAD|second, then another valid FAIL record. What numeric exit status must the filter return?",
+        "answer": "2",
+        "hint": "The contract tells a caller how to distinguish partial stdout from a completed run.",
+        "explanation": "The status is 2 because BAD fails validation. Previously emitted stdout is only partial, and the later record is not processed."
+      }
+    ],
+    "challenge": {
+      "runtime": "bash",
+      "filename": "filter.sh",
+      "brief": "A producer writes one service check per line using the format state|label. Print only the labels of FAIL records. Pass spaces, backslashes and additional pipes through in the label. If a line is malformed, write its diagnostic to standard error and exit 2.",
+      "requirements": [
+        "Recognize the exact states PASS and FAIL followed by a pipe and a nonempty label.",
+        "Keep each label byte-for-byte. Input does not contain NUL characters.",
+        "Process a final nonempty line even when the producer omitted its newline. Emit `invalid record at line N` for a malformed line."
+      ],
+      "walkthrough": [
+        "Use IFS= read -r to read the entire record, keeping leading spaces and backslashes.",
+        "Use parameter expansion to split around the first pipe, then validate the state and label.",
+        "Write data with a fixed printf format and send diagnostics to standard error. The exit status lets a caller tell partial output from a clean run."
+      ],
+      "minutes": 18,
+      "references": [
+        {
+          "title": "GNU Bash Reference Manual · read and printf builtins",
+          "url": "https://www.gnu.org/software/bash/manual/bash.pdf#page=76"
+        },
+        {
+          "title": "GNU Bash Reference Manual · trap and exit",
+          "url": "https://www.gnu.org/software/bash/manual/bash.pdf#page=60"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Spaces and backslashes survive an unterminated final record",
+          "input": "PASS|cache west\nFAIL|  rack\\west | bay 2\nFAIL|a%b",
+          "stdout": "  rack\\west | bay 2\na%b\n",
+          "stderr": "",
+          "status": 0
+        },
+        {
+          "name": "A bad record fails after any prior outputs",
+          "input": "FAIL|first\nMAYBE|second\nFAIL|third\n",
+          "stdout": "first\n",
+          "stderr": "invalid record at line 2\n",
+          "status": 2
+        },
+        {
+          "name": "No records on empty input",
+          "input": "",
+          "stdout": "",
+          "stderr": "",
+          "status": 0
+        }
+      ]
+    },
+    "transfer": [
+      {
+        "kind": "choice",
+        "prompt": "The input contains `FAIL|rack|east`. Which expansion removes through only the first pipe?",
+        "choices": [
+          "${line#*|}",
+          "${line##*|}",
+          "${line%%|*}"
+        ],
+        "answer": 0,
+        "hint": "A single # removes the shortest matching prefix.",
+        "explanation": "The shortest prefix ending at a pipe is FAIL|. The remaining label preserves its internal pipe."
+      },
+      {
+        "kind": "text",
+        "prompt": "The line `FAIL|rack|east` is followed by `PASS|cache`, with no final newline. Enter the exact single output line with no newline.",
+        "answer": "rack|east",
+        "hint": "Only FAIL records print their complete labels.",
+        "explanation": "The interior pipe is part of a label. The final PASS line is valid but produces no output."
+      }
+    ]
+  },
+  {
+    "id": "bash-review-handoff-boss",
+    "lesson": "bash-reconcile-handoffs",
+    "title": "Validate an entire operational handoff",
+    "objective": "Reconcile an ordered Bash status ledger and publish only a completely validated report.",
+    "level": "professional",
+    "format": "boss",
+    "rounds": [
+      {
+        "kind": "choice",
+        "prompt": "What structure preserves registration order in the final report?",
+        "choices": [
+          "Iteration over the associative array",
+          "An indexed array appended to on successful registration",
+          "The order of finish commands"
+        ],
+        "answer": 1,
+        "hint": "Lookup and ordering are different requirements.",
+        "explanation": "The state map handles updates by identifier. The order list records first registration explicitly."
+      },
+      {
+        "kind": "text",
+        "prompt": "A batch registers box-8, registers box-4, then finishes box-4. Enter the two output rows in order with format ID|state,ID|state.",
+        "answer": "box-8|pending,box-4|ready",
+        "hint": "Only a finish record updates pending state, and the registration order is stable.",
+        "explanation": "box-8 remains pending. box-4 moves to ready. The report prints both in their original registration order."
+      }
+    ],
+    "challenge": {
+      "runtime": "bash",
+      "filename": "handoff.sh",
+      "brief": "The maintenance shift sends register|ID and finish|ID records. Identifiers begin with an ASCII letter and contain only letters, digits, underscores and hyphens, up to 32 characters. Emit one line per registered ID in registration order, `ID|ready` or `ID|pending`. Reject malformed records, duplicate registration, finish-before-register, and duplicate finish with no partial report.",
+      "requirements": [
+        "Use Bash 4 or later and process a final line without a newline.",
+        "A valid identifier is unique at registration and can transition from pending to ready once.",
+        "Print `invalid handoff at line N` to stderr and exit 2 for malformed input or impossible transitions. Publish no stdout on failure."
+      ],
+      "walkthrough": [
+        "Track state by identifier in an associative array and retain registration order separately in an indexed array.",
+        "Parse a record completely before indexing the map. A missing map entry and a pending entry mean different things on finish.",
+        "Print the ordered results only after the input loop has finished validating every transition. Until then the staged report lives in memory."
+      ],
+      "minutes": 35,
+      "references": [
+        {
+          "title": "GNU Bash Reference Manual · read and printf builtins",
+          "url": "https://www.gnu.org/software/bash/manual/bash.pdf#page=76"
+        },
+        {
+          "title": "GNU Bash Reference Manual · indexed and associative arrays",
+          "url": "https://www.gnu.org/software/bash/manual/bash.pdf#page=107"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Two registrations with an out-of-order completion",
+          "input": "register|west-4\nregister|north_2\nfinish|north_2",
+          "stdout": "west-4|pending\nnorth_2|ready\n",
+          "stderr": "",
+          "status": 0
+        },
+        {
+          "name": "Invalid transition fails with no partial report",
+          "input": "register|edge\nfinish|edge\nfinish|edge\n",
+          "stdout": "",
+          "stderr": "invalid handoff at line 3\n",
+          "status": 2
+        },
+        {
+          "name": "Duplicate registration rejects the entire report",
+          "input": "register|edge\nregister|edge\n",
+          "stdout": "",
+          "stderr": "invalid handoff at line 2\n",
+          "status": 2
+        },
+        {
+          "name": "Finish for an unknown identifier is invalid",
+          "input": "finish|edge\n",
+          "stdout": "",
+          "stderr": "invalid handoff at line 1\n",
+          "status": 2
+        },
+        {
+          "name": "An identifier containing spaces is invalid",
+          "input": "register|west rack\n",
+          "stdout": "",
+          "stderr": "invalid handoff at line 1\n",
+          "status": 2
+        }
+      ]
+    },
+    "transfer": [
+      {
+        "kind": "choice",
+        "prompt": "A batch tries to finish a job whose identifier never appeared in register. What must the failed batch publish?",
+        "choices": [
+          "A pending row for the identifier",
+          "A ready row for the identifier",
+          "No standard output"
+        ],
+        "answer": 2,
+        "hint": "This exercise accepts publication only after every transition was valid.",
+        "explanation": "An unknown identifier has no pending state to advance. The diagnostic goes to stderr and there is no published report."
+      },
+      {
+        "kind": "text",
+        "prompt": "A batch registers rack-7, finishes rack-7, registers edge_2, and finishes edge_2. Enter the two ordered rows as ID|state,ID|state.",
+        "answer": "rack-7|ready,edge_2|ready",
+        "hint": "Only registration appends to the report order.",
+        "explanation": "Each target made one valid pending-to-ready transition. rack-7 still comes before edge_2 in the report."
+      }
+    ]
+  },
+  {
+    "id": "go-message-width",
+    "lesson": "go-values-arrays-and-runes",
+    "title": "Measure UTF-8 payload and text length",
+    "objective": "Distinguish byte length from Unicode code-point count when measuring a valid string.",
+    "level": "intermediate",
+    "format": "build",
+    "rounds": [
+      {
+        "kind": "choice",
+        "prompt": "How many bytes and code points are in `e` followed by U+0301?",
+        "choices": [
+          "2 bytes and 1 code point",
+          "3 bytes and 2 code points",
+          "3 bytes and 3 code points"
+        ],
+        "answer": 1,
+        "hint": "ASCII e uses one byte. U+0301 uses two.",
+        "explanation": "The accent combines in display, while Go still decodes two code points from three bytes."
+      },
+      {
+        "kind": "text",
+        "prompt": "The input line is the ASCII letter Z followed by 猫. Before its newline, how many UTF-8 bytes and Unicode code points does it contain? Enter bytes|codepoints.",
+        "answer": "4|2",
+        "hint": "ASCII consumes one byte. The character 猫 consumes three bytes in UTF-8.",
+        "explanation": "The line has four bytes and two decoded Unicode code points. The scanner excludes its ending newline."
+      }
+    ],
+    "challenge": {
+      "runtime": "go",
+      "filename": "main.go",
+      "brief": "A message ingest service needs both a byte budget and a code-point count. For every valid input line, print its UTF-8 byte count and code-point count. For invalid UTF-8 write a line-indexed diagnostic and return status 2.",
+      "requirements": [
+        "Read standard input by line, excluding the newline from each count.",
+        "Use one-based line numbers in error messages. An empty line produces `0|0`.",
+        "A malformed line prints `invalid UTF-8 at line N` to stderr and exits 2. For a scanner failure print `cannot read messages` and exit 2."
+      ],
+      "walkthrough": [
+        "Check ValidString first because RuneCountInString counts each invalid byte as one replacement code point.",
+        "len counts the bytes of a Go string. RuneCountInString counts decoded Unicode code points.",
+        "Check Scanner.Err after the loop. Its ScanLines split emits the final line even without a newline."
+      ],
+      "minutes": 20,
+      "references": [
+        {
+          "title": "Go unicode/utf8 · ValidString and RuneCountInString",
+          "url": "https://pkg.go.dev/unicode/utf8"
+        },
+        {
+          "title": "Go bufio · Scanner, ScanLines and Err",
+          "url": "https://pkg.go.dev/bufio#Scanner"
+        }
+      ],
+      "cases": [
+        {
+          "name": "ASCII, multibyte text, combining mark, and empty line",
+          "input": "abc\ncafé\n猫\né\n\n",
+          "stdout": "3|3\n5|4\n3|1\n3|2\n0|0\n",
+          "stderr": "",
+          "status": 0
+        },
+        {
+          "name": "Unterminated final line",
+          "input": "Ω",
+          "stdout": "2|1\n",
+          "stderr": "",
+          "status": 0
+        },
+        {
+          "name": "Oversize line hits the bounded scanner",
+          "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n",
+          "stdout": "",
+          "stderr": "cannot read messages\n",
+          "status": 2
+        }
+      ]
+    },
+    "transfer": [
+      {
+        "kind": "choice",
+        "prompt": "An input line contains an invalid UTF-8 byte. What happens if the code calls RuneCountInString without validating it first?",
+        "choices": [
+          "The invalid byte contributes to the count as a decoding error",
+          "The function automatically returns an error",
+          "The entire line always counts as zero"
+        ],
+        "answer": 0,
+        "hint": "This counting function returns an integer and has no error result.",
+        "explanation": "Each invalid UTF-8 encoding decoded from the string consumes one byte and contributes a rune error to the count. Checking validity first preserves the ingest contract."
+      },
+      {
+        "kind": "text",
+        "prompt": "The final line is β followed by 😀 with no newline. Enter its byte count and code-point count as bytes|codepoints.",
+        "answer": "6|2",
+        "hint": "β occupies two UTF-8 bytes and 😀 occupies four.",
+        "explanation": "ScanLines returns the final nonempty line. The two characters consume six bytes and represent two code points."
+      }
+    ]
+  },
+  {
+    "id": "go-probe-pipeline-boss",
+    "lesson": "go-cancellable-channel",
+    "title": "Build a bounded probe report pipeline",
+    "objective": "Report validated latency batches with a fixed worker count and deterministic ordered results.",
+    "level": "professional",
+    "format": "boss",
+    "rounds": [
+      {
+        "kind": "choice",
+        "prompt": "What object should close the shared results channel?",
+        "choices": [
+          "Whichever worker finishes its last row first",
+          "A coordinator after WaitGroup.Wait returns",
+          "The input scanner before dispatch"
+        ],
+        "answer": 1,
+        "hint": "Every worker can send to the same results channel.",
+        "explanation": "Only the coordinator knows no worker will send another result after all workers join."
+      },
+      {
+        "kind": "text",
+        "prompt": "Records 1 and 3 finish successfully. The worker on record 5 reports an error, then another worker reports an error on record 2. Enter the line number the program should report.",
+        "answer": "2",
+        "hint": "The diagnostic follows original input order, even when workers finish in a different order.",
+        "explanation": "Collect results with their input indexes and inspect the final ordered list. The lowest invalid line is 2."
+      }
+    ],
+    "challenge": {
+      "runtime": "go",
+      "filename": "main.go",
+      "brief": "An operations team has up to 128 stored batch records. A record is `target|sample,sample,...`; each sample is decimal 0–60000 ms, with up to 32 samples. Use a fixed three-worker pipeline to analyze the batches without network access. Emit each target, count, peak, and `healthy` or `slow` using a strict upper threshold of 250 ms.",
+      "requirements": [
+        "Target names are 1–32 lowercase ASCII letters, digits or hyphens and must start with a letter. A sample must be 1–5 decimal digits.",
+        "Use three workers and close the result channel only when all three have finished. Preserve input order even when workers complete out of order.",
+        "Any invalid record emits `invalid probe at line N` for the first such line and exit 2. An unreadable or oversized batch emits `cannot read probe batch` and exit 2. Both failures leave stdout empty."
+      ],
+      "walkthrough": [
+        "Read and bound the batch before publication. Include the original zero-based index when dispatching each row.",
+        "Workers validate each row and compute a local result. Use a WaitGroup to close the output channel only when every sender has returned.",
+        "Place each result at the original index. Check all outcomes in order before printing the report, so worker scheduling cannot change the published order or the first diagnostic."
+      ],
+      "minutes": 48,
+      "references": [
+        {
+          "title": "Go sync · WaitGroup Add, Done and Wait",
+          "url": "https://pkg.go.dev/sync#WaitGroup"
+        },
+        {
+          "title": "Go language specification · channel types and range over a channel",
+          "url": "https://go.dev/ref/spec#Channel_types"
+        },
+        {
+          "title": "Go bufio · Scanner, ScanLines and Err",
+          "url": "https://pkg.go.dev/bufio#Scanner"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Healthy boundary, slow target and zero latency",
+          "input": "delta|3,250,10\na|25,251,1\ncache|0",
+          "stdout": "delta|3|250|healthy\na|3|251|slow\ncache|1|0|healthy\n",
+          "stderr": "",
+          "status": 0
+        },
+        {
+          "name": "First bad row wins even when another worker also rejects a row",
+          "input": "edge|10\napi|8,-1\nworker|03\nBAD|100\n",
+          "stdout": "",
+          "stderr": "invalid probe at line 2\n",
+          "status": 2
+        },
+        {
+          "name": "Trailing empty sample is rejected",
+          "input": "edge|100,\n",
+          "stdout": "",
+          "stderr": "invalid probe at line 1\n",
+          "status": 2
+        },
+        {
+          "name": "Empty batch",
+          "input": "",
+          "stdout": "",
+          "stderr": "",
+          "status": 0
+        }
+      ]
+    },
+    "transfer": [
+      {
+        "kind": "choice",
+        "prompt": "The batch contains 129 syntactically valid lines. What prevents a partial report?",
+        "choices": [
+          "Increase the result channel capacity",
+          "Sort the first 128 records by latency",
+          "Validate the batch-size limit before dispatching or printing"
+        ],
+        "answer": 2,
+        "hint": "The contract caps the whole input batch, regardless of line validity.",
+        "explanation": "The reader detects the extra row, reports a batch failure and exits before any worker results are published."
+      },
+      {
+        "kind": "text",
+        "prompt": "A worker receives `route|20,251,250`. Enter its expected report row in format target|count|peak|class.",
+        "answer": "route|3|251|slow",
+        "hint": "The highest valid sample is compared to the strict 250 ms limit.",
+        "explanation": "The batch has three samples, peaks at 251 ms, and therefore exceeds the healthy bound."
+      }
+    ]
+  },
+  {
+    "id": "rust-borrowed-budget",
+    "lesson": "rust-borrowed-lifetimes",
+    "title": "Borrow an operator label and parse its budget",
+    "objective": "Return a borrowed label with a typed failure while parsing a bounded numeric field.",
+    "level": "intermediate",
+    "format": "build",
+    "rounds": [
+      {
+        "kind": "choice",
+        "prompt": "Why can the parser return a &str without storing a new String?",
+        "choices": [
+          "It leaks the input into static storage",
+          "The label is a slice tied to the caller’s input",
+          "A u16 holds a pointer to the label"
+        ],
+        "answer": 1,
+        "hint": "Consider which object owns the original bytes after the function returns.",
+        "explanation": "The caller still owns the string. Splitting and trimming produce slices borrowing that same allocation."
+      },
+      {
+        "kind": "text",
+        "prompt": "The input record is ` north rack = 0042 `. Enter the row as label|budget after trim and parse.",
+        "answer": "north rack|42",
+        "hint": "Trim the ends of the two slices. The numeric representation does not include the input’s leading zeros.",
+        "explanation": "The label slice preserves its interior space while dropping surrounding spaces. Parsing the budget produces integer 42."
+      }
+    ],
+    "challenge": {
+      "runtime": "rust",
+      "filename": "main.rs",
+      "brief": "An import record is `label=budget`. Write a parser returning a borrowed label from the original string, without allocating a new name, plus a validated integer budget. The client prints either `label|budget` or one classified error per line.",
+      "requirements": [
+        "Trim surrounding whitespace around both fields. An empty label produces `missing label`. A record without `=` produces `missing separator`.",
+        "Budget is exactly one to five ASCII digits and at most 10000. Other values produce `invalid budget`.",
+        "Return borrowed text tied to the input string and use Result to distinguish each outcome. The command exits successfully after printing its classification lines."
+      ],
+      "walkthrough": [
+        "Call split_once to separate the original string into two borrowed slices. Trim the slices without creating a String.",
+        "Represent parse failures as enum variants and map those variants to human-facing diagnostics in the caller.",
+        "Return the name and parsed u16 from a single-input function. Lifetime elision preserves the link between name and record."
+      ],
+      "minutes": 22,
+      "references": [
+        {
+          "title": "The Rust Programming Language · validating references with lifetimes",
+          "url": "https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html"
+        },
+        {
+          "title": "Rust std::result · propagation and handling",
+          "url": "https://doc.rust-lang.org/std/result/"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Trimmed names and exact allowed bounds",
+          "input": " cache west = 10000\nedge=0\n api = 045\n",
+          "stdout": "cache west|10000\nedge|0\napi|45\n",
+          "stderr": "",
+          "status": 0
+        },
+        {
+          "name": "Missing separator, blank label and invalid amounts",
+          "input": "edge\n =2\nedge=-3\nedge=10001\nedge=2=7\nedge=\n",
+          "stdout": "missing separator\nmissing label\ninvalid budget\ninvalid budget\ninvalid budget\ninvalid budget\n",
+          "stderr": "",
+          "status": 0
+        },
+        {
+          "name": "No input yields no output",
+          "input": "",
+          "stdout": "",
+          "stderr": "",
+          "status": 0
+        }
+      ],
+      "standard": "2021"
+    },
+    "transfer": [
+      {
+        "kind": "choice",
+        "prompt": "The field is `+42`. It fits in u16, but what must the application do?",
+        "choices": [
+          "Reject it as an invalid budget",
+          "Strip the plus in every case",
+          "Treat it as a missing separator"
+        ],
+        "answer": 0,
+        "hint": "The fixture specifies which bytes are permitted before numeric conversion.",
+        "explanation": "The parser accepts only ASCII digits in the budget. Range validation alone is insufficient to enforce that format."
+      },
+      {
+        "kind": "text",
+        "prompt": "The input is ` edge-west = 00300 `. Enter the exact formatted result as label|budget.",
+        "answer": "edge-west|300",
+        "hint": "Trim the slices before validating. Decimal output does not retain numeric leading zeroes.",
+        "explanation": "The returned borrowed label is edge-west and the parsed integer is 300."
+      }
+    ]
+  },
+  {
+    "id": "rust-inventory-import-boss",
+    "lesson": "rust-bounded-state-import",
+    "title": "Import inventory adjustments safely",
+    "objective": "Validate typed adjustments and preserve the stock invariant in an ordered, bounded import.",
+    "level": "professional",
+    "format": "boss",
+    "rounds": [
+      {
+        "kind": "choice",
+        "prompt": "Why does the bounded reader request 4,097 bytes for 4,096-byte inputs?",
+        "choices": [
+          "It strips newline automatically",
+          "One extra byte distinguishes a full allowed input from a longer one",
+          "The first byte stores the Rust version"
+        ],
+        "answer": 1,
+        "hint": "Stopping exactly at the limit cannot tell whether more input is waiting.",
+        "explanation": "A successful read of the extra byte proves the batch exceeded the declared cap."
+      },
+      {
+        "kind": "text",
+        "prompt": "An import receives 7 units for BOX, ships 5, then ships 2. It also receives 1 unit for BAG. Enter the two sorted publication rows with format ITEM|balance,ITEM|balance.",
+        "answer": "BAG|1,BOX|0",
+        "hint": "Keep zero-stock items and follow the map’s ascending key order.",
+        "explanation": "BAG sorts before BOX. Both shipments are valid and the second depletes BOX to zero, which remains a tracked item."
+      }
+    ],
+    "challenge": {
+      "runtime": "rust",
+      "filename": "main.rs",
+      "brief": "Import stock records in `receive|ITEM|QTY` or `ship|ITEM|QTY` form. ITEM is 1–12 uppercase ASCII letters. Quantity is 1–1000 with at most four ASCII digits. Reconcile a batch into one `ITEM|balance` row per received item in sorted order, including a zero balance. The entire batch is limited to 4,096 UTF-8 bytes.",
+      "requirements": [
+        "Keep at most 1000 units of each item and never allow a negative balance. Shipments for an unknown item are invalid.",
+        "Distinguish `invalid item at line N`, `invalid record at line N`, `capacity exceeded at line N`, and `insufficient stock at line N` on stderr. An invalid input stream emits `cannot read stock batch`.",
+        "On any failure exit 2 and emit no stdout. On success print every tracked item exactly once, including depleted stock."
+      ],
+      "walkthrough": [
+        "Read through Take with one extra byte to detect oversized batches before allocating more input.",
+        "Parse into a typed Receive or Ship variant borrowing the item name. Calculate the new balance with checked arithmetic before changing the map.",
+        "Use an ordered map for deterministic publication. Perform all validation before writing any report row."
+      ],
+      "minutes": 45,
+      "references": [
+        {
+          "title": "Rust std::io::Read · take and read_to_string",
+          "url": "https://doc.rust-lang.org/std/io/trait.Read.html"
+        },
+        {
+          "title": "Rust BTreeMap · key ordering and the Entry API",
+          "url": "https://doc.rust-lang.org/std/collections/struct.BTreeMap.html"
+        },
+        {
+          "title": "Rust std::result · propagation and handling",
+          "url": "https://doc.rust-lang.org/std/result/"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Unsorted arrivals, adjustments, and empty stock",
+          "input": "receive|WEST|10\nreceive|EAST|2\nship|EAST|2\nreceive|WEST|4\nship|WEST|5\n",
+          "stdout": "EAST|0\nWEST|9\n",
+          "stderr": "",
+          "status": 0
+        },
+        {
+          "name": "Shipment asks for too much after a valid receive",
+          "input": "receive|BOX|1\nship|BOX|2\n",
+          "stdout": "",
+          "stderr": "insufficient stock at line 2\n",
+          "status": 2
+        },
+        {
+          "name": "Receive would breach capacity",
+          "input": "receive|BOX|1000\nreceive|BOX|1\n",
+          "stdout": "",
+          "stderr": "capacity exceeded at line 2\n",
+          "status": 2
+        },
+        {
+          "name": "An invalid quantity is a syntax failure",
+          "input": "receive|BOX|+1\n",
+          "stdout": "",
+          "stderr": "invalid record at line 1\n",
+          "status": 2
+        },
+        {
+          "name": "Invalid inventory label is distinct from quantity parsing",
+          "input": "receive|Box|1\n",
+          "stdout": "",
+          "stderr": "invalid item at line 1\n",
+          "status": 2
+        }
+      ],
+      "standard": "2021"
+    },
+    "transfer": [
+      {
+        "kind": "choice",
+        "prompt": "A receive would increase an existing item from 999 to 1001. Which observation should be visible after failure?",
+        "choices": [
+          "A stdout row with the quantity silently clamped to 1000",
+          "A stdout row with 1001",
+          "A capacity diagnostic on stderr with no stdout"
+        ],
+        "answer": 2,
+        "hint": "Compute the next balance and check the maximum before writing it.",
+        "explanation": "The valid range ends at 1000. The attempted addition must fail before updating the map or publishing any batch results."
+      },
+      {
+        "kind": "text",
+        "prompt": "The batch receives 3 VALVE, receives 999 COILS, then receives 1 COILS. Enter the two sorted rows as ITEM|balance,ITEM|balance.",
+        "answer": "COILS|1000,VALVE|3",
+        "hint": "The upper bound is inclusive and the ordered map sorts by item key.",
+        "explanation": "The COILS update reaches exactly 1000 and is allowed. COILS sorts ahead of VALVE."
+      }
+    ]
+  },
+  {
+    "id": "net-ipv4-capture-lengths",
+    "lesson": "network-ethernet-wire",
+    "title": "Decode lengths from an actual Ethernet capture",
+    "objective": "Extract link and network fields from captured bytes and detect truncated IPv4 packets.",
+    "level": "intermediate",
+    "format": "build",
+    "rounds": [
+      {
+        "kind": "choice",
+        "prompt": "An untagged capture has 98 bytes. Its IPv4 Total Length is 84. What does that 14-byte difference represent here?",
+        "choices": [
+          "The Ethernet II header captured by the software",
+          "The TCP options area",
+          "A 14-byte IPv4 padding field"
+        ],
+        "answer": 0,
+        "hint": "The fixture has no VLAN tag or captured FCS.",
+        "explanation": "Destination address, source address and EtherType occupy 14 link-layer bytes before IPv4 starts."
+      },
+      {
+        "kind": "text",
+        "prompt": "An untagged IPv4 frame has IHL 6, IP Total Length of 72 bytes, and no bytes after the datagram. Enter its IP header length and captured frame length as header|captured.",
+        "answer": "24|86",
+        "hint": "IHL counts four-byte words, and Total Length already includes the IP header.",
+        "explanation": "The IPv4 header has 6 × 4 = 24 bytes. The untagged Ethernet II header adds 14 to the full 72-byte IP datagram."
+      }
+    ],
+    "challenge": {
+      "runtime": "python",
+      "filename": "analyze.py",
+      "brief": "Write an offline decoder for one untagged IPv4 Ethernet II frame encoded as hex. Decode real frame 3 and frame 9 from the packet foundations lab. Measure the captured byte count separately from the IP header and IP Total Length, even when the input contains bytes beyond the datagram.",
+      "requirements": [
+        "Support untagged Ethernet II with EtherType 0x0800. Find the IPv4 header after byte 13 and read IHL in 32-bit words.",
+        "Check IPv4 version, valid header length and enough captured bytes for the advertised datagram before decoding addresses.",
+        "Emit `source|destination|IHLbytes|IPtotal|capturedBytes|protocol`. Use exit 2 and stderr `invalid Ethernet IPv4 frame` for non-IPv4, malformed or truncated input. Limit encoded input to 4096 bytes."
+      ],
+      "walkthrough": [
+        "Decode the Ethernet type before interpreting the next byte as an IP version and IHL.",
+        "IHL includes any IPv4 header options. The total length is a big-endian combination of two bytes and includes both IP header and payload.",
+        "A truncated capture can contain the addresses but still omit datagram bytes. The minimum available frame size is 14 plus the IP Total Length."
+      ],
+      "minutes": 23,
+      "references": [
+        {
+          "title": "RFC 791 §3.1 · IPv4 header fields and lengths",
+          "url": "https://www.rfc-editor.org/rfc/rfc791.html#section-3.1"
+        },
+        {
+          "title": "RFC 894 · Ethernet encapsulation of IP",
+          "url": "https://www.rfc-editor.org/rfc/rfc894.html"
+        },
+        {
+          "title": "ITVerse packet foundations lab and original capture",
+          "url": "https://github.com/Bharath-1157/ITVerse/tree/main/networking-labs/packet-foundations"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Packet foundations frame 3, ICMP echo request",
+          "input": "02000000000b02000000000a080045000054823540004001345ec000020ac000020b0800958c0b440001e3ed2f6b000000007f02060000000000101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f3031323334353637\n",
+          "stdout": "192.0.2.10|192.0.2.11|20|84|98|1\n",
+          "stderr": "",
+          "status": 0
+        },
+        {
+          "name": "Packet foundations frame 9, TCP SYN with options",
+          "input": "02000000000b02000000000a08004500003c40a94000400675fdc000020ac000020bbe161f9017316fb300000000a002faf084440000020405b40402080a02ede610000000000103030a\n",
+          "stdout": "192.0.2.10|192.0.2.11|20|60|74|6\n",
+          "stderr": "",
+          "status": 0
+        },
+        {
+          "name": "Frame 3 cut to 41 captured bytes",
+          "input": "02000000000b02000000000a080045000054823540004001345ec000020ac000020b0800958c0b4400\n",
+          "stdout": "",
+          "stderr": "invalid Ethernet IPv4 frame\n",
+          "status": 2
+        },
+        {
+          "name": "Packet foundations frame 1, ARP rather than IPv4",
+          "input": "ffffffffffff02000000000a0806000108000604000102000000000ac000020a000000000000c000020b\n",
+          "stdout": "",
+          "stderr": "invalid Ethernet IPv4 frame\n",
+          "status": 2
+        }
+      ]
+    },
+    "transfer": [
+      {
+        "kind": "choice",
+        "prompt": "At Ethernet offset 12, the two bytes are 81 00 rather than 08 00. What should this exercise’s untagged-only decoder do?",
+        "choices": [
+          "Use offset 14 as the IPv4 version",
+          "Decode these bytes as an ICMP type",
+          "Reject the frame under its current contract"
+        ],
+        "answer": 2,
+        "hint": "The first discriminator indicates a tag, so inner IPv4 fields would begin at a different offset.",
+        "explanation": "The function supports only untagged IPv4. Running the IPv4 parser at byte 14 would instead interpret the VLAN control field."
+      },
+      {
+        "kind": "text",
+        "prompt": "The capture has 54 bytes including its 14-byte untagged header. IPv4 claims 60 bytes. How many declared IP bytes are absent from what was saved? Enter only the number.",
+        "answer": "20",
+        "hint": "Subtract the link header before comparing with IP Total Length.",
+        "explanation": "The saved bytes contain 54 − 14 = 40 IP bytes, leaving 60 − 40 = 20 missing."
+      }
+    ]
+  },
+  {
+    "id": "net-vlan-pmtu-evidence-boss",
+    "lesson": "network-vlan-routing-fib",
+    "title": "Prove forwarding or MTU failure from a trunk capture",
+    "objective": "Correlate real tagged Ethernet, IPv4 and ICMP evidence across a router boundary.",
+    "level": "professional",
+    "format": "boss",
+    "rounds": [
+      {
+        "kind": "choice",
+        "prompt": "An IP Total Length of 1200 is captured in a single-tag Ethernet frame of 1218 bytes. Does it fit the 1200-byte IPv4 MTU?",
+        "choices": [
+          "No, all captured bytes count toward the IP MTU",
+          "Yes, the 18 link bytes are outside the datagram length",
+          "Only if the IPv4 TTL is 1"
+        ],
+        "answer": 1,
+        "hint": "The MTU here describes the IP packet carried by the interface.",
+        "explanation": "The tagged Ethernet header is 18 bytes. The IP layer’s 1200 byte datagram fits at the configured IPv4 boundary."
+      },
+      {
+        "kind": "text",
+        "prompt": "In the captured lab, the original tagged frame carries a 1228-byte DF IPv4 packet on VLAN 10. The matched router response has ICMP Type 3, Code 4 and advertises Next-Hop MTU 1200. Enter the failure report.",
+        "answer": "pmtu|10|1228|1200",
+        "hint": "Report the VLAN, original IPv4 Total Length, and the advertised IP MTU in that order.",
+        "explanation": "The IPv4 size exceeds the outgoing IP MTU and DF prevents fragmentation. Use the ICMP response’s advertised MTU and the identified original packet’s size."
+      }
+    ],
+    "challenge": {
+      "runtime": "python",
+      "filename": "analyze.py",
+      "brief": "Your lab change reduced the egress IP MTU to 1200. Build an offline analyzer for two hex lines from the real inter-VLAN capture. The first frame is a tagged ICMP Echo Request. The second is either its forwarded copy on the next VLAN or the router’s ICMP fragmentation-needed response. Reject an unrelated pair. The linked Linux lab provides the topology, commands and original PCAP.",
+      "requirements": [
+        "Support one 802.1Q C-tag followed by IPv4. Verify the outer packet lengths and separate VLAN bytes from IP MTU.",
+        "For a forward, require the same IP identity and ICMP payload, an unchanged IP Total Length, different VLAN IDs, changed link-layer endpoints, and one lower TTL. Emit `forwarded|fromVLAN|toVLAN|beforeTTL|afterTTL|IPtotal`.",
+        "For a failure, require same ingress VLAN on the response, destination matching the original source, a relevant Type 3 Code 4 quote of the request, DF set on the original, and a smaller valid Next-Hop MTU. Emit `pmtu|VLAN|IPtotal|mtu`. In all rejected cases emit `invalid or unrelated evidence` on stderr and status 2."
+      ],
+      "walkthrough": [
+        "Parse the 802.1Q TCI as big-endian and mask off PCP and DEI to obtain the 12-bit VLAN identifier. The inner EtherType lives four bytes later than the untagged EtherType.",
+        "Parse IPv4 lengths before reading ICMP. In the forwarding case compare endpoints, protocol, ID and the full ICMP payload, because an IP ID can be reused on its own.",
+        "For Fragmentation Needed, read the Next-Hop MTU from the two ICMP bytes immediately before the quote. The embedded IPv4 Total Length describes the original and may exceed quoted bytes, so validate the embedded header and enough quoted payload for correlation."
+      ],
+      "minutes": 55,
+      "references": [
+        {
+          "title": "IEEE 802.1Q-2022 · Bridges and Bridged Networks",
+          "url": "https://standards.ieee.org/ieee/802.1Q/10323/"
+        },
+        {
+          "title": "RFC 791 §3.1 · IPv4 header fields and lengths",
+          "url": "https://www.rfc-editor.org/rfc/rfc791.html#section-3.1"
+        },
+        {
+          "title": "RFC 1812 §5.3.1 · IPv4 forwarding and TTL",
+          "url": "https://www.rfc-editor.org/rfc/rfc1812.html#section-5.3.1"
+        },
+        {
+          "title": "RFC 1191 §4 · Next-Hop MTU in Type 3 Code 4",
+          "url": "https://www.rfc-editor.org/rfc/rfc1191.html#section-4"
+        },
+        {
+          "title": "ITVerse inter-VLAN lab, Linux configuration and original capture",
+          "url": "https://github.com/Bharath-1157/ITVerse/tree/main/networking-labs/inter-vlan-routing"
+        }
+      ],
+      "cases": [
+        {
+          "name": "Inter-VLAN frames 3 and 6, forwarded request",
+          "input": "a294c42d47707e3fdcee76b58100000a080045000054ed5b4000400160fbc000020ac63364140800bfe90d660001e3fa2f6b000000004e760a0000000000101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f3031323334353637\n92f513558f24a294c42d477081000014080045000054ed5b40003f0161fbc000020ac63364140800bfe90d660001e3fa2f6b000000004e760a0000000000101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f3031323334353637\n",
+          "stdout": "forwarded|10|20|64|63|84\n",
+          "stderr": "",
+          "status": 0
+        },
+        {
+          "name": "Inter-VLAN frames 72 and 73, DF cannot cross the 1200-byte path",
+          "input": "a294c42d47707e3fdcee76b58100000a0800450004cc00004000400149dfc000020ac633641408008af70d7d0001e9fa2f6b000000006c070b0000000000101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeaf\n7e3fdcee76b5a294c42d47708100000a080045c002406425000040018fccc0000201c000020a03047319000004b0450004cc00004000400149dfc000020ac633641408008af70d7d0001e9fa2f6b000000006c070b0000000000101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff0001020304050607\n",
+          "stdout": "pmtu|10|1228|1200\n",
+          "stderr": "",
+          "status": 0
+        },
+        {
+          "name": "Inter-VLAN frames 74 and 75, packet exactly fits IP MTU",
+          "input": "a294c42d47707e3fdcee76b58100000a0800450004b000004000400149fbc000020ac633641408005ecb0d7f0001e9fa2f6b000000006f160b0000000000101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f90919293\n92f513558f24a294c42d4770810000140800450004b0000040003f014afbc000020ac633641408005ecb0d7f0001e9fa2f6b000000006f160b0000000000101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f90919293\n",
+          "stdout": "forwarded|10|20|64|63|1200\n",
+          "stderr": "",
+          "status": 0
+        },
+        {
+          "name": "Inter-VLAN frames 3 and 10, unrelated outbound Echo Request",
+          "input": "a294c42d47707e3fdcee76b58100000a080045000054ed5b4000400160fbc000020ac63364140800bfe90d660001e3fa2f6b000000004e760a0000000000101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f3031323334353637\n92f513558f24a294c42d4770810000140800450000548e1340003f01af3dc000020acb00714d0800a0d70d680001e3fa2f6b000000006d860a0000000000101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f3031323334353637\n",
+          "stdout": "",
+          "stderr": "invalid or unrelated evidence\n",
+          "status": 2
+        },
+        {
+          "name": "Frames 74 and 75 with the egress copied only through byte 20",
+          "input": "a294c42d47707e3fdcee76b58100000a0800450004b000004000400149fbc000020ac633641408005ecb0d7f0001e9fa2f6b000000006f160b0000000000101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f90919293\n92f513558f24a294c42d4770810000140800450004\n",
+          "stdout": "",
+          "stderr": "invalid or unrelated evidence\n",
+          "status": 2
+        }
+      ]
+    },
+    "transfer": [
+      {
+        "kind": "choice",
+        "prompt": "Two captured frames have the same IP ID but different ICMP Echo identifiers and destination IPs. What should the analyzer conclude?",
+        "choices": [
+          "The smaller IPv4 ID sets the next-hop MTU",
+          "The router forwarded the same request because IP IDs match",
+          "The observations do not establish a forwarded copy of the same request"
+        ],
+        "answer": 2,
+        "hint": "IP Identification alone can be reused, and the known topology does not translate IP addresses.",
+        "explanation": "The case requires corroborating endpoints, protocol and ICMP payload. The different destinations and Echo identities contradict the requested correlation."
+      },
+      {
+        "kind": "text",
+        "prompt": "In trunk frames 9 and 10, an Echo Request to 203.0.113.77 has matching endpoints and payload. VLAN 10 TTL 64 becomes VLAN 20 TTL 63, the MACs are rewritten and IP Total Length stays 84. Enter the full forwarding report.",
+        "answer": "forwarded|10|20|64|63|84",
+        "hint": "Use the from/to VLAN order and TTL order in the report contract.",
+        "explanation": "This pair supports a single routing hop. It preserves the destination, Echo content and IP size, while changing the Ethernet endpoints and consuming one TTL."
+      }
+    ]
+  }
+]

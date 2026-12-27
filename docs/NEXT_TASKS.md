@@ -2,6 +2,8 @@
 
 ITVerse now has 280 lessons and 1,485 scored questions across 132 modules. The 12 programming courses publish 247 lessons across 105 modules, and Networking publishes 33 lessons across 27. Every module has at least one lesson. Each of the 280 lessons has a walkthrough, a runnable CLI or browser exercise, and separate study and practice estimates. The current checklist links 981 of 1,274 identified concepts to published lessons. The full publication gates are still open. [Programming matrix](CURRICULUM_COMPLETION_MATRIX.md) · [Networking matrix](NETWORKING_COVERAGE_MATRIX.md)
 
+The benchmark audit records individual lesson evidence for all 280 lessons. The redesigned Arcade now has an editable project and professional boss for every programming course and Networking. Continue with the lessons still missing independent examples, richer traces, and worked practice tiers. Native workspaces currently run with downloadable checkers. [Lesson benchmark matrix](LESSON_BENCHMARK_MATRIX.md) · [Arcade coverage](ARCADE_COVERAGE.md)
+
 ## Start here
 
 1. Add projects at the missing levels. Python, TypeScript, HTML, CSS, and SQL need interview projects. CSS needs an intermediate project. Build normal and failure fixtures and link progress to each course. [Project matrix](CURRICULUM_COMPLETION_MATRIX.md)

@@ -12,7 +12,7 @@ COPY networking-labs/inter-vlan-routing/inter-vlan.pcap networking-labs/inter-vl
 COPY networking-labs/tcp-retransmission/tcp-retransmission.pcap networking-labs/tcp-retransmission/
 COPY networking-labs/vxlan-overlay/vxlan-overlay.pcap networking-labs/vxlan-overlay/
 COPY networking-labs/bgp-prefix-policy/bgp-policy.pcap networking-labs/bgp-prefix-policy/
-COPY scripts/backup-sqlite.mjs scripts/
+COPY scripts/backup-sqlite.mjs scripts/arcade-practice-kit.mjs scripts/
 RUN install -d -m 0700 -o node -g node /app/data
 ENV ITVERSE_HOST=0.0.0.0 PORT=3000
 USER node

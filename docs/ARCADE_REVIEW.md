@@ -1,5 +1,17 @@
 # Arcade requirements review
 
+## Staged follow-up in v0.11
+
+The release adds 26 editable projects, including 13 professional bosses and a new transfer pack for each project. All 12 programming courses and Networking receive one project and one boss. The missions have a published lesson, a starter, a worked solution, a documented input and output contract, and meaningful acceptance cases. The networking projects use bytes from the existing capture lab.
+
+The Arcade home, catalog, and lesson navigation were revised for mobile and desktop. The catalog exposes course, difficulty and format filters, and the project and boss views use server-rendered navigation. [Arcade coverage](ARCADE_COVERAGE.md)
+
+The comparative audit reports all 280 published lessons against the C benchmark. Targeted editorial work added runnable evidence, causal traces, and revised timing to two Python, one Java, two web, and two networking lessons. [Lesson benchmark matrix](LESSON_BENCHMARK_MATRIX.md)
+
+Open gates include editorial depth across the remaining lessons, more concept-specific games, and any future hosted native execution. Current native projects use local tools. JavaScript, HTML and CSS checks run in the browser. [Programming matrix](CURRICULUM_COMPLETION_MATRIX.md) · [Networking matrix](NETWORKING_COVERAGE_MATRIX.md)
+
+## v0.10.1 baseline review
+
 The review compared v0.10.0 with the Arcade brief and the C lesson benchmark. Three independent reviewers checked scoring and persistence, educational content, and the learner interface. The revised catalog contains 82 missions across 60 programming, 12 networking, and 10 computer science missions. It has 207 main rounds and eight transfer rounds.
 
 | Requirement | Result and evidence |
@@ -16,6 +28,6 @@ The review compared v0.10.0 with the Arcade brief and the C lesson benchmark. Th
 | Execution and testing | Selected JavaScript executes in the existing isolated browser worker. Native code evidence is compiled or interpreted when fixtures run, and learners receive local commands. Gameplay submissions are graded as structured responses. |
 | C benchmark and overall curriculum quality | The C lesson retains the interactive data-model table, native probe, and original examples. The audit checks observable structure across all 247 programming lessons. Technical depth and professional readiness require further editorial review. [Programming matrix](CURRICULUM_COMPLETION_MATRIX.md) |
 
-## Remaining coverage
+### Remaining coverage at that review
 
 Most missions use a single authored set of questions. Add transfer cases wherever learners should be able to produce fresh course evidence after studying a worked answer. The Arcades for native languages still use local toolchains and reference programs. Longer submitted-program boss projects and broader concept-specific coverage remain open. The curriculum matrices record the remaining programming and networking topics and hands-on work. [Programming matrix](CURRICULUM_COMPLETION_MATRIX.md) · [Networking matrix](NETWORKING_COVERAGE_MATRIX.md)

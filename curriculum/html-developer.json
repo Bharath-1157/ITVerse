@@ -1971,7 +1971,7 @@
       "revision": 1,
       "title": "Templates, slots, and custom elements",
       "summary": "Compose reusable UI with inert templates and a shadow tree.",
-      "minutes": 25,
+      "minutes": 31,
       "skill": "Web Components",
       "level": "intermediate",
       "prerequisites": [
@@ -2012,14 +2012,24 @@
         },
         {
           "title": "Understand the boundary",
-          "text": "Styles inside the shadow tree scope to that tree, while inheritance and explicit styling mechanisms can cross the boundary. An open shadow root can be inspected by page scripts. Shadow DOM is not a security boundary. The light DOM note remains in the document if JavaScript is unavailable, though the component decoration will not appear."
+          "text": "Styles inside the shadow tree scope to that tree, while inheritance and explicit styling mechanisms can cross the boundary. An open shadow root can be inspected by page scripts. Shadow DOM is not a security boundary. The light DOM note remains in the document if JavaScript is unavailable, though the component decoration will not appear.\n\nTreat the template, the host, and its shadow root as separate nodes when you debug. The template owns a DocumentFragment. Importing that fragment creates new nodes for each instance. In DevTools, find the host in the document tree and expand its shadow root. The original light DOM child is still on the host. Its assignedSlot property identifies the slot that renders it. Moving the child between two hosts can change its assignment without changing either shadow template.\n\nThe constructor first calls super() and then creates internal structure. Keep work that requires external state or actual connection to the page out of the constructor. connectedCallback can run more than once when the host is removed and reinserted. External listeners attached there need cleanup or an explicit guard."
         },
         {
           "title": "Inspect an instance",
           "text": "Use developer tools to open the shadow root and locate the slot and assigned text. Add a second host and confirm independent instances. Keep ordinary text and native controls usable; test keyboard operation when a component adds interaction."
+        },
+        {
+          "title": "Measure named slot assignment in slots.html",
+          "text": "Open slots.html. The first host has a default paragraph and a resource link. The paragraph goes into the unnamed slot. The link matches slot=\"resource\" to the slot with name=\"resource\". The second host has no matching link, so its named slot displays the fallback paragraph from the template.\n\nInspect first.shadowRoot in DevTools after obtaining first with document.querySelector(\"#first\"). Read first.shadowRoot.querySelector(\"slot[name=resource]\").assignedElements(). It returns the supplied link, while the second host returns an empty list. With the default options, assignedElements excludes fallback. The initial status calls the same function as the slotchange handler so it also works before the first change. Press Enter on Remove first resource. The slot changes to fallback and its assignedElements count becomes 0. Restore the link and confirm the other host stayed unchanged.",
+          "filename": "slots.html",
+          "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>Named slots in a callout</title>\n</head>\n<body>\n  <main>\n    <h1>Named slots in a callout</h1>\n    <template id=\"callout-template\">\n      <style>\n        :host { display: block; border: 1px solid; padding: .75rem; margin-block: .5rem; }\n        ::slotted(a) { font-weight: bold; }\n      </style>\n      <slot></slot>\n      <slot name=\"resource\"><p>No resource supplied.</p></slot>\n      <p class=\"resource-state\" role=\"status\"></p>\n    </template>\n\n    <study-callout id=\"first\">\n      <p>Practice looking up a property in DevTools.</p>\n      <a slot=\"resource\" href=\"#reading\">Read the diagnostic checklist</a>\n    </study-callout>\n    <study-callout id=\"second\">\n      <p>Review the same idea in your own component.</p>\n    </study-callout>\n    <button type=\"button\" id=\"toggle\" hidden>Remove first resource</button>\n    <p id=\"reading\">Compare the host, its children, and its shadow tree.</p>\n  </main>\n\n  <script>\n    const template = document.querySelector('#callout-template');\n\n    class StudyCallout extends HTMLElement {\n      constructor() {\n        super();\n        const root = this.attachShadow({ mode: 'open' });\n        root.append(document.importNode(template.content, true));\n\n        const slot = root.querySelector('slot[name=resource]');\n        const status = root.querySelector('.resource-state');\n        const updateStatus = () => {\n          status.textContent = slot.assignedElements().length\n            ? 'Resource assigned.'\n            : 'Resource fallback displayed.';\n        };\n\n        slot.addEventListener('slotchange', updateStatus);\n        updateStatus();\n      }\n    }\n\n    customElements.define('study-callout', StudyCallout);\n\n    const first = document.querySelector('#first');\n    const resource = first.querySelector('[slot=resource]');\n    const toggle = document.querySelector('#toggle');\n    toggle.hidden = false;\n\n    toggle.addEventListener('click', () => {\n      if (resource.parentElement === first) {\n        resource.remove();\n        toggle.textContent = 'Restore first resource';\n      } else {\n        first.append(resource);\n        toggle.textContent = 'Remove first resource';\n      }\n    });\n  </script>\n</body>\n</html>"
+        },
+        {
+          "title": "Diagnose a missing or stale resource",
+          "text": "Change the restored link to slot=\"reading\" while leaving name=\"resource\" in the shadow template. The resource fallback becomes visible. The link still exists in the light DOM, but no slot with that name renders it. Match the names to restore the assignment. Remove the slot attribute instead and the link follows the default slot alongside the paragraph.\n\nNow edit the text inside the already assigned link. Its displayed label changes without changing which element is assigned. slotchange tracks assignment changes, so it is the wrong trigger for a feature that counts words inside the same assigned element. Observe the content separately for that feature. Finally, disable JavaScript and reload. The unupgraded host still contains the original native link and paragraph. Test Tab and Enter before adding any behavior to a component that wraps controls."
         }
       ],
-      "exercise": "Run the example and explain the observed result. Complete the four worked challenges, then compare the DOM and the rendered page.",
+      "exercise": "1. Open component.html and find its first host, shadow root and assigned text. Create a second host without content and confirm it displays the fallback.\n\n2. Run slots.html. Trace first resource assignment, removal and restoration. Record each host’s assigned element count after every operation. Change just the slot attribute, then restore it and explain which tree contains the link.\n\n3. Add an optional named citation slot with useful fallback. Open the page with JavaScript disabled and test its native link with the keyboard. Keep registration and shadow rendering independent across two instances.",
       "challenges": [
         {
           "level": "beginner",
@@ -2054,6 +2064,20 @@
         {
           "title": "MDN templates and slots",
           "url": "https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_templates_and_slots"
+        },
+        {
+          "title": "HTML Standard · Custom elements and upgrade reactions",
+          "url": "https://html.spec.whatwg.org/multipage/custom-elements.html#custom-elements",
+          "organization": "WHATWG",
+          "authority": "Defines constructor requirements, registration, and upgrade behavior.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "DOM Standard · Slots and assignment",
+          "url": "https://dom.spec.whatwg.org/#slots",
+          "organization": "WHATWG",
+          "authority": "Specifies how slot assignment is computed and when changes are signaled.",
+          "accessed": "2026-12-27"
         }
       ],
       "questions": [
@@ -2137,8 +2161,8 @@
         }
       ],
       "timing": {
-        "study": 12,
-        "practice": 13
+        "study": 13,
+        "practice": 18
       },
       "revisionNotes": "First publication with a complete browser document, observed layout behavior and worked exercises."
     },

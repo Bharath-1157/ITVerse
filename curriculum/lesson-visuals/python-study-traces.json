@@ -890,7 +890,7 @@
     "id": "python-lazy-pipelines-trace",
     "lessonId": "python-lazy-pipelines",
     "title": "Follow which rows next actually visits",
-    "summary": "Track the cursor from construction to deferred failure.",
+    "summary": "Track the cursor from construction through a bounded read, a deferred error, and measured traversal.",
     "frames": [
       {
         "title": "Construct without consuming",
@@ -899,8 +899,8 @@
         "nodes": [
           {
             "id": "node-0",
-            "label": "CSV source",
-            "detail": "Header and data ready",
+            "label": "Input source",
+            "detail": "Comment and data ready",
             "kind": "muted",
             "x": 26,
             "y": 121,
@@ -987,6 +987,53 @@
         ]
       },
       {
+        "title": "Stop with two accepted events",
+        "caption": "The parser visits a comment and the first two switches. The consumer has two events, so it leaves line four unread.",
+        "line": "for name, count in islice(records, 2):",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Raw source",
+            "detail": "Three rows visited",
+            "kind": "default",
+            "x": 26,
+            "y": 121,
+            "w": 215,
+            "h": 79
+          },
+          {
+            "id": "node-1",
+            "label": "Consumer budget",
+            "detail": "Two valid events",
+            "kind": "active",
+            "x": 291,
+            "y": 121,
+            "w": 215,
+            "h": 79
+          },
+          {
+            "id": "node-2",
+            "label": "Remaining input",
+            "detail": "Line four unread",
+            "kind": "muted",
+            "x": 560,
+            "y": 121,
+            "w": 215,
+            "h": 79
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
         "title": "Reach the malformed row",
         "caption": "A later request reaches line 4. That is when parsing reports the bad count.",
         "line": "next(records)  # after switch-b",
@@ -1032,10 +1079,58 @@
             "from": "node-1"
           }
         ]
+      },
+      {
+        "title": "Compare two equal results",
+        "caption": "The separate measurement example returns scores 3 and 5 both ways. Lazy evaluation reads three positions. Materializing first reads six.",
+        "line": "measure_window.py",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Lazy input",
+            "detail": "Three raw rows",
+            "kind": "active",
+            "x": 26,
+            "y": 121,
+            "w": 215,
+            "h": 79
+          },
+          {
+            "id": "node-1",
+            "label": "Displayed scores",
+            "detail": "[3, 5] either way",
+            "kind": "success",
+            "x": 291,
+            "y": 121,
+            "w": 215,
+            "h": 79
+          },
+          {
+            "id": "node-2",
+            "label": "Eager input",
+            "detail": "Six raw rows",
+            "kind": "warning",
+            "x": 560,
+            "y": 121,
+            "w": 215,
+            "h": 79
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-2",
+            "to": "node-1"
+          }
+        ]
       }
     ],
     "notes": [
-      "Construction and complete validation are different operations for a lazy pipeline."
+      "Construction and complete validation are different operations for a lazy pipeline.",
+      "Check source reads separately from the number of displayed items."
     ]
   },
   {
@@ -1567,12 +1662,12 @@
     "id": "python-atomic-reading-import-trace",
     "lessonId": "python-atomic-reading-import",
     "title": "Watch the transaction own publication",
-    "summary": "Compare a verified batch with a later invalid row.",
+    "summary": "Trace which writes become visible after successful and rejected transactions.",
     "frames": [
       {
         "title": "Publish valid readings",
         "caption": "Both filtered records are inserted inside one transaction and become visible together at commit.",
-        "line": "with connection:",
+        "line": "connection.execute(\"COMMIT\")",
         "nodes": [
           {
             "id": "node-0",
@@ -1618,7 +1713,7 @@
       },
       {
         "title": "Reject a later record",
-        "caption": "A row validation error propagates out of the transaction. Early inserts from the same batch roll back.",
+        "caption": "A duplicate primary-key error interrupts the second INSERT. The failure rolls back early inserts from that batch.",
         "line": "python3 reading_import.py --invalid",
         "nodes": [
           {
@@ -1634,7 +1729,7 @@
           {
             "id": "node-1",
             "label": "Invalid row",
-            "detail": "Validation raises",
+            "detail": "Duplicate ID rejected",
             "kind": "warning",
             "x": 291,
             "y": 121,
@@ -1660,6 +1755,100 @@
           {
             "to": "node-2",
             "from": "node-1"
+          }
+        ]
+      },
+      {
+        "title": "Preserve the earlier commit",
+        "caption": "In the file-backed example, the second batch rolls back its new b-11. The earlier a-17 belonged to a different, committed transaction.",
+        "line": "connection.execute(\"ROLLBACK\")",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Earlier commit",
+            "detail": "a-17 at 1500 mV",
+            "kind": "success",
+            "x": 26,
+            "y": 121,
+            "w": 215,
+            "h": 79
+          },
+          {
+            "id": "node-1",
+            "label": "Rejected second batch",
+            "detail": "b-11 then duplicate",
+            "kind": "warning",
+            "x": 291,
+            "y": 121,
+            "w": 215,
+            "h": 79
+          },
+          {
+            "id": "node-2",
+            "label": "After rollback",
+            "detail": "Only a-17 remains",
+            "kind": "active",
+            "x": 560,
+            "y": 121,
+            "w": 215,
+            "h": 79
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
+          }
+        ]
+      },
+      {
+        "title": "Read through a fresh connection",
+        "caption": "The third batch commits c-09. Closing the writer and reading from a new connection shows the first and third batches' rows.",
+        "line": "rollback_and_reopen.py",
+        "nodes": [
+          {
+            "id": "node-0",
+            "label": "Writer",
+            "detail": "Third batch committed",
+            "kind": "success",
+            "x": 26,
+            "y": 121,
+            "w": 215,
+            "h": 79
+          },
+          {
+            "id": "node-1",
+            "label": "Database file",
+            "detail": "a-17 and c-09",
+            "kind": "default",
+            "x": 291,
+            "y": 121,
+            "w": 215,
+            "h": 79
+          },
+          {
+            "id": "node-2",
+            "label": "Fresh reader",
+            "detail": "Two committed rows",
+            "kind": "active",
+            "x": 560,
+            "y": 121,
+            "w": 215,
+            "h": 79
+          }
+        ],
+        "edges": [
+          {
+            "from": "node-0",
+            "to": "node-1"
+          },
+          {
+            "from": "node-1",
+            "to": "node-2"
           }
         ]
       }

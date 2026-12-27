@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { getLesson, getTrack } from './curriculum.mjs';
+import { readArcadeChallenge } from './arcade-challenges.mjs';
 
 const directory = new URL('../curriculum/arcade/', import.meta.url);
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -128,8 +129,9 @@ for (const name of readdirSync(directory).filter(entry => entry.endsWith('.json'
       demand(Array.isArray(transfer) && transfer.length === rounds.length, id, 'transfer and main runs need matching round counts');
       validatePack(transfer);
     }
+    const challenge = readArcadeChallenge(entry.challenge, name, id);
     const game = freeze({ id, lessonId, trackId: track.id, group: area === 'computer-science' ? area : track.id,
-      area, title, objective, level, format, rounds, transfer, revision });
+      area, title, objective, level, format, rounds, transfer, revision, challenge });
     gameById.set(id, game);
     if (!lessonGames.has(lessonId)) lessonGames.set(lessonId, []);
     lessonGames.get(lessonId).push(game);

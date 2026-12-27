@@ -26,6 +26,34 @@ try {
     assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]), [width, width]);
   }
 
+  await page.goto(origin + '/arcade?area=programming');
+  const catalog = page.getByRole('region', { name: 'Mission catalog' });
+  const titles = catalog.locator('.arcade-tile h3');
+  const firstPage = await titles.allTextContents();
+  assert.ok(firstPage.length > 0);
+  await catalog.getByRole('link', { name: 'Next page' }).click();
+  assert.equal(new URL(page.url()).searchParams.get('page'), '2');
+  assert.notDeepEqual(await titles.allTextContents(), firstPage);
+  await catalog.getByRole('link', { name: 'Previous page' }).click();
+  assert.deepEqual(await titles.allTextContents(), firstPage);
+
+  await catalog.getByRole('link', { name: 'Boss battles' }).click();
+  assert.equal(await catalog.getByRole('link', { name: 'Boss battles' }).getAttribute('aria-current'), 'page');
+  assert.ok(await catalog.locator('.arcade-tile[data-format="boss"]').count());
+  assert.equal(await catalog.locator('.arcade-tile:not([data-format="boss"])').count(), 0);
+  await catalog.getByRole('link', { name: 'Code projects' }).click();
+  assert.ok(await catalog.locator('.arcade-tile').count());
+  assert.equal(await catalog.locator('.arcade-tile-footer > span:first-child').evaluateAll(labels =>
+    labels.every(label => ['Runs in browser', 'Download and run'].includes(label.textContent))), true);
+
+  await catalog.getByRole('link', { name: 'Clear filters' }).click();
+  await catalog.getByLabel('Course').selectOption('c-developer');
+  await catalog.getByLabel('Search missions').fill('integer division');
+  await catalog.getByRole('button', { name: 'Apply filters' }).click();
+  assert.equal(new URL(page.url()).searchParams.get('track'), 'c-developer');
+  await catalog.getByRole('link', { name: 'Before the divide' }).waitFor();
+  assert.ok((await catalog.locator('.arcade-tile-meta > span:first-child').allTextContents()).every(label => label === 'C'));
+
   await page.setViewportSize({ width: 390, height: 820 });
   await page.goto(origin + '/arcade/js-assemble-reading-report');
   await page.getByRole('button', { name: 'Start mission' }).press('Enter');
@@ -55,6 +83,8 @@ try {
   await page.getByRole('button', { name: 'Get a hint' }).click();
   assert.equal(await arpTarget.inputValue(), '1');
   await page.goto(origin + '/lessons/network-packet-journey');
+  await page.getByRole('navigation', { name: 'Lesson actions' }).getByRole('link', { name: 'Arcade' }).click();
+  assert.equal(new URL(page.url()).hash, '#arcade-practice');
   await page.locator('a[href="/arcade/net-arp-next-hop"]').click();
   await page.getByRole('button', { name: 'Resume practice' }).click();
   assert.equal(await arpTarget.inputValue(), '1');

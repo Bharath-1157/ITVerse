@@ -558,6 +558,69 @@
         ]
       },
       {
+        "title": "Use Ethernet offsets to find the IPv4 header",
+        "caption": "Count from the destination MAC at byte 0. The two-byte EtherType at byte 12 is 0x0800. IPv4 starts at byte 14. The hex nibble IHL 5 counts 20 bytes to the start of ICMP at byte 34.",
+        "nodes": [
+          {
+            "id": "dst",
+            "label": "Destination MAC",
+            "detail": "bytes 0–5",
+            "kind": "default",
+            "x": 25,
+            "y": 80,
+            "w": 177,
+            "h": 68
+          },
+          {
+            "id": "src",
+            "label": "Source MAC",
+            "detail": "bytes 6–11",
+            "kind": "default",
+            "x": 216,
+            "y": 80,
+            "w": 177,
+            "h": 68
+          },
+          {
+            "id": "etype",
+            "label": "EtherType 0x0800",
+            "detail": "bytes 12–13",
+            "kind": "active",
+            "x": 407,
+            "y": 80,
+            "w": 177,
+            "h": 68
+          },
+          {
+            "id": "ip",
+            "label": "IPv4 header",
+            "detail": "bytes 14–33",
+            "kind": "success",
+            "x": 598,
+            "y": 80,
+            "w": 177,
+            "h": 68
+          },
+          {
+            "id": "icmp",
+            "label": "ICMP Echo header",
+            "detail": "bytes 34–41",
+            "kind": "muted",
+            "x": 407,
+            "y": 213,
+            "w": 177,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "ip",
+            "to": "icmp",
+            "label": "IHL 5 × 4"
+          }
+        ]
+      },
+      {
         "title": "On-wire occupancy model",
         "caption": "If physical Ethernet included FCS, preamble/delimiter and a nominal gap, their time contributes separately.",
         "nodes": [
@@ -614,6 +677,54 @@
           {
             "from": "2",
             "to": "3"
+          }
+        ]
+      },
+      {
+        "title": "The shortened frame contains only 27 IP bytes",
+        "caption": "Cut frame 3 to 41 captured bytes. The 14-byte Ethernet header leaves 27 bytes under the IPv4 decoder. The header still says 84. The missing 57 bytes are a condition of the provided capture, not proof of a physical link fault.",
+        "nodes": [
+          {
+            "id": "capture",
+            "label": "Frame prefix",
+            "detail": "41 captured bytes",
+            "kind": "active",
+            "x": 40,
+            "y": 105,
+            "w": 190,
+            "h": 68
+          },
+          {
+            "id": "present",
+            "label": "Available IPv4",
+            "detail": "41 − 14 = 27 bytes",
+            "kind": "default",
+            "x": 306,
+            "y": 105,
+            "w": 190,
+            "h": 68
+          },
+          {
+            "id": "missing",
+            "label": "Missing IPv4",
+            "detail": "84 − 27 = 57 bytes",
+            "kind": "warning",
+            "x": 572,
+            "y": 105,
+            "w": 190,
+            "h": 68
+          }
+        ],
+        "edges": [
+          {
+            "from": "capture",
+            "to": "present",
+            "label": "remove 14"
+          },
+          {
+            "from": "present",
+            "to": "missing",
+            "label": "compare to 84"
           }
         ]
       }

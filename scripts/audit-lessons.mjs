@@ -3,12 +3,14 @@ import { parseArgs } from 'node:util';
 import { getLesson, getStudyLessons, getSyllabus, tracks } from '../src/curriculum.mjs';
 import { getProject } from '../src/field-guides.mjs';
 import { trackEvidence, visualsForLesson } from '../src/learning-evidence.mjs';
+import { gamesForLesson } from '../src/arcade.mjs';
 
 const benchmarkId = 'c-types-conversions';
 const practiceLevels = ['beginner', 'intermediate', 'advanced', 'interview'];
 const assessmentLevels = ['beginner', 'advanced', 'interview'];
 const programming = tracks.filter(track => track.icon !== 'network');
 const browserRegistry = new URL('../curriculum/verification/browser-lessons.json', import.meta.url);
+const proseWords = value => value.trim().split(/\s+/).filter(Boolean).length;
 const methodology = [
   'Checks lesson structure, timing arithmetic and prerequisite order in both the syllabus and published study sequence.',
   'Counts registered fixtures with matchable lesson source. Use check-lessons.mjs and check-projects.mjs to run the native and browser checks.',
@@ -130,6 +132,8 @@ function lessonAudit(lesson, module, studyPositions, syllabusPositions, concepts
     visuals, fixtures: { native, browser, otherCodeSections },
     exercise: lesson.exercise, workedChallenges: challenges.map(({ level, title }) => ({ level, title })),
     assessmentTiers: tiers, references, projects, evidence,
+    instructionalWords: lesson.body.reduce((total, section) => total + proseWords(section.text ?? ''), 0),
+    arcade: gamesForLesson(lesson.id).map(game => ({ id: game.id, project: game.challenge?.execution ?? null })),
     gaps: Object.keys(gapLabels).filter(key => !evidence[key]),
     editorialSignals: {
       debugging: assessedTitles.filter(({ title }) =>
@@ -138,6 +142,66 @@ function lessonAudit(lesson, module, studyPositions, syllabusPositions, concepts
         /\b(benchmark\w*|profil\w*|production|deployment|deploy|release|observability|supervis\w*|integration|publish\w*|automation)\b/i.test(title)),
     },
   };
+}
+
+const fixtureCount = lesson => lesson.fixtures.native.length + lesson.fixtures.browser.length;
+const frameCount = lesson => lesson.visuals.reduce((total, visual) => total + visual.frames, 0);
+
+function editorialPriorities(lesson, benchmark) {
+  const actions = [];
+  if (!lesson.evidence.prerequisites) actions.push('Declare or correct prerequisite sequence');
+  if (!lesson.evidence.learningStructure) actions.push('Add measurable objectives and a guided trace');
+  if (!lesson.evidence.workedChallenges) actions.push('Add worked practice at each tier');
+  if (fixtureCount(lesson) < 2) actions.push('Add an independent runnable example');
+  if (frameCount(lesson) < frameCount(benchmark)) actions.push('Review trace depth');
+  if (!lesson.arcade.some(game => game.project) && !lesson.projects.length) actions.push('Add a tested applied task');
+  if (!actions.length) actions.push('Review explanation, diagnostics, and measured practice time');
+  return actions.join(' · ');
+}
+
+function benchmarkMatrix({ courses, benchmark }) {
+  const lessons = courses.flatMap(course => course.lessons);
+  const site = 'https://itverse-production.up.railway.app';
+  const clean = value => String(value).replaceAll('|', '\\|').replaceAll('\n', ' ');
+  const row = cells => '| ' + cells.map(clean).join(' | ') + ' |';
+  const coverageChecks = [lesson => lesson.evidence.prerequisites, lesson => lesson.evidence.learningStructure,
+    lesson => lesson.evidence.workedChallenges, lesson => fixtureCount(lesson) >= 2,
+    lesson => frameCount(lesson) >= frameCount(benchmark), lesson => lesson.arcade.some(game => game.project)];
+  const threshold = [benchmark.objectives.length, benchmark.flowSteps, frameCount(benchmark), fixtureCount(benchmark)];
+  const counts = lesson => [lesson.objectives.length, lesson.flowSteps, frameCount(lesson), fixtureCount(lesson)];
+  return [
+    '# Lesson-by-lesson benchmark matrix', '',
+    'This evidence audit examines **' + lessons.length + ' published lessons** across **' + courses.length + ' paths**.',
+    'The reference is [Choose C types and reason about conversions](' + site + '/lessons/' + benchmark.id + ').',
+    '',
+    'The C reference has ' + threshold[0] + ' objectives, ' + threshold[1] + ' walkthrough steps, ' + threshold[2] +
+      ' visual frames, ' + threshold[3] + ' runnable examples and ' + benchmark.workedChallenges.length + ' worked practice levels.',
+    'Counts surface the next review target. They do not judge accuracy, teaching depth, or whether the estimate matches observed learner time.',
+    'The course gate looks for at least two independently runnable examples. A shared run registered under one source section counts once.',
+    'The networking path uses the same evidence rubric. Protocol evidence and hardware validation are tracked in the [networking matrix](NETWORKING_COVERAGE_MATRIX.md).',
+    '',
+    row(['Path', 'Lessons', 'Declared prerequisites in order', 'Objectives and trace', 'Worked tiers', '≥2 runnable examples',
+      '≥' + threshold[2] + ' visual frames', 'Linked Arcade workspaces']),
+    row(['---', '---:', '---:', '---:', '---:', '---:', '---:', '---:']),
+    ...courses.map(course => row([course.shortTitle, course.lessons.length,
+      ...coverageChecks.map(check => course.lessons.filter(check).length)])),
+    row(['**Total**', lessons.length, ...coverageChecks.map(check => lessons.filter(check).length)]),
+    '', 'In each lesson row, the four evidence counts list objectives, walkthrough steps, visual frames and runnable examples.',
+    'The timing column lists study and practice minutes. Text and example counts provide context for a human reader review.', '',
+    ...courses.flatMap(course => [
+      '## ' + course.shortTitle, '',
+      row(['Lesson', 'Study + practice', 'Evidence counts', 'Instruction words', 'Worked tiers', 'Arcade workspace', 'Next editorial checks']),
+      row(['---', '---:', '---:', '---:', '---:', '---', '---']),
+      ...course.lessons.map(lesson => row([
+        '[' + lesson.title + '](' + site + '/lessons/' + lesson.id + ')',
+        lesson.timing.study + ' + ' + lesson.timing.practice, counts(lesson).join(' / '), lesson.instructionalWords,
+        lesson.workedChallenges.length,
+        lesson.arcade.filter(game => game.project).map(game => '[' + game.project + '](' + site + '/arcade/' + game.id + '#coding-challenge)').join(', ') || '—',
+        editorialPriorities(lesson, benchmark),
+      ])), '',
+    ]),
+    'Regenerate with `node scripts/audit-lessons.mjs --matrix`. Use `--all --json` for underlying evidence, including assessment tiers, references, lesson links, and registered fixtures.',
+  ].join('\n');
 }
 
 function courseAudit(track, browserFixtures) {
@@ -211,13 +275,13 @@ function markdown(report) {
 
 const { values } = parseArgs({ options: {
   json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
-  track: { type: 'string' }, lesson: { type: 'string' },
+  all: { type: 'boolean' }, matrix: { type: 'boolean' }, track: { type: 'string' }, lesson: { type: 'string' },
 } });
 if (values.help) {
-  console.log('Usage: node scripts/audit-lessons.mjs [--json] [--track <track-id>] [--lesson <lesson-id>]');
+  console.log('Usage: node scripts/audit-lessons.mjs [--all] [--matrix|--json] [--track <track-id>] [--lesson <lesson-id>]');
 } else {
   const browserFixtures = indexBrowserFixtures();
-  const allCourses = programming.map(track => courseAudit(track, browserFixtures));
+  const allCourses = (values.all || values.matrix ? tracks : programming).map(track => courseAudit(track, browserFixtures));
   const benchmark = allCourses.flatMap(course => course.lessons).find(lesson => lesson.id === benchmarkId);
   if (!benchmark) throw new Error('Benchmark lesson is missing: ' + benchmarkId);
   const courses = allCourses.filter(course => !values.track || course.id === values.track)
@@ -225,7 +289,7 @@ if (values.help) {
       ...course, lessons: course.lessons.filter(lesson => !values.lesson || lesson.id === values.lesson),
     }))
     .filter(course => course.lessons.length);
-  if (!courses.length) throw new Error('No published programming lessons match that scope.');
+  if (!courses.length) throw new Error('No published lessons match that scope.');
   const report = { methodology, benchmark, courses };
-  console.log(values.json ? JSON.stringify(report, null, 2) : markdown(report));
+  console.log(values.json ? JSON.stringify(report, null, 2) : values.matrix || values.all ? benchmarkMatrix(report) : markdown(report));
 }

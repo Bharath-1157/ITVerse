@@ -3479,7 +3479,7 @@
       "summary": "Model immutable snapshots, implement an optimistic update and connect request preconditions to repeatable tests.",
       "skill": "Java",
       "level": "advanced",
-      "minutes": 27,
+      "minutes": 34,
       "revision": 1,
       "prerequisites": [
         "java-classes-invariants",
@@ -3538,6 +3538,21 @@
           }
         },
         {
+          "title": "Make the lost update reproducible",
+          "text": "Two workers see two units in stock and each prepares a reservation for one unit. Predict the number of requests each version will acknowledge and the remaining stock. Compile VersionedRace.java with javac --release 17 VersionedRace.java and run java VersionedRace. A barrier waits until both workers have read the same initial revision. The program prints aggregate results because either worker can finish first.",
+          "code": "import java.util.concurrent.Callable;\nimport java.util.concurrent.CyclicBarrier;\nimport java.util.concurrent.Executors;\nimport java.util.concurrent.TimeUnit;\nimport java.util.concurrent.atomic.AtomicReference;\n\npublic final class VersionedRace {\n    private record Stock(int version, int units) {}\n\n    private static void observe(String label, boolean guarded) throws Exception {\n        var current = new AtomicReference<>(new Stock(0, 2));\n        var bothRead = new CyclicBarrier(2);\n\n        Callable<Boolean> reserve = () -> {\n            Stock before = current.get();\n            bothRead.await(10, TimeUnit.SECONDS);\n            Stock after = new Stock(before.version() + 1, before.units() - 1);\n            if (guarded) {\n                return current.compareAndSet(before, after);\n            }\n            current.set(after);\n            return true;\n        };\n\n        var workers = Executors.newFixedThreadPool(2);\n        try {\n            var first = workers.submit(reserve);\n            var second = workers.submit(reserve);\n            int acknowledged = (first.get(15, TimeUnit.SECONDS) ? 1 : 0)\n                    + (second.get(15, TimeUnit.SECONDS) ? 1 : 0);\n            Stock stored = current.get();\n            System.out.printf(\"%s acknowledged=%d version=%d units=%d%n\",\n                    label, acknowledged, stored.version(), stored.units());\n        } finally {\n            workers.shutdownNow();\n        }\n    }\n\n    public static void main(String[] args) throws Exception {\n        observe(\"get/set\", false);\n        observe(\"compareAndSet\", true);\n    }\n}",
+          "example": {
+            "runtime": "java",
+            "filename": "VersionedRace.java",
+            "expected": "get/set acknowledged=2 version=1 units=1\ncompareAndSet acknowledged=1 version=1 units=1",
+            "standard": "17"
+          }
+        },
+        {
+          "title": "Review the acknowledgement as well as the stock count",
+          "text": "Both workers call get before either can cross the barrier. Both candidates therefore have version 1 and one remaining unit. In get/set, both calls overwrite the shared reference and both report success. Two acknowledgements with only one unit deducted expose the lost update. In compareAndSet, the first successful swap replaces the original Stock object. The other worker still expects that exact original object, so its compare-and-set call returns false. The aggregate has one acknowledgement and precisely one debit.\n\nBoth final stock snapshots contain the same version and quantity in this fixture. The acknowledgement count is the distinguishing evidence. A real operation must also check availability before constructing a candidate and decide what a stale caller can retry. This experiment fixes the interleaving to expose one race. A larger test suite can add differently sized reservations and run against multiple threads with measured contention."
+        },
+        {
           "title": "Publish clear HTTP outcomes",
           "text": "For an HTTP adapter, GET /inventory returns the representation and a strong ETag derived from its revision, provided that revision identifies the exact representation variant. Require If-Match with that ETag when adding an item. A request using the stale revision can receive 412 Precondition Failed. Use explicit validation separately, for example 400 Bad Request when an expected request field is structurally malformed. Document the status dictionary, body, and response ETag. Reusing the same ETag across differently encoded or negotiated representations needs careful validator design."
         },
@@ -3546,7 +3561,7 @@
           "text": "Use two threads or executor tasks and a start barrier. Both use the same original version, and the assertion requires one success, one failure and exactly one appended item. A normal fixture is also important: the second fresh revision should commit. Profile a workload that appends to a representative size for enough time to collect useful signals. Record Java version, input size, warmup, time and Flight Recorder settings. Compare allocation and CPU before and after batching or changing the data model. A JFR signal, an algorithm discussion and a concurrent correctness test answer different questions."
         }
       ],
-      "exercise": "Core practice. Run the inventory command in both modes and run SnapshotIsolation. Write down the revision held by a reader, the revision after a successful write, and the revision that rejects the stale write. Add one attempted stale update and verify it leaves the inventory and expected version unchanged.\n\nOptional extension. Add the two-writer barrier test, run it for many repetitions, then wrap reads and conditional writes in a local HTTP exercise, returning the revision and expected 412 on stale writes. Record one JFR observation and a tradeoff against a conditional SQL update across multiple instances.",
+      "exercise": "Core practice. Run VersionedInventory in both modes and run SnapshotIsolation. Write down the revision before the valid write, after the write, and after the stale request. Verify the original snapshot still shows its original items.\n\nRun VersionedRace. Compare acknowledged requests with the number of units deducted. Change both observe calls to use compareAndSet and predict their equal counts. Restore the original before switching the guarded branch to an unconditional set. Confirm that the second line then reports two acknowledgements. Explain why a test that checks only the final quantity would miss this regression.\n\nOptional project. Add a local HTTP adapter that maps stale writes to 412. Run a repeated contention workload, record a JFR observation and compare the design with a conditional SQL update across processes.",
       "references": [
         {
           "title": "Java SE 17 — Record classes",
@@ -3575,9 +3590,16 @@
           "organization": "IETF / RFC Editor",
           "authority": "HTTP semantics for positive preconditions and the 412 response on mismatch.",
           "accessed": "2026-12-26"
+        },
+        {
+          "title": "Java SE 17 CyclicBarrier · timed await",
+          "url": "https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/CyclicBarrier.html#await(long,java.util.concurrent.TimeUnit)",
+          "organization": "Oracle / Java SE",
+          "authority": "Specifies the fixed group rendezvous and timeout used by the repeatable race.",
+          "accessed": "2026-12-26"
         }
       ],
-      "revisionNotes": "First publication. Includes a reproducible example and practice cases.",
+      "revisionNotes": "Adds a reproducible two-writer race, an annotated comparison of publication strategies, and a failure check for the practice.",
       "questions": [
         {
           "id": "java-versioned-inventory-capstone-q1",
@@ -3659,8 +3681,8 @@
         }
       ],
       "timing": {
-        "study": 12,
-        "practice": 15
+        "study": 15,
+        "practice": 19
       },
       "challenges": [
         {
