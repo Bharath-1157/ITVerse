@@ -997,7 +997,7 @@
       "body": [
         {
           "title": "Choose an operation before a container",
-          "text": "This workload needs a report of repeated tags and a quick membership question. A list holds the original\nsequence including duplicates. A dict maps each tag to its current count. A set represents the distinct\ntags. The first lookup of a new tag supplies 0 through counts.get(tag, 0); the assignment then stores 1.\nA repeated lookup reads the previously stored count before adding one.\n\nRun python3 tag_counts.py. Trace counts after every loop body. Sorting the keys for the report makes\nthe output stable. In particular, a set has no promised traversal order.",
+          "text": "A tag report needs three answers: what arrived, how often each tag appeared, and which tags are unique.\n\nKeep arrivals in a list. Use a dict to map each tag to a count. Use a set to keep one copy of each tag.\n\nTrace the first two visits to python. counts.get(tag, 0) returns 0 on the first visit and the saved 1 on the second. The assignments store 1, then 2. A set can answer whether python appeared, while the dictionary answers how often.",
           "code": "tags = [\"python\", \"linux\", \"python\", \"tcp\", \"linux\"]\ncounts = {}\n\nfor tag in tags:\n    counts[tag] = counts.get(tag, 0) + 1\n\nunique = set(tags)\nfor tag in sorted(counts):\n    print(f\"{tag}: {counts[tag]}\")\nprint(\"original order:\", \", \".join(tags))\nprint(\"unique:\", len(unique))",
           "example": {
             "runtime": "python",
@@ -1007,11 +1007,11 @@
         },
         {
           "title": "Follow repeated tags through three representations",
-          "text": "After the first python entry, the list still has all five entries, the counts dictionary has python bound to 1, and the eventual set drops multiplicity. After the next linux and python entries, counts contains python=2 and linux=1. The final dictionary also contains tcp=1. An output sorted by key is a new view. It does not change the original list. Use a dictionary when the report needs a value per key, a set when it needs uniqueness or membership, and a list when the original sequence is data."
+          "text": "Run tag_counts.py. The list keeps all five arrivals, including both copies of python and linux. There are only three distinct keys: linux, python and tcp.\n\nsorted(counts) creates an ordered list of the dictionary’s keys for display. It leaves the arrival list alone. Use this explicit sort for a repeatable report. A set does not promise iteration in arrival order."
         },
         {
           "title": "Detect two names pointing to the same list",
-          "text": "Save as shared_list.py and predict the list behind each name. alias = original creates another name\nfor the existing list. original.copy() creates a separate outer list. The appendix adds an element to\nthe shared list, so alias sees that element too. Use is to ask about object identity and == to compare\nvalues. A shallow copy of a nested list would still share the inner list objects.",
+          "text": "An alias is another name for the same object. alias = original leaves both names pointing to one list. After original.append(\"loops\"), both names show the new value.\n\noriginal.copy() makes a separate outer list. snapshot stays [\"values\"] because the example contains only immutable strings. Use is to ask whether two names refer to one object. Use == to compare values.",
           "code": "original = [\"values\"]\nalias = original\nsnapshot = original.copy()\nprint(\"same object:\", alias is original, snapshot is original)\noriginal.append(\"loops\")\nprint(\"current:\", original)\nprint(\"alias:\", alias)\nprint(\"snapshot:\", snapshot)",
           "example": {
             "runtime": "python",
@@ -1021,14 +1021,22 @@
         },
         {
           "title": "Trace a nested copy before mutating it",
-          "text": "Consider nested = [[\"python\"], [\"linux\"]] and outer = nested.copy(). The two outer lists are distinct but index 0 in each points to the same inner list. An append through outer[0] changes what nested[0] displays as well. Replacing outer[0] with a new list changes only the new outer list. For this two-level structure, [row.copy() for row in nested] also creates separate rows. Decide how deeply your own data must be independent before choosing a copy strategy."
+          "text": "A shallow copy creates a new outer container and reuses the objects inside it. For nested = [[\"python\"], [\"linux\"]], outer = nested.copy() leaves the first inner list shared.\n\nouter[0].append(\"tcp\") mutates that shared inner list. Replacing outer[0] with [\"new\"] changes the new outer list’s first reference and leaves nested[0] where it was.\n\nFor two levels of lists containing strings, [row.copy() for row in nested] also copies each row. Choose the depth that matches what the program needs to mutate independently."
         }
       ],
-      "exercise": "Use the study time to trace the tag report and distinguish the outer copy from its inner lists. In practice, add tcp and git, then verify the counts and four unique entries. Change alias to original.copy() and rerun. Finally run the two-row example and compare an inner append with replacement of the outer slot. Use the worked cards for extra scenarios.",
+      "exercise": "1. Add tcp and git to the tag list. Predict tcp: 2, git: 1 and unique: 4, then run the report.\n\n2. Change alias = original to alias = original.copy() in shared_list.py. After appending loops, verify that original shows both values and alias still shows only values.\n\n3. Create the two-row example. After outer[0].append(\"tcp\"), print nested[0] and outer[0]. Both show [\"python\", \"tcp\"]. Assign outer[0] = [\"new\"] and print both again. Only outer[0] now shows [\"new\"].",
       "references": [
         {
           "title": "Python tutorial · Data structures",
-          "url": "https://docs.python.org/3/tutorial/datastructures.html"
+          "url": "https://docs.python.org/3/tutorial/datastructures.html",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "Python library reference · Shallow and deep copy",
+          "url": "https://docs.python.org/3/library/copy.html",
+          "organization": "Python Software Foundation",
+          "authority": "Explains assignment, shared references and what a shallow copy preserves.",
+          "accessed": "2026-12-27"
         }
       ],
       "questions": [
@@ -1111,7 +1119,7 @@
         "Use a default to update a repeated key.",
         "Trace a shallow copy and distinguish identity from equality."
       ],
-      "revisionNotes": "Added chapter prerequisites, goals and worked challenges.",
+      "revisionNotes": "Separated the reporting task from the object identity trace, added explicit practice outputs and linked the shallow-copy diagram.",
       "flow": {
         "title": "Work through the chapter",
         "steps": [

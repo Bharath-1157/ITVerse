@@ -1635,185 +1635,342 @@
   {
     "id": "network-transport-trace",
     "title": "Follow TCP sequence numbers through setup and data",
-    "summary": "The receiver expects one after the SYN at relative sequence zero.",
+    "summary": "Follow frames 9–13 and 18–20 of a real Ethernet capture. Track which direction each ACK describes.",
     "lessonId": "network-transport",
     "frames": [
       {
-        "title": "Setup consumes a position",
-        "caption": "The receiver expects one after the SYN at relative sequence zero.",
+        "title": "Client sends SYN",
+        "caption": "Frame 9 starts the client’s sequence space. Wireshark displays its starting position as 0. The SYN uses one position.",
         "nodes": [
           {
-            "id": "0",
-            "label": "Frame 9",
+            "id": "sender",
+            "label": "Client · port 48662",
             "detail": "SYN · seq 0",
             "kind": "active",
-            "x": 45,
-            "y": 107,
-            "w": 251,
-            "h": 68
+            "x": 48,
+            "y": 114,
+            "w": 242,
+            "h": 84
           },
           {
-            "id": "1",
-            "label": "Frame 10",
-            "detail": "SYN+ACK · ACK 1",
+            "id": "receiver",
+            "label": "Server · port 8080",
+            "detail": "Next client position 1",
             "kind": "success",
-            "x": 500,
-            "y": 107,
-            "w": 255,
-            "h": 68
+            "x": 510,
+            "y": 114,
+            "w": 242,
+            "h": 84
           }
         ],
         "edges": [
           {
-            "from": "0",
-            "to": "1",
-            "label": "SYN counts as one"
+            "from": "sender",
+            "to": "receiver",
+            "label": "Frame 9"
           }
         ]
       },
       {
-        "title": "Acknowledge the first unread byte",
-        "caption": "The server confirms the 85 contiguous data bytes beginning at relative sequence one.",
+        "title": "Server sends SYN-ACK",
+        "caption": "Frame 10 acknowledges the client at 1 and sends the server’s own SYN. Each direction has its own relative zero.",
         "nodes": [
           {
-            "id": "0",
-            "label": "Frame 12",
-            "detail": "seq 1 · 85 B",
-            "kind": "active",
-            "x": 45,
-            "y": 107,
-            "w": 251,
-            "h": 68
+            "id": "receiver",
+            "label": "Client · port 48662",
+            "detail": "Next server position 1",
+            "kind": "success",
+            "x": 48,
+            "y": 114,
+            "w": 242,
+            "h": 84
           },
           {
-            "id": "1",
-            "label": "Frame 13",
-            "detail": "ACK 86",
-            "kind": "success",
-            "x": 500,
-            "y": 107,
-            "w": 255,
-            "h": 68
+            "id": "sender",
+            "label": "Server · port 8080",
+            "detail": "SYN+ACK · seq 0 · ACK 1",
+            "kind": "active",
+            "x": 510,
+            "y": 114,
+            "w": 242,
+            "h": 84
           }
         ],
         "edges": [
           {
-            "from": "0",
-            "to": "1",
-            "label": "1 + 85"
+            "from": "sender",
+            "to": "receiver",
+            "label": "Frame 10"
+          }
+        ]
+      },
+      {
+        "title": "Client confirms the server’s SYN",
+        "caption": "Frame 11 is an ACK with no payload. It consumes no client sequence positions. The next client data also starts at 1.",
+        "nodes": [
+          {
+            "id": "sender",
+            "label": "Client · port 48662",
+            "detail": "ACK · seq 1 · ACK 1",
+            "kind": "active",
+            "x": 48,
+            "y": 114,
+            "w": 242,
+            "h": 84
+          },
+          {
+            "id": "receiver",
+            "label": "Server · port 8080",
+            "detail": "Next client position 1",
+            "kind": "success",
+            "x": 510,
+            "y": 114,
+            "w": 242,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "sender",
+            "to": "receiver",
+            "label": "Frame 11"
+          }
+        ]
+      },
+      {
+        "title": "Client data fills positions 1–85",
+        "caption": "Frame 12 carries the HTTP request as 85 bytes of TCP payload. In frame 13 the server acknowledges 86.",
+        "nodes": [
+          {
+            "id": "sender",
+            "label": "Client · port 48662",
+            "detail": "Data · seq 1 · 85 bytes",
+            "kind": "active",
+            "x": 48,
+            "y": 114,
+            "w": 242,
+            "h": 84
+          },
+          {
+            "id": "receiver",
+            "label": "Server · port 8080",
+            "detail": "Next client position 86",
+            "kind": "success",
+            "x": 510,
+            "y": 114,
+            "w": 242,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "sender",
+            "to": "receiver",
+            "label": "Frames 12 and 13"
+          }
+        ]
+      },
+      {
+        "title": "FIN uses one position",
+        "caption": "The client sends a zero-payload FIN at 86 in frame 18. The server’s ACK in frame 20 is 87. These values describe the client direction.",
+        "nodes": [
+          {
+            "id": "sender",
+            "label": "Client · port 48662",
+            "detail": "FIN · seq 86 · 0 bytes",
+            "kind": "active",
+            "x": 48,
+            "y": 114,
+            "w": 242,
+            "h": 84
+          },
+          {
+            "id": "receiver",
+            "label": "Server · port 8080",
+            "detail": "Next client position 87",
+            "kind": "success",
+            "x": 510,
+            "y": 114,
+            "w": 242,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "sender",
+            "to": "receiver",
+            "label": "Frames 18 and 20"
           }
         ]
       }
     ],
     "notes": [
-      "Add a zero-payload FIN at sequence 86. Predict its ACK and explain why ACK-only there leaves the value at 86.",
-      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+      "Relative numbers simplify the display. Each sender has a separate actual 32-bit sequence space on the wire.",
+      "The byte positions are contiguous in these examples. An out-of-order segment does not make a cumulative ACK skip a missing byte.",
+      "Use the offline exercise linked from the lesson to check the figures in the original capture."
     ]
   },
   {
     "id": "network-services-trace",
     "title": "A DNS response needs identity, direction and context",
-    "summary": "The measured UDP length includes its 8-byte header. DNS carries the name and transaction ID.",
+    "summary": "Read the DNS question and answer in the published capture, then separate each UDP header from its DNS payload.",
     "lessonId": "network-services",
     "frames": [
       {
-        "title": "DNS question",
-        "caption": "The measured UDP length includes its 8-byte header. DNS carries the name and transaction ID.",
+        "title": "Question travels to UDP port 53",
+        "caption": "Frame 22 asks for the IPv4 address of itverse.test. The DNS message has ID 0x6843, QR 0, and an IN A question.",
         "nodes": [
           {
-            "id": "0",
-            "label": "Client",
-            "detail": "A itverse.test",
+            "id": "sender",
+            "label": "Client · port 47367",
+            "detail": "192.0.2.10 · QR 0",
             "kind": "active",
-            "x": 40,
-            "y": 107,
-            "w": 185,
-            "h": 68
+            "x": 48,
+            "y": 114,
+            "w": 242,
+            "h": 84
           },
           {
-            "id": "1",
-            "label": "UDP envelope",
-            "detail": "38 bytes",
-            "kind": "default",
-            "x": 307,
-            "y": 107,
-            "w": 186,
-            "h": 68
-          },
-          {
-            "id": "2",
-            "label": "Resolver",
-            "detail": "30 DNS bytes",
+            "id": "receiver",
+            "label": "Resolver · port 53",
+            "detail": "192.0.2.11 · query for A",
             "kind": "success",
-            "x": 575,
-            "y": 107,
-            "w": 185,
-            "h": 68
+            "x": 510,
+            "y": 114,
+            "w": 242,
+            "h": 84
           }
         ],
         "edges": [
           {
-            "from": "0",
-            "to": "1",
-            "label": "query"
-          },
-          {
-            "from": "1",
-            "to": "2"
+            "from": "sender",
+            "to": "receiver",
+            "label": "Frame 22"
           }
         ]
       },
       {
-        "title": "DNS reply",
-        "caption": "The reply adds answer data. It does not establish the web connection.",
+        "title": "Reply returns to the client port",
+        "caption": "Frame 23 reverses the same endpoints. QR is 1, and the ID and IN A question still match. The DNS answer contains the IPv4 address 192.0.2.11.",
         "nodes": [
           {
-            "id": "0",
-            "label": "Resolver",
-            "detail": "A 192.0.2.11",
+            "id": "receiver",
+            "label": "Client · port 47367",
+            "detail": "192.0.2.10 · receives A",
             "kind": "success",
-            "x": 40,
-            "y": 107,
-            "w": 185,
+            "x": 48,
+            "y": 114,
+            "w": 242,
+            "h": 84
+          },
+          {
+            "id": "sender",
+            "label": "Resolver · port 53",
+            "detail": "192.0.2.11 · QR 1",
+            "kind": "active",
+            "x": 510,
+            "y": 114,
+            "w": 242,
+            "h": 84
+          }
+        ],
+        "edges": [
+          {
+            "from": "sender",
+            "to": "receiver",
+            "label": "Frame 23"
+          }
+        ]
+      },
+      {
+        "title": "Count the header and DNS payload separately",
+        "caption": "UDP Length counts the 8-byte UDP header and the DNS message. The 38-byte question has 30 DNS bytes. The 54-byte answer has 46 DNS bytes.",
+        "nodes": [
+          {
+            "id": "question",
+            "label": "Question · 38 B overall",
+            "detail": "UDP Length · frame 22",
+            "kind": "active",
+            "x": 50,
+            "y": 56,
+            "w": 220,
             "h": 68
           },
           {
-            "id": "1",
-            "label": "UDP envelope",
-            "detail": "54 bytes",
+            "id": "qheader",
+            "label": "UDP header",
+            "detail": "8 B",
             "kind": "default",
-            "x": 307,
-            "y": 107,
+            "x": 325,
+            "y": 56,
+            "w": 182,
+            "h": 68
+          },
+          {
+            "id": "qpayload",
+            "label": "DNS question",
+            "detail": "30 B",
+            "kind": "success",
+            "x": 562,
+            "y": 56,
             "w": 186,
             "h": 68
           },
           {
-            "id": "2",
-            "label": "Client",
-            "detail": "46 DNS bytes",
+            "id": "answer",
+            "label": "Answer · 54 B overall",
+            "detail": "UDP Length · frame 23",
             "kind": "active",
-            "x": 575,
-            "y": 107,
-            "w": 185,
+            "x": 50,
+            "y": 170,
+            "w": 220,
+            "h": 68
+          },
+          {
+            "id": "aheader",
+            "label": "UDP header",
+            "detail": "8 B",
+            "kind": "default",
+            "x": 325,
+            "y": 170,
+            "w": 182,
+            "h": 68
+          },
+          {
+            "id": "apayload",
+            "label": "DNS response",
+            "detail": "46 B",
+            "kind": "success",
+            "x": 562,
+            "y": 170,
+            "w": 186,
             "h": 68
           }
         ],
         "edges": [
           {
-            "from": "0",
-            "to": "1",
-            "label": "reply"
+            "from": "question",
+            "to": "qheader"
           },
           {
-            "from": "1",
-            "to": "2"
+            "from": "qheader",
+            "to": "qpayload"
+          },
+          {
+            "from": "answer",
+            "to": "aheader"
+          },
+          {
+            "from": "aheader",
+            "to": "apayload"
           }
         ]
       }
     ],
     "notes": [
-      "Change the reply name, keep transaction ID and confirm rejection. Name two other fields to compare in a full capture.",
-      "Arrow labels describe what changes at the depicted boundary. Timing, interface names, and capture points apply to the named example."
+      "The DNS message boxes show component sizes but are not drawn to scale.",
+      "The response bit and reversed endpoints help distinguish a reply even when other clients use the same transaction ID.",
+      "The DNS reply contains address data. It cannot tell you whether a web server will answer on a specific port."
     ]
   },
   {

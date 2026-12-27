@@ -2,12 +2,14 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { getLesson, getSyllabus, getTrack } from './curriculum.mjs';
 import { captureLibrary } from './capture-library.mjs';
 import { layouts } from './packet-tools.mjs';
+import { getProject } from './field-guides.mjs';
 
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 export const visualWidth = 800;
 export const visualHeight = 330;
 const kinds = new Set(['default', 'active', 'warning', 'muted', 'success']);
 const visualById = new Map();
+const projectVisualById = new Map();
 const inventoryByTrack = new Map();
 const browserExamples = JSON.parse(readFileSync(
   new URL('../curriculum/verification/browser-lessons.json', import.meta.url), 'utf8',
@@ -21,15 +23,27 @@ function text(value) {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
-function entries(directory) {
+function entries(directory, optional = false) {
   const base = new URL('../curriculum/' + directory + '/', import.meta.url);
-  return readdirSync(base).filter(file => file.endsWith('.json')).sort().flatMap(file =>
+  let files;
+  try { files = readdirSync(base); } catch (error) {
+    if (optional && error.code === 'ENOENT') return [];
+    throw error;
+  }
+  return files.filter(file => file.endsWith('.json')).sort().flatMap(file =>
     JSON.parse(readFileSync(new URL(file, base), 'utf8')));
 }
 
-for (const diagram of entries('lesson-visuals')) {
+function loadVisuals(directory, index, field, lookup) {
+  for (const diagram of entries(directory, directory === 'project-visuals')) {
+    validateVisual(diagram, index, field, lookup);
+    index.set(diagram.id, diagram);
+  }
+}
+
+function validateVisual(diagram, index, field, lookup) {
   const id = diagram.id;
-  check(slug.test(id) && !visualById.has(id) && getLesson(diagram.lessonId), id, 'expected a unique visual with a published lesson');
+  check(slug.test(id) && !index.has(id) && lookup(diagram[field]), id, 'expected a unique visual with a published learning resource');
   check(text(diagram.title) && text(diagram.summary), id, 'missing title or summary');
   check(Array.isArray(diagram.frames) && diagram.frames.length >= 2, id, 'a walkthrough requires at least two steps');
   check(Array.isArray(diagram.notes) && diagram.notes.length && diagram.notes.every(text), id, 'missing reading notes');
@@ -48,12 +62,24 @@ for (const diagram of entries('lesson-visuals')) {
     check(Array.isArray(frame.edges) && frame.edges.every(edge => ids.has(edge.from) && ids.has(edge.to) &&
       edge.from !== edge.to && (edge.label === undefined || text(edge.label))), location, 'edge must connect two existing nodes');
   }
-  visualById.set(id, diagram);
 }
+
+loadVisuals('lesson-visuals', visualById, 'lessonId', getLesson);
+loadVisuals('project-visuals', projectVisualById, 'projectId', getProject);
 
 export const lessonVisuals = Object.freeze([...visualById.values()]);
 export const getVisual = id => visualById.get(id);
 export const visualsForLesson = id => lessonVisuals.filter(visual => visual.lessonId === id);
+export const projectVisuals = Object.freeze([...projectVisualById.values()]);
+export const visualsForProject = id => projectVisuals.filter(visual => visual.projectId === id);
+export const inventoryForTrack = id => inventoryByTrack.get(id);
+export const lessonHasBrowserFixture = id => browserExamples.some(example => example.lessonId === id);
+
+export function lessonHasVerifiedExample(lesson, evidence) {
+  if (evidence.filename && lesson.body.some(section => section.example?.filename === evidence.filename)) return true;
+  return browserExamples.some(example => example.lessonId === lesson.id && lesson.body.some(section =>
+    section.title === example.title && (evidence.section === section.title || evidence.filename && section.filename === evidence.filename)));
+}
 
 function validSource(reference) {
   const url = URL.parse(reference?.url ?? '');

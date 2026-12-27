@@ -1,6 +1,6 @@
 import { escapeHtml as html } from './html.mjs';
-import { getTrack, getLesson, getSyllabus } from './curriculum.mjs';
-import { conceptStatus, lessonVisuals, trackEvidence, visualHeight, visualWidth } from './learning-evidence.mjs';
+import { getTrack, getLesson } from './curriculum.mjs';
+import { lessonVisuals, visualHeight, visualWidth } from './learning-evidence.mjs';
 import { cCompileArguments, cppCompileArguments } from './compiled-examples.mjs';
 import { colorCodeLines } from './code-colors.mjs';
 
@@ -86,7 +86,10 @@ export function walkthrough(visual) {
       </div>
       <div class="visual-pager">
         <p class="small muted" data-visual-status role="status"></p>
-        <div class="button-row"><button type="button" class="button button--secondary button--small" data-visual-previous>Previous step</button><button type="button" class="button button--secondary button--small" data-visual-next>Next step</button></div>
+        <div class="button-row"><button type="button" class="button button--secondary button--small" data-visual-previous>Previous step</button>
+          <button type="button" class="button button--secondary button--small" data-visual-next>Next step</button>
+          <button type="button" class="button button--quiet button--small" data-visual-play>Play steps</button>
+          <button type="button" class="button button--quiet button--small" data-visual-reset>Reset steps</button></div>
       </div>
     </div>
     ${visual.frames.map((frame, index) => {
@@ -291,20 +294,6 @@ export function visualIndex(filters = new URLSearchParams()) {
   </div>`;
 }
 
-export function coverageIndex(tracks) {
-  const evidence = tracks.map(track => trackEvidence(track.id)).filter(Boolean);
-  const totals = evidence.reduce((sum, course) => ({
-    identified: sum.identified + course.identified, written: sum.written + course.written,
-  }), { identified: 0, written: 0 });
-  return `<div class="container page-shell coverage-catalog">
-    <header class="resource-header"><h1>Curriculum coverage</h1><p class="lede">See which concepts have published lessons and the teaching evidence available for each course.</p></header>
-    <section class="content-panel panel coverage-overview ui-stack"><h2>Overall coverage</h2>${coverageProgress(totals)}</section>
-    <div class="track-grid catalog-section">${evidence.map(item => `<section class="track-card panel"><h2><a class="text-link" href="/tracks/${item.trackId}/coverage">${html(item.track.title)} <span aria-hidden="true">→</span></a></h2>
-      ${coverageProgress(item)}
-      <span class="small muted">${item.visuals} visual walkthroughs and decoders · ${item.questions} scored questions</span></section>`).join('')}</div>
-  </div>`;
-}
-
 function coverageProgress(evidence) {
   const percent = evidence.identified ? Math.floor(evidence.written * 100 / evidence.identified) : 0;
   return `<div class="coverage-progress">
@@ -314,8 +303,7 @@ function coverageProgress(evidence) {
   </div>`;
 }
 
-export function coveragePage(evidence) {
-  const groups = getSyllabus(evidence.trackId).modules;
+export function coveragePage(evidence, checklistHtml) {
   return `<div class="container page-shell coverage-detail">
     <header class="resource-header"><a class="text-link resource-crumb" href="/tracks/${evidence.trackId}">← ${html(evidence.track.title)} syllabus</a>
       <h1>${html(evidence.track.shortTitle)} curriculum coverage</h1>
@@ -330,17 +318,6 @@ export function coveragePage(evidence) {
       ].map(([label, number]) => `<div><dt>${html(label)}</dt><dd>${number}</dd></div>`).join('')}</dl>
       ${evidence.captures.length ? `<p><a href="/captures">Inspect ${evidence.captures.length} real lab captures and their validation runs →</a></p>` : ''}
     </section>
-    <div class="syllabus-sections section">${evidence.modules.map(module => {
-      const syllabusModule = groups.find(entry => entry.id === module.moduleId);
-      const covered = module.concepts.filter(concept => concept.lessonId).length;
-      return `<details class="panel content-panel coverage-module" id="${module.moduleId}"><summary>${html(syllabusModule.title)} <span class="muted small">${covered}/${module.concepts.length} with lessons</span></summary>
-        <ul>${module.concepts.map(concept => {
-          const { lesson, researched } = conceptStatus(concept);
-          return `<li><span>${html(concept.title)}${concept.source ? ` <a href="${html(concept.source.url)}">${html(concept.source.title)}</a>` : ''}</span>
-            ${lesson ? `<a href="/lessons/${lesson.id}">Open lesson →</a>` : `<small>${researched ? 'Source reviewed' : 'Awaiting lesson mapping'}</small>`}</li>`;
-        }).join('')}</ul>
-      </details>`;
-    }).join('')}</div>
-    <section class="section"><h2>Research sources</h2><ul class="reference-links">${evidence.sources.map(source => `<li><a href="${html(source.url)}">${html(source.title)}</a></li>`).join('')}</ul></section>
+    ${checklistHtml}
   </div>`;
 }

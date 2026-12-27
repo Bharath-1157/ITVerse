@@ -1,6 +1,6 @@
 # Networking coverage matrix
 
-All 27 networking modules have published content. The inventory names 165 concepts, 126 with direct lesson links. There are 33 lessons, 141 scored questions, 39 field guides, 63 wire tables, 159 searchable command examples, and 76 RFC records. All 33 lessons have a walkthrough, a runnable exercise, and separate study and practice estimates. The interactive OSI walkthrough, 16 wire decoders, and seven published real lab captures support the lessons. The DNS TCP fallback lab generates an additional loopback capture. [CLI configuration library](https://itverse-production.up.railway.app/configurations) · [Lab validation report](LAB_VALIDATION_REPORT.md)
+All 27 networking modules have published content. The inventory names 165 concepts, 126 with direct lesson links. There are 33 lessons, 146 scored questions, 39 field guides, 63 wire tables, 159 searchable command examples, and 76 RFC records. All 33 lessons have a walkthrough, a runnable exercise, and separate study and practice estimates. The interactive OSI walkthrough, 16 wire decoders, and seven published real lab captures support the lessons. A new offline exercise traces TCP close and the DNS request and response in the packet foundations capture. [Offline exercise](../networking-labs/packet-foundations/TRANSPORT_DNS_WALKTHROUGH.md) [CLI configuration library](https://itverse-production.up.railway.app/configurations) · [Lab validation report](LAB_VALIDATION_REPORT.md)
 
 | Level | Area | Status | Evidence and gaps |
 | ---: | --- | --- | --- |
@@ -28,4 +28,4 @@ All 27 networking modules have published content. The inventory names 165 concep
 | CLI and troubleshooting | IN PROGRESS | The library searches 159 command examples. Linux and FRR have named validated lab configurations. Most enterprise hardware and NOS variants need validation on the relevant platform. |
 | Wireshark captures | IN PROGRESS | Seven real captures and a separate synthetic OSPF fixture. The [capture catalog](../curriculum/diagrams/captures.json) lists provenance, filters, frames and measurements. |
 | Practical labs and execution | IN PROGRESS | Eight labs have passed in CI, including the four latest routing, TCP, VXLAN and eBGP labs. See the [lab validation report](LAB_VALIDATION_REPORT.md) for boundaries and pinned versions. |
-| Interview preparation | IN PROGRESS | 141 questions across three difficulty levels. Expand graded trace and configuration diagnosis. |
+| Interview preparation | IN PROGRESS | 146 questions across three difficulty levels. Expand graded trace and configuration diagnosis. |

@@ -4,7 +4,16 @@ for (const visual of document.querySelectorAll('[data-lesson-visual]')) {
   const previous = visual.querySelector('[data-visual-previous]');
   const next = visual.querySelector('[data-visual-next]');
   const status = visual.querySelector('[data-visual-status]');
+  const play = visual.querySelector('[data-visual-play]');
+  const reset = visual.querySelector('[data-visual-reset]');
   let selected = 0;
+  let playback = null;
+
+  function pause() {
+    clearInterval(playback);
+    playback = null;
+    if (play) play.textContent = 'Play steps';
+  }
 
   function show(index, focus = false) {
     if (index < 0 || index >= frames.length) return;
@@ -21,16 +30,28 @@ for (const visual of document.querySelectorAll('[data-lesson-visual]')) {
   }
 
   steps.forEach((step, index) => {
-    step.addEventListener('click', () => show(index));
+    step.addEventListener('click', () => { pause(); show(index); });
     step.addEventListener('keydown', event => {
       const destinations = { ArrowLeft: selected - 1, ArrowRight: selected + 1, Home: 0, End: frames.length - 1 };
       if (!Object.hasOwn(destinations, event.key)) return;
       event.preventDefault();
+      pause();
       show(destinations[event.key], true);
     });
   });
-  previous.addEventListener('click', () => show(selected - 1));
-  next.addEventListener('click', () => show(selected + 1));
+  previous.addEventListener('click', () => { pause(); show(selected - 1); });
+  next.addEventListener('click', () => { pause(); show(selected + 1); });
+  reset?.addEventListener('click', () => { pause(); show(0); });
+  play?.addEventListener('click', () => {
+    if (playback !== null) { pause(); return; }
+    if (selected === frames.length - 1) show(0);
+    play.textContent = 'Pause steps';
+    playback = setInterval(() => {
+      show(selected + 1);
+      if (selected === frames.length - 1) pause();
+    }, 2600);
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   visual.querySelector('[data-visual-controls]').hidden = false;
   show(0);
 }

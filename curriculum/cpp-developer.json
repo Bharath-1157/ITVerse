@@ -1548,11 +1548,11 @@
       "body": [
         {
           "title": "Choose the container by the operation contract",
-          "text": "A vector owns a contiguous sequence and supports indexed reads. It provides compact traversal.\nGrowing beyond reserved capacity can invalidate every pointer, iterator and reference into its storage.\nstd::array carries a fixed size with contiguous storage and random access. std::list and\nstd::forward_list use linked elements and support local insert/erase with a suitable known position.\nSearching to find that position can still take linear work, and node allocation and locality matter.\nEvaluate real operation mix and element costs instead of assigning a universal fastest container.\n\nA map orders keys using its comparison rule and supports lower_bound. A set uses the same ordered\nmodel for key membership. Equivalent keys lie in the same ordering position. A compatible\ncomparison must meet strict weak ordering. unordered_map and unordered_set use a hash and equality\npredicate. Keys considered equal must hash the same. Keys that hash the same can still differ;\ncollision resolution uses equality. Hash lookup has expected fast average behavior, with worst-case\ncosts and potential rehashing. Rehash invalidates the iterators into the unordered container. Use\na contract-defined stable semantic identifier if later work must relocate a record. Never depend on\na specific iteration order from an unordered table."
+          "text": "Choose a container by asking what the program must do. An ordered container helps with sorted output or finding the next acceptable key. A hash container helps with exact matches when you supply compatible hashing and equality.\n\nUse vector for a contiguous sequence that grows and array for one of fixed size. A vector growth that reallocates storage invalidates its pointers, iterators and references.\n\nlist and forward_list let you insert or erase at a suitable known position. Finding that position can take a full scan. Include node allocations and traversal in the comparison.\n\nmap stores a value for each key. set stores keys alone. Both iterate in comparison order, and lower_bound finds the first key at least as large as the query under the default ascending comparison. A custom comparison must be a strict weak ordering. Two keys are equivalent when neither compares less than the other.\n\nunordered_map and unordered_set use a hash and an equality predicate. Equal keys must hash the same. Different keys can share a hash, so equality still decides whether they match. Lookup takes constant time on average, but can degrade to linear time. After rehashing, look records up again by key because the old iterators are invalid."
         },
         {
           "title": "Exercise sorted selection and an intentional hash collision",
-          "text": "Save cpp_index_choices.cpp and build with\nc++ -std=c++17 -Wall -Wextra -Wconversion -Werror -pedantic cpp_index_choices.cpp -o cpp_index_choices.\nby_threshold stores numeric limits. lower_bound(11) returns the first limit greater than or\nequivalent to 11, which is 20. lower_bound(31) reaches end. The second index uses a deliberate\ncollision between rack 1 port 7 and rack 2 port 7. Its sample hash uses only port. Equality checks\nboth rack and port, so both records can coexist. Equal keys hash the same under this policy,\nbut the omitted rack can increase collision cost. The fixture prints exact lookups instead of\niterating the hash container, keeping output independent of bucket layout.",
+          "text": "Run cpp_index_choices.cpp. The ordered keys are 10, 20 and 30. lower_bound(11) reaches 20, and lower_bound(31) returns end. Always check for end before reading the result.\n\nThe second index deliberately hashes rack 1 port 7 and rack 2 port 7 to the same value. Equality compares both fields, so each rack still has its own record. Printing by explicit key keeps the report independent of bucket order.",
           "code": "#include <cstddef>\n#include <iostream>\n#include <map>\n#include <string_view>\n#include <unordered_map>\n\nstruct Port {\n    unsigned rack;\n    unsigned number;\n    bool operator==(const Port& other) const noexcept {\n        return rack == other.rack && number == other.number;\n    }\n};\n\nstruct PortHash {\n    std::size_t operator()(const Port& port) const noexcept {\n        return static_cast<std::size_t>(port.number);\n    }\n};\n\nint main() {\n    const std::map<int, std::string_view> by_threshold{\n        {10, \"short\"}, {20, \"standard\"}, {30, \"large\"}\n    };\n    for (const int limit : {11, 31}) {\n        const auto found = by_threshold.lower_bound(limit);\n        if (found == by_threshold.end()) {\n            std::cout << \"threshold \" << limit << \": absent\\n\";\n        } else {\n            std::cout << \"threshold \" << limit << \": \" << found->second << '\\n';\n        }\n    }\n\n    const std::unordered_map<Port, std::string_view, PortHash> by_port{\n        {{1, 7}, \"west\"}, {{2, 7}, \"east\"}\n    };\n    const Port west{1, 7};\n    const Port east{2, 7};\n    if (PortHash{}(west) != PortHash{}(east) || west == east) {\n        return 1;\n    }\n    std::cout << \"collision resolved: \" << by_port.at(west) << ' '\n              << by_port.at(east) << '\\n';\n    std::cout << \"rack 3 present: \"\n              << (by_port.find(Port{3, 7}) != by_port.end()) << '\\n';\n}",
           "example": {
             "runtime": "cpp",
@@ -1563,11 +1563,11 @@
         },
         {
           "title": "Give algorithms the least capability they need",
-          "text": "A range convention often uses [first, last). Dereference only positions in that half-open range;\nlast identifies the end. An input iterator may represent one stream traversal, so a later use\nof a saved position need not repeat the same work. Forward iterators allow a multi-pass traversal.\nBidirectional iterators can step backward, and random-access iterators can jump with indexed\narithmetic. A contiguous iterator gives a stronger storage relation. The distinction matters\nbecause std::sort needs random access, while a simple scan or std::accumulate needs only input\ntraversal. A list has its own sort member using its linked operations.\n\nA lambda captures either existing references or values it copies, depending on the capture list.\nUse value captures for a short independent numeric rule. Verify lifetime before storing a lambda\nwith reference captures beyond the creating scope. A named callable or a lambda with explicit\nreturn conditions makes algorithm intent reviewable. Use a container's documented return values\nafter mutation, rather than guessing which earlier positions remain valid."
+          "text": "A range [first, last) includes first and excludes last. The final iterator marks the boundary. Dereference only a valid element before it.\n\nAn input iterator may consume a stream once. A forward iterator supports repeated traversal. A bidirectional iterator can also step backward. A random-access iterator can jump to another position, and a contiguous iterator additionally guarantees adjacent storage.\n\nChoose the least capability the algorithm needs. std::sort needs random access. A list uses its own sort member. A scan or std::accumulate can work with input iterators.\n\nA value capture copies a value into a lambda. A reference capture still depends on the original object’s lifetime. After mutation, consult the container’s iterator rules and use returned positions."
         },
         {
           "title": "Trace a single-pass stream and a list erase",
-          "text": "Save cpp_iterator_pipeline.cpp and build with\nc++ -std=c++17 -Wall -Wextra -Wconversion -Werror -pedantic cpp_iterator_pipeline.cpp -o cpp_iterator_pipeline.\nA stream iterator reads from a fixed local input and advances as extraction consumes it.\nConstructing the vector makes ownership and subsequent repeatable traversal explicit.\nThe fixture uses the small collected count as the multiplier. The lambda captures it by value. std::transform appends scaled measurements to a fresh\nvector and accumulate sums them. The list portion erases an observed element and uses the iterator\nreturned from erase, which identifies the following position, or end when there is none.",
+          "text": "Run cpp_iterator_pipeline.cpp. A stream iterator consumes 2, 4 and 6. The vector owns the captured values and can visit them more than once.\n\nThe lambda captures the count 3 by value. std::transform appends 6, 12 and 18 to a new vector. std::accumulate adds them to 36.\n\nIn the second half, erase removes 8 from the list and returns the iterator to 9. If you erase the final element instead, the return is end and cannot be dereferenced.",
           "code": "#include <algorithm>\n#include <iostream>\n#include <iterator>\n#include <list>\n#include <numeric>\n#include <sstream>\n#include <vector>\n\nint main() {\n    std::istringstream input{\"2 4 6\"};\n    const auto source_begin = std::istream_iterator<int>{input};\n    const auto source_end = std::istream_iterator<int>{};\n    const std::vector<int> captured(source_begin, source_end);\n    std::vector<int> scaled;\n    const int multiplier = static_cast<int>(captured.size());\n    std::transform(captured.begin(), captured.end(), std::back_inserter(scaled),\n                   [multiplier](int n) { return n * multiplier; });\n    std::cout << \"captured=\" << captured.size()\n              << \" sum=\" << std::accumulate(scaled.begin(), scaled.end(), 0) << '\\n';\n\n    std::list<int> pending{7, 8, 9};\n    const auto found = std::find(pending.begin(), pending.end(), 8);\n    if (found == pending.end()) {\n        return 1;\n    }\n    const auto next = pending.erase(found);\n    if (next == pending.end()) {\n        return 1;\n    }\n    std::cout << \"after erasing 8: next=\" << *next\n              << \" remaining=\" << pending.size() << '\\n';\n}",
           "example": {
             "runtime": "cpp",
@@ -1577,7 +1577,7 @@
           }
         }
       ],
-      "exercise": "Add thresholds 10 and 30 to the first example and predict their reported records. Add a\nthird colliding key with rack 3 and port 7 and check that the independent lookups return\ndistinct values. Then make the list exercise erase its final value and update the code so\nthe valid end return is reported without dereferencing it.",
+      "exercise": "1. Query lower_bound with 10, 30 and 31 in cpp_index_choices.cpp. Check the two exact matches and the end case.\n\n2. Insert rack 3 port 7 with its own label. Look all three racks up by key, and show their values remain distinct despite equal hashes.\n\n3. Change the list example to erase its final value. Print “no successor” when erase returns end and check that two items remain.",
       "references": [
         {
           "title": "WG21 working draft [container.requirements]",
@@ -1602,9 +1602,16 @@
           "url": "https://eel.is/c++draft/alg.transform",
           "organization": "WG21",
           "authority": "Specifies transformation over a range."
+        },
+        {
+          "title": "WG21 working draft [associative.reqmts.general] · Ordered keys",
+          "url": "https://eel.is/c++draft/associative.reqmts.general",
+          "organization": "WG21",
+          "authority": "Defines comparator-based equivalence and ordered lookup behavior.",
+          "accessed": "2026-12-27"
         }
       ],
-      "revisionNotes": "First publication with two checked examples and four worked challenges.",
+      "revisionNotes": "Separated lookup from storage and iterator decisions. Added explicit results for the boundary exercises and linked the tested ordered-set project.",
       "questions": [
         {
           "id": "cpp-container-choice-and-iterators-q1",
@@ -1712,7 +1719,7 @@
         }
       ],
       "projectIds": [
-        "cpp-developer-owning-index"
+        "cpp-developer-unique-host-labels"
       ]
     },
     {

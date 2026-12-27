@@ -68,35 +68,35 @@
     "id": "cpp-developer-unique-host-labels",
     "trackId": "cpp-developer",
     "title": "Publish a sorted host-label list",
-    "summary": "Validate names and use an ordered set to remove duplicates while producing repeatable output.",
+    "summary": "Turn four incoming labels into a sorted, duplicate-free list. Reject an invalid label before writing any output.",
     "level": "beginner",
-    "setup": "Use a C++17 compiler. The labels follow an exercise-specific grammar using lowercase ASCII, digits and hyphens. The exercise does not implement DNS label rules.",
+    "setup": "Use a C++17 compiler with an ASCII-compatible execution encoding. Save the supplied code as host_labels.cpp.\n\nThe exercise accepts nonempty labels made of lowercase letters, digits and hyphens. This is a small input contract for the project. Actual DNS host names follow different rules.",
     "filename": "host_labels.cpp",
     "code": "#include <algorithm>\n#include <iostream>\n#include <set>\n#include <string>\n#include <string_view>\n#include <vector>\n\nstatic bool valid_name(const std::string &name)\n{\n    return !name.empty() && std::all_of(name.begin(), name.end(), [](char symbol) {\n        return (symbol >= 'a' && symbol <= 'z') ||\n               (symbol >= '0' && symbol <= '9') || symbol == '-';\n    });\n}\n\nint main(int argc, char **argv)\n{\n    std::vector<std::string> entries{\"leaf\", \"edge-2\", \"leaf\", \"core\"};\n    if (argc > 1 && std::string_view{argv[1]} == \"--invalid\") {\n        entries[2] = \"bad name\";\n    }\n    std::set<std::string> names;\n    for (const auto& name : entries) {\n        if (!valid_name(name)) {\n            std::cerr << \"invalid host label\\n\";\n            return 1;\n        }\n        names.insert(name);\n    }\n    std::cout << \"unique=\" << names.size() << '\\n';\n    for (const auto& name : names) {\n        std::cout << name << '\\n';\n    }\n}\n",
     "run": "c++ -std=c++17 -Wall -Wextra -Wconversion -Werror -pedantic host_labels.cpp -o host_labels\n./host_labels\n./host_labels --invalid",
     "expected": "unique=3\ncore\nedge-2\nleaf",
     "steps": [
       {
-        "title": "Validate the alphabet",
-        "text": "Require a nonempty value and check each byte with all_of. Explicit ASCII checks avoid dependence on locale."
+        "title": "Validate each label",
+        "text": "Check that the label is nonempty and that every character is allowed. std::all_of is true on an empty range, so the nonempty check is necessary. Reject a space or an uppercase letter before inserting the entry."
       },
       {
-        "title": "Own the distinct names",
-        "text": "Store names as strings and insert into std::set so repeated labels collapse into one and iteration is sorted."
+        "title": "Insert one copy of each name",
+        "text": "Read leaf, edge-2, leaf, core in that order. std::set keeps only one key from each equivalent group. The second leaf leaves the set unchanged."
       },
       {
-        "title": "Make output independent of history",
-        "text": "Produce the list only after all labels pass. Confirm repeated and reordered fixtures give the same final order."
+        "title": "Publish in sorted order",
+        "text": "Iterate over the set only after every input passes. The default comparison orders these strings lexicographically, so the output is core, edge-2, leaf. An unordered_set removes duplicates but has no promised sorted iteration order."
       }
     ],
     "checks": [
-      "Normal input includes one duplicate but prints three labels.",
-      "The invalid fixture exits 1 and emits no labels.",
-      "Test empty input, mixed case and reordered duplicates separately."
+      "Run the built-in sample and check that unique=3 appears before core, edge-2 and leaf.",
+      "Run with --invalid. Check for exit status 1, empty standard output, and invalid host label on standard error.",
+      "Edit the entries initializer. Try an empty list, then the same four labels in reverse. Recompile between edits. Predict unique=0 for the empty list and the unchanged sorted report for the reordered labels."
     ],
     "extensions": [
-      "Compare an unordered_set plus a final sort against ordered insertion.",
-      "Extend to DNS label rules and demonstrate the distinct edge cases for leading or trailing hyphens."
+      "Build the same report with an unordered_set, then copy its keys into a vector and sort before publishing. Compare both programs on the two provided cases.",
+      "Try a label that starts with a hyphen. Explain why it passes this exercise and identify which additional constraints a production host-name validator needs."
     ],
     "references": [
       {
@@ -104,7 +104,14 @@
         "url": "https://eel.is/c++draft/set.overview",
         "organization": "ISO C++ working group WG21 draft",
         "authority": "Documents set ordering domain and uniqueness.",
-        "accessed": "2026-12-26"
+        "accessed": "2026-12-27"
+      },
+      {
+        "title": "C++ working draft [associative.reqmts.general] · Ordering and equivalent keys",
+        "url": "https://eel.is/c++draft/associative.reqmts.general",
+        "organization": "WG21",
+        "authority": "Defines comparison-based key equivalence and ordered iteration.",
+        "accessed": "2026-12-27"
       }
     ],
     "verification": {

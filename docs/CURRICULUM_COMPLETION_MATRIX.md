@@ -1,17 +1,17 @@
 # Programming completion matrix
 
-ITVerse publishes 247 programming lessons with 1,344 scored questions. All 105 programming modules now contain at least one lesson. Every published lesson has separate study and practice estimates, a walkthrough, and a runnable fixture. The current programming inventory names 1,109 concepts and links 855 to chapters. The course publication gate also includes chapter depth, visuals, practical assessment, and a twenty-project progression.
+ITVerse publishes 247 programming lessons with 1,344 scored questions. All 105 programming modules now contain at least one lesson. Every published lesson has separate study and practice estimates, a walkthrough, and a runnable fixture. The current programming inventory names 1,109 concepts and links 857 to chapters. The course publication gate also includes chapter depth, visuals, practical assessment, and a twenty-project progression. The chapter gate records below describe publication checks. The [topic audit](CURRICULUM_GAP_REVIEW.md) tracks the teaching evidence and remaining work separately.
 
 | Course | Published lessons | Modules with lessons / total | Scored questions | Concepts linked / tracked | Walkthroughs | Beginner projects | Intermediate projects | Advanced projects | Interview projects | Publication gate |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | C | 43 | 11 / 11 | 222 | 107 / 107 | 43 | 2 | 1 | 1 | 1 | C CHAPTER GATE PASSED |
 | C++ | 20 | 10 / 10 | 111 | 74 / 101 | 20 | 1 | 1 | 1 | 1 | CHAPTER GATE PASSED |
 | Python | 26 | 8 / 8 | 132 | 76 / 103 | 26 | 2 | 1 | 1 | 0 | CHAPTER GATE PASSED |
-| Java | 19 | 9 / 9 | 105 | 60 / 94 | 19 | 1 | 1 | 1 | 1 | CHAPTER GATE PASSED |
+| Java | 19 | 9 / 9 | 105 | 61 / 94 | 19 | 1 | 1 | 1 | 1 | CHAPTER GATE PASSED |
 | JavaScript | 19 | 8 / 8 | 105 | 49 / 82 | 19 | 1 | 1 | 1 | 1 | CHAPTER GATE PASSED |
 | TypeScript | 17 | 8 / 8 | 93 | 72 / 77 | 17 | 1 | 2 | 1 | 0 | CHAPTER GATE PASSED |
 | HTML | 17 | 8 / 8 | 93 | 55 / 77 | 17 | 1 | 1 | 1 | 0 | CHAPTER GATE PASSED |
-| CSS | 16 | 8 / 8 | 87 | 71 / 91 | 16 | 1 | 0 | 2 | 0 | CHAPTER GATE PASSED |
+| CSS | 16 | 8 / 8 | 87 | 72 / 91 | 16 | 1 | 0 | 2 | 0 | CHAPTER GATE PASSED |
 | SQL | 19 | 9 / 9 | 108 | 88 / 111 | 19 | 1 | 1 | 2 | 0 | CHAPTER GATE PASSED |
 | Bash | 15 | 8 / 8 | 84 | 68 / 83 | 15 | 1 | 1 | 1 | 1 | CHAPTER GATE PASSED |
 | Go | 18 | 9 / 9 | 102 | 67 / 91 | 18 | 1 | 1 | 1 | 1 | CHAPTER GATE PASSED |

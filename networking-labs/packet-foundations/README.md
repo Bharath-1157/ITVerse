@@ -49,6 +49,8 @@ tcpdump -nn -e -vv -r /tmp/foundations.pcap
 
 Open the saved PCAP and apply one filter at a time. If the TCP data on port 8080 is shown as TCP only, use **Analyze → Decode As** to associate TCP port 8080 with HTTP. The automated TShark verifier specifies that association explicitly.
 
+For a focused exercise using the published capture, [trace TCP acknowledgments and match a DNS query and reply](TRANSPORT_DNS_WALKTHROUGH.md).
+
 | Display filter | Packet fields to inspect | Expected behavior |
 | --- | --- | --- |
 | `arp` | Ethernet destination; ARP opcode, sender/target protocol address, sender hardware address | A broadcast request for 192.0.2.11 precedes a unicast reply with the server MAC. |

@@ -8,6 +8,8 @@ import { getProject, getProtocol } from './field-guides.mjs';
 import { getLayout } from './packet-tools.mjs';
 import { captureLibrary } from './capture-library.mjs';
 import { getVisual, trackEvidence } from './learning-evidence.mjs';
+import { coverageReport, getChecklist } from './curriculum-coverage.mjs';
+import { studyMode } from './study-modes.mjs';
 import { SESSION_MAX_AGE_SECONDS } from './store.mjs';
 import { renderPage } from './views.mjs';
 import { arcadeDay, arcadeGames, arcadeModes, arcadeRevisions, arcadeRounds, arcadeSummary, availableState, getArcadeGame, isUnlocked, playArcadeTurn,
@@ -37,6 +39,7 @@ const staticFiles = new Map([
   ['/app.css', ['text/css; charset=utf-8', '../public/app.css']],
   ['/design-system.css', ['text/css; charset=utf-8', '../public/design-system.css']],
   ['/study.css', ['text/css; charset=utf-8', '../public/study.css']],
+  ['/study-modes.css', ['text/css; charset=utf-8', '../public/study-modes.css']],
   ['/theme.js', ['text/javascript; charset=utf-8', '../public/theme.js']],
   ['/site-shell.js', ['text/javascript; charset=utf-8', '../public/site-shell.js']],
   ['/catalog.css', ['text/css; charset=utf-8', '../public/catalog.css']],
@@ -396,6 +399,15 @@ export function createApp({ store, origin, railwayIngress = false, mentor = null
         if (path === '/tools/osi') return page('osi-tool');
         if (path === '/visuals') return page('visual-index', { visualFilters: url.searchParams });
         if (path === '/coverage') return page('coverage-index');
+        if (path === '/coverage/checklist.json') {
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8',
+            'Content-Disposition': 'attachment; filename="itverse-curriculum-checklist.json"' });
+          return res.end(req.method === 'HEAD' ? undefined : JSON.stringify(coverageReport()));
+        }
+        if (path === '/coverage/computer-science') {
+          const checklist = getChecklist('computer-science');
+          return checklist ? page('cs-coverage', { checklist, coverageFilters: url.searchParams }) : page('not-found', {}, 404);
+        }
         const visualMatch = /^\/visuals\/([a-z0-9-]+)$/.exec(path);
         if (visualMatch) {
           const visual = getVisual(visualMatch[1]);
@@ -404,7 +416,7 @@ export function createApp({ store, origin, railwayIngress = false, mentor = null
         const coverageMatch = /^\/tracks\/([a-z0-9-]+)\/coverage$/.exec(path);
         if (coverageMatch) {
           const evidence = trackEvidence(coverageMatch[1]);
-          return evidence ? page('track-coverage', { evidence }) : page('not-found', {}, 404);
+          return evidence ? page('track-coverage', { evidence, coverageFilters: url.searchParams }) : page('not-found', {}, 404);
         }
         if (path === '/captures') return page('captures');
         if (path === '/mentor') {
@@ -429,7 +441,7 @@ export function createApp({ store, origin, railwayIngress = false, mentor = null
         if (projectMatch) {
           const project = getProject(projectMatch[1]);
           if (!project) return page('not-found', {}, 404);
-          if (!projectMatch[2]) return page('project', { project, track: getTrack(project.trackId) });
+          if (!projectMatch[2]) return page('project', { project, track: getTrack(project.trackId), studyMode: studyMode(url.searchParams.get('mode')) });
           res.writeHead(200, {
             'Content-Type': 'text/plain; charset=utf-8',
             'Content-Disposition': 'attachment; filename="' + project.filename + '"',
@@ -456,7 +468,8 @@ export function createApp({ store, origin, railwayIngress = false, mentor = null
           if (user && req.method === 'GET' && !prefetch && req.headers['sec-fetch-site'] !== 'cross-site') {
             store.recordLessonOpen(user.id, lesson.id);
           }
-          return page('lesson', { track, lesson, learning: user ? store.getLearning(user.id) : null });
+          return page('lesson', { track, lesson, studyMode: studyMode(url.searchParams.get('mode')),
+            learning: user ? store.getLearning(user.id) : null });
         }
         if (lesson && action === 'quiz') {
           if (!user) return redirect('/login');
@@ -594,13 +607,19 @@ export function createApp({ store, origin, railwayIngress = false, mentor = null
       if (!lesson || !action) return page('not-found', {}, 404);
 
       const lessonPath = '/lessons/' + lesson.id;
+      function lessonNotice(notice) {
+        const query = new URLSearchParams({ notice });
+        const mode = studyMode(url.searchParams.get('mode'));
+        if (mode) query.set('mode', mode);
+        return redirect(lessonPath + '?' + query);
+      }
       if (action === 'complete') {
         store.completeLesson(user.id, lesson.id);
-        return redirect(lessonPath + '?notice=completed');
+        return lessonNotice('completed');
       }
       if (action === 'bookmark') {
         store.toggleBookmark(user.id, lesson.id);
-        return redirect(lessonPath + '?notice=bookmark');
+        return lessonNotice('bookmark');
       }
       if (action === 'note') {
         const body = (form.get('body') ?? '').trim();
@@ -608,7 +627,7 @@ export function createApp({ store, origin, railwayIngress = false, mentor = null
           throw new RequestError(422, 'Enter a plain text note of at most 4,000 characters.');
         }
         store.saveNote(user.id, lesson.id, body);
-        return redirect(lessonPath + '?notice=note');
+        return lessonNotice('note');
       }
       const difficulty = form.get('difficulty');
       if (!difficulties.includes(difficulty)) throw new RequestError(422, 'Select a supported difficulty.');

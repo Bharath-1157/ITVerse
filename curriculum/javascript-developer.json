@@ -913,11 +913,11 @@
       "body": [
         {
           "title": "Read a promise as a result handle",
-          "text": "Calling an async function always returns a promise. A returned value fulfills that promise and an unhandled throw rejects it. Inside the function, await evaluates its operand and suspends the surrounding async execution until the awaited value can continue. Other code still runs. Treat a promise as representing the eventual result of an operation; calling the function that creates it starts the source work.\n\nA promise is pending until it is fulfilled or rejected. Settlement is final. A rejection reason is usually an Error but JavaScript permits other values. This lesson controls the source and uses Error so the caller has a clear message."
+          "text": "A promise is a handle for a result that may arrive later. Call the function to begin work, then use its promise to receive the result.\n\nA promise is pending until it fulfills with a value or rejects with a reason. Fulfillment and rejection are final outcomes. A rejection can carry any value. This lesson uses Error for a readable reason.\n\nAn async function gives the caller a promise. A plain return fulfills it, while returning another promise makes it follow that promise. An uncaught throw rejects it. await suspends that async function after evaluating the operand, so the caller can keep running."
         },
         {
           "title": "Observe rejection and resumption",
-          "text": "Run node summary.mjs. In showSummary the try block surrounds await, so the rejecting input reaches catch. The log immediately after calling showSummary runs first. The timer callback later settles the promise, and the async continuation prints either the count or the reason. An early log and a final log make the boundary observable without asserting a timer deadline.",
+          "text": "Run summary.mjs. The call reaches await and pauses. The caller then prints request started. The timer settles the promise later.\n\nOn fulfillment, await gives the value 8 and the try block prints completed: 8. On rejection, await throws that reason and the nearby catch prints fallback: count unavailable. Predict the order of the lines without guessing how long the timer will take.",
           "code": "function loadCount(available) {\n  return new Promise((resolve, reject) => {\n    setTimeout(() => {\n      if (available) resolve(8);\n      else reject(new Error(\"count unavailable\"));\n    }, 0);\n  });\n}\n\nasync function showSummary(available) {\n  try {\n    console.log(\"completed:\", await loadCount(available));\n  } catch (error) {\n    console.log(\"fallback:\", error.message);\n  }\n}\n\nconst summary = showSummary(true);\nconsole.log(\"request started\");\nawait summary;\nawait showSummary(false);",
           "example": {
             "runtime": "javascript",
@@ -928,7 +928,7 @@
         },
         {
           "title": "Join independent results in input order",
-          "text": "Run node joined.mjs. Store each resolver in a separate variable so the fixtures can settle requests in either order without relying on timer precision. The second input settles first; Promise.all still produces results in input order. In the failing case Promise.all rejects and the other operation can continue. A caller who needs each outcome can use Promise.allSettled and branch on each item's status.",
+          "text": "Run joined.mjs. The fixture controls when each input settles. The second input fulfills first, but Promise.all([first, second]) still returns first,second. Result positions follow input positions.\n\nIn the failure case, the join rejects with missing. The other promise can still fulfill, as the last line shows. A promise join does not send cancellation to the original operation.",
           "code": "function deferred() {\n  let resolve;\n  const promise = new Promise(done => { resolve = done; });\n  return { promise, resolve };\n}\n\nconst first = deferred();\nconst second = deferred();\nconst joined = Promise.all([first.promise, second.promise]);\nsecond.resolve(\"second\");\nfirst.resolve(\"first\");\nconsole.log((await joined).join(\",\"));\n\nconst late = deferred();\nconst failed = Promise.all([late.promise, Promise.reject(new Error(\"missing\"))]);\ntry {\n  await failed;\n} catch (error) {\n  console.log(\"join failed:\", error.message);\n}\nlate.resolve(\"still resolved\");\nconsole.log(await late.promise);",
           "example": {
             "runtime": "javascript",
@@ -939,14 +939,33 @@
         },
         {
           "title": "Choose where to report a failure",
-          "text": "If a result is needed for the next operation, await it before starting that dependent operation. If independent summaries can appear with separate statuses, handle them independently or use allSettled. If one source becomes obsolete, the join alone cannot stop it; cancellation must reach an API that supports it, such as an abortable request. Report the partial outcome in the caller rather than silently converting every failure into a valid-looking zero."
+          "text": "Use Promise.all when the next operation needs every result. Start independent work before waiting so the waits can overlap. Await a dependency before you start work that needs its value.\n\nUse Promise.allSettled when a dashboard can show successful and failed requests separately. Keep a failed request visible as a failure. Converting it to zero makes a missing reading look real. Stop obsolete work through the source API when it supports cancellation."
+        },
+        {
+          "title": "Keep both outcomes in a status report",
+          "text": "Run outcomes.mjs. The DNS result fulfills and the inventory result rejects. Promise.allSettled gives an entry for both inputs. Inspect status before reading value or reason.\n\nSwap both the checks and their labels before calling allSettled. The report lines swap positions because the result follows the input sequence.",
+          "code": "const labels = [\"DNS\", \"inventory\"];\nconst checks = [\n  Promise.resolve(8),\n  Promise.reject(new Error(\"count unavailable\"))\n];\n\nconst outcomes = await Promise.allSettled(checks);\nfor (const [index, outcome] of outcomes.entries()) {\n  const value = outcome.status === \"fulfilled\" ? outcome.value : outcome.reason.message;\n  console.log(`${labels[index]}: ${outcome.status} (${value})`);\n}",
+          "example": {
+            "runtime": "javascript",
+            "filename": "outcomes.mjs",
+            "expected": "DNS: fulfilled (8)\ninventory: rejected (count unavailable)",
+            "browser": true
+          }
         }
       ],
-      "exercise": "1. Predict the three lines from summary.mjs and run it. Move the request started log after await summary and note the new order.\n\n2. In joined.mjs switch the order of the two resolve calls. The returned array should still show first,second. Then swap the promises in the array and observe the output change.\n\n3. Replace the failed join with Promise.allSettled. Resolve late before awaiting the join, then print the status for each result. Check that the first entry is fulfilled and the second is rejected.",
+      "exercise": "1. Predict the three lines from summary.mjs. Move request started after await summary and check that completed: 8 now appears first.\n\n2. Switch the order of the resolve calls in joined.mjs. Check that the joined output stays first,second. Then swap the input promises and look for second,first.\n\n3. Run outcomes.mjs and trace the status check. Swap both input checks and their labels. The first row should now say inventory: rejected (count unavailable), followed by DNS: fulfilled (8).",
       "references": [
         {
           "title": "ECMAScript specification · Promise objects",
-          "url": "https://tc39.es/ecma262/multipage/control-abstraction-objects.html#sec-promise-objects"
+          "url": "https://tc39.es/ecma262/multipage/control-abstraction-objects.html#sec-promise-objects",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "ECMAScript specification · Promise.allSettled",
+          "url": "https://tc39.es/ecma262/multipage/control-abstraction-objects.html#sec-promise.allsettled",
+          "organization": "TC39",
+          "authority": "Specifies a positional result record with status and value or reason.",
+          "accessed": "2026-12-27"
         }
       ],
       "questions": [
@@ -1021,7 +1040,7 @@
           }
         ]
       },
-      "revisionNotes": "Added explicit prerequisites, learning objectives and worked practice in the staged JavaScript expansion.",
+      "revisionNotes": "Separated promise states, await, join order and error handling. Added an executable allSettled report and a matching diagram step.",
       "challenges": [
         {
           "level": "beginner",

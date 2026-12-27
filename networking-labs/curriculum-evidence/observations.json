@@ -90,7 +90,7 @@
   {
     "name": "TCP establishment and acknowledgment",
     "capture": "packet-foundations/foundations.pcap",
-    "filter": "(frame.number == 9 or frame.number == 10 or frame.number == 12 or frame.number == 13)",
+    "filter": "(frame.number >= 9 and frame.number <= 13)",
     "fields": [
       "tcp.flags",
       "tcp.seq",
@@ -113,6 +113,13 @@
         "0"
       ],
       [
+        "11",
+        "0x0010",
+        "1",
+        "1",
+        "0"
+      ],
+      [
         "12",
         "0x0018",
         "1",
@@ -124,6 +131,39 @@
         "0x0010",
         "1",
         "86",
+        "0"
+      ]
+    ]
+  },
+  {
+    "name": "TCP FIN consumes a sequence position",
+    "capture": "packet-foundations/foundations.pcap",
+    "filter": "(frame.number == 18 or frame.number == 20)",
+    "fields": [
+      "ip.src",
+      "ip.dst",
+      "tcp.flags",
+      "tcp.seq",
+      "tcp.ack",
+      "tcp.len"
+    ],
+    "rows": [
+      [
+        "18",
+        "192.0.2.10",
+        "192.0.2.11",
+        "0x0011",
+        "86",
+        "177",
+        "0"
+      ],
+      [
+        "20",
+        "192.0.2.11",
+        "192.0.2.10",
+        "0x0010",
+        "178",
+        "87",
         "0"
       ]
     ]
@@ -145,8 +185,12 @@
   {
     "name": "DNS transaction and UDP lengths",
     "capture": "packet-foundations/foundations.pcap",
-    "filter": "(frame.number == 22 or frame.number == 23)",
+    "filter": "((frame.number == 22 and dns.flags.response == 0) or (frame.number == 23 and dns.flags.response == 1)) and dns.qry.type == 1 and dns.qry.class == 1",
     "fields": [
+      "ip.src",
+      "udp.srcport",
+      "ip.dst",
+      "udp.dstport",
       "dns.id",
       "dns.qry.name",
       "udp.length",
@@ -155,6 +199,10 @@
     "rows": [
       [
         "22",
+        "192.0.2.10",
+        "47367",
+        "192.0.2.11",
+        "53",
         "0x6843",
         "itverse.test",
         "38",
@@ -162,6 +210,10 @@
       ],
       [
         "23",
+        "192.0.2.11",
+        "53",
+        "192.0.2.10",
+        "47367",
         "0x6843",
         "itverse.test",
         "54",

@@ -10,12 +10,12 @@ The networking path uses the same evidence rubric. Protocol evidence and hardwar
 
 | Path | Lessons | Declared prerequisites in order | Objectives and trace | Worked tiers | ≥2 runnable examples | ≥4 visual frames | Linked Arcade workspaces |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Python | 26 | 26 | 26 | 26 | 18 | 3 | 2 |
+| Python | 26 | 26 | 26 | 26 | 18 | 4 | 2 |
 | C | 43 | 43 | 43 | 43 | 39 | 10 | 2 |
-| Networking | 33 | 13 | 15 | 2 | 5 | 3 | 2 |
+| Networking | 33 | 15 | 17 | 2 | 5 | 4 | 2 |
 | C++ | 20 | 20 | 20 | 20 | 18 | 10 | 2 |
 | Java | 19 | 19 | 19 | 19 | 16 | 2 | 2 |
-| JavaScript | 19 | 19 | 19 | 19 | 11 | 2 | 2 |
+| JavaScript | 19 | 19 | 19 | 19 | 11 | 3 | 2 |
 | TypeScript | 17 | 17 | 17 | 17 | 12 | 9 | 2 |
 | HTML | 17 | 17 | 17 | 17 | 4 | 2 | 2 |
 | CSS | 16 | 16 | 16 | 16 | 10 | 2 | 2 |
@@ -23,7 +23,7 @@ The networking path uses the same evidence rubric. Protocol evidence and hardwar
 | Bash | 15 | 15 | 15 | 15 | 9 | 1 | 2 |
 | Go | 18 | 18 | 18 | 18 | 10 | 2 | 2 |
 | Rust | 18 | 18 | 18 | 18 | 8 | 7 | 2 |
-| **Total** | 280 | 260 | 262 | 249 | 170 | 55 | 26 |
+| **Total** | 280 | 262 | 264 | 249 | 170 | 58 | 26 |
 
 In each lesson row, the four evidence counts list objectives, walkthrough steps, visual frames and runnable examples.
 The timing column lists study and practice minutes. Text and example counts provide context for a human reader review.
@@ -38,7 +38,7 @@ The timing column lists study and practice minutes. Text and example counts prov
 | [Choose an interpreter, isolate packages, and trace imports](https://itverse-production.up.railway.app/lessons/python-interpreters-environments-imports) | 12 + 20 | 3 / 3 / 3 / 2 | 538 | 4 | — | Review trace depth · Add a tested applied task |
 | [Trace function signatures, closure cells, and decorators](https://itverse-production.up.railway.app/lessons/python-signatures-scope-and-decorators) | 14 + 18 | 3 / 3 / 3 / 2 | 580 | 4 | — | Review trace depth · Add a tested applied task |
 | [Predict numeric operators, rounding, and conversions](https://itverse-production.up.railway.app/lessons/python-numeric-operators-and-precision) | 12 + 16 | 3 / 3 / 3 / 2 | 459 | 4 | — | Review trace depth · Add a tested applied task |
-| [Lists, dictionaries, and sets](https://itverse-production.up.railway.app/lessons/python-collections) | 7 + 10 | 3 / 3 / 2 / 2 | 322 | 4 | — | Review trace depth · Add a tested applied task |
+| [Lists, dictionaries, and sets](https://itverse-production.up.railway.app/lessons/python-collections) | 7 + 10 | 3 / 3 / 7 / 2 | 281 | 4 | — | Add a tested applied task |
 | [Search, queues, and complexity](https://itverse-production.up.railway.app/lessons/python-data-structures) | 7 + 9 | 3 / 3 / 2 / 2 | 165 | 4 | — | Review trace depth · Add a tested applied task |
 | [Stream records with iterators and generators](https://itverse-production.up.railway.app/lessons/python-lazy-pipelines) | 12 + 13 | 4 / 4 / 5 / 2 | 711 | 4 | [local](https://itverse-production.up.railway.app/arcade/python-lazy-reading-window#coding-challenge) | Review explanation, diagnostics, and measured practice time |
 | [Trace a generator from creation to cleanup](https://itverse-production.up.railway.app/lessons/python-generator-frame-visual) | 13 + 16 | 3 / 4 / 5 / 2 | 662 | 4 | — | Add a tested applied task |
@@ -133,8 +133,8 @@ The timing column lists study and practice minutes. Text and example counts prov
 | [Build and diagnose an OSPFv3 adjacency over IPv6](https://itverse-production.up.railway.app/lessons/network-ospfv3-ipv6-adjacency) | 17 + 12 | 3 / 4 / 5 / 2 | 1441 | 0 | — | Add worked practice at each tier · Add a tested applied task |
 | [BGP sessions and routing policy](https://itverse-production.up.railway.app/lessons/network-bgp) | 9 + 10 | 0 / 0 / 2 / 1 | 313 | 0 | — | Declare or correct prerequisite sequence · Add measurable objectives and a guided trace · Add worked practice at each tier · Add an independent runnable example · Review trace depth · Add a tested applied task |
 | [Trace multicast membership, forwarding, and gateway failover](https://itverse-production.up.railway.app/lessons/network-multicast-gateway-state) | 13 + 11 | 3 / 4 / 2 / 1 | 1104 | 0 | — | Add worked practice at each tier · Add an independent runnable example · Review trace depth · Add a tested applied task |
-| [TCP, UDP, and packet traces](https://itverse-production.up.railway.app/lessons/network-transport) | 8 + 8 | 0 / 0 / 2 / 1 | 316 | 0 | — | Declare or correct prerequisite sequence · Add measurable objectives and a guided trace · Add worked practice at each tier · Add an independent runnable example · Review trace depth · Add a tested applied task |
-| [DHCP, DNS, and HTTP](https://itverse-production.up.railway.app/lessons/network-services) | 9 + 8 | 0 / 0 / 2 / 1 | 465 | 0 | — | Declare or correct prerequisite sequence · Add measurable objectives and a guided trace · Add worked practice at each tier · Add an independent runnable example · Review trace depth · Add a tested applied task |
+| [TCP, UDP, and packet traces](https://itverse-production.up.railway.app/lessons/network-transport) | 7 + 9 | 3 / 3 / 5 / 1 | 409 | 0 | — | Add worked practice at each tier · Add an independent runnable example · Add a tested applied task |
+| [DHCP, DNS, and HTTP](https://itverse-production.up.railway.app/lessons/network-services) | 8 + 9 | 3 / 3 / 3 / 1 | 465 | 0 | — | Add worked practice at each tier · Add an independent runnable example · Review trace depth · Add a tested applied task |
 | [Use a real capture to diagnose TCP connection refusal](https://itverse-production.up.railway.app/lessons/network-capture-failure-triage) | 12 + 11 | 3 / 5 / 2 / 1 | 947 | 0 | — | Declare or correct prerequisite sequence · Add worked practice at each tier · Add an independent runnable example · Review trace depth · Add a tested applied task |
 | [Separate TCP window limits, loss, and reordering](https://itverse-production.up.railway.app/lessons/network-tcp-flow-loss) | 13 + 11 | 3 / 4 / 2 / 1 | 1075 | 0 | — | Add worked practice at each tier · Add an independent runnable example · Review trace depth · Add a tested applied task |
 | [Measure connection, session, and request lifetimes](https://itverse-production.up.railway.app/lessons/network-session-lifetimes) | 13 + 10 | 3 / 4 / 2 / 2 | 1015 | 0 | — | Declare or correct prerequisite sequence · Add worked practice at each tier · Review trace depth · Add a tested applied task |
@@ -157,7 +157,7 @@ The timing column lists study and practice minutes. Text and example counts prov
 | [Reason about ownership, copies, and moves](https://itverse-production.up.railway.app/lessons/cpp-move-ownership) | 9 + 11 | 3 / 4 / 2 / 2 | 425 | 4 | — | Review trace depth · Add a tested applied task |
 | [Trace shared ownership, weak observers and special member choices](https://itverse-production.up.railway.app/lessons/cpp-owners-and-special-members) | 13 + 16 | 3 / 3 / 4 / 2 | 621 | 4 | — | Add a tested applied task |
 | [Work with vectors and standard algorithms](https://itverse-production.up.railway.app/lessons/cpp-vectors-algorithms) | 8 + 9 | 3 / 2 / 2 / 2 | 352 | 4 | — | Review trace depth · Add a tested applied task |
-| [Choose containers by ordering, lookup and iterator contracts](https://itverse-production.up.railway.app/lessons/cpp-container-choice-and-iterators) | 13 + 17 | 3 / 3 / 4 / 2 | 553 | 4 | — | Review explanation, diagnostics, and measured practice time |
+| [Choose containers by ordering, lookup and iterator contracts](https://itverse-production.up.railway.app/lessons/cpp-container-choice-and-iterators) | 13 + 17 | 3 / 3 / 4 / 2 | 461 | 4 | — | Review explanation, diagnostics, and measured practice time |
 | [Build a reusable algorithm with templates and projections](https://itverse-production.up.railway.app/lessons/cpp-generic-projections) | 10 + 12 | 3 / 4 / 2 / 2 | 455 | 4 | — | Review trace depth · Add a tested applied task |
 | [Constrain a generic function and trace a lazy range pipeline](https://itverse-production.up.railway.app/lessons/cpp-constraints-and-lazy-ranges) | 13 + 18 | 3 / 3 / 4 / 2 | 540 | 4 | — | Add a tested applied task |
 | [Choose a template specialization and forward the caller's value category](https://itverse-production.up.railway.app/lessons/cpp-specialization-and-forwarding) | 13 + 17 | 3 / 3 / 4 / 2 | 598 | 4 | — | Add a tested applied task |
@@ -203,7 +203,7 @@ The timing column lists study and practice minutes. Text and example counts prov
 | [Trace JavaScript bindings, closures and call-site this](https://itverse-production.up.railway.app/lessons/js-bindings-closures-and-this) | 12 + 14 | 3 / 3 / 3 / 2 | 316 | 4 | — | Review trace depth · Add a tested applied task |
 | [Arrays and objects](https://itverse-production.up.railway.app/lessons/js-array-objects) | 7 + 10 | 3 / 3 / 3 / 2 | 360 | 4 | — | Review trace depth · Add a tested applied task |
 | [Trace property lookup and callback identity](https://itverse-production.up.railway.app/lessons/js-prototype-and-function-identity) | 9 + 12 | 3 / 4 / 4 / 2 | 446 | 4 | — | Add a tested applied task |
-| [Promises and async functions](https://itverse-production.up.railway.app/lessons/js-promises) | 8 + 12 | 3 / 3 / 3 / 2 | 296 | 4 | — | Review trace depth · Add a tested applied task |
+| [Promises and async functions](https://itverse-production.up.railway.app/lessons/js-promises) | 8 + 12 | 3 / 3 / 4 / 3 | 339 | 4 | — | Add a tested applied task |
 | [Trace promise reactions and cancel obsolete work](https://itverse-production.up.railway.app/lessons/js-microtask-cancellation) | 10 + 14 | 3 / 4 / 3 / 2 | 522 | 4 | — | Review trace depth · Add a tested applied task |
 | [Trace closures, promise jobs, and a timer](https://itverse-production.up.railway.app/lessons/js-event-loop-closure-trace) | 9 + 12 | 3 / 4 / 4 / 2 | 493 | 4 | — | Add a tested applied task |
 | [Use closures to keep and release listener state](https://itverse-production.up.railway.app/lessons/js-closure-listeners) | 10 + 13 | 3 / 4 / 3 / 2 | 559 | 4 | — | Review trace depth · Add a tested applied task |

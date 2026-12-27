@@ -1828,39 +1828,42 @@
       "id": "network-transport",
       "revision": 1,
       "title": "TCP, UDP, and packet traces",
-      "summary": "Read simple TCP handshakes and explain the guarantees of a UDP datagram.",
+      "summary": "Follow a real TCP handshake, data segment, and close. Explain which sequence positions each segment uses and how UDP differs.",
       "minutes": 16,
       "skill": "Transport protocols",
       "body": [
         {
-          "title": "Identify the transport service",
-          "text": "A port identifies a transport endpoint in combination with an address and protocol. TCP delivers an ordered byte stream with loss recovery and flow control. UDP delivers individual datagrams with a small header and does not provide ordering or retransmission. Protocol developers can add logic above UDP when an application needs it."
+          "title": "What TCP and UDP deliver",
+          "text": "A transport endpoint combines an IP address, protocol, and port. Port 8080 can identify a listening TCP service. The client uses a different port to identify its end of the exchange.\n\nTCP delivers a stream of bytes in order. It can retransmit missing data and slow a sender using flow control. The application defines its own message boundaries. UDP preserves individual datagrams and does not guarantee their delivery, ordering, or retransmission.\n\nUse a TCP stream for the HTTP exchange in this capture. The separate DNS exchange uses UDP, so its query and response each fit inside one datagram."
         },
         {
-          "title": "Read the handshake",
-          "text": "A basic TCP connection starts with SYN, SYN-ACK, and ACK. Their sequence numbers establish where each direction's byte stream begins. In this synthetic trace, each SYN consumes one sequence number. Acknowledging 101 means the peer next expects byte position 101 from the host whose SYN used sequence 100.",
-          "code": "Client → Server    SYN       seq=100\nServer → Client    SYN ACK   seq=700  ack=101\nClient → Server    ACK       seq=101  ack=701"
+          "title": "How the TCP handshake sets starting positions",
+          "text": "SYN announces a starting sequence number. Each endpoint keeps its own sequence space. SYN-ACK acknowledges the client’s SYN and announces the server’s starting position. The last ACK acknowledges the server’s SYN.\n\nRead frames 9–11. With Wireshark’s relative numbering, each sender’s SYN starts at 0. Frame 10 acknowledges 1 in the client direction. Frame 11 acknowledges 1 in the server direction. The wire carries the actual 32-bit numbers."
         },
         {
-          "title": "Treat capture evidence precisely",
-          "text": "When SYN appears repeatedly with no SYN-ACK, the capture shows that the client has seen no successful response. Possibilities include packet loss, a policy dropping traffic, or a broken return path. A RST is different evidence: some endpoint or intermediary actively reset the attempt. Compare capture points to narrow down where packets disappear."
+          "title": "How data and FIN move the next acknowledgment",
+          "text": "Frame 12 starts at 1 and carries 85 TCP payload bytes. It fills positions 1 through 85. The server’s ACK in frame 13 is 86, the next expected position.\n\nA FIN uses one position even with no payload. The client FIN at 86 in frame 18 is acknowledged at 87 in frame 20. A segment with just an ACK uses no positions in its own direction.\n\nCommon mistake: counting packets instead of bytes. A repeated sequence range can be a retransmission. A cumulative ACK covers contiguous positions, so gaps and delayed responses can change which value you see next."
         },
         {
-          "title": "Worked trace · Sequence space is about bytes and control flags",
-          "text": "TCP uses separate sequence spaces for each direction. With Wireshark relative numbering, a client SYN can show sequence 0 even though its actual initial sequence number is another 32-bit value. SYN and FIN consume one position each; an ACK-only segment does not. An ACK indicates the next expected sequence. Rather than counting observed packets, follow the start, payload length and control flags of one direction.\n\nFrame 9 in packet-foundations is SYN with relative sequence 0. Frame 10 is SYN+ACK acknowledging 1. Client data in frame 12 begins at 1 with 85 payload bytes and frame 13 acknowledges 86. This acknowledges a range, not an application message or the capturing instrument’s frame number. A retransmission can repeat the same range. UDP has a declared datagram length but supplies no TCP connection state, acknowledgment or byte-stream framing."
+          "title": "Use capture boundaries to diagnose an opening failure",
+          "text": "Repeated SYNs without a reply show that this capture point saw no reply. A reset is evidence of an active response. The trace alone cannot establish whether a destination or intermediary sent it.\n\nCompare a capture near the client with one near the server to separate a lost request from a lost return. After TCP opens, check the application response separately."
         },
         {
-          "title": "Verify locally · recompute the next acknowledgment from captured lengths",
-          "text": "The tuples describe frames 9 and 12. Compare their results against frames 10 and 13. The mask models sequence wrap, though the visible relative values do not wrap.",
-          "code": "def next_ack(sequence, payload, syn=False, fin=False):\n    return (sequence + payload + int(syn) + int(fin)) & 0xffffffff\nfor label, seq, length, syn in [('SYN frame 9',0,0,True), ('data frame 12',1,85,False)]:\n    print(f'{label}: next ACK {next_ack(seq,length,syn)}')",
+          "title": "Run the captured sequence calculations",
+          "text": "This Python example uses fields from the archived capture. It does not parse a PCAP. The function adds the payload length and adds one position for a SYN or FIN.\n\nThe mask retains the low 32 bits when a sequence number wraps. For segments arriving in order, compare the calculated values with the capture’s reply ACKs.",
+          "code": "def next_ack(sequence, payload, syn=False, fin=False):\n    return (sequence + payload + int(syn) + int(fin)) & 0xffffffff\n\ncases = [\n    (\"SYN frame 9\", 0, 0, True, False),\n    (\"data frame 12\", 1, 85, False, False),\n    (\"FIN frame 18\", 86, 0, False, True),\n]\nfor label, sequence, payload, syn, fin in cases:\n    print(f\"{label}: next ACK {next_ack(sequence, payload, syn, fin)}\")",
           "example": {
             "runtime": "python",
             "filename": "transport_check.py",
-            "expected": "SYN frame 9: next ACK 1\ndata frame 12: next ACK 86"
+            "expected": "SYN frame 9: next ACK 1\ndata frame 12: next ACK 86\nFIN frame 18: next ACK 87"
           }
+        },
+        {
+          "title": "Quick recap",
+          "text": "SYN and FIN each use one sequence position. Payload uses its byte count. Read the ACK in the reverse direction and interpret it as the next expected position."
         }
       ],
-      "exercise": "Predict the results before running the verification example (2 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nAdd a zero-payload FIN at sequence 86. Predict its ACK and explain why ACK-only there leaves the value at 86. Allow about 4 min for this check.\n\nOptional extension outside this estimate: Annotate the trace twice. First label which sequence number each ACK acknowledges. Then imagine the trace has three SYNs and no reply: list two plausible causes and name a second capture location that would help distinguish them.",
+      "exercise": "Predict ACKs for frames 9, 12 and 18, then run transport_check.py and compare your calculations. Allow 4 minutes.\n\nOpen foundations.pcap from the offline lab in References. Use its TCP filter. Record the sender, flags, sequence, and payload length for frames 9, 12 and 18. Find the matching ACKs in 10, 13 and 20. Allow 5 minutes.\n\nCheck understanding: Would an ACK-only segment at position 86 advance the sender to 87? Explain your prediction before opening the lab answer table.",
       "references": [
         {
           "title": "RFC 9293 · Transmission Control Protocol (TCP)",
@@ -1894,6 +1897,23 @@
           "updatedBy": [
             "9868"
           ]
+        },
+        {
+          "title": "RFC 9293 §§3.4–3.6 · TCP sequence numbers, opening, and closing",
+          "url": "https://www.rfc-editor.org/rfc/rfc9293.html#section-3.4",
+          "authority": "Defines acknowledgment numbers and TCP sequence space, including SYN and FIN.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "RFC 768 · UDP datagrams and the Length field",
+          "url": "https://www.rfc-editor.org/rfc/rfc768.html",
+          "authority": "Defines the UDP header and the size counted by the UDP Length field.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "Offline lab · TCP sequence numbers and matched DNS records",
+          "url": "https://github.com/Bharath-1157/ITVerse/blob/main/networking-labs/packet-foundations/TRANSPORT_DNS_WALKTHROUGH.md",
+          "authority": "Recorded Ethernet capture, read-only commands, frame-by-frame tasks, and measured answers."
         }
       ],
       "questions": [
@@ -1935,54 +1955,97 @@
           ],
           "answer": 0,
           "explanation": "A second capture helps separate forward-path loss, destination behavior, and return-path loss."
+        },
+        {
+          "id": "transport-ack-byte-boundary",
+          "difficulty": "advanced",
+          "prompt": "Frame 12 carries 85 TCP payload bytes starting at relative sequence 1. In the recorded in-order exchange, what does the server ACK in frame 13?",
+          "options": [
+            "1",
+            "85",
+            "86",
+            "87"
+          ],
+          "answer": 2,
+          "explanation": "The payload occupies positions 1–85. The ACK reports 86, the next position the server expects from the client."
         }
       ],
       "timing": {
-        "study": 8,
-        "practice": 8
+        "study": 7,
+        "practice": 9
+      },
+      "level": "beginner",
+      "objectives": [
+        "Distinguish a TCP byte stream from a UDP datagram and identify the port at each end.",
+        "Read SYN, SYN-ACK, and ACK in order and track each direction’s sequence space.",
+        "Predict an acknowledgment for an in-order segment carrying payload, SYN, or FIN."
+      ],
+      "prerequisites": [
+        "network-packet-journey"
+      ],
+      "revisionNotes": "Separated each TCP direction and verified the close against the archived trace.",
+      "flow": {
+        "title": "Read a transport exchange in order",
+        "steps": [
+          {
+            "label": "Find both endpoints",
+            "detail": "Use the protocol, IP addresses and port numbers. Reverse the direction for replies."
+          },
+          {
+            "label": "Read the flags and payload",
+            "detail": "SYN and FIN consume a sequence position. Read TCP payload length separately from headers."
+          },
+          {
+            "label": "Check the next expected position",
+            "detail": "An ACK reports the next missing position from the other direction. Compare it with contiguous bytes in the trace."
+          }
+        ]
       }
     },
     {
       "id": "network-services",
       "revision": 1,
       "title": "DHCP, DNS, and HTTP",
-      "summary": "Separate address configuration, name resolution, and application responses.",
+      "summary": "Separate network settings, name resolution, and web responses. Match a DNS question to its answer in a real trace.",
       "minutes": 17,
       "skill": "Network services",
       "body": [
         {
-          "title": "DHCP supplies network settings",
-          "text": "On a typical IPv4 network, a client can acquire a leased address using a Discover, Offer, Request, Acknowledge exchange. The lease can also supply a subnet mask, gateway, and recursive DNS server. Start by comparing the client's assigned subnet and gateway with what you expect."
+          "title": "What DHCP gets you",
+          "text": "DHCP can lease an IPv4 address and supply settings such as a subnet mask, gateway, and DNS server.\n\nA common initial exchange is Discover, Offer, Request, Acknowledge. The client discovers servers, selects an offer by requesting it, and gets confirmation. Start a diagnosis by checking the actual address and gateway."
         },
         {
-          "title": "DNS resolves names",
-          "text": "Applications often ask a recursive resolver for DNS records. An A record maps a name to an IPv4 address and an AAAA record maps a name to an IPv6 address. Caches respect time-to-live values. NXDOMAIN indicates that the queried name does not exist in the resolution result. A timeout is a different symptom that warrants checking whether the resolver is reachable and responding."
+          "title": "What DNS tells you",
+          "text": "DNS answers questions about names. An A record contains an IPv4 address. An AAAA record contains an IPv6 address. A time-to-live, or TTL, tells a cache how long it may keep the data.\n\nNXDOMAIN is a response indicating the name does not exist. A timeout means no response reached the observation point in time. Check whether the resolver can receive the question and send an answer."
         },
         {
-          "title": "HTTP reports application outcomes",
-          "text": "After reaching a web server, examine the HTTP response. A 404 can indicate a missing resource even though address resolution and the connection succeeded. In the synthetic check below, the first HTTP request had a path mistake. Correcting the path returned a successful response.",
-          "code": "Address:     192.0.2.10/24, gateway 192.0.2.1\nResolution:  study.example → 198.51.100.20\nHTTP:        GET /cours  → 404\nHTTP:        GET /courses → 200"
+          "title": "Match the DNS response to its question",
+          "text": "In frame 22, 192.0.2.10:47367 sends an A question for itverse.test to 192.0.2.11:53. Frame 23 reverses the endpoints. Both have ID 0x6843. The reply carries the A address 192.0.2.11.\n\nCheck the response bit (QR), endpoint pair, transaction ID, name, type, and class. Two clients can reuse an ID, so a matching number alone is weak evidence.\n\nUDP Length includes the eight-byte UDP header. In the capture, 38 bytes leaves 30 DNS bytes for the question. The answer’s 54 bytes leaves 46 DNS bytes."
         },
         {
-          "title": "Worked trace · Track the question rather than trusting a single matching number",
-          "text": "In packet-foundations, the client asks for the A record of itverse.test via UDP. Frames 22 and 23 have transaction ID 0x6843 and the response carries 192.0.2.11. A reliable capture analysis also compares the name, question, flags and transport context. Different clients can reuse the same small transaction ID. An answer in another flow is not an answer to this request. A cached success does not establish that a destination web port works.\n\nThe UDP header contributes eight bytes. A UDP Length of 38 encloses 30 DNS bytes; 54 encloses 46 DNS bytes. DHCP can supply an address, gateway and resolver address, while the subsequent DNS lookup asks that resolver for the service. An HTTP success belongs to another transaction across the connection chosen for that service. Keeping these checkpoints separate makes a missing name, unreachable resolver and unavailable application actionable as distinct incidents."
-        },
-        {
-          "title": "Verify locally · verify the paired DNS message sizes",
-          "text": "The observed fields come from one archived DNS UDP exchange. Compare identity and direction, then subtract the UDP header. A general matcher would check the transport endpoints and question type too.",
-          "code": "query = (False, 0x6843, 'itverse.test', 38)\nreply = (True, 0x6843, 'itverse.test', 54)\nfound = query[1:3] == reply[1:3] and not query[0] and reply[0]\nprint(f'correlated within exchange: {found}')\nprint(f'DNS bytes: query {query[3] - 8}; reply {reply[3] - 8}')\nprint('A answer: 192.0.2.11')",
+          "title": "Run a check on the two captured DNS records",
+          "text": "These values are recorded fields from the archived PCAP. The example compares direction, transaction ID, question, and UDP endpoints.\n\nThe result is a match for this exchange. This small teaching function does not parse packets or establish trust in an answer. It prints the independently observed A record and subtracts the eight-byte UDP header from each recorded length.",
+          "code": "client = (\"192.0.2.10\", 47367)\nresolver = (\"192.0.2.11\", 53)\nquestion = (\"itverse.test\", \"A\", \"IN\")\nquery = dict(qr=0, xid=0x6843, question=question, src=client, dst=resolver, udp_length=38)\nreply = dict(qr=1, xid=0x6843, question=question, src=resolver, dst=client,\n             udp_length=54, address=\"192.0.2.11\")\n\ndef paired(query, reply):\n    return (query[\"qr\"] == 0 and reply[\"qr\"] == 1\n            and query[\"xid\"] == reply[\"xid\"]\n            and query[\"question\"] == reply[\"question\"]\n            and query[\"src\"] == reply[\"dst\"] and query[\"dst\"] == reply[\"src\"])\n\nprint(f\"correlated within exchange: {paired(query, reply)}\")\nprint(f\"DNS bytes: query {query['udp_length'] - 8}; reply {reply['udp_length'] - 8}\")\nprint(f\"A answer: {reply['address']}\")\nwrong_port = {**reply, \"dst\": (\"192.0.2.10\", 47368)}\nprint(f\"same ID, wrong port: {paired(query, wrong_port)}\")",
           "example": {
             "runtime": "python",
             "filename": "services_check.py",
-            "expected": "correlated within exchange: True\nDNS bytes: query 30; reply 46\nA answer: 192.0.2.11"
+            "expected": "correlated within exchange: True\nDNS bytes: query 30; reply 46\nA answer: 192.0.2.11\nsame ID, wrong port: False"
           }
         },
         {
-          "title": "Follow a DNS retry across UDP and TCP",
-          "text": "The live loopback lab intentionally sets TC in an otherwise successful UDP response. Start by checking QR, the matching transaction ID, the echoed question and ANCOUNT=0. The client then retries the question over TCP. The TCP stream begins with a two-byte length prefix that counts the DNS message bytes. Read both bytes of the prefix, then keep reading until all declared bytes arrive. One receive operation can return an incomplete stream segment.\n\nThe response repeats the 29-byte header and question, then adds a 16-byte A record. Its two-byte compressed name points back to DNS offset 12, and its four-byte RDATA contains 192.0.2.53. In the complete exchange the TCP prefix declares 45 bytes. In the failure case EOF arrives at 44 bytes. Explain how an incomplete TCP message differs from a well-formed UDP response that asks the client to retry."
+          "title": "Read the length when DNS uses TCP",
+          "text": "In the separate loopback lab, a matching UDP reply sets TC to signal truncation and carries zero answers. The client retries over TCP.\n\nEach DNS message on TCP starts with a two-byte length prefix. The prefix counts the DNS message without the prefix itself. One read from the stream can return fewer bytes, so read the prefix fully before collecting the declared message.\n\nIn the complete lab reply, a 29-byte header and question plus a 16-byte answer make 45 bytes. The compressed answer name points to DNS offset 12. The four bytes of record data contain 192.0.2.53. The failure case declares 45 bytes and closes at 44. Compare early EOF with a well-formed UDP reply that requests a TCP retry."
+        },
+        {
+          "title": "What an HTTP response confirms",
+          "text": "A valid DNS result supplies address data. The web request has its own evidence. An HTTP 404 comes from a responding HTTP server and points you toward request and resource handling, such as checking an incorrect path.\n\nIn the archived capture, the HTTP and DNS exchanges are separate demonstrations. Avoid treating their order in the recording as the path taken by one browser request."
+        },
+        {
+          "title": "Quick recap",
+          "text": "DHCP gives the host settings. DNS answers a name question. HTTP reports a request outcome. Pair packets before making a claim about which step worked."
         }
       ],
-      "exercise": "Predict the results before running the verification example (2 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nChange the reply name, keep transaction ID and confirm rejection. Name two other fields to compare in a full capture. Allow about 4 min for this check.\n\nOptional extension outside this estimate: Write three troubleshooting notes. In the first, the client has no lease. In the second, it can reach the gateway but DNS queries time out. In the third, DNS works and GET /courses returns 404. Name the next component to inspect for each, and explain which earlier steps the symptoms already support.\n\nOptional live lab: use the DNS truncation and TCP retry link below. Predict the UDP length and the TCP message length, run the two loopback cases and compare what TShark decodes with your calculation.",
+      "exercise": "Use foundations.pcap from the offline lab in References. Inspect frames 22 and 23 and write down the UDP endpoints, ID, response bit, question and answer. Subtract the UDP header from each length. Allow 5 minutes.\n\nRun services_check.py. Change the reply name and keep the ID, then explain the rejected match. Keep the original fixture for comparison. Allow 4 minutes.\n\nOptional extension: open the separate DNS truncation lab. Predict the message length and compare the complete TCP response with EOF one byte early.",
       "references": [
         {
           "title": "RFC 2131 · Dynamic Host Configuration Protocol",
@@ -2084,6 +2147,23 @@
         {
           "title": "Run the lab · DNS truncation and TCP retry",
           "url": "https://github.com/Bharath-1157/ITVerse/tree/main/networking-labs/dns-tcp-fallback"
+        },
+        {
+          "title": "RFC 1035 §§4.1.1–4.1.3 · DNS header, question, and answer",
+          "url": "https://www.rfc-editor.org/rfc/rfc1035.html#section-4.1.1",
+          "authority": "Defines the transaction ID, response bit, questions, and resource records.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "RFC 768 · UDP datagrams and the Length field",
+          "url": "https://www.rfc-editor.org/rfc/rfc768.html",
+          "authority": "Defines the UDP header and the size counted by the UDP Length field.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "Offline lab · TCP sequence numbers and matched DNS records",
+          "url": "https://github.com/Bharath-1157/ITVerse/blob/main/networking-labs/packet-foundations/TRANSPORT_DNS_WALKTHROUGH.md",
+          "authority": "Recorded Ethernet capture, read-only commands, frame-by-frame tasks, and measured answers."
         }
       ],
       "questions": [
@@ -2125,11 +2205,51 @@
           ],
           "answer": 2,
           "explanation": "The responding server was reached. Check whether the path maps to the expected resource."
+        },
+        {
+          "id": "dns-transaction-identity",
+          "difficulty": "advanced",
+          "prompt": "Two UDP replies have the expected DNS name and transaction ID. What else helps identify which one answers the recorded question?",
+          "options": [
+            "The Ethernet frame has exactly the same length.",
+            "The QR bit marks a response, the endpoints reverse, and the type and class match.",
+            "The reply arrives before the DNS question.",
+            "The reply uses the same source port as the client."
+          ],
+          "answer": 1,
+          "explanation": "A DNS ID can be reused in another conversation. Match the question and response direction within the same UDP endpoint pair."
         }
       ],
       "timing": {
-        "study": 9,
-        "practice": 8
+        "study": 8,
+        "practice": 9
+      },
+      "level": "beginner",
+      "objectives": [
+        "Explain what DHCP can configure, what DNS answers, and what an HTTP status confirms.",
+        "Match a captured DNS answer using its ID, question, direction, and endpoint pair.",
+        "Separate UDP length from DNS message size and explain the framing difference over TCP."
+      ],
+      "prerequisites": [
+        "network-transport"
+      ],
+      "revisionNotes": "Added endpoint matching and an offline DNS exercise with measured sizes from the archived trace.",
+      "flow": {
+        "title": "Separate the service checkpoints",
+        "steps": [
+          {
+            "label": "Get usable network settings",
+            "detail": "Check the assigned IPv4 address, subnet, gateway, and DNS resolver address."
+          },
+          {
+            "label": "Ask for a name",
+            "detail": "Match the DNS answer to the question using direction, endpoints, ID, name, type, and class."
+          },
+          {
+            "label": "Check the web request",
+            "detail": "Inspect the HTTP method, path, and status for the connection the client actually used."
+          }
+        ]
       }
     },
     {

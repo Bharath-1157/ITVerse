@@ -86,9 +86,10 @@ try {
   await workspace.getByRole('button', { name: 'Restore reference' }).click();
   assert.equal(await editor.inputValue(), source);
   await page.goto(origin + '/tracks/c-developer/coverage');
-  const firstModule = page.locator('.coverage-module').first();
-  await firstModule.locator('summary').click();
-  assert.ok(await firstModule.getByRole('link', { name: 'Open lesson' }).count() > 0);
+  await page.locator('.checklist-module-summary').first().getByRole('link').click();
+  const firstTopic = page.locator('.checklist-module .checklist-topic').first();
+  await firstTopic.locator('summary').click();
+  assert.ok(await firstTopic.locator('a[href^="/lessons/"]:visible').count() > 0);
   await page.goto(origin + '/mentor?lesson=' + lesson.id);
   assert.ok(await page.getByRole('link', { name: lesson.title, exact: true }).isVisible());
 
