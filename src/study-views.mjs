@@ -2,6 +2,7 @@ import { escapeHtml as html } from './html.mjs';
 import { getTrack, getLesson, getSyllabus } from './curriculum.mjs';
 import { conceptStatus, lessonVisuals, trackEvidence, visualHeight, visualWidth } from './learning-evidence.mjs';
 import { cCompileArguments, cppCompileArguments } from './compiled-examples.mjs';
+import { colorCodeLines } from './code-colors.mjs';
 
 function wrapWords(text, maximum, rows) {
   const lines = [];
@@ -81,7 +82,7 @@ export function walkthrough(visual) {
     </header>
     <div class="visual-controls" hidden data-visual-controls>
       <div class="visual-step-tabs" role="group" aria-label="Choose a walkthrough step">
-        ${visual.frames.map((frame, index) => `<button type="button" data-visual-step aria-pressed="false" aria-controls="${visual.id}-frame-${index + 1}">${html(frame.title)}</button>`).join('')}
+        ${visual.frames.map((frame, index) => `<button class="button button--secondary button--small" type="button" data-visual-step aria-pressed="false" aria-controls="${visual.id}-frame-${index + 1}">${html(frame.title)}</button>`).join('')}
       </div>
       <div class="visual-pager">
         <p class="small muted" data-visual-status role="status"></p>
@@ -182,26 +183,26 @@ function localRunInstructions(example) {
 
 export function codeWorkspace(section, track, id) {
   const filename = section.example?.filename ?? section.filename ?? 'example.' + (programmingFiletypes[track.id] ?? 'txt');
-  const lines = section.code.trimEnd().split('\n');
+  const lines = colorCodeLines(section.code.trimEnd(), filename);
   const runner = section.example?.browser ? 'javascript' :
     (filename.endsWith('.html') && /^\s*(?:<!doctype\s+html\b|<html\b)/i.test(section.code) ? 'html' : null);
   return `<section class="code-workspace" data-code-workspace data-filename="${html(filename)}"${runner ? ` data-playground-mode="${runner}"` : ''} aria-label="${html(section.title)} code example">
     <div class="workspace-toolbar">
       <span class="workspace-name"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-2-15-4 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>${html(filename)}</span>
       <div class="workspace-actions" hidden data-workspace-actions>
-        ${runner ? `<button type="button" data-playground-run aria-controls="${id}-result">${runner === 'html' ? 'Preview layout' : 'Run JavaScript'}</button>` : ''}
-        <button type="button" data-editor-open aria-controls="${id}-editor" aria-expanded="false">Edit a copy</button>
-        <button type="button" data-editor-copy>Copy</button>
-        <button type="button" data-editor-download>Download</button>
+        ${runner ? `<button class="button button--primary button--small" type="button" data-playground-run aria-controls="${id}-result">${runner === 'html' ? 'Preview layout' : 'Run JavaScript'}</button>` : ''}
+        <button class="button button--secondary button--small" type="button" data-editor-open aria-controls="${id}-editor" aria-expanded="false">Edit a copy</button>
+        <button class="button button--quiet button--small" type="button" data-editor-copy>Copy</button>
+        <button class="button button--quiet button--small" type="button" data-editor-download>Download</button>
       </div>
     </div>
     <pre class="workspace-source" data-workspace-source tabindex="0"><code>${lines.map((line, index) =>
-      `<span class="workspace-line"><span aria-hidden="true" class="workspace-number">${index + 1}</span><span>${html(line || ' ')}</span></span>`).join('\n')}</code></pre>
+      `<span class="workspace-line"><span aria-hidden="true" class="workspace-number">${index + 1}</span><span>${line || ' '}</span></span>`).join('\n')}</code></pre>
     <div class="workspace-editor" data-editor-panel id="${id}-editor" hidden>
       <div class="editor-input"><pre data-editor-gutter aria-hidden="true"></pre><textarea aria-label="Edit a copy of ${html(filename)}" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" rows="${Math.max(5, Math.min(16, lines.length))}">
 ${html(section.code)}</textarea></div>
       <div class="editor-caption"><span class="small muted">${runner === 'javascript' ? 'Edits and output stay in your browser.' :
-        runner === 'html' ? 'Preview shows markup and styles. Run scripted pages locally.' : 'Edits stay on this page. Download a copy to run it locally.'}</span><button type="button" data-editor-reset>Restore reference</button></div>
+        runner === 'html' ? 'Preview shows markup and styles. Run scripted pages locally.' : 'Edits stay on this page. Download a copy to run it locally.'}</span><button class="button button--secondary button--small" type="button" data-editor-reset>Restore reference</button></div>
     </div>
     <p class="small workspace-status" data-editor-status role="status"></p>
     <textarea class="workspace-copy-fallback" data-copy-fallback aria-label="Code selected for manual copying" rows="4" readonly hidden></textarea>
@@ -241,23 +242,52 @@ export function cTypeModels() {
     </table></div><script src="/c-type-models.js" defer></script></section>`;
 }
 
-export function visualIndex() {
-  const groups = new Map();
-  for (const visual of lessonVisuals) {
-    const track = getTrack(getLesson(visual.lessonId).trackId);
-    const current = groups.get(track) ?? [];
-    current.push(visual);
-    groups.set(track, current);
-  }
-  return `<div class="container page-shell">
-    <header class="page-head"><h1>Visual walkthroughs</h1><p class="lede">Step through memory, execution, and packet flow. Each stage explains what changed and links back to its lesson.</p></header>
-    <div class="path-links"><a href="/tools/osi">OSI and packet decoders →</a><a href="/captures">Real packet captures →</a></div>
-    <nav class="path-links" aria-label="Jump to a course">${[...groups.keys()].map(track =>
-      `<a href="#visuals-${track.id}">${html(track.shortTitle)}</a>`).join('')}</nav>
-      ${[...groups].map(([track, visuals]) => `<section class="section" id="visuals-${track.id}"><h2>${html(track.title)}</h2>
-        <ul class="visual-card-grid">${visuals.map(visual => `<li class="panel"><a href="/visuals/${visual.id}"><strong>${html(visual.title)}</strong>
-          <span>${html(visual.summary)}</span><small>${visual.frames.length} steps</small></a></li>`).join('')}</ul>
-      </section>`).join('')}
+const visualCatalog = lessonVisuals.map(visual => {
+  const lesson = getLesson(visual.lessonId);
+  const track = getTrack(lesson.trackId);
+  return { visual, track, searchText: [visual.title, visual.summary, lesson.title].join(' ').toLowerCase() };
+});
+const visualCourses = new Map(visualCatalog.map(({ track }) => [track.id, track]));
+
+export function visualIndex(filters = new URLSearchParams()) {
+  const query = (filters.get('q') ?? '').trim().slice(0, 80);
+  const terms = query.toLowerCase().split(/\s+/u).filter(Boolean);
+  const track = visualCourses.get(filters.get('track'));
+  const matches = visualCatalog.filter(entry => (!track || entry.track.id === track.id) && terms.every(term => entry.searchText.includes(term)));
+  const perPage = 18;
+  const pages = Math.max(1, Math.ceil(matches.length / perPage));
+  const requested = Number(filters.get('page'));
+  const page = Number.isSafeInteger(requested) ? Math.min(pages, Math.max(1, requested)) : 1;
+  const offset = (page - 1) * perPage;
+  const shown = matches.slice(offset, offset + perPage);
+  const pageLink = number => {
+    const state = new URLSearchParams();
+    if (query) state.set('q', query);
+    if (track) state.set('track', track.id);
+    if (number > 1) state.set('page', String(number));
+    return '/visuals' + (state.size ? '?' + html(state.toString()) : '') + '#visual-results';
+  };
+  return `<div class="container page-shell catalog-visuals">
+    <header class="resource-header"><h1>Visual walkthroughs</h1><p class="lede">Step through memory, execution, and packet flow. Each stage explains what changed and links back to its lesson.</p>
+      <nav class="resource-actions" aria-label="Network visuals"><a class="button button--secondary" href="/tools/osi">OSI and packet decoders</a><a class="text-link" href="/captures">Real packet captures →</a></nav>
+    </header>
+    <form class="ui-toolbar panel catalog-toolbar" action="/visuals" method="get" role="search">
+      <div class="ui-field"><label for="visual-query">Search walkthroughs</label><input id="visual-query" name="q" type="search" value="${html(query)}" placeholder="Try pointers or Ethernet" maxlength="80"></div>
+      <div class="ui-field"><label for="visual-course">Course</label><select id="visual-course" name="track"><option value="">All courses</option>
+        ${[...visualCourses.values()].map(item => `<option value="${item.id}"${track === item ? ' selected' : ''}>${html(item.shortTitle)}</option>`).join('')}</select></div>
+      <button class="button button--primary" type="submit">Search</button>
+    </form>
+    <section id="visual-results" aria-labelledby="visual-results-heading">
+      <div class="section-heading"><h2 id="visual-results-heading">Walkthroughs</h2>${track || query ? '<a href="/visuals">Clear filters</a>' : ''}</div>
+      ${matches.length ? `<p class="small muted">Showing ${offset + 1}–${offset + shown.length} of ${matches.length} walkthroughs</p>
+        <ul class="visual-card-grid">${shown.map(({ visual, track: course }) => `<li class="panel"><a href="/visuals/${visual.id}">
+          <small>${html(course.shortTitle)} · ${visual.frames.length} steps</small><strong>${html(visual.title)}</strong><span>${html(visual.summary)}</span>
+        </a></li>`).join('')}</ul>` : '<div class="panel content-panel ui-stack"><h3>No matching walkthroughs</h3><p>Try a different keyword or search across all courses.</p></div>'}
+      ${pages > 1 ? `<nav class="catalog-pagination" aria-label="Walkthrough pages"><p>Page ${page} of ${pages}</p><div>
+        ${page > 1 ? `<a class="button button--secondary" href="${pageLink(page - 1)}">Previous page</a>` : ''}
+        ${page < pages ? `<a class="button button--secondary" href="${pageLink(page + 1)}">Next page</a>` : ''}
+      </div></nav>` : ''}
+    </section>
   </div>`;
 }
 
@@ -266,10 +296,10 @@ export function coverageIndex(tracks) {
   const totals = evidence.reduce((sum, course) => ({
     identified: sum.identified + course.identified, written: sum.written + course.written,
   }), { identified: 0, written: 0 });
-  return `<div class="container page-shell">
-    <header class="page-head"><h1>Curriculum coverage</h1><p class="lede">See which concepts have published lessons and the teaching evidence available for each course.</p></header>
-    <section class="content-panel panel coverage-overview"><h2>Across all course inventories</h2>${coverageProgress(totals)}</section>
-    <div class="track-grid section">${evidence.map(item => `<section class="track-card panel"><h2><a href="/tracks/${item.trackId}/coverage">${html(item.track.title)}</a></h2>
+  return `<div class="container page-shell coverage-catalog">
+    <header class="resource-header"><h1>Curriculum coverage</h1><p class="lede">See which concepts have published lessons and the teaching evidence available for each course.</p></header>
+    <section class="content-panel panel coverage-overview ui-stack"><h2>Overall coverage</h2>${coverageProgress(totals)}</section>
+    <div class="track-grid catalog-section">${evidence.map(item => `<section class="track-card panel"><h2><a class="text-link" href="/tracks/${item.trackId}/coverage">${html(item.track.title)} <span aria-hidden="true">→</span></a></h2>
       ${coverageProgress(item)}
       <span class="small muted">${item.visuals} visual walkthroughs and decoders · ${item.questions} scored questions</span></section>`).join('')}</div>
   </div>`;
@@ -286,11 +316,11 @@ function coverageProgress(evidence) {
 
 export function coveragePage(evidence) {
   const groups = getSyllabus(evidence.trackId).modules;
-  return `<div class="container page-shell">
-    <header class="page-head"><a class="text-link" href="/tracks/${evidence.trackId}">← ${html(evidence.track.title)} syllabus</a>
+  return `<div class="container page-shell coverage-detail">
+    <header class="resource-header"><a class="text-link resource-crumb" href="/tracks/${evidence.trackId}">← ${html(evidence.track.title)} syllabus</a>
       <h1>${html(evidence.track.shortTitle)} curriculum coverage</h1>
       <p class="lede">Browse the concept checklist and open the lessons that teach each topic.</p></header>
-    <section class="coverage-overview panel content-panel" aria-label="Course evidence">
+    <section class="coverage-overview panel content-panel ui-stack" aria-label="Course evidence">
       ${coverageProgress(evidence)}
       <dl class="coverage-metrics">${[
         ['Concepts with dated source evidence', evidence.researched], ['Published lessons', evidence.lessons],

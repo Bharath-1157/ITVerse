@@ -24,6 +24,10 @@ Every programming course and the networking path have an editable project and a 
 
 [Open ITVerse Arcade](https://itverse-production.up.railway.app/arcade) · [Mission-to-concept matrix](docs/ARCADE_COVERAGE.md) · [Lesson benchmark audit](docs/LESSON_BENCHMARK_MATRIX.md)
 
+## Frontend design
+
+The frontend shares theme tokens, navigation, fields, buttons, and panel styles across public pages and the learner workspace. See the [design system and verification scope](docs/FRONTEND_DESIGN.md).
+
 ## Run locally
 
 Requires Node.js 24 or later. There are no third-party runtime packages.

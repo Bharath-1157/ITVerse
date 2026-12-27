@@ -151,13 +151,13 @@ function missionCatalog(filters, arcade, user) {
     </nav>
     <form method="get" action="/arcade#missions" class="arcade-filters panel" aria-label="Filter missions">
       ${criteria.view ? hidden('view', criteria.view) : ''}
-      <div class="arcade-filter-search"><label for="arcade-search">Search missions</label><input name="q" id="arcade-search" type="search" value="${html(q)}" placeholder="Try pointers, Python, or VLAN" maxlength="70"></div>
-      <div><label for="arcade-area">Subject</label><select name="area" id="arcade-area">${options({ '': 'All subjects', ...arcadeAreas }, area)}</select></div>
-      <div><label for="arcade-track">Course</label><select name="track" id="arcade-track">${options({ '': 'All courses',
+      <div class="ui-field arcade-filter-search"><label for="arcade-search">Search missions</label><input name="q" id="arcade-search" type="search" value="${html(q)}" placeholder="Try pointers, Python, or VLAN" maxlength="70"></div>
+      <div class="ui-field"><label for="arcade-area">Subject</label><select name="area" id="arcade-area">${options({ '': 'All subjects', ...arcadeAreas }, area)}</select></div>
+      <div class="ui-field"><label for="arcade-track">Course</label><select name="track" id="arcade-track">${options({ '': 'All courses',
         ...Object.fromEntries(tracks.map(course => [course.id, course.shortTitle])) }, track)}</select></div>
-      <div><label for="arcade-level">Difficulty</label><select name="level" id="arcade-level">${options({ '': 'All difficulties',
+      <div class="ui-field"><label for="arcade-level">Difficulty</label><select name="level" id="arcade-level">${options({ '': 'All difficulties',
         ...Object.fromEntries(arcadeLevels.map(item => [item, levelName(item)])) }, level)}</select></div>
-      ${view === 'bosses' ? '' : `<div><label for="arcade-format">Format</label><select name="format" id="arcade-format">${options({
+      ${view === 'bosses' ? '' : `<div class="ui-field"><label for="arcade-format">Format</label><select name="format" id="arcade-format">${options({
         '': 'All formats', ...arcadeFormats }, format)}</select></div>`}
       <button class="button button--secondary" type="submit">Apply filters</button>
     </form>
@@ -246,7 +246,7 @@ function turnButton(model, label, step, primary = false) {
 }
 
 function startForm(model, label) {
-  return `<form method="post" action="${gameUrl(model.game)}#mission" class="arcade-start">
+  return `<form method="post" action="${gameUrl(model.game)}#mission" class="arcade-start ui-toolbar">
     ${turnFields(model, 'start')}
     ${model.game.format === 'speed' ? `<label for="arcade-pace">Practice pace</label>
       <select id="arcade-pace" name="pace"><option value="untimed">Untimed practice</option><option value="timed">90-second scored run</option></select>` : ''}
@@ -259,36 +259,66 @@ function choiceOrder(round, state) {
     .sort((a, b) => ((a * 7 + state.runs * 3) % 13) - ((b * 7 + state.runs * 3) % 13));
 }
 
+function orderBuilder(round, source) {
+  const code = round.fixture?.browser === true;
+  const element = code ? 'code' : 'span';
+  return `<div class="arcade-builder" data-order-builder hidden>
+    <p class="ui-help">Choose a block to add it. Move or remove steps with the controls below.</p>
+    <div class="arcade-builder-grid">
+    <section class="arcade-builder-pane" aria-labelledby="arcade-block-library">
+      <h3 id="arcade-block-library">Available blocks</h3>
+      <ul class="arcade-blocks" role="list">${source.map(index => `<li>
+        <button type="button" class="arcade-block" data-order-block="${index}" aria-label="Add block: ${html(round.choices[index])}">
+          <${element} data-order-label>${html(round.choices[index])}</${element}>
+          <span class="arcade-block-marker" aria-hidden="true">+</span>
+        </button></li>`).join('')}</ul>
+      <p class="arcade-builder-empty" data-order-bank-empty hidden>Remove a step to return its block here.</p>
+    </section>
+    <section class="arcade-builder-pane arcade-builder-sequence" aria-labelledby="arcade-sequence-title">
+      <div class="arcade-builder-heading"><h3 id="arcade-sequence-title">${code ? 'Your program' : 'Your sequence'}</h3>
+        <span class="ui-badge" data-order-count aria-hidden="true"></span></div>
+      <progress data-order-progress aria-label="Blocks placed" value="0" max="${source.length}"></progress>
+      <p class="arcade-builder-empty" data-order-empty>Choose a block to start.</p>
+      <ol class="arcade-sequence" aria-label="Ordered steps" role="list">${source.map((_, index) => `<li data-order-step hidden>
+        <span class="arcade-step-number" aria-hidden="true">${index + 1}</span>
+        <${element} data-order-value></${element}>
+        <div class="arcade-order-actions">
+          <button class="button button--secondary button--icon" type="button" data-order-action="up" aria-label="Move step ${index + 1} up">↑</button>
+          <button class="button button--secondary button--icon" type="button" data-order-action="down" aria-label="Move step ${index + 1} down">↓</button>
+          <button class="button button--quiet button--icon" type="button" data-order-action="remove" aria-label="Remove step ${index + 1}">×</button>
+        </div></li>`).join('')}</ol>
+      <p class="ui-help arcade-order-status" role="status" data-order-status></p>
+    </section>
+    </div>
+  </div>`;
+}
+
 function playForm(model, round) {
   const { state, game } = model;
   let fields;
   if (round.kind === 'text') {
-    fields = `<label for="arcade-response">Your answer</label>
-      <textarea id="arcade-response" name="response" rows="4" maxlength="1500" required spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>`;
+    fields = `<div class="ui-field"><label for="arcade-response">Your answer</label>
+      <textarea id="arcade-response" name="response" rows="4" maxlength="1500" required spellcheck="false" autocomplete="off" autocapitalize="off"></textarea></div>`;
   } else if (round.kind === 'choice') {
     fields = `<fieldset class="arcade-options"><legend>Choose a response</legend>${choiceOrder(round, state).map(index =>
       `<label><input type="radio" name="response" value="${index}" required><span>${html(round.choices[index])}</span></label>`).join('')}</fieldset>`;
   } else {
     const ordered = round.kind === 'order';
     const source = choiceOrder(round, state);
-    const orderOptions = source.map(index => [String(index), round.choices[index]]);
-    fields = `<fieldset class="arcade-slots" ${ordered ? 'data-arcade-order' : ''}><legend>${ordered ? 'Arrange the steps' : 'Match each item'}</legend>
-      ${ordered ? '<p class="small muted">Use each block once. You can also move a selected block using the arrow buttons.</p>' : ''}
-      ${(ordered ? round.choices : round.slots).map((slot, index) => `<div class="arcade-slot" data-arcade-slot>
+    const controls = (ordered ? round.choices : round.slots).map((slot, index) => `<div class="arcade-slot ui-field">
         <label for="arcade-slot-${index}">${ordered ? 'Step ' + (index + 1) : html(slot)}</label>
-        <div><select id="arcade-slot-${index}" name="slot-${index}" required>
-          <option value="" disabled selected>Select ${ordered ? 'a block' : 'the match'}</option>
-          ${orderOptions.map(([value, label]) => `<option value="${value}">${html(label)}</option>`).join('')}
-        </select>${ordered ? `<span class="arcade-order-buttons" hidden data-arcade-order-buttons>
-          <button type="button" data-arcade-up aria-label="Move step ${index + 1} up"${index === 0 ? ' disabled' : ''}>↑</button>
-          <button type="button" data-arcade-down aria-label="Move step ${index + 1} down"${index === orderOptions.length - 1 ? ' disabled' : ''}>↓</button></span>` : ''}</div>
-      </div>`).join('')}
-      ${ordered ? '<pre class="arcade-assembly" aria-label="Assembled steps" data-arcade-assembly hidden></pre>' : ''}
+        <select id="arcade-slot-${index}" name="slot-${index}" required>
+          <option value="" disabled selected>${ordered ? 'Choose a block' : 'Choose a match'}</option>
+          ${source.map(value => `<option value="${value}">${html(round.choices[value])}</option>`).join('')}
+        </select></div>`).join('');
+    fields = `<fieldset class="arcade-slots${ordered ? '' : ' arcade-slots--match'}" ${ordered ? 'data-arcade-order' : ''}>
+      <legend>${ordered ? 'Arrange the steps' : 'Match each item'}</legend>
+      ${ordered ? `<div class="arcade-native-order" data-order-native>
+        <p class="ui-help">Use each block once.</p>${controls}</div>${orderBuilder(round, source)}` : controls}
     </fieldset>`;
   }
-  return `<form method="post" action="${gameUrl(game)}#mission" class="arcade-answer">
+  return `<form method="post" id="arcade-answer" action="${gameUrl(game)}#mission" class="arcade-answer">
       ${turnFields(model, 'answer')}${fields}
-      <button type="submit" class="button button--primary">Check answer</button>
     </form>`;
 }
 
@@ -384,7 +414,7 @@ export function arcadeGamePage(model) {
             `<li><time datetime="${new Date(run.at).toISOString()}">${new Date(run.at).toISOString().slice(0, 10)}</time> ·
               ${run.score} independent · ${run.mistakes} missed · ${run.hints} hints · ${Math.round(run.elapsed / 1000)}s</li>`).join('')}</ol></details>` : ''}
         ${!user ? '<p><a href="/register">Create an account</a> to save future runs and unlock skill-tree progress.</p>' : ''}
-        <div class="arcade-turn-actions">${startForm(model, game.transfer && state.variant !== 'transfer' ? 'Try a new case' : 'Replay mission')}
+        <div class="arcade-turn-actions ui-toolbar">${startForm(model, game.transfer && state.variant !== 'transfer' ? 'Try a new case' : 'Replay mission')}
           ${laterMission ? `<a class="button button--secondary" href="${gameUrl(laterMission)}">Next challenge: ${html(laterMission.title)} →</a>` : ''}
           <a class="button button--secondary" href="/arcade#missions">Find another mission</a></div>`
         : `<div class="arcade-round-progress"><p>Round ${state.round + 1} of ${game.rounds.length}</p>
@@ -400,7 +430,8 @@ export function arcadeGamePage(model) {
     `Review the mechanism in <a href="${lessonUrl}">${html(lesson.title)}</a>, then retry.` : 'That response does not match this case. Inspect the scenario and try again.'}</p>` : ''}
         ${(state.hintOpen || state.misses >= 2) ? `<div class="arcade-hint" role="status"><strong>Hint</strong><p>${html(round.hint)}</p></div>` : ''}
         ${playForm(model, round)}
-        <div class="arcade-turn-actions">${state.hintOpen || state.misses >= 2 ? '' : turnButton(model, 'Get a hint', 'hint')}
+        <div class="arcade-turn-actions ui-toolbar"><button type="submit" form="arcade-answer" class="button button--primary">Check answer</button>
+          ${state.hintOpen || state.misses >= 2 ? '' : turnButton(model, 'Get a hint', 'hint')}
           ${turnButton(model, 'Study solution', 'reveal')}</div>`}`}
       </section>
       <aside class="arcade-side panel">

@@ -81,9 +81,6 @@
     answer.addEventListener('input', save);
     answer.addEventListener('change', save);
     answer.addEventListener('submit', save);
-    answer.addEventListener('click', event => {
-      if (event.target.closest('[data-arcade-up], [data-arcade-down]')) save();
-    });
   }
 
   if (document.readyState === 'complete') setUpDraft();

@@ -17,7 +17,7 @@ let browser;
 try {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  browser = await chromium.launch();
+  browser = await chromium.launch({ executablePath: process.env.ITVERSE_CHROMIUM_PATH });
   const errors = [];
   const origin = 'http://127.0.0.1:' + server.address().port;
   const lesson = getLesson('c-pointer-address-walk');

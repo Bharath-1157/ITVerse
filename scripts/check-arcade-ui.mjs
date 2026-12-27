@@ -11,7 +11,7 @@ try {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const origin = 'http://127.0.0.1:' + server.address().port;
-  browser = await chromium.launch();
+  browser = await chromium.launch(process.env.ITVERSE_CHROMIUM_PATH ? { executablePath: process.env.ITVERSE_CHROMIUM_PATH } : {});
   const context = await browser.newContext({ reducedMotion: 'reduce', colorScheme: 'dark' });
   const page = await context.newPage();
   page.setDefaultTimeout(6000);
@@ -57,13 +57,12 @@ try {
   await page.setViewportSize({ width: 390, height: 820 });
   await page.goto(origin + '/arcade/js-assemble-reading-report');
   await page.getByRole('button', { name: 'Start mission' }).press('Enter');
-  await page.getByLabel('Step 1', { exact: true }).selectOption('3');
-  await page.getByLabel('Step 2', { exact: true }).selectOption('2');
-  await page.getByLabel('Step 3', { exact: true }).selectOption('0');
-  await page.getByLabel('Step 4', { exact: true }).selectOption('1');
+  assert.ok(await page.getByRole('heading', { name: 'Your program' }).isVisible());
+  assert.equal(await page.getByRole('button', { name: 'Check answer' }).isEnabled(), false);
+  for (const index of [3, 2, 0, 1]) await page.locator('[data-order-block="' + index + '"]').press('Space');
   await page.getByRole('button', { name: 'Move step 2 up', exact: true }).press('Enter');
-  assert.equal(await page.getByLabel('Step 1', { exact: true }).inputValue(), '2');
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'arcade-slot-0');
+  assert.equal(await page.locator('select[name="slot-0"]').inputValue(), '2');
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Move step 1 down');
   await page.getByRole('button', { name: 'Check answer' }).press('Enter');
   await page.getByRole('heading', { name: 'Round solved' }).waitFor();
   await page.getByText('Run your assembled program', { exact: true }).click();
@@ -106,14 +105,41 @@ try {
   await page.getByLabel('Return a single array of values when every task succeeds.').selectOption('0');
   await page.getByRole('button', { name: 'Check answer' }).click();
   await page.getByRole('button', { name: 'Next round' }).click();
-  for (const [index, value] of [1, 3, 0, 2].entries()) {
-    await page.getByLabel('Step ' + (index + 1), { exact: true }).selectOption(String(value));
-  }
+  for (const index of [1, 3, 0, 2]) await page.locator('[data-order-block="' + index + '"]').click();
   await page.getByRole('button', { name: 'Check answer' }).click();
   await page.getByText('Run your assembled program', { exact: true }).click();
   await page.getByRole('button', { name: 'Run JavaScript', exact: true }).click();
   await page.getByText('Output matches the reference.', { exact: true }).waitFor();
   assert.equal((await page.getByLabel('Browser program output').innerText()).trim(), 'parsed | rejected | saved');
+
+  const touch = await browser.newContext({ hasTouch: true, viewport: { width: 320, height: 780 }, colorScheme: 'light' });
+  try {
+    const warning = await touch.newPage();
+    await warning.goto(origin + '/arcade/js-build-warning-logic');
+    await warning.getByRole('button', { name: 'Start mission' }).tap();
+    assert.equal(await warning.locator('select[name="slot-0"]').isVisible(), false);
+    await warning.getByRole('button', { name: 'Add block: const readings = [3, 11, 10, 14];', exact: true }).tap();
+    for (const index of [1, 3, 0]) await warning.locator('[data-order-block="' + index + '"]').tap();
+    await warning.getByRole('button', { name: 'Move step 3 up', exact: true }).tap();
+    await warning.getByRole('button', { name: 'Remove step 4', exact: true }).tap();
+    assert.equal(await warning.getByRole('button', { name: 'Check answer' }).isEnabled(), false);
+    await warning.getByRole('button', { name: 'Add block: console.log(warnings);', exact: true }).tap();
+    await warning.getByRole('button', { name: 'Get a hint' }).tap();
+    await warning.getByText('Give warnings a value before the loop.', { exact: false }).waitFor();
+    assert.deepEqual(await warning.locator('[data-order-step]:visible [data-order-value]').allTextContents(), [
+      'const readings = [3, 11, 10, 14];', 'let warnings = 0;',
+      'for (const value of readings) { if (value > 10) warnings += 1; }', 'console.log(warnings);',
+    ]);
+    assert.deepEqual(await warning.evaluate(() => [document.documentElement.scrollWidth, innerWidth]), [320, 320]);
+    await warning.getByRole('button', { name: 'Check answer' }).tap();
+    await warning.getByRole('heading', { name: 'Round solved' }).waitFor();
+    await warning.getByText('Run your assembled program', { exact: true }).tap();
+    await warning.getByRole('button', { name: 'Run JavaScript', exact: true }).tap();
+    await warning.getByText('Output matches the reference.', { exact: true }).waitFor();
+    assert.equal((await warning.getByLabel('Browser program output').innerText()).trim(), '2');
+  } finally {
+    await touch.close();
+  }
 
   await page.goto(origin + '/arcade/c-bounds-sprint');
   await page.getByLabel('Practice pace').selectOption('timed');
@@ -143,6 +169,7 @@ try {
     const basic = await simple.newPage();
     await basic.goto(origin + '/arcade/js-assemble-reading-report');
     await basic.getByRole('button', { name: 'Start mission' }).click();
+    assert.equal(await basic.getByRole('heading', { name: 'Your program' }).isVisible(), false);
     for (const [n, value] of [2, 3, 0, 1].entries()) {
       await basic.getByLabel('Step ' + (n + 1), { exact: true }).selectOption(String(value));
     }
@@ -151,7 +178,7 @@ try {
   } finally {
     await simple.close();
   }
-  console.log('PASS Arcade layouts, keyboard reordering, assembled worker run, timer, ARP Canvas and resumes, boss runtime, modes, C model table and script-free forms');
+  console.log('PASS Arcade layouts, touch and keyboard ordering, hint drafts, assembled workers, timer, ARP Canvas and resumes, boss runtime, modes, C model table and script-free forms');
 } finally {
   await browser?.close();
   if (server.listening) await new Promise(resolve => server.close(resolve));

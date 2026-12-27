@@ -18,34 +18,79 @@
   }
 
   for (const order of game.querySelectorAll('[data-arcade-order]')) {
-    const rows = Array.from(order.querySelectorAll('[data-arcade-slot]'));
-    const selects = rows.map(row => row.querySelector('select'));
-    const assembly = order.querySelector('[data-arcade-assembly]');
-    function update() {
-      const values = selects.map(select => select.value).filter(Boolean);
-      const repeated = values.length !== new Set(values).size;
-      for (const select of selects) {
-        select.setCustomValidity(repeated && values.filter(value => value === select.value).length > 1 ?
-          'Use each block once.' : '');
-      }
-      assembly.textContent = selects.map(select => select.value && select.selectedOptions[0].textContent).filter(Boolean).join('\n');
-      assembly.hidden = !assembly.textContent;
+    const native = order.querySelector('[data-order-native]');
+    const builder = order.querySelector('[data-order-builder]');
+    const form = order.closest('form');
+    const submit = document.querySelector('button[form="' + form.id + '"]');
+    const selects = [...native.querySelectorAll('select')];
+    const blocks = new Map([...builder.querySelectorAll('[data-order-block]')].map(button => [button.dataset.orderBlock, {
+      button, item: button.closest('li'), label: button.querySelector('[data-order-label]').textContent,
+    }]));
+    const steps = [...builder.querySelectorAll('[data-order-step]')].map(row => ({
+      row, label: row.querySelector('[data-order-value]'), up: row.querySelector('[data-order-action="up"]'),
+      down: row.querySelector('[data-order-action="down"]'), remove: row.querySelector('[data-order-action="remove"]'),
+    }));
+    const status = builder.querySelector('[data-order-status]');
+    const count = builder.querySelector('[data-order-count]');
+    const progress = builder.querySelector('[data-order-progress]');
+    const empty = builder.querySelector('[data-order-empty]');
+    const bankEmpty = builder.querySelector('[data-order-bank-empty]');
+    const values = () => [...new Set(selects.map(select => select.value).filter(value => blocks.has(value)))];
+
+    function render() {
+      const sequence = values();
+      for (const [value, block] of blocks) block.item.hidden = sequence.includes(value);
+      steps.forEach((step, index) => {
+        step.row.hidden = index >= sequence.length;
+        step.label.textContent = blocks.get(sequence[index])?.label ?? '';
+        step.up.disabled = index === 0;
+        step.down.disabled = index + 1 >= sequence.length;
+      });
+      progress.value = sequence.length;
+      count.textContent = sequence.length + ' of ' + steps.length + ' placed';
+      empty.hidden = sequence.length > 0;
+      const complete = sequence.length === steps.length;
+      bankEmpty.hidden = !complete;
+      submit.disabled = !complete;
     }
-    selects.forEach(select => select.addEventListener('change', update));
-    rows.forEach((row, index) => {
-      row.querySelector('[data-arcade-order-buttons]').hidden = false;
-      for (const [selector, destination] of [['[data-arcade-up]', index - 1], ['[data-arcade-down]', index + 1]]) {
-        const button = row.querySelector(selector);
-        button.addEventListener('click', () => {
-          const source = selects[index];
-          const target = selects[destination];
-          if (!target) return;
-          [source.value, target.value] = [target.value, source.value];
-          target.focus();
-          update();
+
+    function commit(sequence, message) {
+      selects.forEach((select, index) => { select.value = sequence[index] ?? ''; });
+      selects[0].dispatchEvent(new Event('change', { bubbles: true }));
+      status.textContent = message + ' ' + count.textContent + '.';
+    }
+
+    order.addEventListener('change', render);
+    for (const [value, block] of blocks) {
+      block.button.addEventListener('click', () => {
+        const sequence = values();
+        sequence.push(value);
+        commit(sequence, 'Added step ' + sequence.length + '.');
+        const next = [...blocks.values()].find(candidate => !candidate.item.hidden);
+        (next?.button ?? submit).focus();
+      });
+    }
+    steps.forEach((step, index) => {
+      for (const direction of ['up', 'down']) {
+        step[direction].addEventListener('click', () => {
+          const sequence = values();
+          const destination = index + (direction === 'up' ? -1 : 1);
+          [sequence[index], sequence[destination]] = [sequence[destination], sequence[index]];
+          commit(sequence, 'Moved step ' + (index + 1) + ' to position ' + (destination + 1) + '.');
+          const moved = steps[destination];
+          (moved[direction].disabled ? moved[direction === 'up' ? 'down' : 'up'] : moved[direction]).focus();
         });
       }
+      step.remove.addEventListener('click', () => {
+        const sequence = values();
+        const [value] = sequence.splice(index, 1);
+        commit(sequence, 'Removed step ' + (index + 1) + '.');
+        blocks.get(value).button.focus();
+      });
     });
+    render();
+    builder.hidden = false;
+    native.hidden = true;
   }
 
   const sound = game.querySelector('[data-arcade-sound]');

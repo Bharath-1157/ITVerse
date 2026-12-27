@@ -20,18 +20,23 @@
     function updateButton() {
       const light = root.dataset.theme === 'light';
       button.setAttribute('aria-label', light ? 'Switch to dark mode' : 'Switch to light mode');
-      button.querySelector('span').textContent = light ? '☾' : '☀';
     }
 
     updateButton();
     button.hidden = false;
     button.addEventListener('click', () => {
-      root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+      chosenTheme = root.dataset.theme === 'light' ? 'dark' : 'light';
+      root.dataset.theme = chosenTheme;
       try {
         localStorage.setItem('itverse-theme', root.dataset.theme);
       } catch {
         // The current document still reflects the user's choice.
       }
+      updateButton();
+    });
+    preference.addEventListener('change', event => {
+      if (chosenTheme === 'light' || chosenTheme === 'dark') return;
+      root.dataset.theme = event.matches ? 'light' : 'dark';
       updateButton();
     });
   });

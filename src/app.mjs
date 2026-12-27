@@ -35,8 +35,12 @@ const staticFiles = new Map([
   ['/arcade-challenge.js', ['text/javascript; charset=utf-8', '../public/arcade-challenge.js']],
   ['/arcade-challenge.css', ['text/css; charset=utf-8', '../public/arcade-challenge.css']],
   ['/app.css', ['text/css; charset=utf-8', '../public/app.css']],
+  ['/design-system.css', ['text/css; charset=utf-8', '../public/design-system.css']],
   ['/study.css', ['text/css; charset=utf-8', '../public/study.css']],
   ['/theme.js', ['text/javascript; charset=utf-8', '../public/theme.js']],
+  ['/site-shell.js', ['text/javascript; charset=utf-8', '../public/site-shell.js']],
+  ['/catalog.css', ['text/css; charset=utf-8', '../public/catalog.css']],
+  ['/learner.css', ['text/css; charset=utf-8', '../public/learner.css']],
   ['/switch-lab.js', ['text/javascript; charset=utf-8', '../public/switch-lab.js']],
   ['/copy-code.js', ['text/javascript; charset=utf-8', '../public/copy-code.js']],
   ['/frame-size.js', ['text/javascript; charset=utf-8', '../public/frame-size.js']],
@@ -390,7 +394,7 @@ export function createApp({ store, origin, railwayIngress = false, mentor = null
         });
         if (path === '/standards') return page('standards', { search: (url.searchParams.get('q') ?? '').trim().slice(0, 80) });
         if (path === '/tools/osi') return page('osi-tool');
-        if (path === '/visuals') return page('visual-index');
+        if (path === '/visuals') return page('visual-index', { visualFilters: url.searchParams });
         if (path === '/coverage') return page('coverage-index');
         const visualMatch = /^\/visuals\/([a-z0-9-]+)$/.exec(path);
         if (visualMatch) {
