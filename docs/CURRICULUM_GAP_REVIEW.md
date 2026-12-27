@@ -42,7 +42,7 @@ These two repairs establish the lesson links. Topic-level assessment, independen
 ## Delivered learning and review evidence
 
 - The [public checklist](https://itverse-production.up.railway.app/coverage) tracks 1,317 records in 141 modules. Three topics have explicit proof for every requirement. Another 1,009 link to teaching material and await topic-level review. The remaining 305 need a lesson or mapping.
-- Lessons offer Read, Visual, and Practice links with server-rendered content and stable URLs. The [C++ host-label project](https://itverse-production.up.railway.app/practice/cpp-developer-unique-host-labels?mode=visual#study-mode) has a five-step trace through normalization, validation, unique insertion, sorted traversal, and rejection.
+- Lessons offer Read, Visual, and Practice links with server-rendered content and stable URLs. The [C++ host-label project](https://itverse-production.up.railway.app/practice/cpp-developer-unique-host-labels?mode=visual#study-mode) has a five-step trace through validation, insertion, duplicate handling, sorted output, and rejection.
 - The C++ containers, Python collections, JavaScript promises, TCP, and DNS lessons received shorter worked explanations. The new Python trace shows aliasing and shallow copies. The JavaScript reference runs an asynchronous batch with both success and failure.
 - The [offline networking lab](../networking-labs/packet-foundations/TRANSPORT_DNS_WALKTHROUGH.md) reads recorded TCP and DNS frames. The verifier checks 18 observations across seven captures. All 38 networking lesson fixtures passed.
 - Browser regressions cover focused modes and playback, native project source download, mobile layout, bookmarks, checklist filters and the JSON export, and navigation with JavaScript disabled.
