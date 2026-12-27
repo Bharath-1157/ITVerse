@@ -287,6 +287,279 @@
       }
     },
     {
+      "id": "python-truth-and-comparison-chains",
+      "revision": 1,
+      "title": "Read truth tests and chained comparisons",
+      "summary": "Distinguish empty data from an explicit Boolean and predict which part of a chained comparison runs.",
+      "minutes": 24,
+      "skill": "Read truth tests and chained comparisons",
+      "timing": {
+        "study": 10,
+        "practice": 14
+      },
+      "level": "beginner",
+      "objectives": [
+        "Predict the truth value of zero, empty containers, and None.",
+        "Explain evaluation of the middle operand in a chain.",
+        "Use an explicit missing-value check when zero is valid."
+      ],
+      "prerequisites": [
+        "python-control-flow"
+      ],
+      "revisionNotes": "First publication with a checked local example and guided trace.",
+      "flow": {
+        "title": "Trace the rule before rerunning",
+        "steps": [
+          {
+            "label": "Start with the reading",
+            "detail": "read is called once. A value below zero immediately fails the first comparison."
+          },
+          {
+            "label": "Keep the middle value",
+            "detail": "The reading 0 reaches the upper test using the same stored result."
+          },
+          {
+            "label": "Test the exact boundary",
+            "detail": "Five passes the lower comparison and fails the strict upper comparison."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Decide what falsy means for your input",
+          "text": "Zero, None and an empty container all test as false. Their meanings in a data model differ. A monitoring service can report zero pending jobs, while None might indicate that the service never reported a value. Use is None to detect the missing value in that model."
+        },
+        {
+          "title": "Trace the chain from left to right",
+          "text": "In low <= read() < high(), the middle call runs once. If the first comparison is false, high() is skipped. If the first is true, the value already returned by read() becomes the left operand of the second comparison. Rewrite it into two comparisons only after storing the middle value, and keep any work in the right operand behind the short-circuit boundary."
+        },
+        {
+          "title": "Run the traced cases",
+          "text": "Save this example as python_truth_and_comparison_chains.py. Trace the stated input and compare the displayed lines with the expected output.",
+          "code": "def trace(value):\n    calls = []\n    def read():\n        calls.append(\"read\")\n        return value\n    def high():\n        calls.append(\"high\")\n        return 5\n    fits = 0 <= read() < high()\n    print(f\"{value}: {fits}, {','.join(calls)}\")\n\nprint(f\"zero={bool(0)} empty={bool([])} none={bool(None)}\")\ntrace(-1)\ntrace(0)\ntrace(5)",
+          "example": {
+            "runtime": "python",
+            "filename": "python_truth_and_comparison_chains.py",
+            "expected": "zero=False empty=False none=False\n-1: False, read\n0: True, read,high\n5: False, read,high"
+          }
+        }
+      ],
+      "exercise": "Run the example. Replace trace(5) with trace(4) and predict both the result and call log. Then change the upper comparison to <= and repeat using 5. Explain whether zero would be rejected by if not value.",
+      "references": [
+        {
+          "title": "Python language reference · Comparisons",
+          "url": "https://docs.python.org/3/reference/expressions.html#comparisons",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "Python library reference · Truth value testing",
+          "url": "https://docs.python.org/3/library/stdtypes.html#truth-value-testing",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "truth-zero-data",
+          "difficulty": "beginner",
+          "prompt": "Which check accepts zero jobs while recognizing a missing None reading?",
+          "options": [
+            "value is None",
+            "not value",
+            "value == 0",
+            "not bool(value)"
+          ],
+          "answer": 0,
+          "explanation": "A None identity check distinguishes the sentinel from a real zero."
+        },
+        {
+          "id": "truth-chain-shortcut",
+          "difficulty": "advanced",
+          "prompt": "For 0 <= read() < high() with read returning -1, which calls run?",
+          "options": [
+            "read only",
+            "high only",
+            "read then high",
+            "read twice"
+          ],
+          "answer": 0,
+          "explanation": "The first comparison fails after evaluating the middle operand once."
+        },
+        {
+          "id": "truth-chain-reuse",
+          "difficulty": "interview",
+          "prompt": "For a successful first comparison, how does Python obtain the middle operand for the second comparison?",
+          "options": [
+            "It reuses the result already computed.",
+            "It calls read again.",
+            "It replaces the value with True.",
+            "It evaluates the comparisons in reverse."
+          ],
+          "answer": 0,
+          "explanation": "Chaining evaluates each operand at most once and short-circuits left to right."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Try a value at the lower bound",
+          "prompt": "Trace 0 in the original example.",
+          "solution": "Both comparisons pass and the log contains read,high."
+        },
+        {
+          "level": "intermediate",
+          "title": "Try a rejected measurement",
+          "prompt": "Predict the log for -1.",
+          "solution": "Only read runs because the first comparison fails."
+        },
+        {
+          "level": "advanced",
+          "title": "Change one comparison",
+          "prompt": "Change the upper comparison to <= and run 5.",
+          "solution": "Five becomes True and the pair of calls is unchanged."
+        },
+        {
+          "level": "interview",
+          "title": "Preserve the short circuit",
+          "prompt": "Write an equivalent two-comparison implementation using a stored variable.",
+          "solution": "Set current = read(), then evaluate 0 <= current and current < high()."
+        }
+      ]
+    },
+    {
+      "id": "python-loop-exit-search",
+      "revision": 1,
+      "title": "Use break, continue, and loop else in a search",
+      "summary": "Trace a search that skips missing readings and separates a matched result from an exhausted input.",
+      "minutes": 24,
+      "skill": "Use break, continue, and loop else in a search",
+      "timing": {
+        "study": 10,
+        "practice": 14
+      },
+      "level": "beginner",
+      "objectives": [
+        "Trace the next action after continue.",
+        "Predict when a loop else runs after exhaustion.",
+        "Exercise empty input and a flagged reading."
+      ],
+      "prerequisites": [
+        "python-truth-and-comparison-chains"
+      ],
+      "revisionNotes": "First publication with a checked local example and guided trace.",
+      "flow": {
+        "title": "Trace the rule before rerunning",
+        "steps": [
+          {
+            "label": "Skip the missing item",
+            "detail": "The first row increments skipped and returns to the iterator."
+          },
+          {
+            "label": "Stop at the first alert",
+            "detail": "East reaches the threshold, so break skips the loop else."
+          },
+          {
+            "label": "Exhaust an empty input",
+            "detail": "There was no break, so the loop else reports the absence of an alert."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Separate a skipped row from a finished search",
+          "text": "continue advances to the next iteration. break leaves the nearest loop immediately. Put the match action before break, then use the else attached to the loop for exhaustion. An empty input also exhausts without a break."
+        },
+        {
+          "title": "Read the indentation as part of the algorithm",
+          "text": "The else shares indentation with for. Falling out of the loop by exhaustion reaches that else. A return or an uncaught exception leaves control by a separate exit path. For nested loops, a break leaves its own loop, so decide where to report overall failure."
+        },
+        {
+          "title": "Run the traced cases",
+          "text": "Save this example as python_loop_exit_search.py. Trace the stated input and compare the displayed lines with the expected output.",
+          "code": "def inspect(rows):\n    skipped = 0\n    for label, value in rows:\n        if value is None:\n            skipped += 1\n            continue\n        if value >= 8:\n            print(f\"alert={label}; skipped={skipped}\")\n            break\n    else:\n        print(f\"no alert; skipped={skipped}\")\n\ninspect([(\"missing\", None), (\"west\", 2), (\"east\", 8), (\"backup\", 9)])\ninspect([(\"missing\", None), (\"west\", 2)])\ninspect([])",
+          "example": {
+            "runtime": "python",
+            "filename": "python_loop_exit_search.py",
+            "expected": "alert=east; skipped=1\nno alert; skipped=1\nno alert; skipped=0"
+          }
+        }
+      ],
+      "exercise": "Run the example. Change the first east reading from 8 to 7. Predict which reading will now raise the alert and why the loop else still does not run. Then try input containing only missing readings.",
+      "references": [
+        {
+          "title": "Python tutorial · break, continue and loop else",
+          "url": "https://docs.python.org/3/tutorial/controlflow.html#break-and-continue-statements",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "loops-skip",
+          "difficulty": "beginner",
+          "prompt": "What does continue do on a missing row?",
+          "options": [
+            "It starts the next loop iteration.",
+            "It leaves the entire function.",
+            "It jumps into the else immediately.",
+            "It restarts the iterator from the beginning."
+          ],
+          "answer": 0,
+          "explanation": "The current iteration stops and the loop fetches the next item."
+        },
+        {
+          "id": "loops-empty",
+          "difficulty": "advanced",
+          "prompt": "What does inspect([]) print?",
+          "options": [
+            "no alert; skipped=0",
+            "no alert; skipped=1",
+            "alert=empty; skipped=0",
+            "Nothing."
+          ],
+          "answer": 0,
+          "explanation": "No iteration breaks the loop, so the else runs with the original count."
+        },
+        {
+          "id": "loops-breaking",
+          "difficulty": "interview",
+          "prompt": "Which action suppresses the loop else in a normal search?",
+          "options": [
+            "break on a match",
+            "continue on a missing row",
+            "an exhausted for iterator",
+            "completing the body of the final iteration"
+          ],
+          "answer": 0,
+          "explanation": "break exits the current loop without running its else."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Begin with no rows",
+          "prompt": "Run the empty-input test.",
+          "solution": "The loop else reports no alert and the skip counter stays zero."
+        },
+        {
+          "level": "intermediate",
+          "title": "Keep iterating after a missing row",
+          "prompt": "Trace the first row in the sample.",
+          "solution": "The skip counter becomes one, and continue sends control to the west row."
+        },
+        {
+          "level": "advanced",
+          "title": "Move the first alert",
+          "prompt": "Change east to 7.",
+          "solution": "The first match becomes backup and the skip count remains one."
+        },
+        {
+          "level": "interview",
+          "title": "Explain nested loops",
+          "prompt": "If another loop surrounds inspect’s search body, does its break also leave the outer loop?",
+          "solution": "A break ends the nearest loop. An outer result needs a separate control decision."
+        }
+      ]
+    },
+    {
       "id": "python-functions",
       "revision": 1,
       "title": "Functions and clear contracts",
@@ -420,6 +693,145 @@
           }
         ]
       }
+    },
+    {
+      "id": "python-terminating-recursion",
+      "revision": 1,
+      "title": "Build a terminating recursive total",
+      "summary": "Follow smaller recursive calls into a base case and combine the results as the stack unwinds.",
+      "minutes": 24,
+      "skill": "Build a terminating recursive total",
+      "timing": {
+        "study": 10,
+        "practice": 14
+      },
+      "level": "beginner",
+      "objectives": [
+        "Point to the base case before running the function.",
+        "Show why every nonnegative input reaches that base.",
+        "Choose an iteration for large inputs."
+      ],
+      "prerequisites": [
+        "python-functions"
+      ],
+      "revisionNotes": "First publication with a checked local example and guided trace.",
+      "flow": {
+        "title": "Trace the rule before rerunning",
+        "steps": [
+          {
+            "label": "Suspend the outer sum",
+            "detail": "For total(3), the earlier calls keep their own values while waiting."
+          },
+          {
+            "label": "Return from the base case",
+            "detail": "total(0) returns zero without creating another call."
+          },
+          {
+            "label": "Complete the outer sum",
+            "detail": "The stored values combine from the innermost to outermost frame."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Use a base case and a strictly smaller input",
+          "text": "A recursive function calls itself. For total(n), define total(0) as zero and reduce every positive n by one. A negative starting value would move away from zero, so reject it before making a recursive call. The nonnegative distance to zero decreases by one each time."
+        },
+        {
+          "title": "Keep the stack cost in mind",
+          "text": "Each positive call must keep its n until the nested result returns. The sum uses linear time and linear stack space. Python limits recursion depth, so use iteration or the arithmetic-series formula for large inputs. Do not change the recursion limit to hide a missing base case."
+        },
+        {
+          "title": "Run the traced cases",
+          "text": "Save this example as python_terminating_recursion.py. Trace the stated input and compare the displayed lines with the expected output.",
+          "code": "def total(n):\n    if n < 0:\n        raise ValueError(\"expected nonnegative n\")\n    if n == 0:\n        return 0\n    print(f\"call {n}\")\n    below = total(n - 1)\n    print(f\"finish {n}+{below}\")\n    return n + below\n\nprint(\"total =\", total(3))\nprint(\"base =\", total(0))\ntry:\n    total(-1)\nexcept ValueError as error:\n    print(error)",
+          "example": {
+            "runtime": "python",
+            "filename": "python_terminating_recursion.py",
+            "expected": "call 3\ncall 2\ncall 1\nfinish 1+0\nfinish 2+1\nfinish 3+3\ntotal = 6\nbase = 0\nexpected nonnegative n"
+          }
+        }
+      ],
+      "exercise": "Run the sample, then change total(3) to total(2). Predict the first call, the line that first uses the base case result, and the final total. Confirm that total(-1) still rejects immediately.",
+      "references": [
+        {
+          "title": "Python library reference · recursion depth",
+          "url": "https://docs.python.org/3/library/sys.html#sys.getrecursionlimit",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "Python tutorial · Defining Functions",
+          "url": "https://docs.python.org/3/tutorial/controlflow.html#defining-functions",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "recursive-start",
+          "difficulty": "beginner",
+          "prompt": "Which input returns immediately with no nested call?",
+          "options": [
+            "0",
+            "1",
+            "2",
+            "3"
+          ],
+          "answer": 0,
+          "explanation": "Zero is the terminating base case."
+        },
+        {
+          "id": "recursive-domain",
+          "difficulty": "advanced",
+          "prompt": "Why validate n >= 0 before subtracting one again?",
+          "options": [
+            "Negative values move farther from the base case.",
+            "Subtracting from a negative always raises ValueError.",
+            "The function only supports even values.",
+            "Python cannot store a negative integer."
+          ],
+          "answer": 0,
+          "explanation": "A strict decrease toward zero only gives a termination argument on the nonnegative domain."
+        },
+        {
+          "id": "recursive-stack",
+          "difficulty": "interview",
+          "prompt": "Why would you use a loop for a very large n here?",
+          "options": [
+            "It avoids one suspended stack frame per positive value.",
+            "It changes integer addition to subtraction.",
+            "It automatically changes the formula.",
+            "It makes each input recursive twice."
+          ],
+          "answer": 0,
+          "explanation": "The recursive calls keep earlier frames alive. The running-total loop keeps constant auxiliary space."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Trace the base",
+          "prompt": "Run total(0).",
+          "solution": "The base case returns 0 before any call or finish print."
+        },
+        {
+          "level": "intermediate",
+          "title": "Trace a smaller input",
+          "prompt": "Replace 3 with 2.",
+          "solution": "The nested base gives finish 1+0, and finish 2+1 leads to 3."
+        },
+        {
+          "level": "advanced",
+          "title": "Validate the direction",
+          "prompt": "Explain what n - 1 would do to -1 before it reaches the base.",
+          "solution": "The magnitude would keep growing. The function raises ValueError first."
+        },
+        {
+          "level": "interview",
+          "title": "Remove the stack",
+          "prompt": "Describe an iterative equivalent for nonnegative n.",
+          "solution": "Validate n, then accumulate values 1 through n in a running sum."
+        }
+      ]
     },
     {
       "id": "python-interpreters-environments-imports",
@@ -1276,6 +1688,418 @@
           }
         ]
       }
+    },
+    {
+      "id": "python-binary-search-boundaries",
+      "revision": 1,
+      "title": "Trace binary search boundaries and count its cost",
+      "summary": "Find the first qualifying index in sorted readings and measure how the search window shrinks as the input grows.",
+      "minutes": 24,
+      "skill": "Trace binary search boundaries and count its cost",
+      "timing": {
+        "study": 10,
+        "practice": 14
+      },
+      "level": "intermediate",
+      "objectives": [
+        "Explain the sorted precondition.",
+        "Keep the candidate interval half-open.",
+        "Separate the logarithmic search from a separate linear validation pass."
+      ],
+      "prerequisites": [
+        "python-data-structures"
+      ],
+      "revisionNotes": "First publication with a checked local example and guided trace.",
+      "flow": {
+        "title": "Trace the rule before rerunning",
+        "steps": [
+          {
+            "label": "Discard one side",
+            "detail": "On eight sorted readings the midpoint value exceeds target 0. The upper bound shrinks from 8 to 4."
+          },
+          {
+            "label": "Advance one bound",
+            "detail": "A midpoint below the target cannot be a valid insertion point, so low becomes mid + 1."
+          },
+          {
+            "label": "Compare the measured counts",
+            "detail": "Doubling the tested length from 8 to 16 requires one additional probe in the below-range case."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Keep a half-open window over sorted data",
+          "text": "The sorted input lets one comparison rule out an entire side. Maintain [low, high), with high excluded. If the midpoint is too small, advance low to mid + 1. Otherwise keep the midpoint as a possible insertion position by setting high to mid. At equality of bounds, low is the first position where the target could be inserted on the left."
+        },
+        {
+          "title": "Count work and memory separately",
+          "text": "Each iteration at least halves the number of remaining elements, so the worst-case comparison count grows as O(log n) for a nonempty sorted input. The indexes and counter add O(1) working space when the input already exists. Copying slices would consume additional memory. Checking that the input is sorted separately costs O(n), so a pipeline that must validate on every call does linear work overall."
+        },
+        {
+          "title": "Run the traced cases",
+          "text": "Save this example as python_binary_search_boundaries.py. Trace the stated input and compare the displayed lines with the expected output.",
+          "code": "def lower_bound(values, target):\n    low, high = 0, len(values)\n    probes = 0\n    while low < high:\n        mid = (low + high) // 2\n        probes += 1\n        if values[mid] < target:\n            low = mid + 1\n        else:\n            high = mid\n    return low, probes\n\nfor size in (8, 16):\n    readings = list(range(1, size * 2, 2))\n    index, probes = lower_bound(readings, 0)\n    print(f\"size={size} index={index} probes={probes}\")\n\nreadings = [1, 3, 3, 6]\nprint(\"first three\", lower_bound(readings, 3))\nprint(\"empty\", lower_bound([], 3))",
+          "example": {
+            "runtime": "python",
+            "filename": "python_binary_search_boundaries.py",
+            "expected": "size=8 index=0 probes=4\nsize=16 index=0 probes=5\nfirst three (1, 3)\nempty (0, 0)"
+          }
+        }
+      ],
+      "exercise": "Change the size 16 case to 32 and run again. Predict the new probe count. Trace the duplicate value case. Then pass [9, 1] as a counterexample and explain why an ordering check must be separate from the search.",
+      "references": [
+        {
+          "title": "Python Library Reference · bisect",
+          "url": "https://docs.python.org/3/library/bisect.html",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "MIT OpenCourseWare · Introduction to algorithms",
+          "url": "https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "bound-sorted",
+          "difficulty": "beginner",
+          "prompt": "What is the precondition for this binary search?",
+          "options": [
+            "Values are sorted in nondecreasing order.",
+            "The input cannot contain duplicates.",
+            "The values must be initially reversed.",
+            "There must be exactly eight values."
+          ],
+          "answer": 0,
+          "explanation": "The rule for discarding half depends on sorted values."
+        },
+        {
+          "id": "bound-duplicates",
+          "difficulty": "advanced",
+          "prompt": "If values[mid] equals target, why set high to mid?",
+          "options": [
+            "Keep looking for an earlier equal value while retaining this boundary.",
+            "Immediately reject equal values.",
+            "The midpoint is always larger than the target.",
+            "The loop must visit every equal value."
+          ],
+          "answer": 0,
+          "explanation": "Keeping the lower side preserves the possibility of a first equal value."
+        },
+        {
+          "id": "bound-cost",
+          "difficulty": "interview",
+          "prompt": "What dominates a single search if sorted order is validated by scanning the whole input first?",
+          "options": [
+            "The O(n) validation pass",
+            "The O(log n) search",
+            "Constant work overall",
+            "O(n²) work in the loop"
+          ],
+          "answer": 0,
+          "explanation": "A complete scan dominates a logarithmic search for large n."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Contrast empty and duplicate inputs",
+          "prompt": "Run the two short cases.",
+          "solution": "An empty range needs no probes. The duplicate case returns index 1."
+        },
+        {
+          "level": "intermediate",
+          "title": "Double the larger case",
+          "prompt": "Replace 16 with 32.",
+          "solution": "The count increases from five to six for the target below every item."
+        },
+        {
+          "level": "advanced",
+          "title": "Check a broken precondition",
+          "prompt": "Test [9, 1] and target 1.",
+          "solution": "The result cannot be trusted because a midpoint comparison no longer rules out one side. Validate once for a repeated-search workload."
+        },
+        {
+          "level": "interview",
+          "title": "Estimate space",
+          "prompt": "Compare moving index bounds with copying half-sized slices.",
+          "solution": "The index-only search keeps constant extra space. Slicing allocates new lists, so the same statement about space does not apply."
+        }
+      ]
+    },
+    {
+      "id": "python-deque-breadth-first-traversal",
+      "revision": 1,
+      "title": "Trace breadth-first search with a deque and visited set",
+      "summary": "Visit a cyclic graph one frontier at a time and recover a shortest path in edge count.",
+      "minutes": 24,
+      "skill": "Trace breadth-first search with a deque and visited set",
+      "timing": {
+        "study": 10,
+        "practice": 14
+      },
+      "level": "intermediate",
+      "objectives": [
+        "Represent outgoing edges with neighbor lists.",
+        "Mark a node when you enqueue it.",
+        "Follow saved parent links back to the source."
+      ],
+      "prerequisites": [
+        "python-binary-search-boundaries"
+      ],
+      "revisionNotes": "First publication with a checked local example and guided trace.",
+      "flow": {
+        "title": "Trace the rule before rerunning",
+        "steps": [
+          {
+            "label": "Begin at A",
+            "detail": "Pop A from the queue, mark B and C at discovery, and append them."
+          },
+          {
+            "label": "Discover D once",
+            "detail": "B queues D. C sees D as visited and queues only E."
+          },
+          {
+            "label": "Read the path backward",
+            "detail": "D’s parent is B. B’s parent is A, giving a two-edge path from A."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Represent neighbors and mark a node before enqueueing it",
+          "text": "An adjacency list names the outgoing neighbors of each node. Use a deque as a first-in first-out queue. Keep a visited set so the same node is never queued twice. Mark each node when enqueueing it. If two parents both lead to the same undiscovered node, the second parent sees that the first has already discovered it."
+        },
+        {
+          "title": "Keep names of the first parent",
+          "text": "The first discovery records the shortest distance in number of edges because the queue processes nodes by increasing depth. Store a parent at first discovery and follow those links backward to recover a path. Neighbor order breaks ties between several shortest paths. For weighted edges with different costs, this traversal only promises the fewest edges."
+        },
+        {
+          "title": "Run the traced cases",
+          "text": "Save this example as python_deque_breadth_first_traversal.py. Trace the stated input and compare the displayed lines with the expected output.",
+          "code": "from collections import deque\n\ngraph = {\n    \"A\": [\"B\", \"C\"], \"B\": [\"D\"], \"C\": [\"D\", \"E\"],\n    \"D\": [\"A\"], \"E\": [], \"F\": [],\n}\n\ndef traverse(start):\n    queue = deque([start])\n    visited = {start}\n    parent = {}\n    order = []\n    while queue:\n        node = queue.popleft()\n        order.append(node)\n        for neighbor in graph[node]:\n            if neighbor in visited:\n                continue\n            visited.add(neighbor)\n            parent[neighbor] = node\n            queue.append(neighbor)\n    return order, parent\n\norder, parent = traverse(\"A\")\nprint(\"order\", \" \".join(order))\nprint(\"path\", parent[parent[\"D\"]], parent[\"D\"], \"D\")\nprint(\"F reached\", \"F\" in order)\nprint(\"start at D\", \" \".join(traverse(\"D\")[0]))",
+          "example": {
+            "runtime": "python",
+            "filename": "python_deque_breadth_first_traversal.py",
+            "expected": "order A B C D E\npath A B D\nF reached False\nstart at D D A B C E"
+          }
+        }
+      ],
+      "exercise": "Remove the edge from B to D by making B’s neighbor list empty. Predict D’s parent and re-run. Add F to E’s neighbors and verify that F is now reached.",
+      "references": [
+        {
+          "title": "Python Library Reference · deque",
+          "url": "https://docs.python.org/3/library/collections.html#collections.deque",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "MIT OpenCourseWare · Breadth-first search",
+          "url": "https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/resources/lecture-9-breadth-first-search/",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "deque-front",
+          "difficulty": "beginner",
+          "prompt": "Which operations implement first-in first-out processing with this deque?",
+          "options": [
+            "append and popleft",
+            "append and pop",
+            "appendleft and popleft",
+            "reverse and pop"
+          ],
+          "answer": 0,
+          "explanation": "append places new nodes at the tail and popleft removes the oldest node."
+        },
+        {
+          "id": "graph-visited",
+          "difficulty": "advanced",
+          "prompt": "When should D be marked as visited?",
+          "options": [
+            "When the first parent queues D",
+            "After every parent queues D",
+            "When all nodes have been processed",
+            "Only when the goal is found"
+          ],
+          "answer": 0,
+          "explanation": "Marking on enqueue prevents D from being queued a second time."
+        },
+        {
+          "id": "graph-tie",
+          "difficulty": "interview",
+          "prompt": "What changes when B’s edge to D is removed and C still leads to D?",
+          "options": [
+            "C becomes D’s parent and the path still has two edges.",
+            "D becomes unreachable.",
+            "D is visited before A.",
+            "The traversal now finds a minimum-weight path for any edge weights."
+          ],
+          "answer": 0,
+          "explanation": "The direct queue order no longer competes with a discovery from B. C supplies the only two-edge path."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Trace the first queue",
+          "prompt": "Read the adjacency list for A.",
+          "solution": "B and C are queued after A is removed."
+        },
+        {
+          "level": "intermediate",
+          "title": "Reject a cycle",
+          "prompt": "Trace D’s edge back to A.",
+          "solution": "A was already marked. The edge does not queue A again."
+        },
+        {
+          "level": "advanced",
+          "title": "Change the parent",
+          "prompt": "Remove B’s edge to D.",
+          "solution": "C becomes D’s parent and the path remains length two."
+        },
+        {
+          "level": "interview",
+          "title": "Choose a graph search",
+          "prompt": "What shortest path does BFS guarantee with these equal-cost edges?",
+          "solution": "It finds the fewest edges. Weighted path cost may require a different algorithm."
+        }
+      ]
+    },
+    {
+      "id": "python-heap-priority-and-ties",
+      "revision": 1,
+      "title": "Use a heap for priority and stable ties",
+      "summary": "Use a min-heap to return the next job and an arrival counter to preserve FIFO order among equally urgent jobs.",
+      "minutes": 24,
+      "skill": "Use a heap for priority and stable ties",
+      "timing": {
+        "study": 10,
+        "practice": 14
+      },
+      "level": "intermediate",
+      "objectives": [
+        "Store a numeric priority independently of the payload.",
+        "Use a sequence count to resolve ties.",
+        "Compare heap removal with scanning a list."
+      ],
+      "prerequisites": [
+        "python-deque-breadth-first-traversal"
+      ],
+      "revisionNotes": "First publication with a checked local example and guided trace.",
+      "flow": {
+        "title": "Trace the rule before rerunning",
+        "steps": [
+          {
+            "label": "Give the first job a key",
+            "detail": "The first job has priority 2 and arrival number 0."
+          },
+          {
+            "label": "Resolve a priority tie",
+            "detail": "Zebra and alpha both have priority 1. Their second fields decide the order."
+          },
+          {
+            "label": "Apply a more urgent priority",
+            "detail": "The practice variant promotes export to priority 0, ahead of all priority-1 jobs."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Maintain the next item at the root",
+          "text": "Python’s heapq supplies a min-heap over a list. The root is a cheapest entry under Python’s comparisons. Reading heap[0] is constant time for a nonempty heap. Insertion and removal take O(log n) in the worst case because restoring the heap property can move a value along the tree. The rest of the list is arranged as a heap and its iteration order need not be sorted."
+        },
+        {
+          "title": "Give equal priorities a stable order",
+          "text": "Store (priority, arrival_number, label) as a tuple. Python’s tuple comparison uses the arrival number only when priorities match. The arrival number is unique, so the label never decides the order. A smaller numeric priority runs first here. Protect the empty case before removing a job."
+        },
+        {
+          "title": "Run the traced cases",
+          "text": "Save this example as python_heap_priority_and_ties.py. Trace the stated input and compare the displayed lines with the expected output.",
+          "code": "from heapq import heappop, heappush\nfrom itertools import count\n\ndef run(tasks):\n    queue = []\n    arrivals = count()\n    for label, priority in tasks:\n        heappush(queue, (priority, next(arrivals), label))\n    print(\"next\", queue[0][2] if queue else \"none\")\n    while queue:\n        priority, _, label = heappop(queue)\n        print(f\"{priority}: {label}\")\n\nrun([(\"daily\", 2), (\"zebra\", 1), (\"alpha\", 1), (\"export\", 2)])\nrun([])",
+          "example": {
+            "runtime": "python",
+            "filename": "python_heap_priority_and_ties.py",
+            "expected": "next zebra\n1: zebra\n1: alpha\n2: daily\n2: export\nnext none"
+          }
+        }
+      ],
+      "exercise": "Change export to priority 0. Check the new root and the full removal sequence. Then remove arrival numbers in a practice copy and explain why the job names could determine equal-priority order.",
+      "references": [
+        {
+          "title": "Python Library Reference · heapq priority queue implementation notes",
+          "url": "https://docs.python.org/3/library/heapq.html#priority-queue-implementation-notes",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "heap-first",
+          "difficulty": "beginner",
+          "prompt": "With smaller numbers treated as more urgent, what does heappop return?",
+          "options": [
+            "An entry with the smallest tuple key",
+            "The newest arrival",
+            "The largest numeric priority",
+            "The last item currently printed in the list"
+          ],
+          "answer": 0,
+          "explanation": "The min-heap gives the smallest entry under tuple comparison."
+        },
+        {
+          "id": "heap-ties",
+          "difficulty": "advanced",
+          "prompt": "Why does zebra run before alpha when both have priority 1?",
+          "options": [
+            "Zebra arrived first and has a smaller sequence number.",
+            "Zebra sorts after alpha.",
+            "Tuple comparison starts at the label.",
+            "The heap orders labels by length."
+          ],
+          "answer": 0,
+          "explanation": "The key compares numeric priority and then the stable arrival number."
+        },
+        {
+          "id": "heap-cost",
+          "difficulty": "interview",
+          "prompt": "Why use a heap for repeatedly inserting and removing urgent jobs?",
+          "options": [
+            "It avoids scanning all jobs for each removal.",
+            "It sorts every entry on every peek.",
+            "It stores only one job.",
+            "It makes removal constant time."
+          ],
+          "answer": 0,
+          "explanation": "A heap maintains the smallest item at the root and updates in logarithmic worst-case time."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Identify the first job",
+          "prompt": "Read the first line of output from the supplied batch.",
+          "solution": "zebra is next because priority 1 beats 2 and zebra arrived before alpha."
+        },
+        {
+          "level": "intermediate",
+          "title": "Explain the tie",
+          "prompt": "Compare the two priority-2 entries.",
+          "solution": "daily came before export at the same priority."
+        },
+        {
+          "level": "advanced",
+          "title": "Change the root",
+          "prompt": "Assign export priority 0.",
+          "solution": "Export appears first. The two priority-1 jobs retain their original arrival order."
+        },
+        {
+          "level": "interview",
+          "title": "Evaluate a bad key",
+          "prompt": "Replace the key with (priority, label).",
+          "solution": "Alphabetical order could run alpha before zebra, changing the queue policy from arrival order."
+        }
+      ]
     },
     {
       "id": "python-lazy-pipelines",

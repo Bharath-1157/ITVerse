@@ -691,6 +691,171 @@
       ]
     },
     {
+      "id": "java-enum-sealed-and-snapshot-keys",
+      "revision": 1,
+      "title": "Model Java outcomes and stable keys",
+      "summary": "Make finite branches explicit and check a lookup with an independently built snapshot key.",
+      "level": "intermediate",
+      "minutes": 26,
+      "timing": {
+        "study": 10,
+        "practice": 16
+      },
+      "skill": "Java closed types and equality",
+      "objectives": [
+        "Use an enum for a finite set of operation names.",
+        "Cover a sealed result type with a Java 21 exhaustive pattern switch.",
+        "Keep the identity fields of a map key consistent across construction sites."
+      ],
+      "prerequisites": [
+        "java-construction-and-dispatch"
+      ],
+      "body": [
+        {
+          "title": "Make the finite set explicit",
+          "text": "An enum lists the fixed values of one type. The Action switch returns a label for its two constants. Covering every constant satisfies the exhaustiveness check. When you add a constant and compile callers again, the switch fails until the new case is handled. Reserve a default for cases where the intended policy really covers every future value. Do not store enum ordinals as stable wire values because reordering the declaration changes them."
+        },
+        {
+          "title": "Restrict the alternatives of a result",
+          "text": "A sealed interface controls its permitted direct implementors. Accepted carries a revision number, while Rejected carries a reason. Each record is final and is one of two permitted alternatives. The Java 21 type patterns bind the matching record to a variable so its branch can read the components. The compiler checks both alternatives. This example passes non-null results. A null selector requires a separate policy such as rejecting null at the caller or an explicit case null.",
+          "code": "public class DispatchActions {\n    enum Action { READ, WRITE }\n    sealed interface Outcome permits Accepted, Rejected {}\n    record Accepted(int revision) implements Outcome {}\n    record Rejected(String reason) implements Outcome {}\n\n    static String label(Action action) {\n        return switch (action) {\n            case READ -> \"lookup\";\n            case WRITE -> \"update\";\n        };\n    }\n\n    static String describe(Outcome outcome) {\n        return switch (outcome) {\n            case Accepted result -> \"revision=\" + result.revision();\n            case Rejected result -> \"reason=\" + result.reason();\n        };\n    }\n\n    public static void main(String[] args) {\n        System.out.println(label(Action.READ) + \" \" + describe(new Accepted(4)));\n        System.out.println(label(Action.WRITE) + \" \" + describe(new Rejected(\"stale\")));\n    }\n}",
+          "example": {
+            "filename": "DispatchActions.java",
+            "runtime": "java",
+            "expected": "lookup revision=4\nupdate reason=stale",
+            "standard": "21"
+          }
+        },
+        {
+          "title": "Use the same fields in equality and hashing",
+          "text": "A snapshot key answers whether two references identify the same logical entry. Choose the fields that define that identity. Here, site and revision both matter. Key is a record with String and int components. Its generated equals and hashCode use both. Separate instances built with edge and 4 share the lookup because they compare equal and hash equally. Two non-equal keys may have the same hash. A hash only helps choose where to look. Equality distinguishes the candidate keys. Prefer immutable components so a key stays stable while stored.",
+          "code": "import java.util.HashMap;\n\npublic class SnapshotKeys {\n    record Key(String site, int revision) {}\n\n    public static void main(String[] args) {\n        var writer = new Key(\"edge\", 4);\n        var reader = new Key(\"edge\", 4);\n        var stale = new Key(\"edge\", 3);\n        var published = new HashMap<Key, String>();\n        published.put(writer, \"ready\");\n        System.out.println(\"equal=\" + writer.equals(reader));\n        System.out.println(\"sameHash=\" + (writer.hashCode() == reader.hashCode()));\n        System.out.println(\"current=\" + published.get(reader));\n        System.out.println(\"old=\" + published.getOrDefault(stale, \"missing\"));\n    }\n}",
+          "example": {
+            "filename": "SnapshotKeys.java",
+            "runtime": "java",
+            "expected": "equal=true\nsameHash=true\ncurrent=ready\nold=missing",
+            "standard": "17"
+          }
+        }
+      ],
+      "exercise": "Add ARCHIVE to Action and compile without a new branch. Then add a branch that returns retire and print it. Add Deferred to the sealed permits list and define the record. Observe the second nonexhaustive-switch check until you add its type pattern. In the key example change reader to a different site at the same revision. Confirm equal=false and current=null. Compare hashes only as diagnostics for unequal keys.",
+      "references": [
+        {
+          "title": "JLS 21 §9.1.4 · Permitted implementors and subinterfaces",
+          "url": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-9.html#jls-9.1.4",
+          "organization": "Oracle Java SE",
+          "authority": "Defines which types directly extend or implement a sealed interface.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "JLS 21 §14.11.1.1 · Exhaustive switch blocks",
+          "url": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-14.html#jls-14.11.1.1",
+          "organization": "Oracle Java SE",
+          "authority": "Defines exhaustive coverage for enum constants and sealed type alternatives.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "JLS 21 §8.10.3 · Record members",
+          "url": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-8.html#jls-8.10.3",
+          "organization": "Oracle Java SE",
+          "authority": "Specifies record equality and hash code behavior for components.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "Java 21 Object.hashCode",
+          "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Object.html#hashCode()",
+          "organization": "Oracle Java SE",
+          "authority": "Requires equal objects to have equal hashes and permits collisions between unequal objects.",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "enum-exhaustive",
+          "difficulty": "beginner",
+          "prompt": "What happens when Action gains ARCHIVE and you recompile its existing switch expression?",
+          "options": [
+            "The compiler reports an uncovered case",
+            "The WRITE branch becomes the default",
+            "The new constant is ignored at compile time",
+            "Every branch runs"
+          ],
+          "answer": 0,
+          "explanation": "The switch expression must cover every Action value. Adding a constant without extending its coverage breaks that check."
+        },
+        {
+          "id": "sealed-permitted",
+          "difficulty": "advanced",
+          "prompt": "Can an additional record directly implement Outcome without being permitted?",
+          "options": [
+            "Yes, because records are final",
+            "Yes, if it has a reason component",
+            "No, the compiler checks the permitted direct implementors",
+            "Only when all matching effects are lazy"
+          ],
+          "answer": 2,
+          "explanation": "A final class still must appear among the permitted direct implementors to implement the sealed interface directly."
+        },
+        {
+          "id": "snapshot-key-equality",
+          "difficulty": "interview",
+          "prompt": "What must hold for two logically equal immutable map keys?",
+          "options": [
+            "They must be the same reference",
+            "They must have equal hash codes",
+            "Every unequal key must hash differently",
+            "Each lookup must rebuild the map"
+          ],
+          "answer": 1,
+          "explanation": "Equal objects must produce equal hash codes. Collisions among unequal keys are allowed and are distinguished by equality."
+        }
+      ],
+      "flow": {
+        "title": "Trace the example",
+        "steps": [
+          {
+            "label": "Name the action",
+            "detail": "Use a fixed vocabulary where every branch can be audited."
+          },
+          {
+            "label": "Inspect the result alternatives",
+            "detail": "Add a variant only with its branch and output policy."
+          },
+          {
+            "label": "Check the key contract",
+            "detail": "Build independent equal keys and confirm lookup agrees with equality."
+          }
+        ]
+      },
+      "revisionNotes": "Introduced with runnable output checks and a visual trace.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Predict two reports",
+          "prompt": "Pair READ with Accepted and WRITE with Rejected as shown.",
+          "solution": "The labels are lookup and update. The result text is revision=4 and reason=stale."
+        },
+        {
+          "level": "intermediate",
+          "title": "Add an enum action",
+          "prompt": "Introduce ARCHIVE and inspect the compiler check before adding a branch.",
+          "solution": "The switch is nonexhaustive. An explicit branch returning retire allows compilation again."
+        },
+        {
+          "level": "advanced",
+          "title": "Add a result variant",
+          "prompt": "Permit Deferred and declare it as a record. Then compile and handle its branch.",
+          "solution": "The type switch must add coverage for Deferred before compiling again."
+        },
+        {
+          "level": "interview",
+          "title": "Explain a map collision",
+          "prompt": "Can two different site and revision tuples have the same hash?",
+          "solution": "Yes. A match in hash code does not establish equality. Separately compare the identity components."
+        }
+      ]
+    },
+    {
       "id": "java-maps-input-errors",
       "revision": 1,
       "title": "Count with maps and handle input errors",
@@ -1033,6 +1198,545 @@
           "title": "Preserve key lookup after mutation",
           "prompt": "A mutable class uses its name field in hashCode. What is safe if the name changes?",
           "solution": "Prefer an immutable canonical key. If forced to edit, remove the original mapping before mutation and reinsert under the new key with an explicit conflict policy."
+        }
+      ]
+    },
+    {
+      "id": "java-resource-cleanup-failures",
+      "revision": 1,
+      "title": "Trace Java resource cleanup and chained failures",
+      "summary": "Follow reverse close order, primary errors and suppressed cleanup failures.",
+      "level": "intermediate",
+      "minutes": 24,
+      "timing": {
+        "study": 9,
+        "practice": 15
+      },
+      "skill": "Java resource cleanup and exceptions",
+      "objectives": [
+        "Close successfully initialized resources in reverse order.",
+        "Distinguish the primary failure from later cleanup failures.",
+        "Keep the original exception as the cause when adding context."
+      ],
+      "prerequisites": [
+        "java-maps-input-errors"
+      ],
+      "body": [
+        {
+          "title": "Bind a resource to the scope that consumes it",
+          "text": "A try-with-resources statement holds values that implement AutoCloseable. Each initialized non-null resource is closed when control leaves the body, even on a failed operation. Close runs in reverse acquisition order, so a dependent inner resource can release itself while the outer resource is still open. Use the shortest scope that covers all reads and writes."
+        },
+        {
+          "title": "Preserve a body failure while both closes fail",
+          "text": "The example uses two explicitly simulated resources so open and close order are visible. The work first throws IOException(\"read\"). Both closes then fail. The body exception is the primary exception, and close failures are attached in the observed close order. A wrapper adds import context while preserving that original object as the cause.",
+          "code": "import java.io.IOException;\nimport java.util.Arrays;\n\npublic class CloseLedger {\n    record Tracked(String name) implements AutoCloseable {\n        void read() throws IOException { throw new IOException(\"read\"); }\n        @Override public void close() throws IOException {\n            System.out.println(\"close \" + name);\n            throw new IOException(\"cleanup \" + name);\n        }\n    }\n\n    static void importRows() {\n        try (var outer = new Tracked(\"outer\"); var inner = new Tracked(\"inner\")) {\n            System.out.println(\"open \" + outer.name() + \", \" + inner.name());\n            inner.read();\n        } catch (IOException error) {\n            throw new IllegalStateException(\"import failed\", error);\n        }\n    }\n\n    public static void main(String[] args) {\n        try {\n            importRows();\n        } catch (IllegalStateException failure) {\n            System.out.println(\"context: \" + failure.getMessage());\n            Throwable cause = failure.getCause();\n            System.out.println(\"cause: \" + cause.getMessage());\n            System.out.println(\"suppressed: \" + Arrays.stream(cause.getSuppressed())\n                .map(Throwable::getMessage).toList());\n        }\n    }\n}",
+          "example": {
+            "filename": "CloseLedger.java",
+            "runtime": "java",
+            "expected": "open outer, inner\nclose inner\nclose outer\ncontext: import failed\ncause: read\nsuppressed: [cleanup inner, cleanup outer]",
+            "standard": "17"
+          }
+        },
+        {
+          "title": "Handle cleanup as the first failure",
+          "text": "When the body completes successfully, the first failing close becomes primary. The later close failure is suppressed under that exception. Keeping only the wrapper message loses diagnostic details. Read getCause to follow the failure chain and getSuppressed on each cause where cleanup errors may be attached."
+        },
+        {
+          "title": "Separate acquisition failure from close failure",
+          "text": "If initializing the second resource throws, only the first completed initialization contributes a resource to close. A resource constructor or factory remains responsible for reclaiming anything it acquired internally before it returned."
+        }
+      ],
+      "exercise": "Run and record the primary and suppressed messages. Change read to return normally. Verify that cleanup inner is now the cause and cleanup outer is the one suppressed exception. Restore the read failure and swap the resource declaration order. Verify that the close messages and suppressed order both reverse.",
+      "references": [
+        {
+          "title": "JLS 21 §14.20.3 · try-with-resources",
+          "url": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-14.html#jls-14.20.3",
+          "organization": "Oracle Java SE",
+          "authority": "Defines resource initialization, reverse close order and suppression.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "Java 21 Throwable",
+          "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Throwable.html",
+          "organization": "Oracle Java SE",
+          "authority": "Defines the cause and suppressed-exception accessors.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "Java 21 AutoCloseable.close",
+          "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/AutoCloseable.html#close()",
+          "organization": "Oracle Java SE",
+          "authority": "Specifies the close method called for a try-with-resources object.",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "close-order",
+          "difficulty": "beginner",
+          "prompt": "Which resource closes first in the example?",
+          "options": [
+            "outer",
+            "inner",
+            "Neither when read fails",
+            "Queued in arbitrary order"
+          ],
+          "answer": 1,
+          "explanation": "Resources close in reverse declaration order after successful initialization."
+        },
+        {
+          "id": "body-primary",
+          "difficulty": "advanced",
+          "prompt": "What is failure.getCause().getMessage() with the original example?",
+          "options": [
+            "cleanup inner",
+            "import failed",
+            "read",
+            "cleanup outer"
+          ],
+          "answer": 2,
+          "explanation": "The body failure stays primary through both close failures, then is attached as the cause of the wrapper."
+        },
+        {
+          "id": "success-first-close",
+          "difficulty": "interview",
+          "prompt": "What failure becomes primary once read finishes normally?",
+          "options": [
+            "cleanup inner",
+            "cleanup outer",
+            "Both are co-primary",
+            "The wrapper has no cause"
+          ],
+          "answer": 0,
+          "explanation": "With normal body completion, the first failing close provides the primary exception."
+        },
+        {
+          "id": "preserve-cause",
+          "difficulty": "advanced",
+          "prompt": "Which constructor call preserves the original exception object when adding context?",
+          "options": [
+            "new IllegalStateException(error.getMessage())",
+            "new IllegalStateException(\"import failed\", error)",
+            "new IllegalStateException(\"import failed\")",
+            "new IOException(\"import failed\")"
+          ],
+          "answer": 1,
+          "explanation": "The constructor taking a cause retains the original exception and its suppression list."
+        }
+      ],
+      "flow": {
+        "title": "Trace the example",
+        "steps": [
+          {
+            "label": "Acquire in order",
+            "detail": "Open the outer resource before anything that uses it."
+          },
+          {
+            "label": "Close in reverse",
+            "detail": "Observe inner then outer on each exit path."
+          },
+          {
+            "label": "Keep diagnostics",
+            "detail": "Read the cause and any failures suppressed during close."
+          }
+        ]
+      },
+      "revisionNotes": "Introduced with runnable output checks and a visual trace.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Read the close log",
+          "prompt": "Write the close order before running.",
+          "solution": "The log shows inner before outer."
+        },
+        {
+          "level": "intermediate",
+          "title": "Remove the body error",
+          "prompt": "Let read return normally and re-run.",
+          "solution": "The cause is cleanup inner and the suppressed list is [cleanup outer]."
+        },
+        {
+          "level": "advanced",
+          "title": "Swap declarations",
+          "prompt": "Reverse outer and inner declaration order without changing where read fails.",
+          "solution": "The body error remains first and the suppressed list changes to [cleanup outer, cleanup inner]."
+        },
+        {
+          "level": "interview",
+          "title": "Fail while creating the second resource",
+          "prompt": "Explain which resources close if the second constructor throws.",
+          "solution": "The first initialized resource closes. The second never becomes a resource value, so its constructor must reclaim any internal partial allocation."
+        }
+      ]
+    },
+    {
+      "id": "java-target-typed-functions",
+      "revision": 1,
+      "title": "Choose a target type for a Java function",
+      "summary": "Match lambdas, method references, and overloads to a declared operation.",
+      "level": "intermediate",
+      "minutes": 23,
+      "timing": {
+        "study": 9,
+        "practice": 14
+      },
+      "skill": "Functional interfaces and overloads",
+      "objectives": [
+        "Read the parameter and result types of a functional interface.",
+        "Use a target type to choose between two method overloads.",
+        "Trace a bound receiver and a variable-arity call."
+      ],
+      "prerequisites": [
+        "java-build-methods",
+        "java-generics-collections-contracts"
+      ],
+      "body": [
+        {
+          "title": "Start with the operation the caller needs",
+          "text": "A functional interface contributes a single abstract operation after the language’s interface rules are applied. Function<String, String> expects one String and returns a String. Predicate<String> accepts one String and returns boolean. A lambda gets its parameter types from this context. An initializer such as var test = s -> s.isEmpty() fails because var supplies no target type for the lambda."
+        },
+        {
+          "title": "Let the target guide a method reference",
+          "text": "The two tag overloads accept String and CharSequence. The exact String target makes the String overload more specific. The CharSequence target cannot pass every possible CharSequence to a String parameter, so only the CharSequence overload is applicable. A method reference describes an operation that you invoke later. The declaration on the left determines how it can be used.",
+          "code": "import java.util.function.Function;\nimport java.util.function.Predicate;\n\npublic class TargetTyping {\n    static String tag(String value) { return \"string:\" + value; }\n    static String tag(CharSequence value) { return \"sequence:\" + value; }\n\n    public static void main(String[] args) {\n        Predicate<String> shortName = text -> text.length() <= 4;\n        Function<String, String> exact = TargetTyping::tag;\n        Function<CharSequence, String> general = TargetTyping::tag;\n        String prefix = \"lab/\";\n        Function<String, String> qualified = prefix::concat;\n        Function<String, Integer> size = String::length;\n        System.out.println(shortName.test(\"core\"));\n        System.out.println(exact.apply(\"core\"));\n        System.out.println(general.apply(new StringBuilder(\"edge\")));\n        System.out.println(qualified.apply(\"core\"));\n        System.out.println(size.apply(\"edge\"));\n    }\n}",
+          "example": {
+            "filename": "TargetTyping.java",
+            "runtime": "java",
+            "expected": "true\nstring:core\nsequence:edge\nlab/core\n4",
+            "standard": "17"
+          }
+        },
+        {
+          "title": "Check fixed arity before packing varargs",
+          "text": "For show(7), the fixed-arity int overload is applicable in the first phase. The variable-arity declaration takes an int[] in a fixed-arity call. It is applicable for two separate int arguments only in the variable-arity phase. The compiler packs those arguments into an array. Passing an existing int[] calls the array-shaped declaration directly. Avoid overloads that make the intended call hard to see.",
+          "code": "public class FixedOrVarargs {\n    static String show(int value) { return \"single:\" + value; }\n    static String show(int... values) { return \"batch:\" + values.length; }\n    public static void main(String[] args) {\n        System.out.println(show(7));\n        System.out.println(show(7, 9));\n        System.out.println(show(new int[] {7}));\n        System.out.println(show());\n    }\n}",
+          "example": {
+            "filename": "FixedOrVarargs.java",
+            "runtime": "java",
+            "expected": "single:7\nbatch:2\nbatch:1\nbatch:0",
+            "standard": "17"
+          }
+        },
+        {
+          "title": "Locate the receiver",
+          "text": "prefix::concat binds one existing String. Its function argument is the suffix. String::length supplies no receiver at the reference site, so the function argument supplies the String on which length runs. Run both before replacing a descriptive lambda with a method reference."
+        }
+      ],
+      "exercise": "Change the predicate limit to 3, then compile and observe false for core. Replace the explicit type on shortName with var and record the compile-time rejection. Restore it. Pass a String literal to general and check that the selected overload still prints sequence:edge. For the varargs fixture run show(new int[] {7, 9, 11}) and predict batch:3.",
+      "references": [
+        {
+          "title": "JLS 21 §15.27.3 · Lambda expression typing",
+          "url": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-15.html#jls-15.27.3",
+          "organization": "Oracle Java SE",
+          "authority": "Defines how a lambda is checked against its target functional interface.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "JLS 21 §15.13 · Method reference expressions",
+          "url": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-15.html#jls-15.13",
+          "organization": "Oracle Java SE",
+          "authority": "Defines target typing and selection of a declaration for a method reference.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "JLS 21 §15.12.2 · Determine the method signature",
+          "url": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-15.html#jls-15.12.2",
+          "organization": "Oracle Java SE",
+          "authority": "Defines overload resolution phases, including fixed and variable arity.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "Java 21 Function.apply",
+          "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/function/Function.html#apply(T)",
+          "organization": "Oracle Java SE",
+          "authority": "Defines the abstract operation used by the function value.",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "lambda-target",
+          "difficulty": "beginner",
+          "prompt": "Where does the compiler get the parameter type for text -> text.length() <= 4?",
+          "options": [
+            "The declared Predicate<String>",
+            "The variable name text",
+            "The number 4",
+            "The next test call"
+          ],
+          "answer": 0,
+          "explanation": "The target interface says its test operation accepts a String and returns boolean."
+        },
+        {
+          "id": "reference-overload",
+          "difficulty": "advanced",
+          "prompt": "What does general.apply(\"edge\") print after changing only the argument in the example?",
+          "options": [
+            "string:edge",
+            "sequence:edge",
+            "edge",
+            "Compilation fails"
+          ],
+          "answer": 1,
+          "explanation": "The reference was created with the CharSequence target. A later String argument also satisfies that target."
+        },
+        {
+          "id": "bound-receiver",
+          "difficulty": "interview",
+          "prompt": "What is the receiver for the bound reference prefix::concat?",
+          "options": [
+            "The suffix passed to apply",
+            "An implicit StringBuilder",
+            "The value of prefix used when the reference was evaluated",
+            "No object is required"
+          ],
+          "answer": 2,
+          "explanation": "The bound reference retains the receiver. The abstract operation supplies concat’s suffix argument."
+        },
+        {
+          "id": "arity-phase",
+          "difficulty": "advanced",
+          "prompt": "Which implementation handles show(7) in the example?",
+          "options": [
+            "The fixed-arity int overload",
+            "The int... overload with a one-element array",
+            "Both run in source order",
+            "Neither applies"
+          ],
+          "answer": 0,
+          "explanation": "The fixed-arity int overload is applicable in the first phase. The variable-arity phase is unnecessary."
+        }
+      ],
+      "flow": {
+        "title": "Trace the example",
+        "steps": [
+          {
+            "label": "Read the target",
+            "detail": "Look at the interface’s parameter and result types."
+          },
+          {
+            "label": "Select the operation",
+            "detail": "Check overload applicability using the parameter type of the target."
+          },
+          {
+            "label": "Invoke and verify",
+            "detail": "Pass a value through the abstract operation and inspect the selected body."
+          }
+        ]
+      },
+      "revisionNotes": "Introduced with runnable output checks and a visual trace.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Change the length test",
+          "prompt": "Lower the limit from 4 to 3. What changes?",
+          "solution": "core has four characters, so the first line becomes false."
+        },
+        {
+          "level": "intermediate",
+          "title": "Pass an existing array",
+          "prompt": "Replace show(new int[] {7}) with an array of three values.",
+          "solution": "The int... overload receives the array directly and prints batch:3."
+        },
+        {
+          "level": "advanced",
+          "title": "Hold the target constant",
+          "prompt": "Pass \"edge\" directly to general.apply and trace the overload.",
+          "solution": "The CharSequence target stays the same and accepts a String, so the line remains sequence:edge."
+        },
+        {
+          "level": "interview",
+          "title": "Explain a target-free failure",
+          "prompt": "Explain why var test = s -> s.isEmpty() cannot determine the type of s.",
+          "solution": "Inference for var requires an initializer with a type. This lambda needs a functional-interface target from its context first."
+        }
+      ]
+    },
+    {
+      "id": "java-stream-transforms-and-results",
+      "revision": 1,
+      "title": "Transform batches and finish Java streams",
+      "summary": "Flatten nested data, stop at the first match, and reduce with explicit result contracts.",
+      "level": "intermediate",
+      "minutes": 27,
+      "timing": {
+        "study": 11,
+        "practice": 16
+      },
+      "skill": "Stream transformations and reductions",
+      "objectives": [
+        "Choose between map and flatMap for nested input.",
+        "Trace a short-circuit operation and its Optional result.",
+        "Choose a reduction identity and a duplicate-key policy."
+      ],
+      "prerequisites": [
+        "java-target-typed-functions"
+      ],
+      "body": [
+        {
+          "title": "Follow the element type through map and flatMap",
+          "text": "A Stream<List<String>> has a list at each position. map(List::size) emits one size per list, including zero for an empty list. flatMap(List::stream) feeds the strings themselves downstream. Empty lists contribute no strings to that pipeline. Write the element type after each stage before adding the next one.",
+          "code": "import java.util.List;\nimport java.util.Optional;\n\npublic class FlattenBatches {\n    public static void main(String[] args) {\n        var groups = List.of(List.of(\"\" , \"edge\"), List.<String>of(), List.of(\"core\", \"alarm\"));\n        System.out.println(groups.stream().map(List::size).toList());\n        System.out.println(groups.stream().flatMap(List::stream).toList());\n        Optional<String> first = groups.stream()\n            .flatMap(List::stream).filter(label -> label.startsWith(\"e\")).findFirst();\n        System.out.println(first.map(String::toUpperCase).orElseGet(() -> \"no label\"));\n        System.out.println(groups.stream().flatMap(List::stream)\n            .filter(label -> label.startsWith(\"z\")).findFirst().orElseGet(() -> \"no label\"));\n    }\n}",
+          "example": {
+            "filename": "FlattenBatches.java",
+            "runtime": "java",
+            "expected": "[2, 0, 2]\n[, edge, core, alarm]\nEDGE\nno label",
+            "standard": "17"
+          }
+        },
+        {
+          "title": "Choose a terminal operation for the actual answer",
+          "text": "findFirst is a short-circuiting terminal operation. On this ordered source the first matching label is edge. Once found, remaining values need not be inspected. min would need to establish the smallest match instead. Optional.map transforms a present value. orElseGet invokes its supplier only for the empty case, whereas an argument passed to orElse is evaluated at the call site."
+        },
+        {
+          "title": "Reduce numbers and choose a duplicate-key policy",
+          "text": "Adding zero leaves every integer unchanged. That makes 0 a valid identity for addition, including empty input. In parallel, combining partial sums must give the same result as summing all the elements in one pass. A mutable report needs a collector. toMap accepts a merge function for repeated keys and a map factory to choose the resulting representation. TreeMap gives the report deterministic key order.",
+          "code": "import java.util.List;\nimport java.util.TreeMap;\nimport java.util.stream.Collectors;\nimport java.util.stream.Stream;\n\npublic class ReduceReports {\n    record Sample(String host, int count) {}\n    public static void main(String[] args) {\n        var rows = List.of(new Sample(\"core\", 4), new Sample(\"edge\", 1), new Sample(\"core\", 6));\n        int total = rows.parallelStream().map(Sample::count).reduce(0, Integer::sum);\n        int empty = Stream.<Integer>empty().reduce(0, Integer::sum);\n        var report = rows.stream().collect(Collectors.toMap(\n            Sample::host, Sample::count, Integer::sum, TreeMap::new));\n        System.out.println(\"total=\" + total);\n        System.out.println(\"empty=\" + empty);\n        System.out.println(report);\n    }\n}",
+          "example": {
+            "filename": "ReduceReports.java",
+            "runtime": "java",
+            "expected": "total=11\nempty=0\n{core=10, edge=1}",
+            "standard": "17"
+          }
+        },
+        {
+          "title": "Keep mutation within the collector",
+          "text": "Reduce combines values using a neutral identity and an associative operation. Subtraction is sensitive to grouping and is unsuitable as the operator for a parallel reduction. Avoid mutating an initial ArrayList inside reduce, since the accumulation can share that identity. Collect lets the pipeline request new result containers and merge them using an explicit contract."
+        }
+      ],
+      "exercise": "Change the first matching prefix from e to a and make the second prefix impossible. Run the fixture and confirm ALARM and no label. Then change one core count from 6 to 8. Check total=13 and {core=12, edge=1}. Run the transformed reduction sequentially and in parallel and compare the exact totals. Try the two-argument toMap in a separate copy and catch the duplicate-key IllegalStateException.",
+      "references": [
+        {
+          "title": "Java 21 Stream operations",
+          "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/stream/Stream.html",
+          "organization": "Oracle Java SE",
+          "authority": "Documents map, filter, flatMap, findFirst, reductions and the stream execution contract.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "Java 21 Collectors.toMap",
+          "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/stream/Collectors.html#toMap(java.util.function.Function,java.util.function.Function,java.util.function.BinaryOperator,java.util.function.Supplier)",
+          "organization": "Oracle Java SE",
+          "authority": "Specifies the duplicate-key merge function and map factory.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "Java 21 Optional",
+          "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Optional.html",
+          "organization": "Oracle Java SE",
+          "authority": "Distinguishes a present value, absence, and fallback suppliers.",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "flatmap-type",
+          "difficulty": "beginner",
+          "prompt": "Which stage turns the stream of lists into a stream of individual labels?",
+          "options": [
+            "map(List::size)",
+            "flatMap(List::stream)",
+            "findFirst()",
+            "Collectors.toMap()"
+          ],
+          "answer": 1,
+          "explanation": "Each list opens an inner stream whose elements contribute individually to the result."
+        },
+        {
+          "id": "find-first-order",
+          "difficulty": "advanced",
+          "prompt": "Which terminal operation can stop when the first matching label is found?",
+          "options": [
+            "sorted()",
+            "count()",
+            "findFirst()",
+            "toList()"
+          ],
+          "answer": 2,
+          "explanation": "findFirst can return the earliest match from an ordered stream without visiting the suffix."
+        },
+        {
+          "id": "empty-report",
+          "difficulty": "interview",
+          "prompt": "Which property makes 0 a valid identity for this addition reduction?",
+          "options": [
+            "It is the smallest Java int",
+            "Adding it leaves every operand unchanged",
+            "It restores insertion order after sorting",
+            "It makes subtraction associative"
+          ],
+          "answer": 1,
+          "explanation": "Both 0 + x and x + 0 produce x. An empty input also has the intended result."
+        },
+        {
+          "id": "map-merge",
+          "difficulty": "advanced",
+          "prompt": "What happens to the two core rows in the collector?",
+          "options": [
+            "The second always replaces the first",
+            "Their counts are added by the merge function",
+            "Both are retained under separate duplicate keys",
+            "The keys are modified to core1 and core2"
+          ],
+          "answer": 1,
+          "explanation": "The given merger uses Integer.sum when both rows have the same key."
+        },
+        {
+          "id": "optional-fallback",
+          "difficulty": "interview",
+          "prompt": "When does the supplier passed to orElseGet run?",
+          "options": [
+            "At the time map is called",
+            "On both present and absent results",
+            "Only when Optional is empty",
+            "Only for a present value"
+          ],
+          "answer": 2,
+          "explanation": "The absent branch evaluates the supplier. A present value is returned directly."
+        }
+      ],
+      "flow": {
+        "title": "Trace the example",
+        "steps": [
+          {
+            "label": "Identify the shape",
+            "detail": "Distinguish a list item from the strings inside it."
+          },
+          {
+            "label": "Look for the first match",
+            "detail": "Finish with a terminal operation that matches the goal."
+          },
+          {
+            "label": "Choose a result policy",
+            "detail": "Give empty and repeated inputs predictable outcomes."
+          }
+        ]
+      },
+      "revisionNotes": "Introduced with runnable output checks and a visual trace.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Trace an empty group",
+          "prompt": "Which size and which label does the empty nested list contribute?",
+          "solution": "The map example has a zero size. The flatMap sequence receives no strings from that list."
+        },
+        {
+          "level": "intermediate",
+          "title": "Change the first match",
+          "prompt": "Search for prefix a and keep the source order.",
+          "solution": "The first matching label is alarm and the uppercase output is ALARM."
+        },
+        {
+          "level": "advanced",
+          "title": "Verify a changed input",
+          "prompt": "Change the second core count from 6 to 8 and compare sequential and parallel sums.",
+          "solution": "Both totals are 13. The report gives core=12 and edge=1."
+        },
+        {
+          "level": "interview",
+          "title": "Decide the duplicate policy",
+          "prompt": "When should a report reject duplicate keys, and when should it merge them?",
+          "solution": "Reject repetitions for records with independent unique IDs. Merge repeated readings when totals per host are the intended result, using an associative operation."
         }
       ]
     },
@@ -3479,7 +4183,7 @@
       "summary": "Model immutable snapshots, implement an optimistic update and connect request preconditions to repeatable tests.",
       "skill": "Java",
       "level": "advanced",
-      "minutes": 34,
+      "minutes": 39,
       "revision": 1,
       "prerequisites": [
         "java-classes-invariants",
@@ -3515,7 +4219,7 @@
       "body": [
         {
           "title": "Final fields do not make a nested object immutable",
-          "text": "A record binds the reference in a final field, but the referenced List could still be mutable. Make a defensive copy at construction using List.copyOf. It rejects null elements and produces an unmodifiable list. The element type String is itself immutable, so this example has no mutable nested values. If a future revision contains mutable records or arrays, copy them or change the representation before publishing snapshots.",
+          "text": "A record binds the reference in a final field, but the referenced List could still be mutable. Make a defensive copy at construction using List.copyOf. It rejects null elements and produces an unmodifiable list. The element type String is itself immutable, so this example has no mutable nested values. If a future revision contains mutable records or arrays, copy them or change the representation before publishing snapshots. In a compact constructor such as Snapshot { ... }, entries is the implicit component parameter. Assigning List.copyOf(entries) to that parameter lets Java assign the copied list to the final record field after the body. If the copied list held a StringBuilder, the source list and the snapshot would still share that element.",
           "code": "import java.util.ArrayList;\nimport java.util.List;\n\npublic final class SnapshotIsolation {\n    record Snapshot(List<String> entries) {\n        Snapshot {\n            entries = List.copyOf(entries);\n        }\n    }\n\n    public static void main(String[] args) {\n        List<String> input = new ArrayList<>(List.of(\"link\"));\n        Snapshot snapshot = new Snapshot(input);\n        input.add(\"dns\");\n        System.out.println(\"snapshot=\" + snapshot.entries() + \" source=\" + input);\n    }\n}",
           "example": {
             "runtime": "java",
@@ -3561,7 +4265,7 @@
           "text": "Use two threads or executor tasks and a start barrier. Both use the same original version, and the assertion requires one success, one failure and exactly one appended item. A normal fixture is also important: the second fresh revision should commit. Profile a workload that appends to a representative size for enough time to collect useful signals. Record Java version, input size, warmup, time and Flight Recorder settings. Compare allocation and CPU before and after batching or changing the data model. A JFR signal, an algorithm discussion and a concurrent correctness test answer different questions."
         }
       ],
-      "exercise": "Core practice. Run VersionedInventory in both modes and run SnapshotIsolation. Write down the revision before the valid write, after the write, and after the stale request. Verify the original snapshot still shows its original items.\n\nRun VersionedRace. Compare acknowledged requests with the number of units deducted. Change both observe calls to use compareAndSet and predict their equal counts. Restore the original before switching the guarded branch to an unconditional set. Confirm that the second line then reports two acknowledgements. Explain why a test that checks only the final quantity would miss this regression.\n\nOptional project. Add a local HTTP adapter that maps stale writes to 412. Run a repeated contention workload, record a JFR observation and compare the design with a conditional SQL update across processes.",
+      "exercise": "Core practice. Run VersionedInventory in both modes and run SnapshotIsolation. Write down the revision before the valid write, after the write, and after the stale request. Verify the original snapshot still shows its original items.\n\nRun VersionedRace. Compare acknowledged requests with the number of units deducted. Change both observe calls to use compareAndSet and predict their equal counts. Restore the original before switching the guarded branch to an unconditional set. Confirm that the second line then reports two acknowledgements. Explain why a test that checks only the final quantity would miss this regression.\n\nSnapshot variation. Add web to the input and predict both printed lists. Remove the compact constructor and repeat to see source additions leak. Restore the constructor, replace String elements with StringBuilder elements, and append -up to the first element. The snapshot and source both show link-up, but only the source shows the added dns element.\n\nFor an identity variation, make the guarded compare expect new Stock(before.version(), before.units()). The fields match, yet both guarded acknowledgements become false. Explain why the stored stock remains two units at version 0.\n\nOptional project. Add a local HTTP adapter that maps stale writes to 412. Run a repeated contention workload, record a JFR observation and compare the design with a conditional SQL update across processes.",
       "references": [
         {
           "title": "Java SE 17 — Record classes",
@@ -3597,6 +4301,13 @@
           "organization": "Oracle / Java SE",
           "authority": "Specifies the fixed group rendezvous and timeout used by the repeatable race.",
           "accessed": "2026-12-26"
+        },
+        {
+          "title": "Java 17 List.copyOf",
+          "url": "https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/List.html#copyOf(java.util.Collection)",
+          "organization": "Oracle Java SE",
+          "authority": "Specifies an unmodifiable list whose contents do not track changes in the supplied collection.",
+          "accessed": "2026-12-27"
         }
       ],
       "revisionNotes": "Adds a reproducible two-writer race, an annotated comparison of publication strategies, and a failure check for the practice.",
@@ -3678,11 +4389,37 @@
           ],
           "answer": 1,
           "explanation": "Measure hot allocations and latency under a credible workload before changing the model."
+        },
+        {
+          "id": "java-versioned-inventory-capstone-compact-constructor",
+          "difficulty": "beginner",
+          "prompt": "Which value does the Snapshot compact constructor leave in the record field?",
+          "options": [
+            "The reassigned component parameter containing the copied list",
+            "Always the caller’s original list",
+            "A null until the accessor runs",
+            "A new copy each time the accessor runs"
+          ],
+          "answer": 0,
+          "explanation": "Java assigns the implicitly declared component parameter to the field after the compact constructor body. The body reassigns that parameter to the copied list."
+        },
+        {
+          "id": "java-versioned-inventory-capstone-shallow-copy",
+          "difficulty": "advanced",
+          "prompt": "What can change after List.copyOf protects a list of StringBuilder elements?",
+          "options": [
+            "An appended source element always appears in the copy",
+            "Both lists may observe the same element mutation",
+            "The copied list becomes structurally mutable",
+            "The first element is automatically converted to String"
+          ],
+          "answer": 1,
+          "explanation": "The copy protects membership and ordering. Its element references still point to the original StringBuilder objects."
         }
       ],
       "timing": {
         "study": 15,
-        "practice": 19
+        "practice": 24
       },
       "challenges": [
         {

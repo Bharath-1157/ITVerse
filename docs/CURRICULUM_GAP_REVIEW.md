@@ -1,10 +1,43 @@
 # Curriculum gap review
 
-The audit reads the topic inventories for all 12 programming courses and Networking and adds a separate [Computer science index](../curriculum/audit/computer-science.json). The course inventories contain 1,274 topics across 132 modules. Of these, 983 have a published lesson link and 291 need a link or a new lesson. The Computer science index adds 43 cross-course topics across nine modules. Of these, 29 link to related lessons and 14 need a mapping or a new lesson.
+The v0.14 teaching batches added 37 lessons and took 108 topics through explanation, runnable example, visualization, practice, assessment, and source review. Of those, 84 needed a lesson mapping and 24 already had a link. The checklist now has 111 fully reviewed topics, 985 linked topics awaiting review, and 221 topics still without a lesson. It tracks 1,317 records across all 12 programming courses, Networking, and Computer science. [Live checklist](https://itverse-production.up.railway.app/coverage) · [Download checklist data](https://itverse-production.up.railway.app/coverage/checklist.json)
 
-A lesson link indicates where to begin checking. The same lesson can support several topics, and its examples, walkthroughs, and questions may apply to only some of them. A standard linked to the lesson can guide research. Claiming complete coverage requires evidence tied to the individual topic. The review uses the [C lesson benchmark](LESSON_BENCHMARK_MATRIX.md) and subject standards for context. Computer science draws on the overlapping areas in [ACM, IEEE-CS and AAAI CS2023](https://csed.acm.org/knowledge-areas/).
+## Verified teaching batches
 
-## Next teaching batches
+| Scope | Previously missing that passed | Previously linked that passed | Example and practice evidence |
+| --- | ---: | ---: | --- |
+| C, C++, and Python | 13 | 4 | Compiler and interpreter checks cover signed bounds, object lifetime, recursion, iterator behavior and collections. Independent variants exercise off-by-one cases and rejected input. |
+| Java and JavaScript | 22 | 13 | Java checks stream results, resource handling, immutable inventory and concurrent updates. JavaScript tests property behavior, modules, collections and async failure handling in native and browser runtimes. |
+| HTML and CSS | 8 | 2 | Chromium checks keyboard interaction, form encoding and validation, implicit grid tracks, float containment and overflow. |
+| TypeScript and SQL | 19 | 0 | Compiler rejection and runtime checks cover predicates, request states and typed APIs. SQLite cases cover window peers, missing dates, functional dependencies, constraints and generated values. |
+| Bash, Go, Rust, and Computer science | 15 | 0 | Shell, Go and Rust fixtures and practice variants cover status and expansion, loop capture, heap and graph traversal, and checked numeric conversion. |
+| Networking | 7 | 5 | Forty-six native examples passed. TShark confirmed 20 observations across seven archived captures. Three lab guides cover neighbor discovery, comparing tagged routing views, and a synthetic NTP exchange. |
+
+The [topic evidence records](../curriculum/topic-reviews/) identify the exact lesson section, tested example, diagram, practice result, assessment, and primary reference for every reviewed topic. The [lesson benchmark matrix](LESSON_BENCHMARK_MATRIX.md) records structural checks and remaining depth work. The [networking matrix](NETWORKING_COVERAGE_MATRIX.md) identifies which behaviors were captured or modeled and where live protocol or vendor checks are still open.
+
+## Remaining teaching and review batches
+
+| Scope | Still missing | Linked and awaiting review | Fully reviewed |
+| --- | ---: | ---: | ---: |
+| C | 0 | 105 | 2 |
+| C++ | 22 | 73 | 6 |
+| Python | 19 | 74 | 10 |
+| Java | 22 | 51 | 21 |
+| JavaScript | 22 | 46 | 14 |
+| TypeScript | 0 | 72 | 5 |
+| HTML | 18 | 54 | 5 |
+| CSS | 15 | 71 | 5 |
+| SQL | 9 | 88 | 14 |
+| Bash | 10 | 68 | 5 |
+| Go | 22 | 67 | 2 |
+| Rust | 18 | 68 | 6 |
+| Networking | 32 | 119 | 14 |
+| Computer science | 12 | 29 | 2 |
+| **Total** | **221** | **985** | **111** |
+
+Work through the remaining topics in the existing syllabus order where prerequisites are established. Prioritize densely linked lessons in C and TypeScript for individual reviews, applied browser examples for HTML and CSS, and live routing and switching evidence for advanced Networking. [Remaining work](NEXT_TASKS.md)
+
+## v0.13 baseline priorities
 
 | Path | Modules | Linked / tracked | Without a link | Priority and evidence to add |
 | --- | ---: | ---: | ---: | --- |
@@ -32,14 +65,14 @@ The 1,317 combined topics count each curriculum record. Related entries across c
 - Java’s compare-and-set lesson belongs to a capstone, while the missing mapping was in concurrency. Link the source-backed capstone and teach the shorter commit-point example first when building a dedicated progression. Arcade CPU scheduling is linked to a Go profile lesson, so the index keeps scheduling unmapped until a dedicated scheduling lesson exists.
 - Networking lessons that describe one tested platform need a separate record for vendor behavior or failover measurements. Use the wider [Networking matrix](NETWORKING_COVERAGE_MATRIX.md) for capture, guide, and lab prerequisites.
 
-## Corrections verified in this batch
+## v0.13 mapping corrections
 
 - Java compare-and-set now links to the versioned inventory lesson. The OpenJDK 21 lesson checker ran three fixtures. `VersionedInventory.java` and `VersionedRace.java` passed their published expected results. [Java SE 21 AtomicReference](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/atomic/AtomicReference.html)
 - CSS container queries now link to the cascade and container lesson. Chromium matched the published fixture at a 320 px shell. With the viewport still at 500 px, widening only the shell to 460 px changed the layout from one 320 px track to two 225 px tracks. [W3C CSS Containment Level 3](https://www.w3.org/TR/css-contain-3/#container-queries)
 
 These two repairs establish the lesson links. Topic-level assessment, independent practice, and review remain separate checklist items.
 
-## Delivered learning and review evidence
+## v0.13 learning and review evidence
 
 - The [public checklist](https://itverse-production.up.railway.app/coverage) tracks 1,317 records in 141 modules. Three topics have explicit proof for every requirement. Another 1,009 link to teaching material and await topic-level review. The remaining 305 need a lesson or mapping.
 - Lessons offer Read, Visual, and Practice links with server-rendered content and stable URLs. The [C++ host-label project](https://itverse-production.up.railway.app/practice/cpp-developer-unique-host-labels?mode=visual#study-mode) has a five-step trace through validation, insertion, duplicate handling, sorted output, and rejection.

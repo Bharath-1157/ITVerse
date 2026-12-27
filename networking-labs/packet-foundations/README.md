@@ -51,6 +51,8 @@ Open the saved PCAP and apply one filter at a time. If the TCP data on port 8080
 
 For a focused exercise using the published capture, [trace TCP acknowledgments and match a DNS query and reply](TRANSPORT_DNS_WALKTHROUGH.md).
 
+[Inspect the IPv6 Neighbor Solicitation and Advertisement](IPV6_NEIGHBOR_WALKTHROUGH.md) to distinguish ordinary address resolution from a modeled DAD exchange.
+
 | Display filter | Packet fields to inspect | Expected behavior |
 | --- | --- | --- |
 | `arp` | Ethernet destination; ARP opcode, sender/target protocol address, sender hardware address | A broadcast request for 192.0.2.11 precedes a unicast reply with the server MAC. |

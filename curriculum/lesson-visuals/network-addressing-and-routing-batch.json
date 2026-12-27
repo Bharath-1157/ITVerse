@@ -1,0 +1,1338 @@
+[
+  {
+    "id": "vlsm-overlap-walkthrough",
+    "lessonId": "network-vlsm-overlapping-sites",
+    "title": "Trace allocation and overlapping private ranges",
+    "summary": "Work from assigned ranges to aggregate policy.",
+    "frames": [
+      {
+        "title": "Choose a prefix for each LAN",
+        "caption": "Allocate .0/25, .128/26 and .192/27 in order. Each network begins on a boundary sized to the block.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "100 hosts",
+            "detail": "10.16.4.0/25",
+            "kind": "active",
+            "x": 32,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "50 hosts",
+            "detail": "10.16.4.128/26",
+            "kind": "default",
+            "x": 299,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "2",
+            "label": "20 hosts",
+            "detail": "10.16.4.192/27",
+            "kind": "success",
+            "x": 566,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "then"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "then"
+          }
+        ]
+      },
+      {
+        "title": "Inspect the aggregate hole",
+        "caption": "The .224/27 range is unassigned. A /24 advertisement covers it, so the local forwarding design needs to account for it.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Occupied ranges",
+            "detail": "Addresses .0 to .223",
+            "kind": "default",
+            "x": 32,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "Reserved hole",
+            "detail": "Addresses .224 to .255",
+            "kind": "warning",
+            "x": 299,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "2",
+            "label": "Whole-site route",
+            "detail": "10.16.4.0/24",
+            "kind": "active",
+            "x": 566,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      },
+      {
+        "title": "Find the cross-site conflict",
+        "caption": "The two sites reuse the same addresses in .64–.127. Compare the address ranges before merging their routes.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Site A LAN",
+            "detail": "10.16.4.0/25",
+            "kind": "default",
+            "x": 32,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "Site B LAN",
+            "detail": "10.16.4.64/26",
+            "kind": "warning",
+            "x": 299,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "2",
+            "label": "Intersection",
+            "detail": ".64 through .127",
+            "kind": "warning",
+            "x": 566,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "compare"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "result"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The blocks use RFC 1918 space inside a planning exercise.",
+      "Use a validated inventory before assigning the disjoint example to a real site."
+    ]
+  },
+  {
+    "id": "ipv6-prefix-plan-walkthrough",
+    "lessonId": "network-ipv6-prefix-planning",
+    "title": "Read an IPv6 address and its delegated LAN bits",
+    "summary": "Translate its spelling and keep each child inside its parent.",
+    "frames": [
+      {
+        "title": "Compare expanded and canonical text",
+        "caption": "The address has two tied zero runs. Compress the one that appears first and leave the later groups as 0.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Expanded",
+            "detail": "2001:0DB8:0:0:ABCD:0:0:1",
+            "kind": "default",
+            "x": 80,
+            "y": 111,
+            "w": 270,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "Canonical",
+            "detail": "2001:db8::abcd:0:0:1",
+            "kind": "success",
+            "x": 450,
+            "y": 111,
+            "w": 270,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "normalize"
+          }
+        ]
+      },
+      {
+        "title": "Split the delegated /56",
+        "caption": "Only the lower byte of fourth group varies among these /64 choices. Example LAN IDs 00, 23 and ff produce ab00, ab23 and abff.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Prefix",
+            "detail": "2001:db8:1234:ab00::/56",
+            "kind": "active",
+            "x": 32,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "LAN selector",
+            "detail": "00 through ff",
+            "kind": "default",
+            "x": 299,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "2",
+            "label": "One /64 LAN",
+            "detail": "2001:db8:1234:ab23::/64",
+            "kind": "success",
+            "x": 566,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "select"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "assign"
+          }
+        ]
+      },
+      {
+        "title": "Reject a subnet outside the parent",
+        "caption": "ac00 changes the delegated high byte, so it cannot belong to this ab00 /56.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Delegation",
+            "detail": "Fourth group abxx",
+            "kind": "active",
+            "x": 80,
+            "y": 111,
+            "w": 270,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "Candidate",
+            "detail": "Fourth group ac00",
+            "kind": "warning",
+            "x": 450,
+            "y": 111,
+            "w": 270,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "compare"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "DHCPv6 delegates the prefix to a client, commonly a router. These LAN selections are a local planning exercise.",
+      "No DHCP messages were transmitted or captured by this example."
+    ]
+  },
+  {
+    "id": "ipv6-neighbor-lifetime-walkthrough",
+    "lessonId": "network-ipv6-address-and-neighbor-state",
+    "title": "Follow one tentative address and three clocks",
+    "summary": "Compare modeled initialization and lifetimes with a different observed NDP exchange.",
+    "frames": [
+      {
+        "title": "Build a tentative address",
+        "caption": "An eligible advertised /64 supplies prefix bits. The host selects its own interface identifier and tests the resulting address.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Router advertises",
+            "detail": "Autonomous /64 prefix",
+            "kind": "active",
+            "x": 32,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "Host combines",
+            "detail": "Prefix + interface ID",
+            "kind": "default",
+            "x": 299,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "2",
+            "label": "Candidate",
+            "detail": "Tentative pending DAD",
+            "kind": "warning",
+            "x": 566,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      },
+      {
+        "title": "Compare DAD with a regular NS",
+        "caption": "The modeled DAD solicitation starts from ::. The archived frame 5 has a configured source and asks for a peer, frame 6 replies.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "DAD test",
+            "detail": "Unspecified source ::",
+            "kind": "warning",
+            "x": 32,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "Recorded NS",
+            "detail": "Frame 5 from 2001:db8:1::10",
+            "kind": "active",
+            "x": 299,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "2",
+            "label": "Recorded NA",
+            "detail": "Frame 6 from 2001:db8:1::11",
+            "kind": "success",
+            "x": 566,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      },
+      {
+        "title": "Separate neighbor and router expiry",
+        "caption": "Neighbor state can become STALE at the modeled 30-second boundary. The default router expires independently at 180.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Neighbor",
+            "detail": "STALE at 30 seconds",
+            "kind": "default",
+            "x": 32,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "Default router",
+            "detail": "Expires at 180 seconds",
+            "kind": "warning",
+            "x": 299,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "2",
+            "label": "Address",
+            "detail": "Still preferred at 180",
+            "kind": "success",
+            "x": 566,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      },
+      {
+        "title": "Separate address deprecation and expiry",
+        "caption": "Deprecation at 300 influences new source selection. At 600 the address becomes invalid.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Preferred",
+            "detail": "Before 300 seconds",
+            "kind": "active",
+            "x": 32,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "Deprecated",
+            "detail": "From 300 to less than 600",
+            "kind": "warning",
+            "x": 299,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "2",
+            "label": "Invalid",
+            "detail": "At 600 seconds or later",
+            "kind": "warning",
+            "x": 566,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The DAD and the timer sequence are a standard-based teaching model with no packets sent.",
+      "Frames 5 and 6 come from the published packet foundations PCAP and contain ordinary NS and NA."
+    ]
+  },
+  {
+    "id": "tcp-stream-framing-walkthrough",
+    "lessonId": "network-tcp-application-framing",
+    "title": "Recover application frames from a byte stream",
+    "summary": "Track where headers, payloads and EOF become meaningful.",
+    "frames": [
+      {
+        "title": "Encode the application message",
+        "caption": "The bytes 00 05 declare that five payload bytes make up this application frame.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Header",
+            "detail": "00 05",
+            "kind": "active",
+            "x": 32,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "Payload",
+            "detail": "61 6c 70 68 61",
+            "kind": "default",
+            "x": 299,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "2",
+            "label": "Frame",
+            "detail": "Seven stream bytes",
+            "kind": "success",
+            "x": 566,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      },
+      {
+        "title": "Reassemble after small reads",
+        "caption": "Two header bytes can arrive separately. A complete header tells the reader how many payload bytes are still needed.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "First read",
+            "detail": "00",
+            "kind": "active",
+            "x": 32,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "Second read",
+            "detail": "05",
+            "kind": "default",
+            "x": 299,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "2",
+            "label": "Next read",
+            "detail": "Up to 5 payload bytes",
+            "kind": "success",
+            "x": 566,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      },
+      {
+        "title": "Separate ordinary EOF from a damaged frame",
+        "caption": "No header bytes at EOF means the stream ended between frames. EOF after even one header byte means truncation.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "At header boundary",
+            "detail": "Clean close",
+            "kind": "success",
+            "x": 80,
+            "y": 111,
+            "w": 270,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "With one header byte",
+            "detail": "Incomplete frame",
+            "kind": "warning",
+            "x": 450,
+            "y": 111,
+            "w": 270,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          }
+        ]
+      },
+      {
+        "title": "Enforce the length contract",
+        "caption": "A declared length of 33 exceeds the 32-byte limit. Reject immediately at the header and do not read its payload.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Header",
+            "detail": "00 21",
+            "kind": "active",
+            "x": 80,
+            "y": 111,
+            "w": 270,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "Validate length",
+            "detail": "33 exceeds 32",
+            "kind": "warning",
+            "x": 450,
+            "y": 111,
+            "w": 270,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The connection is a local stream pair, not evidence of TCP packet sizes.",
+      "The fixed read and write limits force repeatable partial I/O in the fixture."
+    ]
+  },
+  {
+    "id": "ripv2-expiry-walkthrough",
+    "lessonId": "network-ripv2-route-expiry",
+    "title": "Follow a learned RIP route through deletion",
+    "summary": "Compare interface advertisements and the route timeout timeline.",
+    "frames": [
+      {
+        "title": "Learn a route on west",
+        "caption": "A metric of 2 arrives from west. The receiving network adds 1, so the learned route has metric 3.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Neighbor",
+            "detail": "Advertises metric 2",
+            "kind": "default",
+            "x": 32,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "Receiving cost",
+            "detail": "Adds 1",
+            "kind": "active",
+            "x": 299,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "2",
+            "label": "Learned route",
+            "detail": "Usable metric 3",
+            "kind": "success",
+            "x": 566,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      },
+      {
+        "title": "Select the westbound behavior",
+        "caption": "The route came from west. Simple split horizon omits it on west; poisoned reverse includes it with metric 16.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Original interface",
+            "detail": "west → learning router",
+            "kind": "active",
+            "x": 32,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "Simple",
+            "detail": "Omit the route on west",
+            "kind": "default",
+            "x": 299,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "2",
+            "label": "Poisoned reverse",
+            "detail": "Send metric 16 on west",
+            "kind": "warning",
+            "x": 566,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      },
+      {
+        "title": "Retain withdrawal information briefly",
+        "caption": "The latest refresh was t=120. The entry stops forwarding at t=300, then remains with metric 16 until t=420.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "t=299",
+            "detail": "Usable, metric 3",
+            "kind": "success",
+            "x": 32,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "t=300",
+            "detail": "Unusable, metric 16",
+            "kind": "warning",
+            "x": 299,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "2",
+            "label": "t=420",
+            "detail": "Removed",
+            "kind": "default",
+            "x": 566,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      },
+      {
+        "title": "Recover before deletion",
+        "caption": "A valid replacement at t=350 clears the garbage timer and becomes the selected route.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "t=350 before",
+            "detail": "Unusable and retained",
+            "kind": "warning",
+            "x": 32,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "Valid replacement",
+            "detail": "Clear the garbage timer",
+            "kind": "active",
+            "x": 299,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "2",
+            "label": "t=350 after",
+            "detail": "Usable, new timeout",
+            "kind": "success",
+            "x": 566,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "RFC 2453 supplies the 180-second timeout and 120-second garbage-collection period.",
+      "The timeline is an offline model. It does not claim measured convergence for a device or network."
+    ]
+  },
+  {
+    "id": "routed-capture-pairing-walkthrough",
+    "lessonId": "network-compare-routed-capture-views",
+    "title": "Match the request and reply across two views",
+    "summary": "Compare observed identity fields and forwarding changes.",
+    "frames": [
+      {
+        "title": "Follow the request",
+        "caption": "Both records share the request identity. The router moves it from VLAN 10 to VLAN 20 and decrements its TTL.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Frame 3",
+            "detail": "VLAN 10, TTL 64",
+            "kind": "active",
+            "x": 32,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "Request identity",
+            "detail": "Type 8, ID 3430, seq 1",
+            "kind": "default",
+            "x": 299,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "2",
+            "label": "Frame 6",
+            "detail": "VLAN 20, TTL 63",
+            "kind": "success",
+            "x": 566,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      },
+      {
+        "title": "Follow the reply separately",
+        "caption": "The reply reuses ID and sequence with different IP direction and type. It travels from VLAN 20 to VLAN 10.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Frame 7",
+            "detail": "VLAN 20, TTL 64",
+            "kind": "active",
+            "x": 32,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "Reply identity",
+            "detail": "Type 0, ID 3430, seq 1",
+            "kind": "default",
+            "x": 299,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "2",
+            "label": "Frame 8",
+            "detail": "VLAN 10, TTL 63",
+            "kind": "success",
+            "x": 566,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      },
+      {
+        "title": "Filter the requests only",
+        "caption": "The current view hides frames 7 and 8. The original archive still contains the reply, so this view cannot establish loss.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Original archive",
+            "detail": "Frames 3, 6, 7 and 8",
+            "kind": "default",
+            "x": 32,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "ICMP type 8",
+            "detail": "Keep frames 3 and 6",
+            "kind": "active",
+            "x": 299,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "2",
+            "label": "Reply hidden",
+            "detail": "Filter effect",
+            "kind": "warning",
+            "x": 566,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "These two logical views are both extracted from a single capture interface.",
+      "Independent physical taps require extra clock, filter, and capture loss checks."
+    ]
+  },
+  {
+    "id": "ntp-four-times-walkthrough",
+    "lessonId": "network-ntp-four-timestamps",
+    "title": "Follow four timestamps through a time exchange",
+    "summary": "Separate the time printed on the wire from the time measured by the client.",
+    "frames": [
+      {
+        "title": "Send the time request",
+        "caption": "The mode-3 client records T1. The server records when it reaches the server as T2.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Client sends",
+            "detail": "T1 = 0 ms",
+            "kind": "active",
+            "x": 32,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "Transit",
+            "detail": "A request travels",
+            "kind": "default",
+            "x": 299,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "2",
+            "label": "Server receives",
+            "detail": "T2 = 125 ms",
+            "kind": "success",
+            "x": 566,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      },
+      {
+        "title": "Return the matched response",
+        "caption": "The mode-4 server puts T1, T2 and T3 in the reply. The client adds T4 locally on arrival.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Server sends",
+            "detail": "T3 = 156.25 ms",
+            "kind": "active",
+            "x": 32,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "Echo T1",
+            "detail": "Match the original request",
+            "kind": "default",
+            "x": 299,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "2",
+            "label": "Client receives",
+            "detail": "T4 = 218.75 ms",
+            "kind": "success",
+            "x": 566,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      },
+      {
+        "title": "Subtract server processing",
+        "caption": "The complete exchange took 218.75 ms on the client clock. The server spent 31.25 ms processing, leaving 187.5 ms of estimated network delay.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Client elapsed",
+            "detail": "218.75 ms",
+            "kind": "active",
+            "x": 32,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "Processing",
+            "detail": "Subtract 31.25 ms",
+            "kind": "default",
+            "x": 299,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "2",
+            "label": "Network delay",
+            "detail": "187.5 ms",
+            "kind": "success",
+            "x": 566,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      },
+      {
+        "title": "Check the offset assumption",
+        "caption": "The original T4 yields an estimated offset of +31.25 ms. An extra 62.5 ms on the return trip makes the estimate 0 even with the same clocks.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Original sample",
+            "detail": "Offset +31.25 ms",
+            "kind": "active",
+            "x": 32,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "Return transit",
+            "detail": "Add 62.5 ms",
+            "kind": "warning",
+            "x": 299,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "2",
+            "label": "New estimate",
+            "detail": "Offset 0 ms",
+            "kind": "default",
+            "x": 566,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The values are offsets from a fixed reference second and were chosen for this exercise.",
+      "Compare multiple observations to distinguish instability from a single uncertain sample."
+    ]
+  },
+  {
+    "id": "tcp-cumulative-ack-sack-walkthrough",
+    "lessonId": "network-tcp-flow-loss",
+    "title": "Track a TCP gap and the range after it",
+    "summary": "See the difference between a measured retransmission and modeled selective acknowledgment.",
+    "frames": [
+      {
+        "title": "Keep reporting the first missing byte",
+        "caption": "The modeled receiver gets a high block behind an earlier hole. The cumulative ACK still reports the first missing byte, 2000.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Already contiguous",
+            "detail": "Through byte 1999",
+            "kind": "success",
+            "x": 32,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "First gap",
+            "detail": "ACK 2000",
+            "kind": "warning",
+            "x": 299,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "2",
+            "label": "Buffered data",
+            "detail": "SACK [3000,4000)",
+            "kind": "active",
+            "x": 566,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      },
+      {
+        "title": "Advance when the gap closes",
+        "caption": "The arrival of [2000,3000) bridges the hole. The entire range becomes contiguous, and the cumulative ACK reaches 4000.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Gap data arrives",
+            "detail": "[2000,3000)",
+            "kind": "active",
+            "x": 32,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "Buffered data joins",
+            "detail": "[3000,4000)",
+            "kind": "default",
+            "x": 299,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "2",
+            "label": "Contiguous point",
+            "detail": "ACK 4000",
+            "kind": "success",
+            "x": 566,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      },
+      {
+        "title": "Read the measured ACK separately",
+        "caption": "The archived same-direction frames 4–6 repeat bytes [1,22). Frame 7 is from the other endpoint and acknowledges the contiguous range with ACK 22.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Frame 4",
+            "detail": "Start 1, length 21",
+            "kind": "active",
+            "x": 32,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "1",
+            "label": "Frames 5–6",
+            "detail": "Repeat [1,22)",
+            "kind": "warning",
+            "x": 299,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          },
+          {
+            "id": "2",
+            "label": "Frame 7",
+            "detail": "Reverse ACK 22",
+            "kind": "success",
+            "x": 566,
+            "y": 111,
+            "w": 202,
+            "h": 86
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1"
+          },
+          {
+            "from": "1",
+            "to": "2"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The first two frames are examples of a model with SACK negotiated.",
+      "The final frame comes from the archived retransmission capture. It establishes the cumulative ACK, without a selective-acknowledgment block in that frame."
+    ]
+  }
+]

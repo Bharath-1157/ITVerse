@@ -3684,6 +3684,608 @@
           "solution": "Generate representative rows, refresh ANALYZE, and compare narrow and broad queries with equivalent output. Record selected plan nodes, estimated and actual rows, loops and buffers without guaranteeing one scan choice."
         }
       ]
+    },
+    {
+      "id": "sql-peer-ranking-and-neighbors",
+      "revision": 1,
+      "title": "Rank peers and compare adjacent measurements",
+      "summary": "Use ranking and neighbor windows with explicit partitions, stable order and an intentional treatment of ties.",
+      "minutes": 32,
+      "skill": "SQL analytical queries",
+      "level": "intermediate",
+      "objectives": [
+        "Predict row numbers and both rank functions on tied scores.",
+        "Use LAG and LEAD with a deterministic order within each stream.",
+        "Stabilize the first keep-one query for duplicate rows."
+      ],
+      "prerequisites": [
+        "sql-cte-window-metrics"
+      ],
+      "revisionNotes": "First publication with an executable example, a walkthrough, and checked practice outcomes.",
+      "timing": {
+        "study": 13,
+        "practice": 19
+      },
+      "flow": {
+        "title": "Trace the decision",
+        "steps": [
+          {
+            "label": "Choose the partition",
+            "detail": "Isolate each source before finding neighbors."
+          },
+          {
+            "label": "Keep peers when ranking",
+            "detail": "Order by the metric alone for shared ranks."
+          },
+          {
+            "label": "Add an ID for exactly one row",
+            "detail": "Use a full tie-breaker for row numbers, neighbors and deduplication."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Choose a shared rank or a unique position",
+          "text": "RANK gives peers a shared position and leaves a gap after a tie. DENSE_RANK gives the next peer group the next number without a gap. ROW_NUMBER labels every row individually. Add an ID to the ROW_NUMBER order to make ties reproducible. Adding the ID to the rank order changes who counts as a peer."
+        },
+        {
+          "title": "Look to the prior and next row",
+          "text": "LAG reads a value from an earlier row in the current partition. LEAD reads a later row. An explicit stream partition prevents the first item of one stream from using the final item of another. Add an ID after the timestamp when timestamps can tie."
+        },
+        {
+          "title": "Keep one row per natural key",
+          "text": "When identical ingest data arrives more than once, partition by the source and timestamp, then order by ingest ID. Keep position 1 in an outer query. This retains a deliberate representative. If the product requirement instead prefers the latest arrival, reverse the ID order."
+        },
+        {
+          "title": "Compare all three operations on a small ingest log",
+          "text": "The r stream records two rows at tick 1. Both have score 90. The s stream starts independently. A period in the output marks a missing neighbor so NULL differs from a real zero.",
+          "code": "CREATE TABLE samples(id INTEGER PRIMARY KEY, stream TEXT, tick INTEGER, score INTEGER);\nINSERT INTO samples VALUES (1,'r',1,90),(2,'r',1,90),(3,'r',4,70),(4,'s',2,60);\nSELECT 'rank', id, RANK() OVER (PARTITION BY stream ORDER BY score DESC),\n  DENSE_RANK() OVER (PARTITION BY stream ORDER BY score DESC),\n  ROW_NUMBER() OVER (PARTITION BY stream ORDER BY score DESC,id)\nFROM samples ORDER BY id;\n\nSELECT 'adjacent', id,\n  COALESCE(CAST(LAG(score) OVER stream_order AS TEXT),'.'),\n  COALESCE(CAST(LEAD(score) OVER stream_order AS TEXT),'.')\nFROM samples WINDOW stream_order AS (PARTITION BY stream ORDER BY tick,id)\nORDER BY id;\n\nWITH ordered AS (\n  SELECT id, ROW_NUMBER() OVER (PARTITION BY stream,tick ORDER BY id) AS position\n  FROM samples\n)\nSELECT 'keep', id FROM ordered WHERE position=1 ORDER BY id;",
+          "example": {
+            "runtime": "sqlite",
+            "filename": "peer_ranking.sql",
+            "expected": "rank|1|1|1|1\nrank|2|1|1|2\nrank|3|3|2|3\nrank|4|1|1|1\nadjacent|1|.|90\nadjacent|2|90|70\nadjacent|3|90|.\nadjacent|4|.|.\nkeep|1\nkeep|3\nkeep|4"
+          }
+        }
+      ],
+      "exercise": "Change score of ID 2 to 80 and predict positions 1, 2, 3 in the r stream. Switch LAG to offset 2 and determine the first row in r that has a predecessor. For the keep-one query, order ingest IDs descending and check which tick-1 row remains.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Predict a tied score",
+          "prompt": "What is the rank of ID 3 after two equal scores?",
+          "solution": "RANK yields 3, DENSE_RANK yields 2."
+        },
+        {
+          "level": "intermediate",
+          "title": "Use an offset of two",
+          "prompt": "Change LAG(score) to LAG(score,2). Which r record has a value?",
+          "solution": "Only ID 3 has two rows before it in r. Its prior value is 90."
+        },
+        {
+          "level": "advanced",
+          "title": "Prefer the latest arrival",
+          "prompt": "Order ID descending in the keep-one query only.",
+          "solution": "ID 2 survives for r at tick 1. IDs 3 and 4 remain."
+        },
+        {
+          "level": "interview",
+          "title": "Explain the peer key",
+          "prompt": "Why avoid appending ID to RANK when scores tie?",
+          "solution": "The order tuple defines the peer group. Distinct IDs would split the tied scores."
+        }
+      ],
+      "questions": [
+        {
+          "id": "peer-rank-gap",
+          "difficulty": "beginner",
+          "prompt": "After two peers both rank 1, what rank does RANK give the next group?",
+          "options": [
+            "2",
+            "3",
+            "1"
+          ],
+          "answer": 1,
+          "explanation": "RANK uses the first row’s position for each peer group, so the next group starts at the third row."
+        },
+        {
+          "id": "stream-neighbor-offset",
+          "difficulty": "advanced",
+          "prompt": "Why does ID 4 see no previous score?",
+          "options": [
+            "Its stream partition contains only one row.",
+            "LEAD removes the previous row.",
+            "The outer ORDER BY deletes prior rows."
+          ],
+          "answer": 0,
+          "explanation": "Partitioning restarts the ordered neighbor calculation for each stream."
+        },
+        {
+          "id": "keep-single-latest",
+          "difficulty": "interview",
+          "prompt": "Which change keeps the latest row per stream and tick?",
+          "options": [
+            "Use ORDER BY id DESC inside the keep-one ROW_NUMBER window.",
+            "Add ORDER BY id DESC only to the final output.",
+            "Replace ROW_NUMBER with RANK over tick only."
+          ],
+          "answer": 0,
+          "explanation": "The window ordering determines the winning row before the output is sorted."
+        }
+      ],
+      "references": [
+        {
+          "title": "SQLite · Window functions and frame boundaries",
+          "url": "https://www.sqlite.org/windowfunctions.html",
+          "accessed": "2026-12-27"
+        }
+      ]
+    },
+    {
+      "id": "sql-daily-windows-and-islands",
+      "revision": 1,
+      "title": "Build daily buckets, rolling totals, and event streaks",
+      "summary": "Aggregate observations by UTC day, total the last report rows, and identify consecutive-day runs.",
+      "minutes": 36,
+      "skill": "SQL analytical queries",
+      "level": "intermediate",
+      "objectives": [
+        "Group timestamped events by a UTC day.",
+        "Distinguish rolling report rows from consecutive calendar days.",
+        "Find islands by comparing day indexes with stable row positions."
+      ],
+      "prerequisites": [
+        "sql-peer-ranking-and-neighbors"
+      ],
+      "revisionNotes": "First publication with an executable example, a walkthrough, and checked practice outcomes.",
+      "timing": {
+        "study": 14,
+        "practice": 22
+      },
+      "flow": {
+        "title": "Trace the decision",
+        "steps": [
+          {
+            "label": "Reduce events to UTC days",
+            "detail": "Use one row for each day with events."
+          },
+          {
+            "label": "Choose the window meaning",
+            "detail": "Separate a row-count total from calendar continuity."
+          },
+          {
+            "label": "Group consecutive days",
+            "detail": "Subtract row number from integer day index and group equal results."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Bucket observations by UTC day",
+          "text": "A bucket groups timestamps around the same boundary. The fixture has UTC timestamps, so date(ts) reduces them to a UTC day. Sum all samples for that day before calculating a daily window. A local-business-time boundary is a different requirement; this model deliberately uses UTC."
+        },
+        {
+          "title": "Compute a two-report-row rolling total",
+          "text": "ROWS BETWEEN 1 PRECEDING AND CURRENT ROW covers two consecutive report rows when both exist. If there is no report on January 3, the total on January 4 still uses January 2 and January 4. To report the last two calendar days, use a date series with explicit zero rows or a calendar-relative boundary."
+        },
+        {
+          "title": "Find gaps using a stable index key",
+          "text": "Convert each distinct daily row to an integer day index. In a run of consecutive days, the date index and row number both increase by one. Their difference is constant inside that run. When a day is missing, the date index jumps and the difference changes. Group the ordered days by this key."
+        },
+        {
+          "title": "Run the same input through all three decisions",
+          "text": "January 1 has two events totaling five. January 3 is absent. January 4's rolling total is nine, while the missing day separates two streaks.",
+          "code": "CREATE TABLE events(ts TEXT NOT NULL, score INTEGER NOT NULL);\nINSERT INTO events VALUES\n  ('2026-01-01T01:30:00Z',2),('2026-01-01T20:00:00Z',3),\n  ('2026-01-02T05:00:00Z',4),('2026-01-04T11:00:00Z',5),\n  ('2026-01-05T10:00:00Z',6);\nCREATE TEMP VIEW daily AS\nSELECT date(ts) AS day, SUM(score) AS total FROM events GROUP BY date(ts);\nSELECT 'day', day, total,\n  SUM(total) OVER (ORDER BY day ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)\nFROM daily ORDER BY day;\n\nWITH numbered AS (\n  SELECT day, CAST(julianday(day) - julianday('2026-01-01') AS INTEGER)\n      - ROW_NUMBER() OVER (ORDER BY day) AS run_key\n  FROM daily\n)\nSELECT 'run', MIN(day), MAX(day), COUNT(*)\nFROM numbered GROUP BY run_key ORDER BY MIN(day);",
+          "example": {
+            "runtime": "sqlite",
+            "filename": "daily_windows.sql",
+            "expected": "day|2026-01-01|5|5\nday|2026-01-02|4|9\nday|2026-01-04|5|9\nday|2026-01-05|6|11\nrun|2026-01-01|2026-01-02|2\nrun|2026-01-04|2026-01-05|2"
+          }
+        }
+      ],
+      "exercise": "Add a UTC event worth seven points on January 3. Check the daily bucket of 7, the rolling total of 12 for January 4, and one five-day run. Add one more event on January 1 and explain why the streak length is unchanged.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Add one same-day event",
+          "prompt": "Insert another event worth 1 on January 1.",
+          "solution": "The bucket total becomes 6 and the start date remains January 1."
+        },
+        {
+          "level": "intermediate",
+          "title": "Repair the missing day",
+          "prompt": "Add the event on January 3 worth 7 and compare the January 4 rolling sum.",
+          "solution": "January 4 becomes 12 because the preceding report row is January 3."
+        },
+        {
+          "level": "advanced",
+          "title": "Explain the island key",
+          "prompt": "With January 3 present, what happens to all run keys?",
+          "solution": "Each distinct date and its row number advance together, so all five keys match."
+        },
+        {
+          "level": "interview",
+          "title": "Distinguish rows from dates",
+          "prompt": "Can this query report two calendar days when row January 3 is missing?",
+          "solution": "The ROWS frame counts available report rows. Add a date series or other explicit calendar-relative logic."
+        }
+      ],
+      "questions": [
+        {
+          "id": "daily-bucket-grain",
+          "difficulty": "beginner",
+          "prompt": "What is the daily total for January 1?",
+          "options": [
+            "5",
+            "2",
+            "3"
+          ],
+          "answer": 0,
+          "explanation": "Both events fall in the same UTC bucket and their scores are added."
+        },
+        {
+          "id": "daily-rolling-gap",
+          "difficulty": "advanced",
+          "prompt": "Which earlier day contributes to the January 4 total before adding January 3?",
+          "options": [
+            "January 2",
+            "January 3",
+            "January 1"
+          ],
+          "answer": 0,
+          "explanation": "The ROWS frame includes the previous available row, January 2."
+        },
+        {
+          "id": "daily-island-key",
+          "difficulty": "interview",
+          "prompt": "Why does a missing day change day index minus row number?",
+          "options": [
+            "The integer calendar index stops changing.",
+            "The day index jumps further than the row number.",
+            "ROW_NUMBER uses a space after the gap."
+          ],
+          "answer": 1,
+          "explanation": "Consecutive observations increase both values by one. A gap increases only the day index by more than one."
+        }
+      ],
+      "references": [
+        {
+          "title": "SQLite · Date and time functions",
+          "url": "https://www.sqlite.org/lang_datefunc.html",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "SQLite · Window functions and frame boundaries",
+          "url": "https://www.sqlite.org/windowfunctions.html",
+          "accessed": "2026-12-27"
+        }
+      ]
+    },
+    {
+      "id": "sql-memberships-and-dependencies",
+      "revision": 1,
+      "title": "Normalize a membership roster and keep relationship writes scoped",
+      "summary": "Separate person, club and membership facts. Enforce relationships with keys and test the scope of a delete.",
+      "minutes": 40,
+      "skill": "SQL relational design",
+      "level": "intermediate",
+      "objectives": [
+        "Identify the determinants of facts in a membership roster.",
+        "Use a join table with a composite key for many-to-many membership.",
+        "Test the effect of deleting a single relationship and rolling it back."
+      ],
+      "prerequisites": [
+        "sql-relational-invariants"
+      ],
+      "revisionNotes": "First publication with an executable example, a walkthrough, and checked practice outcomes.",
+      "timing": {
+        "study": 16,
+        "practice": 24
+      },
+      "flow": {
+        "title": "Trace the decision",
+        "steps": [
+          {
+            "label": "Classify the fact",
+            "detail": "Ask which key determines the attribute."
+          },
+          {
+            "label": "Enforce a relationship",
+            "detail": "Store both foreign keys and identify the pair uniquely."
+          },
+          {
+            "label": "Check changes before publishing",
+            "detail": "Filter down to one membership and observe the row count inside a transaction."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Name the determinant of each fact",
+          "text": "A functional dependency describes which values determine another value under this model. person_id determines person_name. club_id determines club_name. The pair person_id and club_id determines joined_date when a person has at most one current membership per club. Sample rows can disprove a dependency, while the model and constraints establish the intended rule."
+        },
+        {
+          "title": "Split a many-to-many relationship into its own table",
+          "text": "One person can join multiple clubs, and one club can have multiple people. Join members to clubs through the membership table. A composite primary key on both IDs rejects duplicate memberships without preventing a person from joining another club. Enable SQLite foreign keys for the current connection before loading rows so unknown person or club IDs are refused."
+        },
+        {
+          "title": "Normalize by moving facts that depend on only part of a key",
+          "text": "A flat roster keyed by both IDs would repeat a club name for each member. That name depends only on club_id, a partial-key dependency that violates second normal form. Move it into the club table and join when reading. One row per membership with scalar fields is the first-normal-form starting point. If a non-key club attribute also determines another stored non-key attribute, check for a transitive dependency before calling the result third normal form."
+        },
+        {
+          "title": "Scope a delete to the full membership key",
+          "text": "An unrestricted DELETE removes every row from its table. Filtering only by person removes memberships for every club that person joined. Filter by both IDs to target one pair. Use a transaction to inspect the affected row count and then roll back while practising."
+        },
+        {
+          "title": "Run a roster join and rehearse the deletion",
+          "text": "Two people join Go, and Ada also joins Rust. Rename one club in one row and rejoin. The corrected name appears for both members. The fixture then removes one relationship inside a transaction and verifies rollback restored the row count.",
+          "code": "PRAGMA foreign_keys = ON;\nCREATE TABLE person(id INTEGER PRIMARY KEY, name TEXT NOT NULL);\nCREATE TABLE club(id INTEGER PRIMARY KEY, name TEXT NOT NULL);\nCREATE TABLE membership(\n  person_id INTEGER NOT NULL REFERENCES person(id),\n  club_id INTEGER NOT NULL REFERENCES club(id),\n  joined TEXT NOT NULL,\n  PRIMARY KEY(person_id, club_id)\n);\n\nINSERT INTO person VALUES (1,'Ada'),(2,'Lin');\nINSERT INTO club VALUES (10,'Go'),(20,'Rust');\nINSERT INTO membership VALUES (1,10,'2026-02-01'),(1,20,'2026-02-02'),(2,10,'2026-02-03');\n\nSELECT 'roster', person.name, club.name, joined\nFROM membership JOIN person ON person.id=person_id JOIN club ON club.id=club_id\nORDER BY person_id, club_id;\n\nUPDATE club SET name='Go practice' WHERE id=10;\nSELECT 'renamed', cl.name, COUNT(*)\nFROM club AS cl JOIN membership AS m ON cl.id=m.club_id\nWHERE cl.id=10 GROUP BY cl.id, cl.name;\n\nBEGIN;\nDELETE FROM membership WHERE person_id=1 AND club_id=10;\nSELECT 'removed', changes();\nSELECT 'remaining', COUNT(*) FROM membership;\nROLLBACK;\nSELECT 'restored', COUNT(*) FROM membership;",
+          "example": {
+            "runtime": "sqlite",
+            "filename": "normalized_members.sql",
+            "expected": "roster|Ada|Go|2026-02-01\nroster|Ada|Rust|2026-02-02\nroster|Lin|Go|2026-02-03\nrenamed|Go practice|2\nremoved|1\nremaining|2\nrestored|3"
+          }
+        }
+      ],
+      "exercise": "Attempt a duplicate pair (1,10) and an unknown club ID 99 separately in fresh databases. Confirm SQLite refuses each for a different constraint. Remove the club_id predicate in the practice delete and predict two deletions. The rollback must still restore the original three relationships.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Identify one key",
+          "prompt": "Which key determines a club name here?",
+          "solution": "club_id determines the current club name."
+        },
+        {
+          "level": "intermediate",
+          "title": "Check the duplicate pair",
+          "prompt": "Insert another row for person 1 and club 10.",
+          "solution": "The composite membership key already exists, so a duplicate-pair insertion fails."
+        },
+        {
+          "level": "advanced",
+          "title": "Validate the wrong deletion safely",
+          "prompt": "Inside the transaction, delete by person_id only.",
+          "solution": "Ada loses two relationships in the transaction, but rollback restores both."
+        },
+        {
+          "level": "interview",
+          "title": "Locate a partial dependency",
+          "prompt": "Explain why storing club_name in membership can make a rename inconsistent.",
+          "solution": "Each matching row repeats the same club fact even though club_id alone determines it."
+        }
+      ],
+      "questions": [
+        {
+          "id": "member-determinant",
+          "difficulty": "beginner",
+          "prompt": "Which identifier determines the current club name in this schema?",
+          "options": [
+            "joined",
+            "The full pair is always required.",
+            "club_id"
+          ],
+          "answer": 2,
+          "explanation": "The name describes a club regardless of which person joined it."
+        },
+        {
+          "id": "member-many-to-many",
+          "difficulty": "beginner",
+          "prompt": "Which table records that two people joined the same club?",
+          "options": [
+            "person alone",
+            "club alone",
+            "membership"
+          ],
+          "answer": 2,
+          "explanation": "Each pair is its own relationship row."
+        },
+        {
+          "id": "member-normalize-club",
+          "difficulty": "advanced",
+          "prompt": "Why put club_name in club instead of membership?",
+          "options": [
+            "It depends on only the club part of the relationship key.",
+            "A foreign key cannot point to a table containing text.",
+            "Normalization requires all strings to be unique."
+          ],
+          "answer": 0,
+          "explanation": "A name belongs with the determinant club_id so one update changes the recorded fact once."
+        },
+        {
+          "id": "member-delete-scope",
+          "difficulty": "interview",
+          "prompt": "What happens if the practice DELETE filters by person but omits club?",
+          "options": [
+            "It deletes every matching membership for that person within the transaction.",
+            "It still targets just the first membership.",
+            "The foreign key forces one row to match."
+          ],
+          "answer": 0,
+          "explanation": "WHERE selects all rows satisfying its predicate. Rollback is separate from the selection."
+        }
+      ],
+      "references": [
+        {
+          "title": "SQLite · Foreign-key relationships and enforcing them",
+          "url": "https://www.sqlite.org/foreignkeys.html",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "SQLite · CREATE TABLE and constraints",
+          "url": "https://www.sqlite.org/lang_createtable.html",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "IBM · Functional dependencies and database normalization",
+          "url": "https://www.ibm.com/think/topics/database-normalization",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "SQLite · DELETE and WHERE",
+          "url": "https://www.sqlite.org/lang_delete.html",
+          "accessed": "2026-12-27"
+        }
+      ]
+    },
+    {
+      "id": "sql-derived-values-and-unique-indexes",
+      "revision": 1,
+      "title": "Keep derived values coherent and handle uniqueness conflicts",
+      "summary": "Use generated columns, a unique index, and a targeted UPSERT in a SQLite inventory table.",
+      "minutes": 40,
+      "skill": "SQL schema design",
+      "level": "intermediate",
+      "objectives": [
+        "Explain when SQLite computes a generated value.",
+        "Predict how a unique index handles duplicate labels and missing labels.",
+        "Compare a database-maintained value with a manually duplicated value."
+      ],
+      "prerequisites": [
+        "sql-memberships-and-dependencies"
+      ],
+      "revisionNotes": "First publication with an executable example, a walkthrough, and checked practice outcomes.",
+      "timing": {
+        "study": 15,
+        "practice": 25
+      },
+      "flow": {
+        "title": "Trace the decision",
+        "steps": [
+          {
+            "label": "Define the source facts",
+            "detail": "Write only units and unit cost for a total."
+          },
+          {
+            "label": "Enforce and handle the key",
+            "detail": "Normalize a small ASCII label, enforce uniqueness, and choose a conflict target."
+          },
+          {
+            "label": "Compare two ways to hold derived data",
+            "detail": "Change an input and inspect both generated and manually duplicated values."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Define a derived value the database can keep current",
+          "text": "A generated value uses other fields of the same row. In SQLite 3.31 or newer, VIRTUAL computes on read and STORED computes on write and uses file space. Either rejects direct application writes to the generated column. Keep the expression deterministic. Here a stored total depends on units and cost; its storage trades repeated arithmetic on read for space and recomputation on writes."
+        },
+        {
+          "title": "Use a unique index with the intended missing-value rule",
+          "text": "A unique index rejects repeated non-NULL keys. SQLite treats NULLs as distinct for a unique index, so two rows may have missing labels. The example derives an ASCII lower-case key from labels and indexes the key. If the label is mandatory, add NOT NULL to the source field as a separate rule. Full Unicode case folding requires a different mechanism."
+        },
+        {
+          "title": "Choose a targeted action for a duplicate",
+          "text": "The UPSERT refers to the unique alias_key. When a comparable key already exists, DO UPDATE changes only the existing row’s units. This gives a deliberate correction behavior. Do not count the duplicate as a new item. Other constraints such as the CHECK for nonnegative units still need their own input validation."
+        },
+        {
+          "title": "Compare generated storage with a stale manual copy",
+          "text": "A manually copied field is independent data. The sample stores a snapshot total to illustrate divergence. After changing units from 2 to 4, the generated total becomes 1200 and the old snapshot stays 600. Use the generated field for the current same-row calculation. A cached cross-row aggregate needs separate invalidation and verification; this example makes no performance measurement."
+        },
+        {
+          "title": "Observe the index and update in SQLite",
+          "text": "The uppercase and lowercase labels target the same key under the ASCII rule. The duplicate command updates the existing item. Both unlabeled rows remain. Check the generated and manually stored totals after the conflict.",
+          "code": "CREATE TABLE stock(\n  id INTEGER PRIMARY KEY,\n  alias TEXT,\n  alias_key TEXT GENERATED ALWAYS AS (lower(alias)) VIRTUAL,\n  units INTEGER NOT NULL CHECK(units >= 0),\n  cents INTEGER NOT NULL,\n  total_cents INTEGER GENERATED ALWAYS AS (units * cents) STORED,\n  snapshot_cents INTEGER NOT NULL\n);\nCREATE UNIQUE INDEX alias_unique ON stock(alias_key);\nINSERT INTO stock(id,alias,units,cents,snapshot_cents)\nVALUES(1,'Lamp',2,300,600),(2,NULL,1,120,120),(3,NULL,2,90,180);\nSELECT 'before', id, COALESCE(alias_key,'missing'), total_cents, snapshot_cents\nFROM stock ORDER BY id;\nINSERT INTO stock(id,alias,units,cents,snapshot_cents) VALUES(4,'LAMP',4,300,1200)\nON CONFLICT(alias_key) DO UPDATE SET units=excluded.units;\nSELECT 'after', id, COALESCE(alias_key,'missing'), total_cents, snapshot_cents\nFROM stock ORDER BY id;",
+          "example": {
+            "runtime": "sqlite",
+            "filename": "derived_stock.sql",
+            "expected": "before|1|lamp|600|600\nbefore|2|missing|120|120\nbefore|3|missing|180|180\nafter|1|lamp|1200|600\nafter|2|missing|120|120\nafter|3|missing|180|180"
+          }
+        }
+      ],
+      "exercise": "Change the UPSERT to DO NOTHING and verify the first total stays 600. Remove the conflict handler in a separate run and observe the uniqueness failure. Update cents on item 1 and check that the generated total changes without a separate assignment. Try writing the generated total directly and record the rejection.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Predict a stored calculation",
+          "prompt": "What is the total for two units at 300 cents?",
+          "solution": "600 cents, generated from the two input fields."
+        },
+        {
+          "level": "intermediate",
+          "title": "Observe two missing keys",
+          "prompt": "How many unlabeled items survive the index?",
+          "solution": "Two. The SQLite unique index permits multiple NULLs for this key."
+        },
+        {
+          "level": "advanced",
+          "title": "Change the conflict decision",
+          "prompt": "Replace DO UPDATE with DO NOTHING.",
+          "solution": "The existing item remains at 600, and no fourth item appears."
+        },
+        {
+          "level": "interview",
+          "title": "Give a cache freshness argument",
+          "prompt": "Why does the generated value change while the manually saved field does not?",
+          "solution": "SQLite recomputes the stored expression from the new row inputs. The independent saved value changes only through an explicit write."
+        }
+      ],
+      "questions": [
+        {
+          "id": "stock-generated-update",
+          "difficulty": "beginner",
+          "prompt": "Which write changes total_cents?",
+          "options": [
+            "Assigning total_cents directly.",
+            "Changing units or cents.",
+            "Changing snapshot_cents alone."
+          ],
+          "answer": 1,
+          "explanation": "The generated calculation depends on units and cents."
+        },
+        {
+          "id": "stock-unique-null",
+          "difficulty": "advanced",
+          "prompt": "Why can the SQLite index contain two missing alias keys?",
+          "options": [
+            "lower(NULL) returns a unique random string.",
+            "NULL keys are considered distinct for uniqueness.",
+            "Generated columns are exempt from all index checks."
+          ],
+          "answer": 1,
+          "explanation": "lower(NULL) is NULL, and SQLite allows multiple NULL values in a unique index."
+        },
+        {
+          "id": "stock-target-conflict",
+          "difficulty": "interview",
+          "prompt": "What happens to item 4 in the duplicate case?",
+          "options": [
+            "Both items remain because their IDs differ.",
+            "The index changes item 1’s displayed alias to LAMP.",
+            "No item 4 is inserted; item 1 receives the units update."
+          ],
+          "answer": 2,
+          "explanation": "The conflict target is alias_key and the update clause explicitly changes units."
+        },
+        {
+          "id": "stock-denormalized-snapshot",
+          "difficulty": "interview",
+          "prompt": "Which printed value is stale immediately after the fixture updates units?",
+          "options": [
+            "snapshot_cents for item 1.",
+            "total_cents for item 1.",
+            "total_cents for every item."
+          ],
+          "answer": 0,
+          "explanation": "A manually stored copy is independent. The generated expression is maintained by the database."
+        }
+      ],
+      "references": [
+        {
+          "title": "SQLite · Generated columns compatibility and restrictions",
+          "url": "https://www.sqlite.org/gencol.html",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "SQLite · Unique indexes",
+          "url": "https://www.sqlite.org/lang_createindex.html#unique_indexes",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "SQLite · UPSERT conflict targets",
+          "url": "https://www.sqlite.org/lang_upsert.html",
+          "accessed": "2026-12-27"
+        }
+      ]
     }
   ]
 }

@@ -583,6 +583,13 @@
         {
           "title": "ECMAScript specification · Array objects",
           "url": "https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array-objects"
+        },
+        {
+          "title": "ECMAScript · Object initializer spread",
+          "url": "https://tc39.es/ecma262/multipage/ecmascript-language-expressions.html#sec-object-initializer",
+          "organization": "Ecma TC39",
+          "authority": "Defines property copying in the object initializer, including spread evaluation.",
+          "accessed": "2026-12-27"
         }
       ],
       "questions": [
@@ -900,6 +907,552 @@
           "title": "Choose ownership rather than truthiness",
           "prompt": "How do you distinguish an absent own field from an own field containing undefined?",
           "solution": "Use Object.hasOwn(obj, key). Reading obj[key] alone can return undefined in both cases, and the in operator also reports inherited properties."
+        }
+      ]
+    },
+    {
+      "id": "js-descriptors-and-classes",
+      "revision": 1,
+      "title": "Read JavaScript property descriptors and class state",
+      "summary": "Control enumeration and writes, then trace one class field and one shared method.",
+      "level": "intermediate",
+      "minutes": 24,
+      "timing": {
+        "study": 10,
+        "practice": 14
+      },
+      "skill": "Descriptors and JavaScript classes",
+      "objectives": [
+        "Read writable, enumerable and configurable separately.",
+        "Distinguish an instance field from a prototype method.",
+        "Use a subclass while preserving the base class private state contract."
+      ],
+      "prerequisites": [
+        "js-prototype-and-function-identity"
+      ],
+      "body": [
+        {
+          "title": "Separate readability, enumeration and writes",
+          "text": "A data property descriptor describes a value and the writable, enumerable and configurable flags. A new property defined with Object.defineProperty defaults omitted flags to false. A non-enumerable property can still be read directly. Object.keys only lists enumerable own string keys. writable controls assignment to the stored value. configurable controls deletion and many redefinitions. A true configurable flag lets you change a flag later."
+        },
+        {
+          "title": "Read the flag that controls the observed operation",
+          "text": "Try to assign version in strict mode, where the language turns a failed assignment into TypeError. toggle starts non-enumerable, then is made enumerable using an allowed redefinition. A getter/setter descriptor describes access rather than directly storing a value property, and cannot include writable or value at the same time.",
+          "code": "\"use strict\";\nconst settings = { label: 'edge' };\nObject.defineProperty(settings, 'version', { value: 1 });\nObject.defineProperty(settings, 'toggle', { value: true, configurable: true });\nconsole.log(JSON.stringify(Object.keys(settings)));\nconsole.log('stored=' + settings.version);\ntry { settings.version = 2; }\ncatch (error) { console.log(error.name); }\nObject.defineProperty(settings, 'toggle', { enumerable: true });\nconsole.log(JSON.stringify(Object.keys(settings)));\nconst descriptor = Object.getOwnPropertyDescriptor(settings, 'version');\nconsole.log([descriptor.writable, descriptor.enumerable, descriptor.configurable].join(','));",
+          "example": {
+            "filename": "visible-settings.mjs",
+            "runtime": "javascript",
+            "expected": "[\"label\"]\nstored=1\nTypeError\n[\"label\",\"toggle\"]\nfalse,false,false",
+            "browser": true
+          }
+        },
+        {
+          "title": "Trace a class instance and its prototype",
+          "text": "The constructor sets separate instance state. The ordinary methods declared by class syntax sit on the prototype and are shared across instances. A private field is accessible within the declaring class. A subclass can use public base-class behavior through super, while its own methods cannot name the base class private field. The public limit property is independent of that private field.",
+          "code": "class Counter {\n  #value = 0;\n  constructor(label) { this.label = label; }\n  increment() { this.#value += 1; return this.#value; }\n  describe() { return this.label; }\n}\nclass LimitedCounter extends Counter {\n  constructor(label, limit) { super(label); this.limit = limit; }\n  describe() { return super.describe() + ' limit=' + this.limit; }\n}\nconst first = new LimitedCounter('edge', 3);\nconst second = new LimitedCounter('core', 5);\nconsole.log(first.describe());\nconsole.log([first.increment(), first.increment(), second.increment()].join(','));\nconsole.log(first.increment === second.increment);\nconsole.log(Object.hasOwn(first, 'increment'));",
+          "example": {
+            "filename": "counter-classes.mjs",
+            "runtime": "javascript",
+            "expected": "edge limit=3\n1,2,1\ntrue\nfalse",
+            "browser": true
+          }
+        },
+        {
+          "title": "Choose descriptors only when they express a contract",
+          "text": "A plain writable field is readable by ordinary callers and is usually simplest. A deliberate descriptor can control how a field participates in reflection or that instance’s API. Use class-private fields for encapsulated state. Hiding a property from enumeration alone leaves direct access available."
+        }
+      ],
+      "exercise": "Make version writable in its original descriptor and verify that assignment succeeds. Print version again to confirm the stored value becomes 2 and the writable flag becomes true. In the class fixture increment second twice more and check that its count progresses independently while the two instances still share the same increment method.",
+      "references": [
+        {
+          "title": "ECMAScript · Object.defineProperty",
+          "url": "https://tc39.es/ecma262/multipage/fundamental-objects.html#sec-object.defineproperty",
+          "organization": "Ecma TC39",
+          "authority": "Defines conversion of a property descriptor and creation or update of an own property.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "ECMAScript · Object.keys",
+          "url": "https://tc39.es/ecma262/multipage/fundamental-objects.html#sec-object.keys",
+          "organization": "Ecma TC39",
+          "authority": "Defines selection of enumerable own string keys.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "ECMAScript · Class definitions",
+          "url": "https://tc39.es/ecma262/multipage/ecmascript-language-functions-and-classes.html#sec-class-definitions",
+          "organization": "Ecma TC39",
+          "authority": "Defines instance creation, method placement, inheritance and class-private elements.",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "hidden-readable",
+          "difficulty": "beginner",
+          "prompt": "What does settings.version return before the attempted assignment?",
+          "options": [
+            "undefined because it is absent from Object.keys",
+            "1 because direct reads still work",
+            "false because it is non-writable",
+            "It throws"
+          ],
+          "answer": 1,
+          "explanation": "The property exists with value 1. Enumerability controls inclusion in selected enumeration APIs."
+        },
+        {
+          "id": "enumeration-only",
+          "difficulty": "advanced",
+          "prompt": "Which flag on toggle must change for Object.keys to include it?",
+          "options": [
+            "writable",
+            "enumerable",
+            "configurable alone",
+            "private"
+          ],
+          "answer": 1,
+          "explanation": "Object.keys includes enumerable own string properties. configurable permits changing the flag but does not itself affect inclusion."
+        },
+        {
+          "id": "class-method-location",
+          "difficulty": "interview",
+          "prompt": "Why is first.increment === second.increment true in the fixture?",
+          "options": [
+            "The first and second counters share one private value",
+            "The instances inherit a shared method through the prototype chain",
+            "Class methods are cloned but identical functions compare by body",
+            "The comparison reads this.label only"
+          ],
+          "answer": 1,
+          "explanation": "The method comes from Counter.prototype. The receiver determines the instance-specific private field."
+        }
+      ],
+      "flow": {
+        "title": "Trace the example",
+        "steps": [
+          {
+            "label": "Read the three flags",
+            "detail": "Ask which operation is affected before changing one flag."
+          },
+          {
+            "label": "Test visibility separately",
+            "detail": "Compare direct property reads with Object.keys."
+          },
+          {
+            "label": "Trace one receiver",
+            "detail": "A shared method reads or changes the private state of its current receiver."
+          }
+        ]
+      },
+      "revisionNotes": "Introduced with runnable output checks and a visual trace.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Read a hidden key",
+          "prompt": "Predict direct version access and the first Object.keys result.",
+          "solution": "Direct access returns 1. The first key list contains label only."
+        },
+        {
+          "level": "intermediate",
+          "title": "Allow a write",
+          "prompt": "Make version writable on initial definition and log it again after assigning 2.",
+          "solution": "The write succeeds and its descriptor reports the writable flag as true."
+        },
+        {
+          "level": "advanced",
+          "title": "Preserve independent counters",
+          "prompt": "Add two more increments to second after the first printed line of counts.",
+          "solution": "Its additional results are 2 and 3. first still has its own state and both inherit the same method object."
+        },
+        {
+          "level": "interview",
+          "title": "Compare privacy with enumeration",
+          "prompt": "Would making an ordinary property non-enumerable hide it from a caller who knows its name?",
+          "solution": "No. The flag controls enumeration, while direct access uses the property by name. A class-private field gives a different access contract."
+        }
+      ]
+    },
+    {
+      "id": "js-map-set-and-iterator-contracts",
+      "revision": 1,
+      "title": "Track keys and iteration in JavaScript",
+      "summary": "Distinguish Map presence, Set deduplication, and independent iterator state.",
+      "level": "intermediate",
+      "minutes": 26,
+      "timing": {
+        "study": 11,
+        "practice": 15
+      },
+      "skill": "Keyed collections and iteration",
+      "objectives": [
+        "Use Map.has to distinguish a missing key from an undefined value.",
+        "Test duplicate values and object references in a Set.",
+        "Trace an iterator through yielded data and completion, then restart from the original iterable."
+      ],
+      "prerequisites": [
+        "js-descriptors-and-classes"
+      ],
+      "body": [
+        {
+          "title": "Keep identity and presence explicit",
+          "text": "Maps accept keys of any JavaScript type. A Map can store undefined as a genuine value. Both a missing key and a present key with undefined return undefined from get, so use has when the difference matters. Two different object references can be separate keys despite matching field values. Updating a stored key does not move it to the end. Deleting and re-inserting creates a new insertion position."
+        },
+        {
+          "title": "Run the map and set boundary checks",
+          "text": "The first print compares equal get results with different has results. After changing the first key, iteration still starts there. Set uses SameValueZero equality. NaN matches itself, and +0 and -0 are equivalent. Deduplication does not merge distinct object references just because they have the same fields.",
+          "code": "const a = { host: 'edge' };\nconst b = { host: 'edge' };\nconst missing = { host: 'edge' };\nconst states = new Map([[a, undefined], [b, 'ready']]);\nconsole.log([states.get(a) === states.get(missing), states.has(a), states.has(missing)].join(','));\nstates.set(a, 'queued');\nconsole.log([...states.values()].join(','));\nconst unique = new Set([NaN, NaN, 0, -0, a, a, b]);\nconsole.log('size=' + unique.size);\nconsole.log([...unique].map(value => typeof value === 'object' ? value.host : String(value)).join(','));",
+          "example": {
+            "filename": "keyed-boundaries.mjs",
+            "runtime": "javascript",
+            "expected": "true,true,false\nqueued,ready\nsize=4\nNaN,0,edge,edge",
+            "browser": true
+          }
+        },
+        {
+          "title": "Follow each next call on one iterator",
+          "text": "An iterable exposes an iterator via Symbol.iterator. Each iterator provides next() with a value and a done flag. A generator function returns a generator object without executing its body immediately. Each next call runs until yield or return. The return value is a completion value, which for...of does not include. A new call to the generator function starts a separate iterator.",
+          "code": "function* withPosition(labels) {\n  for (const [index, label] of labels.entries()) yield [index + 1, label];\n  return 'finished';\n}\nconst labels = ['core', 'edge'];\nconst steps = withPosition(labels);\nconsole.log(JSON.stringify(steps.next()));\nconsole.log(JSON.stringify(steps.next()));\nconsole.log(JSON.stringify(steps.next()));\nconsole.log(JSON.stringify([...withPosition(labels)]));",
+          "example": {
+            "filename": "label-iterator.mjs",
+            "runtime": "javascript",
+            "expected": "{\"value\":[1,\"core\"],\"done\":false}\n{\"value\":[2,\"edge\"],\"done\":false}\n{\"value\":\"finished\",\"done\":true}\n[[1,\"core\"],[2,\"edge\"]]",
+            "browser": true
+          }
+        },
+        {
+          "title": "Use destructuring to name a pair",
+          "text": "Array destructuring binds based on position. In for (const [index, label] of labels.entries()), index gets position 0 of each pair and label gets position 1. The same syntax can name entries from a Map. Swapping these names changes how you interpret the pair. A default applies to a missing or undefined slot, not a slot containing null."
+        }
+      ],
+      "exercise": "Delete a before setting it to queued again and verify the map values become ready,queued. Add the missing object to the Set and confirm the size becomes five. In the generator test replace the labels with a one-element array and verify completion appears on the second next call. In a separate run destructure [undefined, null] as [position = 9, label = \"default\"] and predict which default applies.",
+      "references": [
+        {
+          "title": "ECMAScript · Map objects",
+          "url": "https://tc39.es/ecma262/multipage/keyed-collections.html#sec-map-objects",
+          "organization": "Ecma TC39",
+          "authority": "Defines map key equality, updates, entry order and presence operations.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "ECMAScript · Set objects",
+          "url": "https://tc39.es/ecma262/multipage/keyed-collections.html#sec-set-objects",
+          "organization": "Ecma TC39",
+          "authority": "Defines duplicate handling and iteration for set values.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "ECMAScript · Iteration interfaces",
+          "url": "https://tc39.es/ecma262/multipage/control-abstraction-objects.html#sec-iteration",
+          "organization": "Ecma TC39",
+          "authority": "Defines iterable, iterator and iteration result contracts.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "ECMAScript · Generator objects",
+          "url": "https://tc39.es/ecma262/multipage/control-abstraction-objects.html#sec-generator-objects",
+          "organization": "Ecma TC39",
+          "authority": "Defines generator resume, suspend and completion semantics.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "ECMAScript · Destructuring binding patterns",
+          "url": "https://tc39.es/ecma262/multipage/ecmascript-language-statements-and-declarations.html#sec-destructuring-binding-patterns",
+          "organization": "Ecma TC39",
+          "authority": "Defines positional binding and default initializers.",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "map-presence",
+          "difficulty": "beginner",
+          "prompt": "How can you distinguish a missing Map key from a key whose value is undefined?",
+          "options": [
+            "Use get and compare with undefined",
+            "Use has on the specific key",
+            "Use Map.size alone",
+            "Read Object.keys(map)"
+          ],
+          "answer": 1,
+          "explanation": "Map.has checks key presence independently of its value."
+        },
+        {
+          "id": "object-set-identity",
+          "difficulty": "advanced",
+          "prompt": "Why do two objects with the same host field contribute two items to the Set?",
+          "options": [
+            "Set compares the object references",
+            "The field names are sorted",
+            "Set stores a JSON representation",
+            "A Set keeps duplicate primitives too"
+          ],
+          "answer": 0,
+          "explanation": "Distinct object references are distinct values even if their fields match."
+        },
+        {
+          "id": "generator-completion",
+          "difficulty": "interview",
+          "prompt": "Why is finished shown by next but absent from the spread result?",
+          "options": [
+            "The spread sees only iteration results with done false",
+            "The string is removed because it is too long",
+            "Generator return always throws",
+            "Array spread only copies arrays"
+          ],
+          "answer": 0,
+          "explanation": "Spread consumes the yielded values. The done flag ends the loop before including the completion value."
+        },
+        {
+          "id": "pair-default",
+          "difficulty": "advanced",
+          "prompt": "With const [position = 9, label = \"default\"] = [undefined, null], what values are bound?",
+          "options": [
+            "undefined and null",
+            "9 and \"default\"",
+            "9 and null",
+            "undefined and \"default\""
+          ],
+          "answer": 2,
+          "explanation": "A default is applied for undefined. null remains the assigned value."
+        },
+        {
+          "id": "iterator-state",
+          "difficulty": "advanced",
+          "prompt": "What do two calls to withPosition(labels) create?",
+          "options": [
+            "Two references to one paused iterator",
+            "Two independent generator iterators",
+            "Two arrays of final results",
+            "One generator and a Promise"
+          ],
+          "answer": 1,
+          "explanation": "Invoking the generator function creates a new iterator with its own execution state."
+        }
+      ],
+      "flow": {
+        "title": "Trace the example",
+        "steps": [
+          {
+            "label": "Check presence",
+            "detail": "Use has when undefined is a legitimate stored result."
+          },
+          {
+            "label": "Track what changes identity",
+            "detail": "Test reference equality and insertion position."
+          },
+          {
+            "label": "Advance the iterator",
+            "detail": "Check value and done separately, then restart with a fresh iterator if needed."
+          }
+        ]
+      },
+      "revisionNotes": "Introduced with runnable output checks and a visual trace.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Compare get and has",
+          "prompt": "Why do a and missing give equal get results and different has booleans?",
+          "solution": "The map stores undefined for a. Missing is absent and get also defaults to undefined."
+        },
+        {
+          "level": "intermediate",
+          "title": "Re-insert the key",
+          "prompt": "Delete a before setting it again.",
+          "solution": "The earlier b entry stays first and the new a entry appears last."
+        },
+        {
+          "level": "advanced",
+          "title": "Complete early",
+          "prompt": "Use one label instead of two. Which next call first has done true?",
+          "solution": "The first call yields a pair. The second returns finished with done true."
+        },
+        {
+          "level": "interview",
+          "title": "Predict a destructuring default",
+          "prompt": "Run the default test with undefined and null.",
+          "solution": "Only position gets its default 9; label retains null."
+        }
+      ]
+    },
+    {
+      "id": "js-sort-and-serialize-records",
+      "revision": 1,
+      "title": "Sort records and design a JSON boundary",
+      "summary": "Use numeric and stable comparison, and convert maps to a JSON-compatible representation.",
+      "level": "intermediate",
+      "minutes": 24,
+      "timing": {
+        "study": 10,
+        "practice": 14
+      },
+      "skill": "Sorting and serialization",
+      "objectives": [
+        "Predict default string ordering versus numeric ordering.",
+        "Preserve input array order when producing a ranked view.",
+        "Predict omitted, null, and explicitly represented values at the JSON boundary."
+      ],
+      "prerequisites": [
+        "js-map-set-and-iterator-contracts"
+      ],
+      "body": [
+        {
+          "title": "Choose a comparator and an owner for the sorted array",
+          "text": "The default Array comparator compares string forms, so 10 comes before 2. A numeric subtraction comparator is negative for a lower left operand, positive for a higher one, and zero for a tie. A consistent comparator gives predictable order. Modern ECMAScript sorting is stable, meaning tied elements keep their input order. sort mutates an array. toSorted returns a new array and preserves the original list order."
+        },
+        {
+          "title": "Check ties and in-place mutation",
+          "text": "Rank the readings by ms. The second and third readings share the same time, so edge stays before leaf in the result. To break ties independently of source order, compare an explicit secondary key. toSorted is available in modern ES2023 runtimes. The compatible alternative [...records].sort(compare) also copies the outer array before sorting. Both versions still share their record objects.",
+          "code": "const readings = [{ id: 'core', ms: 10 }, { id: 'edge', ms: 2 }, { id: 'leaf', ms: 2 }];\nconst ranked = readings.toSorted((left, right) => left.ms - right.ms);\nconst names = items => items.map(item => item.id).join(',');\nconsole.log(names(readings));\nconsole.log(names(ranked));\nconsole.log([2, 10, 1].sort().join(','));\nconsole.log([2, 10, 1].sort((a, b) => a - b).join(','));\nconst modified = [...readings];\nconsole.log(modified.sort((a, b) => a.ms - b.ms) === modified);",
+          "example": {
+            "filename": "rank-readings.mjs",
+            "runtime": "javascript",
+            "expected": "core,edge,leaf\nedge,leaf,core\n1,10,2\n1,2,10\ntrue",
+            "browser": true
+          }
+        },
+        {
+          "title": "Choose a JSON representation explicitly",
+          "text": "JSON serializes textual object keys and array elements. A plain Map with no enumerable own properties serializes as an empty object by default. Encode a Map as entry pairs if its keys and values fit the agreed format. A property containing undefined is omitted from an object. An undefined array slot becomes null. A cycle throws TypeError, so an interoperable payload needs an acyclic tree or a deliberate reference encoding.",
+          "code": "const metadata = { label: 'edge', status: undefined };\nconst limits = new Map([['edge', 2]]);\nconsole.log(JSON.stringify(metadata));\nconsole.log(JSON.stringify([undefined, 2]));\nconsole.log(JSON.stringify(limits));\nconst payload = JSON.stringify([...limits]);\nconsole.log(payload);\nconsole.log(new Map(JSON.parse(payload)).get('edge'));\nconst cycle = {};\ncycle.self = cycle;\ntry { JSON.stringify(cycle); }\ncatch (error) { console.log(error.name); }",
+          "example": {
+            "filename": "json-boundary.mjs",
+            "runtime": "javascript",
+            "expected": "{\"label\":\"edge\"}\n[null,2]\n{}\n[[\"edge\",2]]\n2\nTypeError",
+            "browser": true
+          }
+        },
+        {
+          "title": "Keep the receiving format honest",
+          "text": "Parsing the entry payload yields an array, which the receiver explicitly turns into a Map. JSON cannot reconstruct arbitrary object identity, methods, or private fields. Validate parsed data against the receiver’s expected shape before using it."
+        }
+      ],
+      "exercise": "Reverse the readings input, then verify the tied leaf record appears before edge after toSorted. Change the default numeric example to add 20 and check default versus numeric outputs. Add core=7 to limits, then verify the two entry pairs and lookup after parsing. Replace undefined in the object with null and confirm the status field is now present.",
+      "references": [
+        {
+          "title": "ECMAScript · Array.prototype.sort",
+          "url": "https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.sort",
+          "organization": "Ecma TC39",
+          "authority": "Defines sorting, mutation, and stable relative order for equal comparison results.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "ECMAScript · Array.prototype.toSorted",
+          "url": "https://tc39.es/ecma262/multipage/indexed-collections.html#sec-array.prototype.tosorted",
+          "organization": "Ecma TC39",
+          "authority": "Defines a sorted new array and default comparator behavior.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "ECMAScript · JSON.stringify",
+          "url": "https://tc39.es/ecma262/multipage/structured-data.html#sec-json.stringify",
+          "organization": "Ecma TC39",
+          "authority": "Defines JSON serialization of objects and arrays, including missing values and cycle detection.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "ECMAScript · JSON.parse",
+          "url": "https://tc39.es/ecma262/multipage/structured-data.html#sec-json.parse",
+          "organization": "Ecma TC39",
+          "authority": "Defines conversion from valid JSON text into JavaScript values.",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "stable-tie",
+          "difficulty": "beginner",
+          "prompt": "How are edge and leaf ordered when the comparator returns zero for them?",
+          "options": [
+            "Their input order stays unchanged",
+            "They are reordered randomly",
+            "The last item always moves first",
+            "They collapse into one entry"
+          ],
+          "answer": 0,
+          "explanation": "Stable sorting preserves input order for entries that compare equal."
+        },
+        {
+          "id": "sort-owner",
+          "difficulty": "advanced",
+          "prompt": "What happens to the original readings array after toSorted?",
+          "options": [
+            "It is sorted in place",
+            "Its element order stays the same",
+            "Its records are deeply cloned",
+            "Its length changes"
+          ],
+          "answer": 1,
+          "explanation": "toSorted returns a new array and leaves the original array order unchanged."
+        },
+        {
+          "id": "explicit-map-json",
+          "difficulty": "interview",
+          "prompt": "What should the receiver do after parsing [[\"edge\",2]] if it needs a Map?",
+          "options": [
+            "Treat the parsed value as a Map directly",
+            "Create a Map from the validated entry array",
+            "Assert the result is an instance of Map because it is nested",
+            "Use the parsed array as a JSON string again"
+          ],
+          "answer": 1,
+          "explanation": "JSON.parse returns arrays and ordinary data. Map construction is an explicit decoder step."
+        },
+        {
+          "id": "undefined-shape",
+          "difficulty": "advanced",
+          "prompt": "How does JSON.stringify handle this object’s status: undefined?",
+          "options": [
+            "Adds status with the string \"undefined\"",
+            "Adds status with null",
+            "Omits the status property",
+            "Rejects all object properties"
+          ],
+          "answer": 2,
+          "explanation": "An undefined object property is omitted. An undefined array element, by contrast, becomes null."
+        }
+      ],
+      "flow": {
+        "title": "Trace the example",
+        "steps": [
+          {
+            "label": "Choose who owns order",
+            "detail": "Use a copy if consumers still need the original order."
+          },
+          {
+            "label": "Define ties and compare",
+            "detail": "Use a numeric comparator and describe what a zero result means."
+          },
+          {
+            "label": "Encode the boundary",
+            "detail": "Define the plain JSON shape and reconstruct richer collections explicitly."
+          }
+        ]
+      },
+      "revisionNotes": "Introduced with runnable output checks and a visual trace.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Predict ordering",
+          "prompt": "Compare [2, 10, 1].sort() with the numeric comparator.",
+          "solution": "Default ordering gives 1,10,2. The subtraction function gives 1,2,10."
+        },
+        {
+          "level": "intermediate",
+          "title": "Reverse both ties",
+          "prompt": "Reverse the input array before generating the rank.",
+          "solution": "leaf appears before edge since their order in the new input is reversed."
+        },
+        {
+          "level": "advanced",
+          "title": "Add a second map key",
+          "prompt": "Insert core=7, encode the entries and decode again.",
+          "solution": "The payload contains two pairs in insertion order, and decoded lookup returns the corresponding values."
+        },
+        {
+          "level": "interview",
+          "title": "Distinguish two missing fields",
+          "prompt": "Change the object value from undefined to null. Why is it visible now?",
+          "solution": "A null value is representable as JSON and appears as an explicit status property. undefined object properties are omitted."
         }
       ]
     },
@@ -2819,6 +3372,180 @@
           "title": "Define a release check",
           "prompt": "What does a valid package exports declaration fail to prove?",
           "solution": "It names reachable runtime entry points for given conditions but does not prove their files exist or operate. Install the packaged artifact, resolve it from a clean consumer and run a smoke fixture under each supported host configuration."
+        }
+      ]
+    },
+    {
+      "id": "js-node-import-boundaries",
+      "revision": 1,
+      "title": "Load explicit Node.js module boundaries",
+      "summary": "Inspect ES module resolution, dynamic failures, and a CommonJS default export.",
+      "level": "intermediate",
+      "minutes": 24,
+      "timing": {
+        "study": 10,
+        "practice": 14
+      },
+      "skill": "Node.js module resolution",
+      "objectives": [
+        "Distinguish a relative ESM filename from a missing extension.",
+        "Await successful dynamic loading and observe the rejection path.",
+        "Use the CommonJS module.exports value through the default export boundary."
+      ],
+      "prerequisites": [
+        "js-module-contracts"
+      ],
+      "body": [
+        {
+          "title": "Name the module and its host",
+          "text": "An ES module’s specifier is interpreted by its host. For a relative ES module specifier in Node.js, include the file extension. In a file import, ./meter.mjs points to the sibling of the importing file. Bare specifiers such as node:fs/promises have other resolution rules. An explicit .mjs or .cjs file also declares its module format independently of a package’s type setting."
+        },
+        {
+          "title": "Observe the three module boundaries",
+          "text": "The program creates private temporary teaching files and removes them in finally. The generated driver loads a sibling ES module, records the real failure code for its missing-extension variant, and loads a CommonJS adapter. A dynamic import expression returns a promise for the module namespace. If Node cannot load the module, the promise rejects. Observe that error on this boundary instead of silently replacing it with an empty object.",
+          "code": "import { mkdtemp, rm, writeFile } from \"node:fs/promises\";\nimport { tmpdir } from \"node:os\";\nimport { join } from \"node:path\";\nimport { pathToFileURL } from \"node:url\";\n\nconst directory = await mkdtemp(join(tmpdir(), \"itverse-loader-\"));\ntry {\n  await writeFile(join(directory, \"meter.mjs\"),\n    \"export const total = values => values.reduce((sum, value) => sum + value, 0);\\n\");\n  await writeFile(join(directory, \"legacy.cjs\"),\n    \"module.exports = { tag(value) { return 'zone:' + value; } };\\n\");\n  await writeFile(join(directory, \"driver.mjs\"), `\n    export async function report() {\n      const meter = await import(\"./meter.mjs\");\n      let missing;\n      try { await import(\"./meter\"); }\n      catch (error) { missing = error.code; }\n      const legacy = await import(\"./legacy.cjs\");\n      let failed;\n      try { await import(\"./unavailable.mjs\"); }\n      catch (error) { failed = error.code; }\n      return [\"total=\" + meter.total([1, 2, 3]), \"missing=\" + missing,\n        legacy.default.tag(\"east\"), \"optional=\" + failed];\n    }\n  `);\n  const driver = await import(pathToFileURL(join(directory, \"driver.mjs\")));\n  for (const line of await driver.report()) console.log(line);\n} finally {\n  await rm(directory, { recursive: true, force: true });\n}",
+          "example": {
+            "filename": "load-modules.mjs",
+            "runtime": "javascript",
+            "expected": "total=6\nmissing=ERR_MODULE_NOT_FOUND\nzone:east\noptional=ERR_MODULE_NOT_FOUND"
+          }
+        },
+        {
+          "title": "Use the default for a legacy adapter",
+          "text": "Node makes the CommonJS module.exports value available as default when importing CommonJS into an ES module. Some named exports may also be recognized from source analysis, but that depends on export shape. The example uses default.tag to make the interoperation contract explicit."
+        },
+        {
+          "title": "Keep build errors separate from application errors",
+          "text": "A file that exists can still fail to initialize. In a separate practice variant, create unavailable.mjs with a top-level error whose code is CONFIG. Compare that rejection to the missing-module code. That distinction helps identify whether to repair deployment paths or fix configuration during module evaluation. Use this example with Node.js 24. The lesson runner cannot access local files in the browser sandbox."
+        }
+      ],
+      "exercise": "Correct the missing-extension import to ./meter.mjs and set missing to loaded after the await. Confirm missing=loaded. Change the CommonJS tag prefix to site: and confirm site:east. Add unavailable.mjs with throw Object.assign(new Error(\"bad config\"), { code: \"CONFIG\" }) and verify optional=CONFIG instead of ERR_MODULE_NOT_FOUND.",
+      "references": [
+        {
+          "title": "Node.js ES modules · import expressions",
+          "url": "https://nodejs.org/api/esm.html#import-expressions",
+          "organization": "Node.js",
+          "authority": "Documents dynamic import as a Promise-based operation and its use across Node module formats.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "Node.js ES modules · Mandatory file extensions",
+          "url": "https://nodejs.org/api/esm.html#mandatory-file-extensions",
+          "organization": "Node.js",
+          "authority": "Documents extensions on relative and absolute ES module specifiers.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "Node.js ES modules · Interoperability with CommonJS",
+          "url": "https://nodejs.org/api/esm.html#interoperability-with-commonjs",
+          "organization": "Node.js",
+          "authority": "Documents the default export mapping to CommonJS module.exports.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "Node.js Packages · package.json and file extensions",
+          "url": "https://nodejs.org/api/packages.html#packagejson-and-file-extensions",
+          "organization": "Node.js",
+          "authority": "Documents how explicit .mjs and .cjs extensions select the module format.",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "dynamic-rejection",
+          "difficulty": "beginner",
+          "prompt": "How does the fixture observe the failure of await import(\"./unavailable.mjs\")?",
+          "options": [
+            "It reads undefined properties of a loaded module",
+            "It catches the rejection around await",
+            "It waits for process exit at the end",
+            "It passes the failure to the CommonJS adapter"
+          ],
+          "answer": 1,
+          "explanation": "Dynamic import returns a promise. Rejection is handled at the await site inside try/catch."
+        },
+        {
+          "id": "relative-extension",
+          "difficulty": "advanced",
+          "prompt": "Which specifier names the existing sibling meter module in the generated ESM driver?",
+          "options": [
+            "meter",
+            "./meter",
+            "./meter.mjs",
+            "node:meter"
+          ],
+          "answer": 2,
+          "explanation": "The importer supplies a relative path to a file and its required extension."
+        },
+        {
+          "id": "commonjs-default",
+          "difficulty": "interview",
+          "prompt": "Why does the fixture call legacy.default.tag?",
+          "options": [
+            "Node always exposes every possible named export live",
+            "The default binding represents the CommonJS module.exports value",
+            "The module has to contain an ES export default declaration",
+            "Dynamic import returns the tag function rather than a namespace"
+          ],
+          "answer": 1,
+          "explanation": "CommonJS module.exports is available as the default export when imported from ES modules in Node.js."
+        },
+        {
+          "id": "evaluation-failure",
+          "difficulty": "advanced",
+          "prompt": "Why can an existing and correctly named module still fail to load?",
+          "options": [
+            "Its top-level evaluation can throw",
+            "Node never loads files that have extensions",
+            "CommonJS extensions disable errors",
+            "A Promise accepts missing files when given an absolute path"
+          ],
+          "answer": 0,
+          "explanation": "Resolving the file and evaluating its top-level code are separate stages. Either can fail."
+        }
+      ],
+      "flow": {
+        "title": "Trace the example",
+        "steps": [
+          {
+            "label": "Resolve a specific file",
+            "detail": "Include the actual extension in an ES relative path."
+          },
+          {
+            "label": "Await the namespace",
+            "detail": "Check the rejection before deciding how to recover."
+          },
+          {
+            "label": "Use the CommonJS boundary",
+            "detail": "Read the adapter implementation through the default export."
+          }
+        ]
+      },
+      "revisionNotes": "Introduced with runnable output checks and a visual trace.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Predict the successful lines",
+          "prompt": "Which values come from the two real modules?",
+          "solution": "The ES module totals 6. The CommonJS adapter formats zone:east."
+        },
+        {
+          "level": "intermediate",
+          "title": "Correct the missing specifier",
+          "prompt": "Add the .mjs extension and report the successful state.",
+          "solution": "The second import resolves to the same module and missing becomes loaded."
+        },
+        {
+          "level": "advanced",
+          "title": "Make a genuine evaluation failure",
+          "prompt": "Create unavailable.mjs with a top-level CONFIG error.",
+          "solution": "The path resolves, but evaluation rejects the import. The observed optional code is CONFIG."
+        },
+        {
+          "level": "interview",
+          "title": "Explain a legacy default binding",
+          "prompt": "Would depending on legacy.tag as a named import provide the same contract?",
+          "solution": "Use legacy.default when depending on module.exports. Named CommonJS exports use source analysis and may vary with the adapter’s export shape."
         }
       ]
     },

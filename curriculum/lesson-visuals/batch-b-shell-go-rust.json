@@ -1,0 +1,878 @@
+[
+  {
+    "id": "bash-dispatch-and-loop-phases",
+    "lessonId": "bash-status-case-and-loop-exits",
+    "title": "Trace the shell dispatcher and the loop stop reason",
+    "summary": "Connect arguments, branches and shell status.",
+    "frames": [
+      {
+        "title": "Preserve each argument",
+        "caption": "A quoted argument with a space stays whole. $# sees five positional arguments.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Input",
+            "detail": "two words · skip · next item · stop · tail",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Quoted $@",
+            "detail": "Keeps each word as one argument",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Count",
+            "detail": "5 positional inputs",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "expand"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "count"
+          }
+        ]
+      },
+      {
+        "title": "Skip one item and stop on the sentinel",
+        "caption": "continue ignores skip and moves to the next item. break at stop prevents tail from reaching the body.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "skip",
+            "detail": "continue",
+            "kind": "warning",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "next item",
+            "detail": "Print the original word",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "stop",
+            "detail": "Record sentinel, then break",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "next"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "stop"
+          }
+        ]
+      },
+      {
+        "title": "Retest a pattern and capture an exit status",
+        "caption": "The alert route executes inspect then tests alert again against the later pattern. The false builtin separately supplies status 1.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Alert clause",
+            "detail": "inspect, then ;;&",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Second match",
+            "detail": "report",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Failed builtin",
+            "detail": "Save $? as 1",
+            "kind": "warning",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "retest"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "compare"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The default case terminator in this task is ;;.",
+      "status is separate from the reason stored for the loop."
+    ]
+  },
+  {
+    "id": "bash-empty-and-pattern-expansion-trace",
+    "lessonId": "bash-expansion-defaults-and-labels",
+    "title": "Trace an empty setting and a derived label",
+    "summary": "Follow when substitution changes the variable and when it changes only the returned text.",
+    "frames": [
+      {
+        "title": "Compare unset and set-but-empty",
+        "caption": "The no-colon fallback uses default only for unset. The colon fallback also fills empty.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Unset mode",
+            "detail": "No assigned string",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Set empty",
+            "detail": "Assigned empty string",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "With colon",
+            "detail": "Both use fallback",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "contrast"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "evaluate"
+          }
+        ]
+      },
+      {
+        "title": "Gate a required key",
+        "caption": "The missing key triggers the error in a subshell. After assignment, the same check succeeds.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Missing key",
+            "detail": "Unset variable",
+            "kind": "warning",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Expansion",
+            "detail": "Required-value gate",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Nonempty key",
+            "detail": "Key42 accepted",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "reject"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "retry"
+          }
+        ]
+      },
+      {
+        "title": "Extract then transform",
+        "caption": "## removes the directory prefix. % removes the extension. // changes all hyphens.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Input",
+            "detail": "reports/archive/run-07.txt",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Basename",
+            "detail": "run-07",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Normalized",
+            "detail": "run_07",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "trim"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "replace"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The no-colon forms distinguish unset from empty.",
+      "Quoted expansions keep the resulting strings intact."
+    ]
+  },
+  {
+    "id": "go-capture-loop-callbacks",
+    "lessonId": "go-captured-loop-values",
+    "title": "Trace which Go variable a callback reads",
+    "summary": "Compare three ways a delayed callback finds its string.",
+    "frames": [
+      {
+        "title": "Declare each loop variable",
+        "caption": "Each declared loop iteration has a distinct variable. The delayed tasks retain their original values.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Inputs",
+            "detail": "north · west · east",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Range :=",
+            "detail": "New binding each iteration",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Later",
+            "detail": "north · west · east",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "bind"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "read"
+          }
+        ]
+      },
+      {
+        "title": "Assign the existing variable",
+        "caption": "Both loop writes and the closures refer to the same caller variable. Its last value is east.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Existing name",
+            "detail": "One variable",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Two earlier writes",
+            "detail": "north then west",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Final shared value",
+            "detail": "east for all tasks",
+            "kind": "warning",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "reuse"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "overwrite"
+          }
+        ]
+      },
+      {
+        "title": "Bind a call parameter",
+        "caption": "Each call creates a parameter holding the string passed at that instant.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Call argument",
+            "detail": "Evaluated now",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Parameter",
+            "detail": "One binding per call",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Later",
+            "detail": "north · west · east",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "copy value"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "read"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The declaration behavior is language-version dependent.",
+      "An explicit parameter can also document when a snapshot is taken."
+    ]
+  },
+  {
+    "id": "go-priority-and-frontier-trace",
+    "lessonId": "go-heap-sort-and-breadth-first",
+    "title": "Compare order by value with order by discovery",
+    "summary": "A heap and a traversal queue maintain different invariants.",
+    "frames": [
+      {
+        "title": "Order the entire report",
+        "caption": "A batch sort establishes total order. A running heap exposes only the minimum among pending work.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Input scores",
+            "detail": "4, 1, 4, 2",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Batch sort",
+            "detail": "[1, 2, 4, 4]",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Heap root",
+            "detail": "First pop is 1",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "sort"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "compare"
+          }
+        ]
+      },
+      {
+        "title": "Push a newly arrived priority",
+        "caption": "The queue does not discard equal priorities. The newly arrived 0 becomes the next pop.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "After first pop",
+            "detail": "Remaining 2, 4, 4",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "New priority",
+            "detail": "0 arrives",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Pop sequence",
+            "detail": "0, 2, 4, 4",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "insert"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "remove"
+          }
+        ]
+      },
+      {
+        "title": "Discover a breadth-first layer",
+        "caption": "A first discovers B and C at distance 1. The queue then discovers D and E at distance 2. Back edges to visited vertices add no work.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Start",
+            "detail": "A · distance 0",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Layer 1",
+            "detail": "B, C",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Layer 2",
+            "detail": "D, E; F stays unreachable",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "enqueue"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "advance"
+          }
+        ]
+      },
+      {
+        "title": "Repair both directions after a key changes",
+        "caption": "Lowering 8 to 1 puts that key at the root. Raising the root to 10 requires moving it down so 4 becomes the minimum.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Lower a child",
+            "detail": "8 becomes 1",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Call heap.Fix",
+            "detail": "Sift up to root 1",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Raise the root",
+            "detail": "Repair downward to root 4",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "repair"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "repair"
+          }
+        ]
+      },
+      {
+        "title": "Take a recursive branch before its sibling",
+        "caption": "DFS takes A to B to D before returning to C. BFS visits all one-hop neighbors before the two-hop layer.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Start at A",
+            "detail": "Edges to B and C",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Depth-first",
+            "detail": "A · B · D · C · E",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Breadth-first",
+            "detail": "A · B · C · D · E",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "compare"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "compare"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The report uses total order, while the heap invariant is local to parent and child.",
+      "Breadth-first distance here counts one unit per directed edge."
+    ]
+  },
+  {
+    "id": "rust-byte-and-expression-states",
+    "lessonId": "rust-checked-bytes-and-expressions",
+    "title": "Follow Rust input, branch and output shape",
+    "summary": "Trace when numeric values change type and when an expression supplies a result.",
+    "frames": [
+      {
+        "title": "Unpack a fixed shape",
+        "caption": "The tuple binds a source string and a four-element i16 array. The suffix on -1 controls the array type.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Tuple",
+            "detail": "sensor with readings",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Tuple pattern",
+            "detail": "source and samples",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Array",
+            "detail": "[-1, 25, 255, 256] · i16",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "destructure"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "infer"
+          }
+        ]
+      },
+      {
+        "title": "Check a narrowing conversion",
+        "caption": "25 and 255 fit u8. Err handles the original samples -1 and 256.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Input numbers",
+            "detail": "-1, 25, 255, 256",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "TryFrom",
+            "detail": "Result controls match",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Two outcomes",
+            "detail": "byte 25 / 255; reject -1 / 256",
+            "kind": "warning",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "convert"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "match"
+          }
+        ]
+      },
+      {
+        "title": "Return a loop result and format it",
+        "caption": "Fast mode selects limit 2. break step * 2 yields 4 and the tail expression returns Gate(4). Debug shows the wrapper and Display emits units.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "If branch",
+            "detail": "fast → limit 2",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Loop result",
+            "detail": "break at step 2 · value 4",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Gate formats",
+            "detail": "Gate(4) · 4 units",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "choose"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "return"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "An array keeps a common element type.",
+      "A checked conversion reports a failure rather than reinterpreting an out-of-range value."
+    ]
+  }
+]

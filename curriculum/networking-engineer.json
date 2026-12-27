@@ -467,6 +467,148 @@
       }
     },
     {
+      "id": "network-compare-routed-capture-views",
+      "title": "Correlate a routed packet across capture viewpoints",
+      "summary": "Match two observations of a request and two of its reply, then separate a genuine forwarding change from a capture filter.",
+      "skill": "Packet evidence correlation",
+      "level": "intermediate",
+      "minutes": 22,
+      "revision": 1,
+      "prerequisites": [
+        "network-packet-journey"
+      ],
+      "objectives": [
+        "Choose identity fields for an IPv4 ICMP request seen before and after a router.",
+        "Distinguish packet identity from frame numbers, Ethernet addresses, and hop-local fields.",
+        "Explain how a filter can hide evidence in a second capture view."
+      ],
+      "flow": {
+        "title": "Follow the decision",
+        "steps": [
+          {
+            "label": "Name the vantage points",
+            "detail": "Start by recording the interface, direction, VLAN, capture clock and active filters."
+          },
+          {
+            "label": "Pair a request and a reply separately",
+            "detail": "Match source and destination IPs, ICMP type, Echo ID and Echo sequence."
+          },
+          {
+            "label": "Confirm the forwarding changes",
+            "detail": "Within the request pair, the router receives VLAN 10 and transmits VLAN 20."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Name the vantage points",
+          "text": "Start by recording the interface, direction, VLAN, capture clock and active filters. Frame numbers are local to a capture. Two files can start at different times or retain different packets. The lab’s archived file contains both VLANs from one router-trunk capture. It can be separated into two logical views to rehearse the correlation task. Separate hardware taps would require independent clock and capture settings to be checked."
+        },
+        {
+          "title": "Pair a request and a reply separately",
+          "text": "Match source and destination IPs, ICMP type, Echo ID and Echo sequence. Archived frames 3 and 6 are the request from 192.0.2.10 to 198.51.100.20. Frames 7 and 8 are the reply with reversed IPs and a different ICMP type. All four frames share ID 3430 and sequence 1. Matching only those last two fields can pair the wrong observations."
+        },
+        {
+          "title": "Confirm the forwarding changes",
+          "text": "Within the request pair, the router receives VLAN 10 and transmits VLAN 20. It rewrites local Ethernet addresses and decrements IPv4 TTL from 64 to 63. The reply goes in the opposite direction, from VLAN 20 to 10, and its TTL also falls from 64 to 63. The captured lengths stay 102 bytes, including the tag and excluding FCS. Together these fields support a routed hop in the known lab topology."
+        },
+        {
+          "title": "Explain a packet missing from one view",
+          "text": "A filter for request type 8 removes the two replies. Its result does not establish a lost packet because frame 7 and 8 still exist in the original file. When two independent taps provide different results, first verify clock alignment, start and stop times, capture direction and filters. Clipped snapshots may omit transport fields, and tap drops can hide a packet even on a healthy path."
+        },
+        {
+          "title": "Correlate four measured rows",
+          "text": "The records below use the verified field values for frames 3, 6, 7 and 8. An identity tuple pairs observations while separate metadata records the VLAN and TTL changes.",
+          "code": "from collections import defaultdict\n\n# frame, VLAN, source, destination, ICMP type, identifier, sequence, TTL.\ncapture = [\n    (3, 10, '192.0.2.10', '198.51.100.20', 8, 3430, 1, 64),\n    (6, 20, '192.0.2.10', '198.51.100.20', 8, 3430, 1, 63),\n    (7, 20, '198.51.100.20', '192.0.2.10', 0, 3430, 1, 64),\n    (8, 10, '198.51.100.20', '192.0.2.10', 0, 3430, 1, 63),\n]\n\npairs = defaultdict(list)\nfor row in capture:\n    pairs[row[2:7]].append(row)\nassert len(pairs) == 2\nfor incoming, outgoing in pairs.values():\n    assert incoming[1] != outgoing[1]\n    assert incoming[-1] - outgoing[-1] == 1\n    print(f'frames {incoming[0]}/{outgoing[0]}: VLAN {incoming[1]} to {outgoing[1]}, '\n          f'TTL {incoming[-1]} to {outgoing[-1]}')\nprint('request-only filter keeps:', ', '.join(str(row[0]) for row in capture if row[4] == 8))",
+          "example": {
+            "runtime": "python",
+            "filename": "routed_view_correlation.py",
+            "expected": "frames 3/6: VLAN 10 to 20, TTL 64 to 63\nframes 7/8: VLAN 20 to 10, TTL 64 to 63\nrequest-only filter keeps: 3, 6"
+          }
+        }
+      ],
+      "exercise": "Run the archived capture lab. Produce two VLAN views and pair the request and reply across them before looking at the table. Then compare the original archive with a request-only display filter. It keeps frames 3 and 6. Explain which metadata you would compare before interpreting a missing reply when the two views were recorded by different devices.",
+      "timing": {
+        "study": 9,
+        "practice": 13
+      },
+      "references": [
+        {
+          "title": "RFC 1812 · IPv4 forwarding sequence",
+          "url": "https://www.rfc-editor.org/rfc/rfc1812.html#section-5.2.1",
+          "organization": "IETF / RFC Editor",
+          "authority": "Lists next-hop selection, TTL handling and link output in forwarding.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "RFC 1812 · IPv4 TTL rule",
+          "url": "https://www.rfc-editor.org/rfc/rfc1812.html#section-5.3.1",
+          "organization": "IETF / RFC Editor",
+          "authority": "Specifies the decrease to the IPv4 TTL when forwarding.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "RFC 792 · ICMP Echo identifier and sequence number",
+          "url": "https://www.rfc-editor.org/rfc/rfc792.html#page-14",
+          "organization": "IETF / RFC Editor",
+          "authority": "Describes Echo and Echo Reply type, identifier and sequence fields.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "Compare the tagged views of a routed probe",
+          "url": "https://github.com/Bharath-1157/ITVerse/blob/main/networking-labs/inter-vlan-routing/COMPARE_TAGGED_VIEWS.md",
+          "authority": "Reproduces two VLAN observation views from a verified trunk capture.",
+          "organization": "ITVerse lab repository",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "routed-capture-identity",
+          "difficulty": "beginner",
+          "prompt": "Which two archived frames show the same request on opposite sides of the router?",
+          "options": [
+            "3 and 6",
+            "3 and 8",
+            "6 and 7",
+            "7 and 8"
+          ],
+          "answer": 0,
+          "explanation": "Frames 3 and 6 hold identical request identity fields and a VLAN and TTL change."
+        },
+        {
+          "id": "routed-capture-echo-key",
+          "difficulty": "advanced",
+          "prompt": "Which record fields prevent accidentally matching the Echo request to its reply?",
+          "options": [
+            "Frame number",
+            "IP source, IP destination and ICMP type",
+            "Echo ID and sequence alone",
+            "Captured frame size alone"
+          ],
+          "answer": 1,
+          "explanation": "The two directions in this exchange share ID and sequence. IP endpoints and ICMP type distinguish the request from its reply."
+        },
+        {
+          "id": "routed-capture-missing-reply",
+          "difficulty": "interview",
+          "prompt": "A request-only display has both forwarded request views and no reply. What does that establish?",
+          "options": [
+            "The router dropped the reply",
+            "The recipient never answered",
+            "The display only shows requests",
+            "The VLAN IDs must be wrong"
+          ],
+          "answer": 2,
+          "explanation": "The configured filter has excluded the replies. Inspect the original capture before attributing a failure to forwarding."
+        }
+      ],
+      "revisionNotes": "First publication with individually checked examples, practice, and a step walkthrough.",
+      "relatedLessonIds": [
+        "network-vlan-routing-fib"
+      ]
+    },
+    {
       "id": "network-l1-links",
       "revision": 1,
       "title": "Layer 1 link negotiation and physical diagnostics",
@@ -1825,6 +1967,397 @@
       }
     },
     {
+      "id": "network-vlsm-overlapping-sites",
+      "title": "Plan IPv4 subnets and spot overlapping sites",
+      "summary": "Size three LANs, audit the unused address range, and detect a conflicting private network before joining two sites.",
+      "skill": "IPv4 subnet design",
+      "level": "intermediate",
+      "minutes": 22,
+      "revision": 1,
+      "prerequisites": [
+        "network-ipv4"
+      ],
+      "objectives": [
+        "Choose a subnet size from the required number of usable addresses.",
+        "Distinguish a list of allocated networks from a larger aggregate.",
+        "Detect address conflicts between sites and explain how to resolve them."
+      ],
+      "flow": {
+        "title": "Follow the decision",
+        "steps": [
+          {
+            "label": "Plan from host counts",
+            "detail": "Variable-length subnet masking uses different prefix lengths within one address block."
+          },
+          {
+            "label": "Allocate the three networks",
+            "detail": "Site A owns 10.16.4.0/24."
+          },
+          {
+            "label": "Audit cross-site overlap before joining",
+            "detail": "Site B already uses 10.16.4.64/26."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Plan from host counts",
+          "text": "Variable-length subnet masking uses different prefix lengths within one address block. In a normal IPv4 LAN, reserve the network and broadcast addresses. A /25 offers 128 addresses and 126 usable, so it fits 100 hosts. A /26 offers 62 usable, and a /27 offers 30. Start with the largest request and put each block on a valid boundary.\n\nPoint-to-point /31 behavior is a separate case under RFC 3021. The LAN calculations here reserve two addresses in every block."
+        },
+        {
+          "title": "Allocate the three networks",
+          "text": "Site A owns 10.16.4.0/24. Allocate 10.16.4.0/25 to 100 hosts, 10.16.4.128/26 to 50 hosts and 10.16.4.192/27 to 20 hosts. They cover .0–.127, .128–.191 and .192–.223 respectively. The last /27, .224–.255, is unassigned.\n\nThe occupied networks do not combine exactly into one prefix. Advertise the allocated prefixes when other sites must distinguish gaps. An aggregate for the entire /24 can be appropriate when A owns the whole block and has a discard route or equivalent loop prevention for unassigned space. An address arriving for that hole must never follow a default route back toward the upstream router."
+        },
+        {
+          "title": "Audit cross-site overlap before joining",
+          "text": "Site B already uses 10.16.4.64/26. Every address in that block is also in Site A’s first LAN. Longest-prefix matching picks B’s /26 over A’s /25 if both enter the same table. It cannot determine which site’s device was intended. Choose a verified non-overlapping block and renumber. Where immediate renumbering is impossible, review isolated routing tables and any scoped translation as separate design choices. Only compare the ranges that will share routing or translation state."
+        },
+        {
+          "title": "Run the allocation and overlap checks",
+          "text": "Strict prefix parsing catches a misaligned /26, while a range intersection identifies the conflict. The last line confirms that a disjoint candidate passes the overlap test for these three allocations.",
+          "code": "from ipaddress import IPv4Network, collapse_addresses\n\nsite = IPv4Network('10.16.4.0/24')\nneeds = [('engineering', 100), ('helpdesk', 50), ('lab', 20)]\nallocated = []\nnext_address = int(site.network_address)\n\nfor name, hosts in sorted(needs, key=lambda request: -request[1]):\n    block = 1 << ((hosts + 1).bit_length())\n    network = IPv4Network((next_address, 32 - (block.bit_length() - 1)))\n    assert network.subnet_of(site)\n    assert all(not network.overlaps(other) for other in allocated)\n    allocated.append(network)\n    next_address += block\n    print(f'{name}: {network} has {network.num_addresses - 2} usable')\n\nreserved = IPv4Network('10.16.4.224/27')\noccupied = list(collapse_addresses(allocated))\nassert len(occupied) == 3\nprint('exact occupied:', ', '.join(map(str, occupied)))\nassert list(collapse_addresses([*allocated, reserved])) == [site]\nprint(f'whole site: {site}, unassigned {reserved}')\n\nother = IPv4Network('10.16.4.64/26')\nconflicts = [str(network) for network in allocated if network.overlaps(other)]\nassert conflicts == ['10.16.4.0/25']\nprint(f'{other} overlaps', ', '.join(conflicts))\n\nsafe = IPv4Network('10.24.4.0/24')\nassert all(not safe.overlaps(network) for network in allocated)\nprint(f'{safe} has no conflicts in this inventory')\n\ntry:\n    IPv4Network('10.16.4.160/26')\nexcept ValueError:\n    print('misaligned /26 rejected')\nelse:\n    raise AssertionError('a /26 cannot start at .160')",
+          "example": {
+            "runtime": "python",
+            "filename": "vlsm_overlap.py",
+            "expected": "engineering: 10.16.4.0/25 has 126 usable\nhelpdesk: 10.16.4.128/26 has 62 usable\nlab: 10.16.4.192/27 has 30 usable\nexact occupied: 10.16.4.0/25, 10.16.4.128/26, 10.16.4.192/27\nwhole site: 10.16.4.0/24, unassigned 10.16.4.224/27\n10.16.4.64/26 overlaps 10.16.4.0/25\n10.24.4.0/24 has no conflicts in this inventory\nmisaligned /26 rejected"
+          }
+        }
+      ],
+      "exercise": "Before running the script, draw the allocated and available ranges. Compare a branch using 10.16.4.224/27 with one using 10.16.4.64/26. First compare occupied ranges, then compare the whole site reservation. The first branch misses the three occupied LANs but still conflicts with A’s ownership of the /24. The second branch overlaps the first occupied LAN directly. Confirm with IPv4Network.overlaps.\n\nTry increasing the 50-host need to 63. Explain why its block must grow to /25 and why the 20-host LAN must then move outside this /24. The original script will stop on its containment assertion before printing an invalid allocation.",
+      "timing": {
+        "study": 10,
+        "practice": 12
+      },
+      "references": [
+        {
+          "title": "RFC 4632 · prefix notation and forwarding",
+          "url": "https://www.rfc-editor.org/rfc/rfc4632.html#section-5.1",
+          "organization": "IETF / RFC Editor",
+          "authority": "Classless prefixes, route aggregation, and longest matching prefix.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "RFC 1918 · planning private networks",
+          "url": "https://www.rfc-editor.org/rfc/rfc1918.html#section-5",
+          "organization": "IETF / RFC Editor",
+          "authority": "Private addressing and renumbering when independent networks interconnect.",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "vlsm-smallest",
+          "difficulty": "beginner",
+          "prompt": "Which ordinary IPv4 LAN prefix fits 50 hosts?",
+          "options": [
+            "/27",
+            "/26",
+            "/28",
+            "/30"
+          ],
+          "answer": 1,
+          "explanation": "A /26 holds 64 addresses, with 62 usable after reserving network and broadcast."
+        },
+        {
+          "id": "vlsm-hole",
+          "difficulty": "advanced",
+          "prompt": "Which address lies in the /24 summary but outside the three assigned LANs?",
+          "options": [
+            "10.16.4.70",
+            "10.16.4.200",
+            "10.16.4.245",
+            "10.16.4.130"
+          ],
+          "answer": 2,
+          "explanation": "The last allocated LAN ends at .223. The summary still covers .224 through .255."
+        },
+        {
+          "id": "vlsm-conflict",
+          "difficulty": "interview",
+          "prompt": "Why does importing B’s 10.16.4.64/26 create a problem?",
+          "options": [
+            "The stack rejects all /26 routes in private ranges",
+            "The /26 describes addresses A also uses",
+            "Aggregates only work with public addresses",
+            "A .64 network is misaligned for a /26"
+          ],
+          "answer": 1,
+          "explanation": "B’s more-specific prefix can win within part of A’s subnet, where the IP packet alone cannot identify the intended site."
+        }
+      ],
+      "revisionNotes": "First publication with individually checked examples, practice, and a step walkthrough."
+    },
+    {
+      "id": "network-ipv6-prefix-planning",
+      "title": "Read IPv6 addresses and split a delegated block",
+      "summary": "Translate alternate spellings of an IPv6 address and assign three LAN prefixes from a delegated documentation block.",
+      "skill": "IPv6 address planning",
+      "level": "intermediate",
+      "minutes": 21,
+      "revision": 1,
+      "prerequisites": [
+        "network-ipv4"
+      ],
+      "objectives": [
+        "Normalize IPv6 addresses using the canonical zero-compression rules.",
+        "Identify the difference between an address lease and a prefix delegation.",
+        "Calculate and validate /64 LAN blocks beneath a delegated /56."
+      ],
+      "flow": {
+        "title": "Follow the decision",
+        "steps": [
+          {
+            "label": "Read the same address in several forms",
+            "detail": "An IPv6 address has 128 bits, usually written as eight 16-bit hexadecimal groups."
+          },
+          {
+            "label": "Delegate a range to a router",
+            "detail": "A DHCPv6 server can lease a whole prefix to a requesting client, commonly a customer router."
+          },
+          {
+            "label": "Check subnet IDs and the parent first",
+            "detail": "Give the first LAN ID 0x00, the second 0x23 and the third 0xff."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Read the same address in several forms",
+          "text": "An IPv6 address has 128 bits, usually written as eight 16-bit hexadecimal groups. Drop leading zeros from each group and use lowercase. Canonical notation compresses the longest consecutive run of two or more zero groups with double colon. If two runs tie, compress the first. A single zero group stays as 0. The value of an address is the same whether it is written in expanded or compressed form."
+        },
+        {
+          "title": "Delegate a range to a router",
+          "text": "A DHCPv6 server can lease a whole prefix to a requesting client, commonly a customer router. The lease is carried inside an IA_PD option, and supplied prefixes each carry their own preferred and valid lifetimes. A lease granting a prefix differs from an IA_NA lease granting an address. The customer router can split the delegated prefix among its LANs and indicate the local prefixes to hosts through Router Advertisements.\n\nFor a documented example, use 2001:db8:1234:ab00::/56. The first 56 bits include the high byte of the fourth group, ab. The remaining byte can identify 256 /64 networks, from ab00 through abff. Here the prefix and any addresses drawn from it are only planning examples. RFC 3849 reserves 2001:db8::/32 for documentation. RFC 9637 adds 3fff::/20 for larger examples."
+        },
+        {
+          "title": "Check subnet IDs and the parent first",
+          "text": "Give the first LAN ID 0x00, the second 0x23 and the third 0xff. That yields fourth groups ab00, ab23 and abff. Do a prefix-membership check on anything entered by hand. A fourth group of ac00 would change a delegated high byte. It is outside this /56 even though it looks close in the text."
+        },
+        {
+          "title": "Run the canonical and subnet checks",
+          "text": "Python compares the complete IPv6 value before printing one canonical spelling. The subnet function checks the index range and then advances by a whole /64 block. Its results are calculated planning values.",
+          "code": "from ipaddress import IPv6Address, IPv6Network\n\nexpanded = IPv6Address('2001:0DB8:0000:0000:ABCD:0000:0000:0001')\nassert expanded == IPv6Address('2001:db8::abcd:0:0:1')\nassert expanded.compressed == '2001:db8::abcd:0:0:1'\nprint('canonical:', expanded.compressed)\n\ndelegated = IPv6Network('2001:db8:1234:ab00::/56')\n\ndef lan(block, slot):\n    size = 1 << (64 - block.prefixlen)\n    if not 0 <= slot < size:\n        raise ValueError('LAN index outside delegated prefix')\n    result = IPv6Network((int(block.network_address) + (slot << 64), 64))\n    assert result.subnet_of(block)\n    return result\n\nfor slot in (0, 0x23, 0xff):\n    print(f'LAN {slot:02x}: {lan(delegated, slot)}')\ntry:\n    lan(delegated, 256)\nexcept ValueError as error:\n    print(error)\nelse:\n    raise AssertionError('out-of-range LAN index accepted')\n\nfor raw in ('2001:db8::/32', '3fff::/20'):\n    print('documentation:', IPv6Network(raw))",
+          "example": {
+            "runtime": "python",
+            "filename": "ipv6_prefix_plan.py",
+            "expected": "canonical: 2001:db8::abcd:0:0:1\nLAN 00: 2001:db8:1234:ab00::/64\nLAN 23: 2001:db8:1234:ab23::/64\nLAN ff: 2001:db8:1234:abff::/64\nLAN index outside delegated prefix\ndocumentation: 2001:db8::/32\ndocumentation: 3fff::/20"
+          }
+        }
+      ],
+      "exercise": "Predict the canonical spelling of 2001:0DB8:0:CAFE:0:0:0:1, then confirm with IPv6Address.compressed. Choose slot 0x7a and verify that it produces ab7a while staying beneath the /56. Repeat the block calculation with 2001:db8:1234:ab00::/60. It permits 16 /64 networks, from ab00 to ab0f. Test the boundary slots 15 and 16 and explain why only one is accepted. Keep the documentation addresses offline.",
+      "timing": {
+        "study": 10,
+        "practice": 11
+      },
+      "references": [
+        {
+          "title": "RFC 5952 · canonical IPv6 text",
+          "url": "https://www.rfc-editor.org/rfc/rfc5952.html#section-4",
+          "organization": "IETF / RFC Editor",
+          "authority": "Canonical lowercase presentation and zero-compression rules.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "RFC 3849 · 2001:db8::/32 documentation prefix",
+          "url": "https://www.rfc-editor.org/rfc/rfc3849.html",
+          "organization": "IETF / RFC Editor",
+          "authority": "Reserve example IPv6 address space.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "RFC 9637 · additional IPv6 documentation space",
+          "url": "https://www.rfc-editor.org/rfc/rfc9637.html#section-3",
+          "organization": "IETF / RFC Editor",
+          "authority": "Records 3fff::/20 as additional documentation space.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "RFC 9915 · DHCPv6 prefix delegation",
+          "url": "https://www.rfc-editor.org/rfc/rfc9915.html#section-6.3",
+          "organization": "IETF / RFC Editor",
+          "authority": "Defines stateful delegation and how a requesting router can use the prefix.",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "ipv6-canonical-longest",
+          "difficulty": "beginner",
+          "prompt": "Which is canonical for 2001:0DB8:0:CAFE:0:0:0:1?",
+          "options": [
+            "2001:0db8:0:cafe::1",
+            "2001:db8::cafe:0:0:0:1",
+            "2001:db8:0:cafe::1",
+            "2001:db8:0:cafe:0:0::1"
+          ],
+          "answer": 2,
+          "explanation": "Remove leading zeros, use lowercase and compress the longest zero run after cafe."
+        },
+        {
+          "id": "ipv6-delegated-width",
+          "difficulty": "advanced",
+          "prompt": "How many /64 blocks fit beneath one /56?",
+          "options": [
+            "8",
+            "64",
+            "128",
+            "256"
+          ],
+          "answer": 3,
+          "explanation": "The child prefix fixes eight more bits than the parent, producing 2^8 possible LAN indexes."
+        },
+        {
+          "id": "ipv6-prefix-leasing",
+          "difficulty": "interview",
+          "prompt": "The WAN receives 2001:db8:1234:ab00::/56 as an IA_PD lease. What can the customer router use for another LAN?",
+          "options": [
+            "2001:db8:1234:ab23::/64",
+            "2001:db8:1234:ac00::/64",
+            "The whole /56 as an individual interface address",
+            "The link-local prefix on the ISP’s WAN interface"
+          ],
+          "answer": 0,
+          "explanation": "The high byte ab remains within the delegation. ab23 extends the block to /64 with a chosen lower byte."
+        }
+      ],
+      "revisionNotes": "First publication with individually checked examples, practice, and a step walkthrough."
+    },
+    {
+      "id": "network-ipv6-address-and-neighbor-state",
+      "title": "Separate IPv6 address, router, and neighbor state",
+      "summary": "Step through SLAAC and Duplicate Address Detection, then inspect an existing Neighbor Discovery exchange from a real trace.",
+      "skill": "IPv6 autoconfiguration and Neighbor Discovery",
+      "level": "intermediate",
+      "minutes": 26,
+      "revision": 1,
+      "prerequisites": [
+        "network-ipv6-prefix-planning"
+      ],
+      "objectives": [
+        "Identify how an advertised prefix can produce a tentative IPv6 address.",
+        "Distinguish Duplicate Address Detection from ordinary address resolution in a capture.",
+        "Predict the independent effects of address, default-router and neighbor timers."
+      ],
+      "flow": {
+        "title": "Follow the decision",
+        "steps": [
+          {
+            "label": "From Router Advertisement to tentative address",
+            "detail": "Stateless Address Autoconfiguration (SLAAC) lets a host combine an eligible advertised prefix with a locally chosen interface identifier."
+          },
+          {
+            "label": "Tell DAD apart from a neighbor lookup",
+            "detail": "During Duplicate Address Detection (DAD), the host sends a Neighbor Solicitation with source :: and the tentative address as its target."
+          },
+          {
+            "label": "Keep the three lifetimes separate",
+            "detail": "The modeled fresh advertisement uses preferred lifetime 300 seconds, valid lifetime 600 seconds and Router Lifetime 180 seconds."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "From Router Advertisement to tentative address",
+          "text": "Stateless Address Autoconfiguration (SLAAC) lets a host combine an eligible advertised prefix with a locally chosen interface identifier. For this Ethernet example, assume an eligible /64 prefix with the Autonomous flag (A) set. The host tests the resulting tentative address before using it. The On-link flag (L) and Autonomous flag serve different purposes. The Router Advertisement has a separate Router Lifetime controlling whether its sender remains a candidate default router."
+        },
+        {
+          "title": "Tell DAD apart from a neighbor lookup",
+          "text": "During Duplicate Address Detection (DAD), the host sends a Neighbor Solicitation with source :: and the tentative address as its target. It uses the target’s solicited-node multicast destination. If the test detects that another device is already using the address, the host does not assign that candidate. After successful DAD, the host can use the address according to its lifetimes.\n\nThe archived two-host trace is an ordinary neighbor lookup. Frame 5 uses an already configured source, 2001:db8:1::10, to ask for 2001:db8:1::11. Frame 6 is a Neighbor Advertisement reporting that target. The trace has no Router Advertisement in this exchange and supplies no address-lifetime timing measurements. Read the attached offline lab for exact fields and commands."
+        },
+        {
+          "title": "Keep the three lifetimes separate",
+          "text": "The modeled fresh advertisement uses preferred lifetime 300 seconds, valid lifetime 600 seconds and Router Lifetime 180 seconds. When the router entry expires at 180, the address can remain preferred. At 300, the address becomes deprecated and should be avoided as a source for new communication where possible. At 600, its valid lifetime ends.\n\nSeparately, Neighbor Unreachability Detection can mark an entry STALE when its reachable time ends. STALE by itself means recent reachability has not been confirmed. An implementation may retain the cached link-layer address and perform reachability checks when traffic resumes. The model uses a chosen reachability boundary of 30 seconds and a single advertisement. It leaves refreshes, reachability confirmations, and existing-prefix lifetime update rules to the full protocol."
+        },
+        {
+          "title": "Run the three-clock model",
+          "text": "This fixture advances a paper clock and exercises the pass and duplicate cases without sending packets. It deliberately avoids inferring router or address timeouts from the separate capture.",
+          "code": "def snapshot(age, *, router=180, preferred=300, valid=600, reachable=30, dad='passed'):\n    if not 0 <= preferred <= valid or min(age, router, reachable) < 0:\n        raise ValueError('invalid model lifetimes')\n    if dad == 'duplicate':\n        address = 'duplicate'\n    elif age >= valid:\n        address = 'invalid'\n    elif dad == 'tentative':\n        address = 'tentative'\n    elif age >= preferred:\n        address = 'deprecated'\n    else:\n        address = 'preferred'\n    route = 'present' if age < router else 'expired'\n    neighbor = 'REACHABLE' if age < reachable else 'STALE'\n    return address, route, neighbor\n\nfor age in (0, 30, 180, 300, 600):\n    address, route, neighbor = snapshot(age)\n    print(f'{age:3}s address={address} default-router={route} neighbor={neighbor}')\n\nassert snapshot(0, dad='tentative')[0] == 'tentative'\nassert snapshot(2, dad='duplicate')[0] == 'duplicate'\nassert snapshot(650, router=900)[0:2] == ('invalid', 'present')\nprint('DAD conflict leaves the candidate unassigned')",
+          "example": {
+            "runtime": "python",
+            "filename": "slaac_lifetime_model.py",
+            "expected": "0s address=preferred default-router=present neighbor=REACHABLE\n 30s address=preferred default-router=present neighbor=STALE\n180s address=preferred default-router=expired neighbor=STALE\n300s address=deprecated default-router=expired neighbor=STALE\n600s address=invalid default-router=expired neighbor=STALE\nDAD conflict leaves the candidate unassigned"
+          }
+        }
+      ],
+      "exercise": "Filter frames 5 and 6 of the packet foundations capture. Compare the IP source, destination, Hop Limit, ICMPv6 message type and target. Explain how frame 5’s configured source identifies this as regular resolution rather than DAD. Use the separate model to predict the state at 180 and 300 seconds, then change Router Lifetime to 900 and predict the state at 650. Explain why a known link-layer mapping can remain in STALE even if a default route has expired.",
+      "timing": {
+        "study": 13,
+        "practice": 13
+      },
+      "references": [
+        {
+          "title": "RFC 4861 · Router Advertisement fields",
+          "url": "https://www.rfc-editor.org/rfc/rfc4861.html#section-4.2",
+          "organization": "IETF / RFC Editor",
+          "authority": "Separates the default-router lifetime from prefix and neighbor timing.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "RFC 4862 · Duplicate Address Detection and address configuration",
+          "url": "https://www.rfc-editor.org/rfc/rfc4862.html#section-5.4",
+          "organization": "IETF / RFC Editor",
+          "authority": "Describes tentative addresses, solicitation, deprecation, and expiration.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "RFC 8200 · IPv6 base header",
+          "url": "https://www.rfc-editor.org/rfc/rfc8200.html#section-3",
+          "organization": "IETF / RFC Editor",
+          "authority": "Defines the IPv6 Hop Limit and Next Header fields.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "Offline IPv6 paper model and captured NDP",
+          "url": "https://github.com/Bharath-1157/ITVerse/blob/main/networking-labs/packet-foundations/IPV6_NEIGHBOR_WALKTHROUGH.md",
+          "authority": "Locates the observed NS and NA and separates the modeled address and router timeline.",
+          "organization": "ITVerse lab repository",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "slaac-dad-source",
+          "difficulty": "beginner",
+          "prompt": "Which IPv6 source identifies a DAD solicitation for a tentative address?",
+          "options": [
+            "The candidate’s own address",
+            "::",
+            "The router’s global address",
+            "The solicited-node multicast address"
+          ],
+          "answer": 1,
+          "explanation": "DAD sends with the unspecified source because the candidate is tentative. The multicast value is a destination."
+        },
+        {
+          "id": "slaac-separate-lifetimes",
+          "difficulty": "advanced",
+          "prompt": "At 180 seconds the modeled default-router entry expires. The address has preferred lifetime 300 and valid lifetime 600. How is it classified?",
+          "options": [
+            "Still preferred",
+            "Immediately invalid",
+            "Always tentative",
+            "Already deprecated"
+          ],
+          "answer": 0,
+          "explanation": "Default-router expiry affects routing eligibility. The separate preferred lifetime has not yet elapsed."
+        },
+        {
+          "id": "slaac-regular-ns",
+          "difficulty": "interview",
+          "prompt": "The archived frame 5 uses 2001:db8:1::10 as IPv6 source and targets 2001:db8:1::11. What is the supported interpretation?",
+          "options": [
+            "DAD for the source address",
+            "A DHCPv6 delegation",
+            "Ordinary Neighbor Discovery resolution",
+            "Proof of a default-router timeout"
+          ],
+          "answer": 2,
+          "explanation": "An already configured IPv6 source asks for a peer mapping on-link. These fields do not describe a router advertisement or DAD."
+        }
+      ],
+      "revisionNotes": "First publication with individually checked examples, practice, and a step walkthrough."
+    },
+    {
       "id": "network-transport",
       "revision": 1,
       "title": "TCP, UDP, and packet traces",
@@ -2001,6 +2534,127 @@
           }
         ]
       }
+    },
+    {
+      "id": "network-tcp-application-framing",
+      "title": "Frame application messages over a byte stream",
+      "summary": "Build a bounded length-prefixed message reader that survives partial I/O and distinguishes a clean close from a truncated message.",
+      "skill": "Application framing over stream transports",
+      "level": "intermediate",
+      "minutes": 24,
+      "revision": 1,
+      "prerequisites": [
+        "network-transport"
+      ],
+      "objectives": [
+        "Explain why bytes returned by recv are not application message boundaries.",
+        "Loop on partial writes and exact-length reads.",
+        "Distinguish an orderly end of messages from a truncated or oversized frame."
+      ],
+      "flow": {
+        "title": "Follow the decision",
+        "steps": [
+          {
+            "label": "Agree on a frame format above TCP",
+            "detail": "TCP preserves byte order."
+          },
+          {
+            "label": "Loop until the requested bytes are received",
+            "detail": "A successful send may consume only a prefix of the supplied buffer."
+          },
+          {
+            "label": "Keep the local exercise and capture evidence separate",
+            "detail": "The fixture uses a local stream socket pair and constrains individual writes and reads to small chunks."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Agree on a frame format above TCP",
+          "text": "TCP preserves byte order. Once a message becomes bytes in a stream, the receiver cannot infer that a sender called send once per message. One recv can see part of a header, part of a payload, or bytes from several messages.\n\nThis exercise defines a two-byte unsigned big-endian length followed by that many payload bytes. It permits empty messages and limits payloads to 32 bytes. Both ends must agree on the width, byte order, limit, and meaning of zero."
+        },
+        {
+          "title": "Loop until the requested bytes are received",
+          "text": "A successful send may consume only a prefix of the supplied buffer. Advance by the returned count and send whatever remains. A zero send count leaves the loop unable to make progress, so abort it. A bounded receive loop asks for no more than the remaining bytes. Check the decoded length against the limit before reading the payload.\n\nA zero-byte recv while awaiting a fresh header ends the conversation cleanly. The same return after any header bytes or before all declared payload bytes means the message was truncated. A valid zero-length frame has a complete header announcing zero bytes."
+        },
+        {
+          "title": "Keep the local exercise and capture evidence separate",
+          "text": "The fixture uses a local stream socket pair and constrains individual writes and reads to small chunks. It deliberately exercises application loops without relying on how an operating system happens to split packets. A separate existing packet capture can show TCP segments and byte counts, but packet segmentation cannot confirm this exercise’s invented header format. The framing code must check it."
+        },
+        {
+          "title": "Run a stream-pair framing lab",
+          "text": "The reference limits writes to two bytes per call and reads to three bytes per call. Both ends operate on a small local stream without a listening service, and reader timeouts bound exceptional runs.",
+          "code": "import socket\n\nLIMIT = 32\n\ndef send_bytes(stream, data):\n    pending = memoryview(data)\n    while pending:\n        used = stream.send(pending[:2])\n        if used == 0:\n            raise ConnectionError('cannot progress')\n        pending = pending[used:]\n\ndef encode(payload):\n    if len(payload) > LIMIT:\n        raise ValueError('payload too large')\n    return len(payload).to_bytes(2, 'big') + payload\n\ndef read_exact(stream, count, allow_empty=False):\n    result = bytearray()\n    while len(result) < count:\n        chunk = stream.recv(min(3, count - len(result)))\n        if not chunk:\n            if allow_empty and not result:\n                return None\n            raise EOFError('incomplete frame')\n        result.extend(chunk)\n    return bytes(result)\n\ndef read_frame(stream):\n    header = read_exact(stream, 2, allow_empty=True)\n    if header is None:\n        return None\n    count = int.from_bytes(header, 'big')\n    if count > LIMIT:\n        raise ValueError('declared length exceeds limit')\n    return read_exact(stream, count)\n\ndef collect(wire):\n    sender, receiver = socket.socketpair()\n    with sender, receiver:\n        sender.settimeout(2)\n        receiver.settimeout(2)\n        send_bytes(sender, wire)\n        sender.shutdown(socket.SHUT_WR)\n        messages = []\n        while True:\n            frame = read_frame(receiver)\n            if frame is None:\n                return messages\n            messages.append(frame)\n\nassert collect(b'') == []\nassert collect(encode(b'x' * LIMIT)) == [b'x' * LIMIT]\nprint('messages:', collect(encode(b'alpha') + encode(b'') + encode(b'beta')))\nfor name, wire, expected_error in (\n    ('partial header', bytes([0]), EOFError),\n    ('partial payload', bytes([0, 4]) + b'ab', EOFError),\n    ('oversize header', bytes([0, 33]), ValueError),\n):\n    try:\n        collect(wire)\n    except expected_error as error:\n        print(f'{name}: {error}')\n    else:\n        raise AssertionError(f'{name} was accepted')",
+          "example": {
+            "runtime": "python",
+            "filename": "tcp_frame_stream.py",
+            "expected": "messages: [b'alpha', b'', b'beta']\npartial header: incomplete frame\npartial payload: incomplete frame\noversize header: declared length exceeds limit"
+          }
+        }
+      ],
+      "exercise": "Change each write limit to one byte. Predict whether the decoded messages change. Then replace the valid frame with a payload exactly 32 bytes long and have the receiver reject a declared size of 33. Explain why a receiver at a frame boundary can return no more messages on EOF, while EOF in a payload is a protocol error. This lab uses a local socket pair. It needs no service listening on a network interface.",
+      "timing": {
+        "study": 11,
+        "practice": 13
+      },
+      "references": [
+        {
+          "title": "RFC 9293 · TCP key concepts",
+          "url": "https://www.rfc-editor.org/rfc/rfc9293.html#section-2.2",
+          "organization": "IETF / RFC Editor",
+          "authority": "Defines an in-order byte stream and separates application bytes from TCP segments.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "Python socket documentation · send, recv and socketpair",
+          "url": "https://docs.python.org/3/library/socket.html#socket.socket.send",
+          "authority": "Explains short writes, socket reads, and a connected stream pair.",
+          "organization": "Python Software Foundation",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "framing-byte-stream",
+          "difficulty": "beginner",
+          "prompt": "How can you reliably recover message boundaries from TCP?",
+          "options": [
+            "Treat each recv as one message",
+            "Treat each SYN as the first application byte",
+            "Use an application format such as a length prefix",
+            "Read the IP checksum as a message length"
+          ],
+          "answer": 2,
+          "explanation": "TCP gives the application ordered bytes. The application protocol defines its own record boundaries."
+        },
+        {
+          "id": "framing-partial-header",
+          "difficulty": "advanced",
+          "prompt": "The peer closes after sending one byte of a two-byte frame header. What did the reader observe?",
+          "options": [
+            "A valid empty message",
+            "An incomplete frame",
+            "A clean close between frames",
+            "A transport message boundary"
+          ],
+          "answer": 1,
+          "explanation": "The reader had already consumed part of a header when EOF arrived. It never obtained the complete header."
+        },
+        {
+          "id": "framing-bound-alloc",
+          "difficulty": "interview",
+          "prompt": "A header declares 65535 bytes while the protocol permits only 32. Which action should happen next?",
+          "options": [
+            "Finish reading all the bytes before checking",
+            "Treat it as a zero-length frame",
+            "Dynamically suspend the size limit",
+            "Reject the frame before reading its payload"
+          ],
+          "answer": 3,
+          "explanation": "Enforcing the documented bound at the header avoids reading or allocating space for an invalid payload."
+        }
+      ],
+      "revisionNotes": "First publication with individually checked examples, practice, and a step walkthrough."
     },
     {
       "id": "network-services",
@@ -2253,6 +2907,142 @@
       }
     },
     {
+      "id": "network-ntp-four-timestamps",
+      "title": "Troubleshoot NTP with four timestamps",
+      "summary": "Check a reply against its request, calculate clock offset and round-trip delay, and explain when the result is uncertain.",
+      "skill": "Time synchronization and packet analysis",
+      "level": "intermediate",
+      "minutes": 26,
+      "revision": 1,
+      "prerequisites": [
+        "network-services",
+        "network-transport"
+      ],
+      "objectives": [
+        "Locate the mode, stratum and timestamp fields of an NTPv4 message.",
+        "Verify a server reply matches the client request before using its timestamps.",
+        "Distinguish round-trip delay, clock offset and possible path asymmetry."
+      ],
+      "flow": {
+        "title": "Follow the decision",
+        "steps": [
+          {
+            "label": "Recognize a time reply",
+            "detail": "NTP exchanges messages over UDP."
+          },
+          {
+            "label": "Identify who measured each time",
+            "detail": "T1 is the client send time."
+          },
+          {
+            "label": "Separate clock offset from round-trip delay",
+            "detail": "To estimate server-minus-client offset, average T2−T1 and T3−T4."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Recognize a time reply",
+          "text": "NTP exchanges messages over UDP. A client request uses mode 3 and the server reply uses mode 4. The NTPv4 base message has 48 bytes. The first byte combines the two-bit Leap Indicator, three-bit Version Number and three-bit Mode. The second byte contains Stratum. A basic 48-byte NTP message occupies a 56-byte UDP datagram. Optional extension fields or authentication data can make it larger.\n\nStratum describes the server’s position in the synchronization hierarchy. A stratum-1 primary server has a reference clock. Strata 2–15 describe secondary servers. Stratum 16 or Leap Indicator 3 reports unsynchronized state. Stratum 0 has a special meaning, such as a Kiss-o’-Death packet; it is not a source of ordinary time samples. A lower stratum alone does not establish smaller delay or better accuracy."
+        },
+        {
+          "title": "Identify who measured each time",
+          "text": "T1 is the client send time. The server’s reply carries it in Originate Timestamp so the client can check that it refers to the outstanding request. T2 is the server’s receive time. T3 is the server’s transmit time. T4 is the local client receive time and never comes from the server’s NTP payload. Use the fixed header offsets 24, 32 and 40 to find T1, T2 and T3 in a reply. Each wire timestamp uses 32 seconds bits and 32 fractional bits. This lab uses values within one NTP era and does not model rollover."
+        },
+        {
+          "title": "Separate clock offset from round-trip delay",
+          "text": "To estimate server-minus-client offset, average T2−T1 and T3−T4. To estimate round-trip network delay, subtract the server’s processing interval T3−T2 from the client’s elapsed interval T4−T1. In the fixture, T1 is the base instant, T2 is 125 ms later on the server clock, T3 is 156.25 ms later on that clock and T4 is 218.75 ms after T1 on the client clock. Estimated offset is +31.25 ms and round-trip delay is 187.5 ms.\n\nThe offset estimate assumes comparable transit times in both directions. Longer transit in one direction can resemble clock offset. Compare repeated samples, delay and jitter evidence, and multiple independent time sources before changing clock configuration. Packet timestamps from a capture taken elsewhere can differ from T4 measured by the client."
+        },
+        {
+          "title": "Decode two explicitly constructed headers",
+          "text": "The model uses complete base headers and a local receive timestamp. It compares request identity, mode and synchronization state before applying the equations. It sends no datagrams and does not adjust the clock.",
+          "code": "from fractions import Fraction\n\nSCALE = 1 << 32\nREQUEST = bytes.fromhex('23' + '00' * 39 + 'e875470000000000')\nREPLY = bytes.fromhex(\n    '240206ec0000000000000100c0000214e87546ff00000000'\n    'e875470000000000e875470020000000e875470028000000'\n)\n\ndef stamp(payload, offset):\n    return int.from_bytes(payload[offset:offset + 8], 'big')\n\ndef measure(request, reply, t4):\n    if len(request) != 48 or len(reply) != 48:\n        raise ValueError('unexpected base message length')\n    if (request[0] & 0x3f) != 0x23 or (reply[0] & 0x3f) != 0x24:\n        raise ValueError('expected NTPv4 client and server modes')\n    if reply[0] >> 6 == 3 or not 1 <= reply[1] <= 15:\n        raise ValueError('server is not supplying a usable time sample')\n    t1, t2, t3 = (stamp(reply, offset) for offset in (24, 32, 40))\n    if t1 != stamp(request, 40):\n        raise ValueError('reply does not match request')\n    offset = Fraction((t2 - t1) + (t3 - t4), 2 * SCALE)\n    delay = Fraction((t4 - t1) - (t3 - t2), SCALE)\n    return offset, delay\n\nt4 = int('e875470038000000', 16)\noffset, delay = measure(REQUEST, REPLY, t4)\nassert (offset, delay) == (Fraction(1, 32), Fraction(3, 16))\nprint(f'base message: {len(REPLY)} bytes; reply mode: {REPLY[0] & 7}; stratum: {REPLY[1]}')\nprint(f'clock offset: {float(offset * 1000):+.3f} ms')\nprint(f'round-trip delay: {float(delay * 1000):.3f} ms')\n\nbad_origin = bytearray(REPLY)\nbad_origin[31] = 1\nfor invalid in (bad_origin, bytes([REPLY[0] | 0xc0]) + REPLY[1:]):\n    try:\n        measure(REQUEST, invalid, t4)\n    except ValueError as error:\n        print(error)\n    else:\n        raise AssertionError('invalid time sample accepted')",
+          "example": {
+            "runtime": "python",
+            "filename": "ntp_timestamps.py",
+            "expected": "base message: 48 bytes; reply mode: 4; stratum: 2\nclock offset: +31.250 ms\nround-trip delay: 187.500 ms\nreply does not match request\nserver is not supplying a usable time sample"
+          }
+        }
+      ],
+      "exercise": "Decode the example reply in the linked capture lab. Identify the originate, receive and transmit timestamps. Increase the synthetic T4 by 62.5 ms by adding 1 << 28 to its stored integer, keeping T1, T2 and T3 unchanged. The estimated offset becomes 0 ms and delay becomes 250 ms. Explain why one sample does not prove the clocks became better synchronized. Change the reply’s stratum to 16 and verify that the parser rejects it.",
+      "timing": {
+        "study": 12,
+        "practice": 14
+      },
+      "references": [
+        {
+          "title": "RFC 5905 · base header, modes and strata",
+          "url": "https://www.rfc-editor.org/rfc/rfc5905.html#section-7.3",
+          "organization": "IETF / RFC Editor",
+          "authority": "Defines the fixed header and the Leap Indicator, Version, Mode, Stratum and timestamp fields.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "RFC 5905 · client and server time exchange",
+          "url": "https://www.rfc-editor.org/rfc/rfc5905.html#section-8",
+          "organization": "IETF / RFC Editor",
+          "authority": "Defines the origin check and the four-timestamp equations for clock offset and delay.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "RFC 8633 · maintaining accurate time",
+          "url": "https://www.rfc-editor.org/rfc/rfc8633.html#section-3.2",
+          "organization": "IETF / RFC Editor",
+          "authority": "Explains the value of independent and diverse time sources.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "Decode a sample NTP reply in TShark",
+          "url": "https://github.com/Bharath-1157/ITVerse/blob/main/networking-labs/ntp-exchange/README.md",
+          "authority": "Build an offline capture from explicit sample bytes, then compare with the local client receive time.",
+          "organization": "ITVerse lab repository",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "ntp-client-destination-time",
+          "difficulty": "beginner",
+          "prompt": "Where does T4 come from in the NTP client/server measurement?",
+          "options": [
+            "The server’s Reference Timestamp",
+            "The server’s Transmit Timestamp",
+            "The client’s own receive timestamp",
+            "The UDP length field"
+          ],
+          "answer": 2,
+          "explanation": "The client records T4 when the reply arrives. The server cannot include that future event in its message."
+        },
+        {
+          "id": "ntp-three-intervals",
+          "difficulty": "advanced",
+          "prompt": "Client elapsed time is 218.75 ms and server processing took 31.25 ms. What is the network round-trip delay?",
+          "options": [
+            "31.25 ms",
+            "187.5 ms",
+            "218.75 ms",
+            "250 ms"
+          ],
+          "answer": 1,
+          "explanation": "Subtract the server processing interval from the full interval measured by the client."
+        },
+        {
+          "id": "ntp-path-asymmetry",
+          "difficulty": "interview",
+          "prompt": "Why can a larger return-path delay change the measured offset even when neither clock changed?",
+          "options": [
+            "Stratum counts UDP retransmissions",
+            "The estimate cannot separate one-way path asymmetry from clock offset using only one exchange",
+            "T4 is sent by the server",
+            "A larger return delay forces the base header to grow"
+          ],
+          "answer": 1,
+          "explanation": "The estimate uses the apparent forward and return intervals together. Their difference includes both clock offset and any transit asymmetry."
+        }
+      ],
+      "revisionNotes": "First publication with individually checked examples, practice, and a step walkthrough."
+    },
+    {
       "id": "network-ospf",
       "revision": 1,
       "title": "OSPF neighbors and shortest paths",
@@ -2364,7 +3154,7 @@
     },
     {
       "id": "network-bgp",
-      "revision": 1,
+      "revision": 2,
       "title": "BGP sessions and routing policy",
       "summary": "Distinguish BGP session health, route exchange, and selection.",
       "minutes": 19,
@@ -2398,7 +3188,7 @@
           }
         }
       ],
-      "exercise": "Predict the results before running the verification example (3 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nExplain why a local inbound-policy change can remove a route without a wire withdrawal. Name evidence distinguishing the outcomes. Allow about 5 min for this check.\n\nOptional extension outside this estimate: Paper lab: assume your router is in AS 65000 and sees AS_PATH 65002 65000 65010 for 203.0.113.0/24. Explain why ordinary eBGP loop detection rejects that path. Then imagine the session is established but this prefix is absent. List three checks you would run before changing any policy.",
+      "exercise": "Predict the results before running the verification example (3 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nExplain why a local inbound-policy change can remove a route without a wire withdrawal. Name evidence distinguishing the outcomes. Allow about 5 min for this check.\n\nOptional extension outside this estimate: Paper lab: assume your router is in AS 65000 and sees AS_PATH 65002 65000 65010 for 203.0.113.0/24. Explain why ordinary eBGP loop detection rejects that path. Then imagine the session is established but this prefix is absent. List three checks you would run before changing any policy.\n\nOptional archive exercise outside this estimate: In bgp-policy.pcap, isolate frames 9, 16, 49, and 51. Record the TCP stream and the BGP type and length. The two UPDATEs share a type but differ in their withdrawn-route and path-attribute lengths. Compare the five-byte withdrawn-prefix encoding with the five-byte reachable-prefix encoding in the other UPDATE. Use the exact prefix for comparison because the type and length alone cannot prove that the same route returned.",
       "references": [
         {
           "title": "RFC 4271 · A Border Gateway Protocol 4 (BGP-4)",
@@ -2469,11 +3259,52 @@
           ],
           "answer": 0,
           "explanation": "Session establishment confirms the connection and BGP exchange. Route acceptance and selection have separate conditions."
+        },
+        {
+          "id": "bgp-wire-withdrawal",
+          "difficulty": "advanced",
+          "prompt": "In the archived BGP stream, what proves frame 49 explicitly withdraws a route?",
+          "options": [
+            "BGP type 2 alone",
+            "A five-byte Withdrawn Routes field containing the prefix",
+            "TCP stream 1 remained open",
+            "Total Path Attributes Length is zero alone"
+          ],
+          "answer": 1,
+          "explanation": "The Withdrawn Routes field names the prefix being removed. An UPDATE can also carry attributes and reachable prefixes."
         }
       ],
       "timing": {
         "study": 9,
         "practice": 10
+      },
+      "revisionNotes": "Adds a verified exercise covering one BGP peer stream and an assessment on explicit withdrawal evidence.",
+      "level": "intermediate",
+      "prerequisites": [
+        "network-transport",
+        "network-ipv4"
+      ],
+      "objectives": [
+        "Identify OPEN, KEEPALIVE, and UPDATE messages within a single TCP connection.",
+        "Distinguish a prefix withdrawal from local rejection or failure to install a route.",
+        "Compare the withdrawn and reachable prefix of two captured UPDATE messages."
+      ],
+      "flow": {
+        "title": "Follow the BGP evidence",
+        "steps": [
+          {
+            "label": "Check session state",
+            "detail": "Match the peer and TCP stream before interpreting BGP message types."
+          },
+          {
+            "label": "Check prefix state",
+            "detail": "Read the exact withdrawn and reachable prefixes in the UPDATEs."
+          },
+          {
+            "label": "Check local acceptance",
+            "detail": "Compare import policy and next-hop eligibility for an expected prefix."
+          }
+        ]
       }
     },
     {
@@ -3055,11 +3886,11 @@
     },
     {
       "id": "network-tcp-flow-loss",
-      "revision": 1,
+      "revision": 2,
       "level": "advanced",
       "title": "Separate TCP window limits, loss, and reordering",
       "summary": "Read the TCP window, SACK blocks, and sequence ranges; measure loss by combining a receiver-side capture with sender socket metrics.",
-      "minutes": 24,
+      "minutes": 26,
       "skill": "transport-performance",
       "objectives": [
         "Calculate the effective receive window and packet payload from the advertised fields and headers.",
@@ -3070,7 +3901,7 @@
         "network-transport",
         "network-capture-failure-triage"
       ],
-      "revisionNotes": "First edition. Review the cited editions and distinguish measured lab evidence from worked predictions. Adds a timed verification exercise and an independently checked output fixture.",
+      "revisionNotes": "Adds a tested selective-acknowledgment range model and separates the buffered-block model from measured TCP retransmission and acknowledgment evidence.",
       "flow": {
         "title": "Build a prediction and check it against evidence",
         "steps": [
@@ -3101,6 +3932,16 @@
           "title": "Read cumulative ACKs and selective ACKs as ranges",
           "text": "Suppose a receiver accepts bytes 1000–1999, misses 2000–2999, and buffers 3000–3999. It can keep ACK 2000 because nothing made byte 2000 contiguous. With SACK negotiated it can report block [3000,4000) while the cumulative ACK stays at 2000. A SACK option carries 8-bit Kind, 8-bit Length and one or more blocks, each two 32-bit edges. One block makes the option 10 bytes excluding any alignment padding and other options. When the missing interval arrives, the receiver can acknowledge 4000.\n\nDuplicate ACKs can be caused by a missing segment, by reordering, or by repeated packets. If the missing range first appears later at the receiver without being retransmitted, delivery was reordered at the capture point. Correlate both directions of one connection and, when possible, both endpoints. A capture started after the handshake may lack the window-scale negotiation needed to interpret the effective window.",
           "code": "Receiver order: [1000,2000) → [3000,4000) → [2000,3000)\nACK progression: 2000 → 2000 with SACK [3000,4000) → 4000\nSACK left=edge included; right=edge excluded"
+        },
+        {
+          "title": "Model a buffered range and a cumulative ACK",
+          "text": "This offline model works with half-open byte ranges away from the 32-bit sequence wrap. It prints the cumulative ACK and buffered blocks. It omits window and option-length constraints and the wire ordering of the SACK option. The archive below remains the evidence for the real repeated range and ACK.",
+          "code": "def summarize(ack, intervals):\n    blocks = []\n    for begin, end in sorted(intervals):\n        assert begin < end\n        if begin <= ack:\n            ack = max(ack, end)\n        elif blocks and begin <= blocks[-1][1]:\n            blocks[-1] = (blocks[-1][0], max(end, blocks[-1][1]))\n        else:\n            blocks.append((begin, end))\n    return ack, blocks\n\nbefore = summarize(2000, [(3000, 4000)])\nafter = summarize(2000, [(3000, 4000), (2000, 3000)])\nassert before == (2000, [(3000, 4000)])\nassert after == (4000, [])\nprint(f'gap: ACK {before[0]}, buffered {before[1]}')\nprint(f'gap filled: ACK {after[0]}, buffered {after[1]}')",
+          "example": {
+            "runtime": "python",
+            "filename": "tcp_sack_ranges.py",
+            "expected": "gap: ACK 2000, buffered [(3000, 4000)]\ngap filled: ACK 4000, buffered []"
+          }
         },
         {
           "title": "Explain congestion control and recovery without assuming one algorithm",
@@ -3135,7 +3976,7 @@
           }
         }
       ],
-      "exercise": "Predict the results before running the verification example (3 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nMake one modeled repeat start at 22. Explain its different range and why connection and direction must qualify the comparison. Allow about 6 min for this check.\n\nOptional extension outside this estimate: Run the private baseline and impaired transfer, retaining the same content length. Record receiver-side sequence intervals, Linux sender RTT, qdisc drops, total bytes, and duration. Verify the file arrives intact. If the trace has a hole, distinguish a retransmission from reordering using the repeated byte range and a matching ACK or SACK. In a separate calculation, compute the effective window for raw 16,000 with a shift of 2, then the payload fit for IPv4 MTU 1500, 20 IP bytes and 32 TCP bytes. Expected calculations: 64,000 window bytes and 1,448 payload bytes. Remove the qdisc and confirm the baseline returns.",
+      "exercise": "Predict the results before running the verification example (3 min).\n\nRun it with Python 3 and compare the results with your prediction (2 min).\n\nMake one modeled repeat start at 22. Explain its different range and why connection and direction must qualify the comparison. Allow about 6 min for this check.\n\nOptional extension outside this estimate: Run the private baseline and impaired transfer, retaining the same content length. Record receiver-side sequence intervals, Linux sender RTT, qdisc drops, total bytes, and duration. Verify the file arrives intact. If the trace has a hole, distinguish a retransmission from reordering using the repeated byte range and a matching ACK or SACK. In a separate calculation, compute the effective window for raw 16,000 with a shift of 2, then the payload fit for IPv4 MTU 1500, 20 IP bytes and 32 TCP bytes. Expected calculations: 64,000 window bytes and 1,448 payload bytes. Remove the qdisc and confirm the baseline returns.\n\nOptional SACK exercise outside this estimate: In the range model, split the high block into [3000,3500) and [3500,4000). The ACK should stay at 2000 and the adjacent buffered intervals form one block [3000,4000). Add [2000,2500) and confirm the cumulative ACK advances to 2500 while the high block remains buffered. These SACK inputs are modeled. Use archived frames 4–7 to contrast the measured retransmissions and cumulative ACK.",
       "references": [
         {
           "title": "RFC 9293 §3.1 · TCP header fields",
@@ -3286,7 +4127,7 @@
         }
       ],
       "timing": {
-        "study": 13,
+        "study": 15,
         "practice": 11
       }
     },
@@ -5595,6 +6436,127 @@
         "study": 17,
         "practice": 12
       }
+    },
+    {
+      "id": "network-ripv2-route-expiry",
+      "title": "Trace RIPv2 split horizon and route expiry",
+      "summary": "Follow a learned IPv4 route from a usable metric to a metric-16 withdrawal and final deletion.",
+      "skill": "RIPv2 operation",
+      "level": "intermediate",
+      "minutes": 22,
+      "revision": 1,
+      "prerequisites": [
+        "network-vlan-routing-fib"
+      ],
+      "objectives": [
+        "Explain the difference between simple split horizon and poisoned reverse.",
+        "Calculate timeout and garbage-collection boundaries for a learned RIPv2 route.",
+        "Predict a route state if a valid replacement arrives during the withdrawal period."
+      ],
+      "flow": {
+        "title": "Follow the decision",
+        "steps": [
+          {
+            "label": "Follow one learned prefix",
+            "detail": "RIPv2 shares IPv4 route information using a distance metric."
+          },
+          {
+            "label": "Choose what goes back toward the source",
+            "detail": "The receiving router learned the route from its west interface."
+          },
+          {
+            "label": "Expire the route and advertise its loss",
+            "detail": "RFC 2453 describes a route timeout of 180 seconds."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Follow one learned prefix",
+          "text": "RIPv2 shares IPv4 route information using a distance metric. In this exercise, a neighbor advertises a route with metric 2, and adding the receiving network’s cost of 1 produces metric 3. Metric 16 means unreachable in RIP. The exchange carries each route’s prefix and mask. These rules describe RIPv2, the IPv4 variant."
+        },
+        {
+          "title": "Choose what goes back toward the source",
+          "text": "The receiving router learned the route from its west interface. With simple split horizon, its westbound advertisements omit that route. With poisoned reverse on that interface, its westbound advertisements include the same prefix with metric 16. An eastbound advertisement can still include the current valid metric. This makes it harder for two routers to tell each other they have a usable path through each other, but it cannot prevent every routing loop."
+        },
+        {
+          "title": "Expire the route and advertise its loss",
+          "text": "RFC 2453 describes a route timeout of 180 seconds. A valid refresh restarts that route timer. In this example, the latest valid refresh is at time 120. At time 300, the route becomes unusable and its metric is set to 16. The route remains in the routing protocol’s table during garbage collection to advertise the change. At time 420, the additional 120 seconds have elapsed and the entry is deleted.\n\nThe forwarding decision and retained RIP state are separate. A retained metric 16 entry is not a next hop. A valid replacement can clear garbage collection and establish a usable route again."
+        },
+        {
+          "title": "Run the route timer model",
+          "text": "This is an offline paper lab executed with Python. It chooses a single route, ignores neighboring advertisements except for the stated refresh/replacement, and uses RFC timers as model inputs. It does not simulate a vendor’s update scheduling jitter, kernel installation, or convergence.",
+          "code": "TIMEOUT = 180\nGARBAGE = 120\nINFINITY = 16\n\ndef route_state(now, last_good=120):\n    age = now - last_good\n    if age >= TIMEOUT + GARBAGE:\n        return 'deleted', None\n    if age >= TIMEOUT:\n        return 'unusable', INFINITY\n    return 'usable', 3\n\ndef advertisement(state, outgoing, learned_on='west', reverse=False):\n    _, metric = state\n    if metric is None:\n        return None\n    if outgoing == learned_on:\n        return INFINITY if reverse else None\n    return metric\n\nactive = route_state(299)\nassert advertisement(active, 'west') is None\nprint('west, simple: omitted')\nprint('west, poisoned reverse:', advertisement(active, 'west', reverse=True))\nprint('east, usable:', advertisement(active, 'east'))\nfor now in (299, 300, 419, 420):\n    state, metric = route_state(now)\n    print(f't={now}: {state}; metric={metric if metric is not None else \"-\"}')\nassert route_state(419) == ('unusable', 16)\nassert route_state(420) == ('deleted', None)\n\nassert route_state(350)[0] == 'unusable'\nassert route_state(350, last_good=350) == ('usable', 3)\nprint('t=350: valid replacement restores route')",
+          "example": {
+            "runtime": "python",
+            "filename": "ripv2_expiry_model.py",
+            "expected": "west, simple: omitted\nwest, poisoned reverse: 16\neast, usable: 3\nt=299: usable; metric=3\nt=300: unusable; metric=16\nt=419: unusable; metric=16\nt=420: deleted; metric=-\nt=350: valid replacement restores route"
+          }
+        }
+      ],
+      "exercise": "Predict the last usable second and first deleted second before you run the fixture. Then use 140 as the time of the last valid refresh. Test times 319, 320, 439 and 440. Compare westbound simple split horizon and poisoned reverse at time 319. In a separate version, make a valid replacement arrive during garbage collection and check whether the route is still marked unusable immediately afterwards.",
+      "timing": {
+        "study": 10,
+        "practice": 12
+      },
+      "references": [
+        {
+          "title": "RFC 2453 · Split horizon and poisoned reverse",
+          "url": "https://www.rfc-editor.org/rfc/rfc2453.html#section-3.4.3",
+          "organization": "IETF / RFC Editor",
+          "authority": "Defines omission and poisoning on the interface from which a route was learned.",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "RFC 2453 · RIP timers",
+          "url": "https://www.rfc-editor.org/rfc/rfc2453.html#section-3.8",
+          "organization": "IETF / RFC Editor",
+          "authority": "Defines route timeout, immediate unusability at metric 16, and delayed deletion.",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "ripv2-poisoned-reverse",
+          "difficulty": "beginner",
+          "prompt": "A route was learned from west. What does poisoned reverse advertise for it toward west?",
+          "options": [
+            "A metric of 16",
+            "A metric of 0",
+            "The same usable metric",
+            "A larger mask"
+          ],
+          "answer": 0,
+          "explanation": "Poisoned reverse advertises the route back as unreachable. Simple split horizon omits it instead."
+        },
+        {
+          "id": "ripv2-expiry-boundary",
+          "difficulty": "advanced",
+          "prompt": "The last valid refresh was at t=120. What happens at t=300 without updates?",
+          "options": [
+            "The route disappears immediately with no protocol state retained",
+            "The route becomes unusable and remains present with metric 16 until garbage collection ends",
+            "The old route is permanently usable",
+            "The route becomes a default gateway"
+          ],
+          "answer": 1,
+          "explanation": "The 180-second timeout has elapsed. Stored RIP information is retained to signal the withdrawal during the 120-second garbage-collection phase."
+        },
+        {
+          "id": "ripv2-recovery-during-garbage",
+          "difficulty": "interview",
+          "prompt": "A valid replacement arrives while garbage collection is still running. What should the router do?",
+          "options": [
+            "Leave the replacement unusable until deletion",
+            "Ignore every update from all neighbors",
+            "Replace the unusable entry and clear garbage collection",
+            "Apply the poison to every route in the table"
+          ],
+          "answer": 2,
+          "explanation": "The valid replacement supplants the unusable route and ends the old deletion process."
+        }
+      ],
+      "revisionNotes": "First publication with individually checked examples, practice, and a step walkthrough."
     }
   ]
 }

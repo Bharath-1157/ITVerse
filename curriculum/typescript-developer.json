@@ -3451,6 +3451,280 @@
           "solution": "Share decode, branch on result.ok, then narrow on result.value.kind === 'latency'. Give the non-latency path an explicit ignored or alternate outcome. Keep transport details separate."
         }
       ]
+    },
+    {
+      "id": "ts-review-predicates-and-request-states",
+      "revision": 1,
+      "title": "Decode a request into loading, ready, or failed",
+      "summary": "Validate unknown responses and render each legal request state explicitly.",
+      "minutes": 28,
+      "skill": "TypeScript runtime validation",
+      "level": "intermediate",
+      "objectives": [
+        "Implement a predicate that checks the complete response shape.",
+        "Represent loading, ready and failure as distinct union members.",
+        "Use an exhaustive switch so a new state needs an explicit renderer."
+      ],
+      "prerequisites": [
+        "ts-narrowing-control-flow"
+      ],
+      "revisionNotes": "First publication with an executable example, a walkthrough, and checked practice outcomes.",
+      "timing": {
+        "study": 12,
+        "practice": 16
+      },
+      "flow": {
+        "title": "Trace the decision",
+        "steps": [
+          {
+            "label": "Inspect incoming data",
+            "detail": "Check the type and fields at the boundary."
+          },
+          {
+            "label": "Create one state",
+            "detail": "Attach data or an error only to the state that owns it."
+          },
+          {
+            "label": "Render by tag",
+            "detail": "Use the tag to narrow the state before accessing its payload."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Check both sides of a type predicate",
+          "text": "The return type item is Ticket states that true means the value satisfies Ticket and false excludes Ticket. Check every required property. A predicate whose test only admits urgent tickets would be too narrow for the declared Ticket type because valid non-urgent tickets would fall into the false branch."
+        },
+        {
+          "title": "Model loading success and failure",
+          "text": "Keep a tag and fields together. Loading has no payload. A successful response has a title and urgency. Failure has a reason. With strict checking, an exhaustive switch and a never check force a decision when another variant is introduced."
+        },
+        {
+          "title": "Run the decoder against valid and malformed inputs",
+          "text": "Run the same code against a normal non-urgent ticket, an urgent ticket, a string urgency, and null. Both legal boolean values must pass. Check the loading branch before any response is decoded.",
+          "code": "export {};\ntype Ticket = { title: string; urgent: boolean };\ntype Request =\n  | { tag: \"loading\" }\n  | { tag: \"ready\"; ticket: Ticket }\n  | { tag: \"failed\"; reason: string };\n\nfunction isTicket(value: unknown): value is Ticket {\n  return typeof value === \"object\" && value !== null &&\n    \"title\" in value && typeof value.title === \"string\" &&\n    \"urgent\" in value && typeof value.urgent === \"boolean\";\n}\n\nfunction finish(value: unknown): Request {\n  return isTicket(value) ? { tag: \"ready\", ticket: value } :\n    { tag: \"failed\", reason: \"invalid response\" };\n}\n\nfunction message(state: Request): string {\n  switch (state.tag) {\n    case \"loading\": return \"waiting\";\n    case \"ready\": return state.ticket.title + (state.ticket.urgent ? \" (urgent)\" : \" (normal)\");\n    case \"failed\": return state.reason;\n    default: {\n      const missing: never = state;\n      return missing;\n    }\n  }\n}\n\nconsole.log(message({ tag: \"loading\" }));\nfor (const input of [\n  {title: \"sync\", urgent: false}, {title: \"restart\", urgent: true},\n  {title: \"invalid\", urgent: \"true\"}, null,\n]) console.log(message(finish(input)));",
+          "example": {
+            "runtime": "typescript",
+            "filename": "ticket_states.ts",
+            "expected": "waiting\nsync (normal)\nrestart (urgent)\ninvalid response\ninvalid response",
+            "emit": true
+          }
+        }
+      ],
+      "exercise": "Add an input with a missing urgent field and one with title 7. Expect invalid response twice. Add a cancelled variant with no renderer and run the strict type checker. Add an explicit branch, then expect cancelled.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Predict a normal ticket",
+          "prompt": "What state does an urgent field of false create?",
+          "solution": "Ready. The value is a boolean and false is legal."
+        },
+        {
+          "level": "intermediate",
+          "title": "Reject the missing property",
+          "prompt": "Send an object containing only title. Record the message.",
+          "solution": "The guard rejects the missing boolean. The message is invalid response."
+        },
+        {
+          "level": "advanced",
+          "title": "Compile with a new variant",
+          "prompt": "Add cancelled to Request and recompile before changing message.",
+          "solution": "The default branch receives cancelled, so the never assignment fails."
+        },
+        {
+          "level": "interview",
+          "title": "Explain a dishonest false branch",
+          "prompt": "Why would an urgent-only predicate named isTicket mislead a caller?",
+          "solution": "The type checker could exclude Ticket from the false branch even though a non-urgent ticket is valid."
+        }
+      ],
+      "questions": [
+        {
+          "id": "ticket-all-fields",
+          "difficulty": "beginner",
+          "prompt": "Which input passes isTicket?",
+          "options": [
+            "{title: 7, urgent: false}",
+            "{title: 'sync', urgent: false}",
+            "{title: 'sync', urgent: 'false'}"
+          ],
+          "answer": 1,
+          "explanation": "The guard requires a string title and an actual boolean. Both true and false are booleans."
+        },
+        {
+          "id": "ticket-request-tags",
+          "difficulty": "advanced",
+          "prompt": "Which field can the renderer access after checking tag === 'failed'?",
+          "options": [
+            "ticket",
+            "reason",
+            "urgent without accessing a ticket"
+          ],
+          "answer": 1,
+          "explanation": "The failed variant owns reason. Narrowing by the tag exposes only that variant’s fields."
+        },
+        {
+          "id": "ticket-predicate-negative",
+          "difficulty": "interview",
+          "prompt": "Why test both urgent and non-urgent tickets?",
+          "options": [
+            "TypeScript emits a validator from the return annotation.",
+            "False from a predicate can exclude its target type, so all legal values must pass.",
+            "Only an urgent ticket reaches the ready branch."
+          ],
+          "answer": 1,
+          "explanation": "The predicate annotation guides static narrowing. Runtime checks must match the declared type on both branches."
+        }
+      ],
+      "references": [
+        {
+          "title": "TypeScript Handbook · Type predicates and discriminated unions",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/narrowing.html",
+          "accessed": "2026-12-27"
+        }
+      ]
+    },
+    {
+      "id": "ts-portfolio-typed-readers-and-sinks",
+      "revision": 1,
+      "title": "Build a generic reader and a safe event sink",
+      "summary": "Keep a field’s type during lookup and check which callbacks can accept each event.",
+      "minutes": 33,
+      "skill": "TypeScript portfolio boundaries",
+      "level": "advanced",
+      "objectives": [
+        "Write a generic reader whose return type follows the key.",
+        "Explain callback compatibility using a counterexample.",
+        "Keep small generic boundaries readable with named domain wrappers."
+      ],
+      "prerequisites": [
+        "ts-validated-events",
+        "ts-generic-key-projections"
+      ],
+      "revisionNotes": "First publication with an executable example, a walkthrough, and checked practice outcomes.",
+      "timing": {
+        "study": 14,
+        "practice": 19
+      },
+      "flow": {
+        "title": "Trace the decision",
+        "steps": [
+          {
+            "label": "Bind the key to the actual record",
+            "detail": "Constrain K to keyof T and return T[K]."
+          },
+          {
+            "label": "Compare callback inputs",
+            "detail": "Find a value the caller can send to the sink."
+          },
+          {
+            "label": "Choose a readable boundary",
+            "detail": "Use library helpers internally and name the domain-facing operation."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Keep the lookup result tied to the requested key",
+          "text": "A key of T is one of the known property names of T. T[K] is the value type for that key. When the call requests retries, keeping that relationship lets the caller compute with a number. Returning a broad union or unknown would lose information the helper can preserve."
+        },
+        {
+          "title": "Reason about which callback can accept all calls",
+          "text": "A route that accepts a sink for every Event can send either a note or a report. A sink accepting only reports would reject a legitimate note. With strictFunctionTypes, a function type accepting every Event can be used for reports, and the reverse assignment fails. TypeScript applies a different compatibility rule to method declarations, so use function types for these checked callback examples."
+        },
+        {
+          "title": "Separate generic plumbing from the named domain action",
+          "text": "Use readField for the small generic operation and publishReport for the application step. The helper knows no report policy. The wrapper documents that a report is emitted and a scoped number is returned."
+        },
+        {
+          "title": "Check both valid calls and rejected source",
+          "text": "The fixture reports a numeric retry count and a string title. The expect-error directives require the compiler to reject two deliberately invalid calls in a function that is never executed. If either compile-time guard stops working, tsc fails the fixture.",
+          "code": "export {};\ntype Report = { tag: \"report\"; title: string; retries: number };\ntype Note = { tag: \"note\"; text: string };\ntype Event = Report | Note;\ntype Sink<T> = (item: T) => void;\n\nfunction readField<T, K extends keyof T>(item: T, key: K): T[K] {\n  return item[key];\n}\n\nfunction publishReport(report: Report, sink: Sink<Report>): number {\n  sink(report);\n  return readField(report, \"retries\");\n}\n\nconst allEvents: Sink<Event> = event => {\n  console.log(event.tag === \"report\" ? \"report \" + event.title : \"note \" + event.text);\n};\nconst reportsOnly: Sink<Report> = report => console.log(report.title);\nconst report: Report = { tag: \"report\", title: \"inventory\", retries: 2 };\nconsole.log(\"next retry \" + (publishReport(report, allEvents) + 1));\nconsole.log(\"title \" + readField(report, \"title\"));\n\nfunction checkRejectedCalls() {\n  // @ts-expect-error The field is not a key of Report.\n  readField(report, \"region\");\n  // @ts-expect-error A report-only callback cannot consume any Event.\n  const unsafe: Sink<Event> = reportsOnly;\n  return unsafe;\n}",
+          "example": {
+            "runtime": "typescript",
+            "filename": "typed_readers.ts",
+            "expected": "report inventory\nnext retry 3\ntitle inventory",
+            "emit": true
+          }
+        }
+      ],
+      "exercise": "Change retries to 0 and expect next retry 1. Use title as the key to confirm the value remains a string. In a scratch copy, remove each expect-error directive individually and record the strict compiler error before restoring it.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Read the title",
+          "prompt": "What type does readField(report, 'title') return?",
+          "solution": "string, because the selected property is Report['title']."
+        },
+        {
+          "level": "intermediate",
+          "title": "Keep zero as a number",
+          "prompt": "Set retries to 0 and run the project.",
+          "solution": "The next retry line prints 1 because readField returns the numeric property."
+        },
+        {
+          "level": "advanced",
+          "title": "Try the wrong callback",
+          "prompt": "Remove the directive for the report-only callback and run strict tsc.",
+          "solution": "The callback cannot accept Event because Event also allows Note."
+        },
+        {
+          "level": "interview",
+          "title": "Choose a smaller API",
+          "prompt": "Where should you reference the report tag and policy?",
+          "solution": "Keep domain actions in publishReport and use readField only to preserve a valid key’s result type."
+        }
+      ],
+      "questions": [
+        {
+          "id": "reader-key-result",
+          "difficulty": "beginner",
+          "prompt": "Which type ties a read to its exact selected field?",
+          "options": [
+            "unknown",
+            "T[K]",
+            "keyof T by itself"
+          ],
+          "answer": 1,
+          "explanation": "The indexed access result is the field value type. keyof T restricts the permitted field names."
+        },
+        {
+          "id": "reader-domain-wrapper",
+          "difficulty": "advanced",
+          "prompt": "What belongs in publishReport rather than readField?",
+          "options": [
+            "The action that emits the report to a sink.",
+            "The constraint K extends keyof T.",
+            "The generic return expression item[key]."
+          ],
+          "answer": 0,
+          "explanation": "A domain wrapper names the side effect. Key lookup is independent of reporting policy."
+        },
+        {
+          "id": "reader-sink-substitution",
+          "difficulty": "interview",
+          "prompt": "Why is a report-only sink unsafe as Sink<Event>?",
+          "options": [
+            "It must accept additional callback arguments.",
+            "The event property order would change.",
+            "A caller could send a Note, which the sink cannot accept."
+          ],
+          "answer": 2,
+          "explanation": "A callback that consumes a smaller input set cannot safely replace one promised to accept the larger set."
+        }
+      ],
+      "references": [
+        {
+          "title": "TypeScript Handbook · Generic constraints",
+          "url": "https://www.typescriptlang.org/docs/handbook/2/generics.html",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "TypeScript TSConfig · strictFunctionTypes",
+          "url": "https://www.typescriptlang.org/tsconfig/strictFunctionTypes.html",
+          "accessed": "2026-12-27"
+        }
+      ]
     }
   ]
 }

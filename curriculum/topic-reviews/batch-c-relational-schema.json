@@ -1,0 +1,250 @@
+[
+  {
+    "trackId": "sql-developer",
+    "moduleId": "schema-design",
+    "title": "Many-to-many relationships",
+    "reviewed": "2026-12-27",
+    "checks": {
+      "explanation": {
+        "section": "Split a many-to-many relationship into its own table",
+        "note": "Explains Many-to-many relationships with the concrete decision and its boundary cases."
+      },
+      "example": {
+        "filename": "normalized_members.sql",
+        "note": "The join returned three memberships for two people and two clubs."
+      },
+      "diagram": {
+        "id": "sql-membership-dependency-replay",
+        "note": "Frame 1 shows the composite relationship key with both endpoint tables."
+      },
+      "exercise": {
+        "note": "SQLite rejected both a repeated pair and an orphan club ID in separate variants."
+      },
+      "assessment": {
+        "id": "member-many-to-many",
+        "note": "Checks where the association is stored."
+      },
+      "reference": {
+        "url": "https://www.sqlite.org/foreignkeys.html",
+        "note": "Checked foreign-key existence and enforcement."
+      }
+    }
+  },
+  {
+    "trackId": "sql-developer",
+    "moduleId": "schema-design",
+    "title": "Functional dependencies",
+    "reviewed": "2026-12-27",
+    "checks": {
+      "explanation": {
+        "section": "Name the determinant of each fact",
+        "note": "Explains Functional dependencies with the concrete decision and its boundary cases."
+      },
+      "example": {
+        "filename": "normalized_members.sql",
+        "note": "A single club update changed the joined name for both people in club 10."
+      },
+      "diagram": {
+        "id": "sql-membership-dependency-replay",
+        "note": "Frame 1 separates three determinants and the facts they own."
+      },
+      "exercise": {
+        "note": "A practice variant renamed club 20 and observed one matching reader row."
+      },
+      "assessment": {
+        "id": "member-determinant",
+        "note": "Tests the determinant for the club’s current name."
+      },
+      "reference": {
+        "url": "https://www.ibm.com/think/topics/database-normalization",
+        "note": "Checked partial dependence and normalized relationship design."
+      }
+    }
+  },
+  {
+    "trackId": "sql-developer",
+    "moduleId": "schema-design",
+    "title": "Normalization",
+    "reviewed": "2026-12-27",
+    "checks": {
+      "explanation": {
+        "section": "Normalize by moving facts that depend on only part of a key",
+        "note": "Explains Normalization with the concrete decision and its boundary cases."
+      },
+      "example": {
+        "filename": "normalized_members.sql",
+        "note": "The join reconstructs the roster after moving duplicated names away from the pair."
+      },
+      "diagram": {
+        "id": "sql-membership-dependency-replay",
+        "note": "Frames 1 and 2 contrast relationship rows with one named club row."
+      },
+      "exercise": {
+        "note": "Changing the club name once was visible to both memberships; modifying the other club touched one reader row."
+      },
+      "assessment": {
+        "id": "member-normalize-club",
+        "note": "Tests the reason to split a partial dependency."
+      },
+      "reference": {
+        "url": "https://www.ibm.com/think/topics/database-normalization",
+        "note": "Checked second normal form and the distinction from transitive dependency."
+      }
+    }
+  },
+  {
+    "trackId": "sql-developer",
+    "moduleId": "schema-design",
+    "title": "Generated columns",
+    "reviewed": "2026-12-27",
+    "checks": {
+      "explanation": {
+        "section": "Define a derived value the database can keep current",
+        "note": "Explains Generated columns with the concrete decision and its boundary cases."
+      },
+      "example": {
+        "filename": "derived_stock.sql",
+        "note": "Verified generated totals 600 and 1200 after a source-field update."
+      },
+      "diagram": {
+        "id": "sql-stock-derived-and-unique",
+        "note": "Frames 1 and 3 show computation and the maintained result."
+      },
+      "exercise": {
+        "note": "Updating cents changed the generated total; writing the generated column directly was rejected."
+      },
+      "assessment": {
+        "id": "stock-generated-update",
+        "note": "Tests which input fields can change the generated value."
+      },
+      "reference": {
+        "url": "https://www.sqlite.org/gencol.html",
+        "note": "Checked same-row expressions, stored/virtual timing, and direct write limits."
+      }
+    }
+  },
+  {
+    "trackId": "sql-developer",
+    "moduleId": "schema-design",
+    "title": "Unique index semantics",
+    "reviewed": "2026-12-27",
+    "checks": {
+      "explanation": {
+        "section": "Use a unique index with the intended missing-value rule",
+        "note": "Explains Unique index semantics with the concrete decision and its boundary cases."
+      },
+      "example": {
+        "filename": "derived_stock.sql",
+        "note": "Both missing keys survived while a duplicate normalized key used the conflict path."
+      },
+      "diagram": {
+        "id": "sql-stock-derived-and-unique",
+        "note": "Frame 2 traces the duplicate normalized key."
+      },
+      "exercise": {
+        "note": "A variant without the conflict handler failed the exact unique index, and DO NOTHING retained the first row."
+      },
+      "assessment": {
+        "id": "stock-unique-null",
+        "note": "Checks SQLite’s NULL uniqueness policy."
+      },
+      "reference": {
+        "url": "https://www.sqlite.org/lang_createindex.html#unique_indexes",
+        "note": "Checked unique index errors and interpretation of NULL."
+      }
+    }
+  },
+  {
+    "trackId": "sql-developer",
+    "moduleId": "schema-design",
+    "title": "Controlled denormalization",
+    "reviewed": "2026-12-27",
+    "checks": {
+      "explanation": {
+        "section": "Compare generated storage with a stale manual copy",
+        "note": "Explains Controlled denormalization with the concrete decision and its boundary cases."
+      },
+      "example": {
+        "filename": "derived_stock.sql",
+        "note": "The stored derived field stayed coherent at 1200 while the manual duplicate remained 600."
+      },
+      "diagram": {
+        "id": "sql-stock-derived-and-unique",
+        "note": "Frame 3 contrasts maintained derived data with the manual snapshot."
+      },
+      "exercise": {
+        "note": "Changing cents updated the stored expression without a cache write; the independent snapshot stayed at 600."
+      },
+      "assessment": {
+        "id": "stock-denormalized-snapshot",
+        "note": "Tests the staleness boundary and source of truth."
+      },
+      "reference": {
+        "url": "https://www.sqlite.org/gencol.html",
+        "note": "Checked the storage-time recomputation and resource tradeoffs of stored generated columns."
+      }
+    }
+  },
+  {
+    "trackId": "sql-developer",
+    "moduleId": "writes-and-migrations",
+    "title": "DELETE",
+    "reviewed": "2026-12-27",
+    "checks": {
+      "explanation": {
+        "section": "Scope a delete to the full membership key",
+        "note": "Explains whole-table deletion, partial-key selection and row counts."
+      },
+      "example": {
+        "filename": "normalized_members.sql",
+        "note": "Verified one scoped deletion, two rows remaining and rollback to three rows."
+      },
+      "diagram": {
+        "id": "sql-membership-dependency-replay",
+        "note": "The final frame traces both predicate and rollback."
+      },
+      "exercise": {
+        "note": "Removing the club filter deleted two rows and rollback still restored the original three."
+      },
+      "assessment": {
+        "id": "member-delete-scope",
+        "note": "Tests what rows a broader WHERE predicate selects."
+      },
+      "reference": {
+        "url": "https://www.sqlite.org/lang_delete.html",
+        "note": "Checked what DELETE does with and without a WHERE predicate."
+      }
+    }
+  },
+  {
+    "trackId": "sql-developer",
+    "moduleId": "writes-and-migrations",
+    "title": "Conflict handling",
+    "reviewed": "2026-12-27",
+    "checks": {
+      "explanation": {
+        "section": "Choose a targeted action for a duplicate",
+        "note": "Explains which key activates the UPSERT and what is updated."
+      },
+      "example": {
+        "filename": "derived_stock.sql",
+        "note": "Only the existing row changed from two units to four; no new ID 4 appeared."
+      },
+      "diagram": {
+        "id": "sql-stock-derived-and-unique",
+        "note": "Frame 2 follows matching and updating the existing record."
+      },
+      "exercise": {
+        "note": "Removing the handler raised a duplicate-key error, and switching to DO NOTHING left the original total unchanged."
+      },
+      "assessment": {
+        "id": "stock-target-conflict",
+        "note": "Checks the targeted update and result."
+      },
+      "reference": {
+        "url": "https://www.sqlite.org/lang_upsert.html",
+        "note": "Checked conflict target selection and excluded column values."
+      }
+    }
+  }
+]

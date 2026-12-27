@@ -1,0 +1,626 @@
+[
+  {
+    "id": "ts-ticket-boundary-and-states",
+    "lessonId": "ts-review-predicates-and-request-states",
+    "title": "Trace the request and its payload",
+    "summary": "Read the tag before the payload.",
+    "frames": [
+      {
+        "title": "Start before data arrives",
+        "caption": "Loading has no ticket. The renderer can display waiting immediately.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Request",
+            "detail": "No response yet",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Loading",
+            "detail": "tag: loading",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Message",
+            "detail": "waiting",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "create"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "render"
+          }
+        ]
+      },
+      {
+        "title": "Accept the entire Ticket shape",
+        "caption": "The title is a string and urgent is a boolean. False is a valid result, so the state becomes ready.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Payload",
+            "detail": "sync · urgent false",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Predicate",
+            "detail": "Both checks pass",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Ready",
+            "detail": "sync (normal)",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "validate"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "narrow"
+          }
+        ]
+      },
+      {
+        "title": "Reject just one incorrect field",
+        "caption": "The text true is a string. A failed state carries a reason and the renderer reads it.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Payload",
+            "detail": "urgent is text",
+            "kind": "warning",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Predicate",
+            "detail": "Boolean check fails",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Failed",
+            "detail": "invalid response",
+            "kind": "warning",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "reject"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "render"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The annotation does not perform a runtime check.",
+      "Each tag gives the renderer a different allowed shape."
+    ]
+  },
+  {
+    "id": "ts-typed-readers-and-sinks",
+    "lessonId": "ts-portfolio-typed-readers-and-sinks",
+    "title": "Follow the type from the field to the caller",
+    "summary": "Distinguish a precise output type from a broad callback input.",
+    "frames": [
+      {
+        "title": "Read one real property",
+        "caption": "The literal key retries selects number. The caller increments a number, so retries 2 yields next retry 3.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Report",
+            "detail": "retries 2",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Literal key",
+            "detail": "retries",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Value type",
+            "detail": "number · next 3",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "select"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "return"
+          }
+        ]
+      },
+      {
+        "title": "Accept a broad consumer",
+        "caption": "The wrapper promises to send Report. The all-events sink already accepts Report plus Note, so the call is safe.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Wrapper",
+            "detail": "Sends Report",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Sink",
+            "detail": "Accepts Report and Note",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Outcome",
+            "detail": "Both contracts agree",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "pass"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "accept"
+          }
+        ]
+      },
+      {
+        "title": "Reject the narrower consumer",
+        "caption": "An Event caller can send a Note. A ReportsOnly sink would read a field that Note does not promise.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Caller",
+            "detail": "May send Note",
+            "kind": "warning",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "ReportsOnly",
+            "detail": "Accepts Report alone",
+            "kind": "muted",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Compiler",
+            "detail": "Rejects substitution",
+            "kind": "warning",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "possible"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "reject"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Compatibility depends on the values that can cross the boundary.",
+      "Use small helpers internally and name a domain action at the call site."
+    ]
+  },
+  {
+    "id": "sql-rank-and-neighbor-replay",
+    "lessonId": "sql-peer-ranking-and-neighbors",
+    "title": "Follow peer groups, neighbor rows and the winning record",
+    "summary": "Three windows answer different questions about the same log.",
+    "frames": [
+      {
+        "title": "Keep the score tie",
+        "caption": "The r partition starts with equal scores. The next distinct score gets RANK 3 or DENSE_RANK 2.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Scores",
+            "detail": "90 · 90 · 70",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "RANK",
+            "detail": "1 · 1 · 3",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "DENSE_RANK",
+            "detail": "1 · 1 · 2",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "peers"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "compare"
+          }
+        ]
+      },
+      {
+        "title": "Restart neighbors for a second stream",
+        "caption": "An r row at position 2 can read both neighbors. The only s row has neither.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Stream r",
+            "detail": "90 · 90 · 70",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "LAG / LEAD",
+            "detail": "ID 2 reads 90 and 70",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Stream s",
+            "detail": "ID 4 has no neighbor",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "look up"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "separate"
+          }
+        ]
+      },
+      {
+        "title": "Keep an explicit winner",
+        "caption": "Rows 1 and 2 have the same stream/tick key. With ascending IDs, row 1 gets position 1.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Group",
+            "detail": "r at tick 1 · IDs 1 and 2",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "ROW_NUMBER",
+            "detail": "1 before 2",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Keep only 1",
+            "detail": "Publish ID 1",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "order"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "filter"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "Different windows can use different orders on the same rows.",
+      "A window function produces a value for each input row before the outer filter acts."
+    ]
+  },
+  {
+    "id": "sql-day-grain-and-streaks",
+    "lessonId": "sql-daily-windows-and-islands",
+    "title": "Follow events through daily windows",
+    "summary": "Separate event grain, report rows and streaks.",
+    "frames": [
+      {
+        "title": "Combine events on the same UTC date",
+        "caption": "Two timestamps on January 1 become a single daily row with total 5.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Events",
+            "detail": "January 1 · scores 2 and 3",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Bucket",
+            "detail": "date(ts) groups by day",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Daily row",
+            "detail": "January 1 · 5",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "group"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "sum"
+          }
+        ]
+      },
+      {
+        "title": "The rolling frame uses report rows",
+        "caption": "January 3 is absent. January 4's prior report row is January 2.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Previous row",
+            "detail": "January 2 · 4",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Current row",
+            "detail": "January 4 · 5",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Rolling total",
+            "detail": "4 + 5 = 9",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "frame"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "sum"
+          }
+        ]
+      },
+      {
+        "title": "A missing day separates two runs",
+        "caption": "The day index jumps from 1 to 3 between January 2 and January 4. The row number advances from 2 to 3.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "First run",
+            "detail": "January 1 through January 2",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Gap",
+            "detail": "January 3 is missing",
+            "kind": "warning",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Second run",
+            "detail": "January 4 through January 5",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "separate"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "split"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "The input uses UTC ISO timestamps.",
+      "Use one row per day before grouping consecutive days."
+    ]
+  }
+]

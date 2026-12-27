@@ -1,6 +1,6 @@
 # Networking coverage matrix
 
-All 27 networking modules have published content. The inventory names 165 concepts, 126 with direct lesson links. There are 33 lessons, 146 scored questions, 39 field guides, 63 wire tables, 159 searchable command examples, and 76 RFC records. All 33 lessons have a walkthrough, a runnable exercise, and separate study and practice estimates. The interactive OSI walkthrough, 16 wire decoders, and seven published real lab captures support the lessons. A new offline exercise traces TCP close and the DNS request and response in the packet foundations capture. [Offline exercise](../networking-labs/packet-foundations/TRANSPORT_DNS_WALKTHROUGH.md) [CLI configuration library](https://itverse-production.up.railway.app/configurations) · [Lab validation report](LAB_VALIDATION_REPORT.md)
+All 27 networking modules have published content. The inventory names 165 concepts, 133 with direct lesson links. There are 40 lessons, 168 scored questions, 39 field guides, 63 wire tables, 159 searchable command examples, and 76 RFC records. All 40 lessons have a walkthrough, a runnable exercise, and separate study and practice estimates. The interactive OSI walkthrough, 16 wire decoders, and seven published real lab captures support the lessons. A new offline exercise traces TCP close and the DNS request and response in the packet foundations capture. [Offline exercise](../networking-labs/packet-foundations/TRANSPORT_DNS_WALKTHROUGH.md) [CLI configuration library](https://itverse-production.up.railway.app/configurations) · [Lab validation report](LAB_VALIDATION_REPORT.md)
 
 | Level | Area | Status | Evidence and gaps |
 | ---: | --- | --- | --- |
@@ -18,6 +18,12 @@ All 27 networking modules have published content. The inventory names 165 concep
 | 11 | Production operations | IN PROGRESS | An operations chapter covers change scope, baselines, telemetry, rollback and a production-style evidence handoff. Extend through real device and repeated convergence cases. |
 | 12 | Expert engineering | IN PROGRESS | The evidence-design capstone combines observations from separate passed labs and includes a multi-site design and rollback rubric. Integrated multi-site failure, scaling and full EVPN validation remain open. |
 
+## Verified teaching batch
+
+- Subnet and IPv6 lessons trace variable-length allocation, canonical text, delegated prefixes, duplicate-address detection and host lifetimes. The SLAAC lab distinguishes observed neighbor traffic from modeled timer cases. [IPv6 neighbor capture walkthrough](../networking-labs/packet-foundations/IPV6_NEIGHBOR_WALKTHROUGH.md)
+- Compare MAC addresses, VLAN tags, and IPv4 TTL across views of one routed request. The evidence report checks 20 recorded observations, including BGP withdrawal and re-advertisement and a TCP retransmission. [Tagged capture views](../networking-labs/inter-vlan-routing/COMPARE_TAGGED_VIEWS.md) · [Capture assertions](../networking-labs/curriculum-evidence/observations.json)
+- The NTP lab builds a synthetic 48-byte reply and checks decoded fields in TShark. The worked examples recompute delay and offset, and reject an unsynchronized sample. The RIP expiry and SACK examples are controlled models. [NTP wire lab](../networking-labs/ntp-exchange/) · [Topic reviews](../curriculum/topic-reviews/networking-foundation-batch.json)
+
 ## Requirements across categories
 
 | Requirement | Status | Current evidence and gaps |
@@ -28,4 +34,4 @@ All 27 networking modules have published content. The inventory names 165 concep
 | CLI and troubleshooting | IN PROGRESS | The library searches 159 command examples. Linux and FRR have named validated lab configurations. Most enterprise hardware and NOS variants need validation on the relevant platform. |
 | Wireshark captures | IN PROGRESS | Seven real captures and a separate synthetic OSPF fixture. The [capture catalog](../curriculum/diagrams/captures.json) lists provenance, filters, frames and measurements. |
 | Practical labs and execution | IN PROGRESS | Eight labs have passed in CI, including the four latest routing, TCP, VXLAN and eBGP labs. See the [lab validation report](LAB_VALIDATION_REPORT.md) for boundaries and pinned versions. |
-| Interview preparation | IN PROGRESS | 146 questions across three difficulty levels. Expand graded trace and configuration diagnosis. |
+| Interview preparation | IN PROGRESS | 168 questions across three difficulty levels. Expand graded trace and configuration diagnosis. |

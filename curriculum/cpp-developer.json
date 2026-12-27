@@ -362,6 +362,296 @@
       ]
     },
     {
+      "id": "cpp-operators-and-evaluation-order",
+      "revision": 1,
+      "title": "Separate grouping from evaluation order in C++",
+      "summary": "Predict expression grouping, use short-circuit sequencing, and express ordering requirements with separate statements.",
+      "minutes": 24,
+      "skill": "Separate grouping from evaluation order in C++",
+      "timing": {
+        "study": 10,
+        "practice": 14
+      },
+      "level": "beginner",
+      "objectives": [
+        "Calculate a grouped arithmetic result.",
+        "Trace the guaranteed left operand of built-in &&.",
+        "Move side-effecting function calls into ordered statements."
+      ],
+      "prerequisites": [
+        "cpp-initialization-and-overloads"
+      ],
+      "revisionNotes": "First publication with a checked local example and guided trace.",
+      "flow": {
+        "title": "Trace the rule before rerunning",
+        "steps": [
+          {
+            "label": "Group the operators",
+            "detail": "Identical operands produce two results when explicit parentheses change the parse."
+          },
+          {
+            "label": "Skip the expensive operand",
+            "detail": "Built-in && sequences guard before the right operand and skips that operand when guard is false."
+          },
+          {
+            "label": "Order two full expressions",
+            "detail": "The first variable is initialized before the next statement starts."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Group the expression before reasoning about effects",
+          "text": "Multiplication binds more tightly than addition. The expression 2 + 3 * 4 has the same grouping as 2 + (3 * 4). Parentheses change grouping in (2 + 3) * 4. Precedence says how an expression is parsed. The rules on sequencing determine which effects occur before others."
+        },
+        {
+          "title": "Give dependent effects their own statements",
+          "text": "Built-in && evaluates its left operand first and skips the right operand when the left reports false. Ordinary argument evaluation does not promise left-to-right order in C++17 even though each argument initialization is indeterminately sequenced relative to the others. Compute the first and second values in separate statements when the application requires an order."
+        },
+        {
+          "title": "Run the traced cases",
+          "text": "Save this example as cpp_operators_and_evaluation_order.cpp. Trace the stated input and compare the displayed lines with the expected output.",
+          "code": "#include <iostream>\nint sample(const char* label, int value) {\n    std::cout << label << '\\n';\n    return value;\n}\n\nint main() {\n    std::cout << 2 + 3 * 4 << ' ' << (2 + 3) * 4 << '\\n';\n    if (sample(\"guard\", 0) && sample(\"expensive\", 1)) {\n        std::cout << \"both\\n\";\n    }\n    const int first = sample(\"first\", 3);\n    const int second = sample(\"second\", 4);\n    std::cout << \"total=\" << first + second << '\\n';\n}",
+          "example": {
+            "runtime": "cpp",
+            "filename": "cpp_operators_and_evaluation_order.cpp",
+            "expected": "14 20\nguard\nfirst\nsecond\ntotal=7",
+            "standard": "c++17"
+          }
+        }
+      ],
+      "exercise": "Compile and run. Change sample(\"guard\", 0) to sample(\"guard\", 1). Predict exactly where expensive and both appear. Leave the two sequenced statements separate and compare their order with the original output.",
+      "references": [
+        {
+          "title": "WG21 C++ working draft · Sequential execution",
+          "url": "https://eel.is/c++draft/intro.execution",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "WG21 C++ working draft · Logical AND",
+          "url": "https://eel.is/c++draft/expr.log.and",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "WG21 C++ working draft · Function call",
+          "url": "https://eel.is/c++draft/expr.call",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "expr-grouping",
+          "difficulty": "beginner",
+          "prompt": "Which grouping fits 2 + 3 * 4?",
+          "options": [
+            "2 + (3 * 4)",
+            "(2 + 3) * 4",
+            "(2 * 3) + 4",
+            "(2 * 4) + 3"
+          ],
+          "answer": 0,
+          "explanation": "Multiplication binds more tightly than addition."
+        },
+        {
+          "id": "expr-shortcut",
+          "difficulty": "advanced",
+          "prompt": "Which output is skipped when the guard returns 0 with built-in &&?",
+          "options": [
+            "expensive",
+            "guard",
+            "first",
+            "second"
+          ],
+          "answer": 0,
+          "explanation": "The right-hand operand is skipped when the left is false."
+        },
+        {
+          "id": "expr-arguments",
+          "difficulty": "interview",
+          "prompt": "How can you guarantee the first side effect occurs before the second in C++17?",
+          "options": [
+            "Evaluate the two calls in separate statements.",
+            "Put both calls inside a single function argument list.",
+            "Add parentheses around the second argument.",
+            "Place the first argument further left in the source line."
+          ],
+          "answer": 0,
+          "explanation": "Each full expression finishes before the next statement starts."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Predict arithmetic",
+          "prompt": "Which calculation is 20?",
+          "solution": "The sum is grouped first in (2 + 3) * 4."
+        },
+        {
+          "level": "intermediate",
+          "title": "Open the guard",
+          "prompt": "Change the guard return to 1 and rerun.",
+          "solution": "expensive and both follow guard before first."
+        },
+        {
+          "level": "advanced",
+          "title": "Require an operation order",
+          "prompt": "Identify the statements that force first before second.",
+          "solution": "The two variable initializations are separate full expressions."
+        },
+        {
+          "level": "interview",
+          "title": "Review a tempting rewrite",
+          "prompt": "Should two side-effecting reads be folded directly into function arguments when their order matters?",
+          "solution": "Keep separate statements so the required source order is deliberate."
+        }
+      ]
+    },
+    {
+      "id": "cpp-constants-and-range-iteration",
+      "revision": 1,
+      "title": "Choose constant values and range loop bindings",
+      "summary": "Use a constexpr capacity and trace reading, copying, and editing existing container elements.",
+      "minutes": 24,
+      "skill": "Choose constant values and range loop bindings",
+      "timing": {
+        "study": 10,
+        "practice": 14
+      },
+      "level": "beginner",
+      "objectives": [
+        "Distinguish read-only const objects from values usable in constant expressions.",
+        "Explain when a range loop binds a reference.",
+        "Skip selected values without losing range traversal."
+      ],
+      "prerequisites": [
+        "cpp-operators-and-evaluation-order"
+      ],
+      "revisionNotes": "First publication with a checked local example and guided trace.",
+      "flow": {
+        "title": "Trace the rule before rerunning",
+        "steps": [
+          {
+            "label": "Fix the extent",
+            "detail": "limit gives a compile-time extent and initial supplies runtime data."
+          },
+          {
+            "label": "Visit elements by value",
+            "detail": "The displayed value is calculated from a copy, so the first array element remains 3."
+          },
+          {
+            "label": "Edit through a reference",
+            "detail": "In the second loop the non-const reference edits the slot. continue leaves the zero slot untouched."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Separate the compile-time capacity from runtime data",
+          "text": "The extent of a std::array is part of its type and must be usable as a constant expression. constexpr expresses that requirement for the capacity. A const variable initialized by an ordinary function call can be read-only at runtime without being a constant expression. A constexpr function can still run at runtime when its arguments require it."
+        },
+        {
+          "title": "Choose what the loop variable represents",
+          "text": "A range-for visits each element. auto value copies the element, auto& value binds a writable reference, and const auto& value provides a read-only view. Use continue to skip the current element and keep examining the range. Avoid invalidating the iterators of a container while the loop is using them."
+        },
+        {
+          "title": "Run the traced cases",
+          "text": "Save this example as cpp_constants_and_range_iteration.cpp. Trace the stated input and compare the displayed lines with the expected output.",
+          "code": "#include <array>\n#include <cstddef>\n#include <iostream>\n\nint runtime_start() { return 3; }\n\nint main() {\n    constexpr std::size_t limit = 3;\n    const int initial = runtime_start();\n    std::array<int, limit> counts{{initial, 0, 7}};\n\n    for (int value : counts) {\n        if (value == 0) continue;\n        const int displayed = value + 1;\n        std::cout << displayed << ' ';\n    }\n    std::cout << \"\\nfirst stays=\" << counts.front() << '\\n';\n    for (int& value : counts) {\n        if (value == 0) continue;\n        ++value;\n    }\n    const std::array<int, limit>& view = counts;\n    for (const int& value : view) std::cout << value << ' ';\n    std::cout << '\\n';\n}",
+          "example": {
+            "runtime": "cpp",
+            "filename": "cpp_constants_and_range_iteration.cpp",
+            "expected": "4 8 \nfirst stays=3\n4 0 8",
+            "standard": "c++17"
+          }
+        }
+      ],
+      "exercise": "Run the example with runtime_start returning 5. Predict the printed copies, identify the unchanged first element after the first loop, and confirm that the second loop edits the same elements while leaving zero untouched.",
+      "references": [
+        {
+          "title": "WG21 C++ working draft · constexpr and consteval",
+          "url": "https://eel.is/c++draft/dcl.constexpr",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "WG21 C++ working draft · Range-based for",
+          "url": "https://eel.is/c++draft/stmt.ranged",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "WG21 C++ working draft · Constant expressions",
+          "url": "https://eel.is/c++draft/expr.const",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "range-capacity",
+          "difficulty": "beginner",
+          "prompt": "Which value can be used as the std::array extent here?",
+          "options": [
+            "constexpr std::size_t limit = 3",
+            "A const int initialized by the ordinary runtime_start call",
+            "A mutable counter local to the loop",
+            "An incoming count read from stdin"
+          ],
+          "answer": 0,
+          "explanation": "The extent requires a constant expression at compilation."
+        },
+        {
+          "id": "range-write",
+          "difficulty": "advanced",
+          "prompt": "Which range-for binding lets ++value edit the existing integer?",
+          "options": [
+            "int& value",
+            "int value",
+            "const int& value",
+            "const int value"
+          ],
+          "answer": 0,
+          "explanation": "The non-const reference aliases the element and can modify it."
+        },
+        {
+          "id": "range-skip",
+          "difficulty": "interview",
+          "prompt": "Why does zero stay zero through the second loop?",
+          "options": [
+            "continue executes before the increment for that element.",
+            "A reference ignores zero.",
+            "The array never visits zero.",
+            "The const capacity prevents every element write."
+          ],
+          "answer": 0,
+          "explanation": "The branch skips only this iteration and leaves the element unchanged."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Classify the two kinds of constant",
+          "prompt": "Which name has a compile-time extent role?",
+          "solution": "limit is constexpr. initial is a runtime value with a const access restriction."
+        },
+        {
+          "level": "intermediate",
+          "title": "Read a changed value",
+          "prompt": "Make runtime_start return 5.",
+          "solution": "The first printed copy is 6, while first stays is 5."
+        },
+        {
+          "level": "advanced",
+          "title": "Predict the write loop",
+          "prompt": "With the changed start, list the updated array.",
+          "solution": "The three values are 6, 0 and 8."
+        },
+        {
+          "level": "interview",
+          "title": "Choose a read-only binding",
+          "prompt": "For a range of large strings, which binding reads elements without copying them?",
+          "solution": "A const reference, assuming the surrounding loop keeps the container alive and stable."
+        }
+      ]
+    },
+    {
       "id": "cpp-raii-streams",
       "revision": 1,
       "title": "Own resources with RAII",
@@ -1355,6 +1645,156 @@
           "title": "Review a raw-handle special member",
           "prompt": "A type stores FILE* and closes it in its destructor. What should copying do, and how would you simplify its code?",
           "solution": "Specify whether the type supports duplication of the underlying resource. If ownership is single, forbid copying and transfer it on move. Prefer a unique_ptr with a matching fclose deleter to express that contract and inherit suitable operations."
+        }
+      ]
+    },
+    {
+      "id": "cpp-copy-construction-assignment-elision",
+      "revision": 1,
+      "title": "Trace copy construction, assignment, and copy elision",
+      "summary": "Observe which object already exists and separate direct prvalue construction from optional named-local return optimization.",
+      "minutes": 24,
+      "skill": "Trace copy construction, assignment, and copy elision",
+      "timing": {
+        "study": 10,
+        "practice": 14
+      },
+      "level": "intermediate",
+      "objectives": [
+        "Identify initialization that starts a new object lifetime.",
+        "Distinguish assignment to a live object from copy construction.",
+        "Predict the C++17 direct construction case without depending on optional NRVO."
+      ],
+      "prerequisites": [
+        "cpp-owners-and-special-members"
+      ],
+      "revisionNotes": "First publication with a checked local example and guided trace.",
+      "flow": {
+        "title": "Trace the rule before rerunning",
+        "steps": [
+          {
+            "label": "Create a second object",
+            "detail": "An initialization from an existing Label invokes the copy constructor."
+          },
+          {
+            "label": "Assign an existing object",
+            "detail": "Changing the source to 5 before assignment gives the existing destination the new value."
+          },
+          {
+            "label": "Construct the result directly",
+            "detail": "The C++17 result of make is initialized by the same-type prvalue."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Ask whether the destination already exists",
+          "text": "Label copy = original initializes copy and selects its copy constructor. copy = original later assigns to the existing object. The equals token appears in both lines. The declaration is the cue that a new object is being initialized. In ordinary value types whose members already copy correctly, compiler-generated operations are often sufficient."
+        },
+        {
+          "title": "Separate direct prvalue construction from optional named return elision",
+          "text": "In C++17, returning Label{8} in a function returning Label directly initializes the result object. A temporary Label does not need to be moved to the recipient. Returning a named automatic local is the named return value optimization case. Elision there is permitted, so code and tests must allow a compiler to take the copy or move path. Do not rely on logging or other side effects in special members being observed in an elidable case."
+        },
+        {
+          "title": "Run the traced cases",
+          "text": "Save this example as cpp_copy_construction_assignment_elision.cpp. Trace the stated input and compare the displayed lines with the expected output.",
+          "code": "#include <iostream>\n\nstruct Label {\n    int number;\n\n    explicit Label(int value) : number(value) { std::cout << \"new \" << number << '\\n'; }\n    Label(const Label& source) : number(source.number) { std::cout << \"copy \" << number << '\\n'; }\n    Label& operator=(const Label& source) {\n        number = source.number;\n        std::cout << \"assign \" << number << '\\n';\n        return *this;\n    }\n};\n\nLabel make() { return Label{8}; }\n\nstruct Named {\n    int number;\n    static inline int copies = 0;\n\n    explicit Named(int value) : number(value) {}\n    Named(const Named& source) : number(source.number) { ++copies; }\n};\n\nNamed make_named() {\n    Named local{6};\n    return local;\n}\n\nint main() {\n    Label original{3};\n    Label copy = original;\n    original.number = 5;\n    copy = original;\n    Label direct = make();\n    std::cout << \"result \" << copy.number << ' ' << direct.number << '\\n';\n\n    const Named named = make_named();\n    if (named.number != 6 || Named::copies > 1) return 1;\n    std::cout << \"named \" << named.number << '\\n';\n}",
+          "example": {
+            "runtime": "cpp",
+            "filename": "cpp_copy_construction_assignment_elision.cpp",
+            "expected": "new 3\ncopy 3\nassign 5\nnew 8\nresult 5 8\nnamed 6",
+            "standard": "c++17"
+          }
+        }
+      ],
+      "exercise": "Run the trace and change Label{8} in make to Label{9}. Confirm that the direct call prints new 9 without a copy. Then rebuild with the same C++17 settings and add -fno-elide-constructors on Clang or GCC. Confirm that the direct case still has no copy and the named result still reports 6. Both zero and one copy are legal for the named return.",
+      "references": [
+        {
+          "title": "WG21 C++ working draft · Copy and move constructors",
+          "url": "https://eel.is/c++draft/class.copy.ctor",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "WG21 C++ working draft · Copy and move assignment",
+          "url": "https://eel.is/c++draft/class.copy.assign",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "WG21 C++ working draft · Copy and move elision",
+          "url": "https://eel.is/c++draft/class.copy.elision",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "WG21 C++ working draft · Initialization",
+          "url": "https://eel.is/c++draft/dcl.init",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "copy-start-life",
+          "difficulty": "beginner",
+          "prompt": "Which line constructs a new copy of an existing Label?",
+          "options": [
+            "Label copy = original;",
+            "copy = original;",
+            "original.number = 5;",
+            "std::cout << copy.number;"
+          ],
+          "answer": 0,
+          "explanation": "The new variable is declared and initialized from an lvalue."
+        },
+        {
+          "id": "copy-assign-life",
+          "difficulty": "advanced",
+          "prompt": "What operation handles copy = original after copy already exists?",
+          "options": [
+            "Copy assignment",
+            "Copy construction",
+            "Direct prvalue initialization",
+            "Tree rotation"
+          ],
+          "answer": 0,
+          "explanation": "The assignment changes a live destination without starting a fresh object lifetime."
+        },
+        {
+          "id": "copy-elision-named",
+          "difficulty": "interview",
+          "prompt": "Which situation permits optional named return elision?",
+          "options": [
+            "Returning a named local Label by value",
+            "Returning any function argument by reference",
+            "Assigning to a live Label",
+            "Throwing any integer literal by value"
+          ],
+          "answer": 0,
+          "explanation": "Returning a suitable named automatic local by value is an optional elision case."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Identify the copy",
+          "prompt": "Locate the copy operation in the trace.",
+          "solution": "copy 3 appears during the new declaration of copy."
+        },
+        {
+          "level": "intermediate",
+          "title": "Identify the assignment",
+          "prompt": "Explain why the assignment prints 5.",
+          "solution": "The source field was changed after copy construction, so it now contains 5."
+        },
+        {
+          "level": "advanced",
+          "title": "Change the returned value",
+          "prompt": "Return Label{9} from make and rerun.",
+          "solution": "The program prints new 9 and result 5 9, with no extra copy."
+        },
+        {
+          "level": "interview",
+          "title": "Check the compiler switch",
+          "prompt": "Build the original with -fno-elide-constructors using Clang or GCC.",
+          "solution": "C++17 same-type prvalue initialization still constructs the result directly. The switch only disables optional elision."
         }
       ]
     },

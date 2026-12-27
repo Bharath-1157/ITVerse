@@ -1451,6 +1451,11 @@
           "organization": "W3C WAI",
           "accessed": "2026-12-26",
           "authority": "Primary specification or platform documentation for the behavior described."
+        },
+        {
+          "title": "WHATWG HTML · The fieldset element",
+          "url": "https://html.spec.whatwg.org/multipage/form-elements.html#the-fieldset-element",
+          "accessed": "2026-12-27"
         }
       ],
       "questions": [
@@ -1588,6 +1593,172 @@
           "title": "Distinguish validation layers",
           "prompt": "A client allows a valid-looking value but the server rejects it. Is that contradictory?",
           "solution": "No. Client constraints aid input; the server independently applies its own validation and authorization and should return useful associated errors."
+        }
+      ]
+    },
+    {
+      "id": "html-form-entries-and-encoding",
+      "revision": 1,
+      "title": "Trace which HTML form values reach a submission",
+      "summary": "Use native validation to block incorrect input and inspect the text entries prepared for a URL-encoded POST.",
+      "minutes": 25,
+      "skill": "Trace which HTML form values reach a submission",
+      "timing": {
+        "study": 10,
+        "practice": 15
+      },
+      "level": "intermediate",
+      "objectives": [
+        "Predict which named controls contribute entries.",
+        "Use select and optgroup to organize values.",
+        "Read a pattern failure before serializing valid content."
+      ],
+      "prerequisites": [
+        "html-form-constraint-flow"
+      ],
+      "revisionNotes": "First publication with a verified browser fixture and trace.",
+      "flow": {
+        "title": "Follow the browser decisions",
+        "steps": [
+          {
+            "label": "Validate the code",
+            "detail": "AB12 matches two uppercase letters and two digits. Putting the digits first fails the full pattern."
+          },
+          {
+            "label": "Collect eligible entries",
+            "detail": "The form skips the disabled internal field. The selected North hall option supplies north and the active button supplies preview."
+          },
+          {
+            "label": "Encode the office field",
+            "detail": "The text action builds a URL-encoded preview. A space becomes plus and the ampersand in the office value becomes %26."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Apply the native constraint before submitting",
+          "text": "Input type determines both the control and some validation rules. The maintenance code is a text input and preserves leading zeroes within identifiers. A checkbox represents a choice and uses checked state instead of a text pattern. required rejects an empty value and pattern rejects nonempty text that fails its full match. [A-Z]{2}[0-9]{2} accepts two uppercase ASCII letters and two digits. The browser does not dispatch submit for an invalid ordinary submission. A server must independently validate incoming values."
+        },
+        {
+          "title": "Decide which controls produce entries",
+          "text": "A disabled control does not produce an entry. An unchecked checkbox is also omitted. readonly keeps a text control readable and its named value is still included. With the FormData constructor shown here, the supplied submitter contributes its own name and value. Peer submit buttons do not contribute entries."
+        },
+        {
+          "title": "Group choices without changing option values",
+          "text": "The label names the select. optgroup labels are visible group names for options and do not become submitted values. The selected active option contributes the select name and its own value. A disabled group prevents user selection of its options."
+        },
+        {
+          "title": "Encode the observed text entries",
+          "text": "application/x-www-form-urlencoded joins name-value pairs with ampersands. Its text serializer encodes a space as a plus and protects reserved characters such as a literal ampersand with percent escapes. The example prevents navigation and previews the text entries with URLSearchParams. In production the form would send the encoded body to the action URL. To send file contents, choose multipart/form-data."
+        },
+        {
+          "title": "Preview encoded entries after native validation",
+          "text": "Save the complete example as form_entries.html and open it in a browser. Run the stated checks against the rendered page.",
+          "filename": "form_entries.html",
+          "code": "<!doctype html>\n <html lang=\"en\">\n <meta charset=\"utf-8\">\n <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n <title>Workshop access request</title>\n <style>\n   body { max-width: 36rem; margin: 1rem auto; padding: 0 1rem; font-family: system-ui, sans-serif; }\n   form { display: grid; gap: .75rem; }\n   form div { display: grid; gap: .25rem; }\n   .actions { display: flex; gap: .75rem; }\n   output { white-space: pre-wrap; overflow-wrap: anywhere; }\n </style>\n <h1>Workshop access request</h1>\n <form id=\"request\" method=\"post\" action=\"/training-request\" enctype=\"application/x-www-form-urlencoded\">\n   <div>\n     <label for=\"code\">Maintenance code</label>\n     <input id=\"code\" name=\"code\" type=\"text\" required pattern=\"[A-Z]{2}[0-9]{2}\" aria-describedby=\"code-help\" value=\"AB12\">\n     <small id=\"code-help\">Enter two uppercase letters and two digits.</small>\n   </div>\n   <div>\n     <label for=\"office\">Office</label>\n     <input id=\"office\" name=\"office\" type=\"text\" value=\"North Desk &amp; Ops\" readonly>\n   </div>\n   <div>\n     <label for=\"internal\">Internal label</label>\n     <input id=\"internal\" name=\"internal\" value=\"unassigned\" disabled>\n   </div>\n   <div>\n     <label for=\"region\">Region</label>\n     <select id=\"region\" name=\"region\">\n       <optgroup label=\"Open areas\">\n         <option value=\"north\" selected>North hall</option>\n         <option value=\"south\">South hall</option>\n       </optgroup>\n       <optgroup label=\"Closed during setup\" disabled>\n         <option value=\"east\">East hall</option>\n       </optgroup>\n     </select>\n   </div>\n   <label><input name=\"alerts\" value=\"yes\" type=\"checkbox\"> Receive updates</label>\n   <p class=\"actions\">\n     <button id=\"preview\" name=\"action\" value=\"preview\" type=\"submit\">Preview request</button>\n     <button id=\"send\" name=\"action\" value=\"send\" type=\"submit\">Preview send</button>\n   </p>\n </form>\n <p><output id=\"result\" aria-live=\"polite\">No form submitted yet.</output></p>\n <script>\n   const form = document.querySelector(\"#request\");\n   const result = document.querySelector(\"#result\");\n   form.addEventListener(\"invalid\", (event) => {\n     result.textContent = event.target.validity.valueMissing\n       ? \"Maintenance code is required.\" : \"Maintenance code does not match the pattern.\";\n   }, true);\n   form.addEventListener(\"submit\", (event) => {\n     event.preventDefault();\n     const entries = new FormData(form, event.submitter);\n     result.textContent = new URLSearchParams(entries).toString();\n   });\n </script>"
+        }
+      ],
+      "exercise": "Run the preview, then check Receive updates and choose Preview send. Compare both encoded bodies. Remove only disabled from the internal input in a practice copy, reload, and check that internal=unassigned is now included. Finally enter 12AB and try either button. Inspect the diagnostic and check that no encoded text appears for the invalid value.",
+      "references": [
+        {
+          "title": "WHATWG HTML · Constructing the entry list",
+          "url": "https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#constructing-the-entry-list",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "WHATWG HTML · Select and optgroup",
+          "url": "https://html.spec.whatwg.org/multipage/form-elements.html#the-select-element",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "WHATWG HTML · The pattern attribute",
+          "url": "https://html.spec.whatwg.org/multipage/input.html#the-pattern-attribute",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "WHATWG URL · application/x-www-form-urlencoded",
+          "url": "https://url.spec.whatwg.org/#application/x-www-form-urlencoded",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "entries-disabled",
+          "difficulty": "beginner",
+          "prompt": "Which named control is omitted from the first preview?",
+          "options": [
+            "The disabled internal label",
+            "The readonly office",
+            "The selected active region",
+            "The code containing AB12"
+          ],
+          "answer": 0,
+          "explanation": "Disabled controls are skipped when constructing the entry list."
+        },
+        {
+          "id": "entries-encoding",
+          "difficulty": "advanced",
+          "prompt": "What appears for the office value North Desk & Ops?",
+          "options": [
+            "North+Desk+%26+Ops",
+            "North%26Desk+Ops",
+            "North-Desk-&-Ops",
+            "North+Desk+&+Ops"
+          ],
+          "answer": 0,
+          "explanation": "Spaces serialize as plus signs, and a literal ampersand in a value is percent encoded."
+        },
+        {
+          "id": "entries-validation",
+          "difficulty": "interview",
+          "prompt": "What happens for code 12AB on a normal click of Preview send?",
+          "options": [
+            "Native pattern validation prevents the submit event.",
+            "The browser replaces the value with AB12.",
+            "It submits because the field is nonempty.",
+            "It submits because the button supplies action=send."
+          ],
+          "answer": 0,
+          "explanation": "12AB does not match the entire pattern. The invalid event fires and the submit handler is skipped."
+        },
+        {
+          "id": "entries-groups",
+          "difficulty": "advanced",
+          "prompt": "Which value does the North hall option contribute on submission?",
+          "options": [
+            "region=north",
+            "region=Open areas",
+            "Open+areas=North+hall",
+            "optgroup=north"
+          ],
+          "answer": 0,
+          "explanation": "The select provides the key, and the selected option supplies its value."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Inspect the first preview",
+          "prompt": "Click Preview request and locate the selected region value.",
+          "solution": "The visible group can help the user choose, but the entry is region=north."
+        },
+        {
+          "level": "intermediate",
+          "title": "Choose the other submitter",
+          "prompt": "Check Receive updates and click Preview send.",
+          "solution": "The encoded entries now include alerts=yes and action=send."
+        },
+        {
+          "level": "advanced",
+          "title": "Compare readonly and disabled",
+          "prompt": "Enable the internal label in a copy and compare the preview.",
+          "solution": "The internal entry appears after the control is enabled. Office was readonly and already contributed."
+        },
+        {
+          "level": "interview",
+          "title": "Exercise pattern failure",
+          "prompt": "Enter 12AB and click either submit button.",
+          "solution": "The input fails its native constraint. The submit event does not run. A separate server-side check would be needed on an actual service."
         }
       ]
     },

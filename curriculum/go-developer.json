@@ -3639,6 +3639,321 @@
           "solution": "Arrange an in-flight handler with explicit start, release and completion signals. Start shutdown, release the handler, verify the client response and join the operation within a deadline."
         }
       ]
+    },
+    {
+      "id": "go-captured-loop-values",
+      "revision": 1,
+      "title": "Capture the right loop value in a Go closure",
+      "summary": "Predict what deferred callbacks see under the Go 1.22 loop rule and when a variable is reused.",
+      "minutes": 29,
+      "skill": "Go language fundamentals",
+      "level": "intermediate",
+      "objectives": [
+        "Identify which variable each closure can read.",
+        "Distinguish declared range variables from assignment to an existing variable.",
+        "Make a parameter carry an explicit snapshot when that is the intent."
+      ],
+      "prerequisites": [
+        "go-functions-and-errors"
+      ],
+      "revisionNotes": "First publication with an executable example, a walkthrough, and checked practice outcomes.",
+      "timing": {
+        "study": 12,
+        "practice": 17
+      },
+      "flow": {
+        "title": "Trace the decision",
+        "steps": [
+          {
+            "label": "Find the declaration",
+            "detail": "Look for := or an assignment to a variable declared earlier."
+          },
+          {
+            "label": "Delay execution",
+            "detail": "Save the callbacks before invoking any."
+          },
+          {
+            "label": "Observe the resulting values",
+            "detail": "Contrast per-iteration bindings, a reused variable and function-parameter snapshots."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Read captures as references to variables",
+          "text": "A function literal is a closure when it uses variables from outside its own body. Store the function and run it after the loop. The result depends on which variable each closure refers to, not on the time at which a string literal appeared in the loop."
+        },
+        {
+          "title": "Distinguish a declaration from an assignment",
+          "text": "With the Go 1.22 language version or newer, each iteration has its own new range variable when it is declared by :=. Writing = with a variable declared before the loop reuses that variable. A module’s selected Go language version matters; a newer compiler alone does not upgrade an older module’s semantics."
+        },
+        {
+          "title": "Create an explicit parameter snapshot",
+          "text": "Calling makeTask(current) evaluates the argument immediately. Returning a closure from makeTask lets the closure refer to the parameter bound at that call. This pattern makes the intended snapshot clear when a variable is deliberately reused."
+        },
+        {
+          "title": "Run three closures batches after the loops finish",
+          "text": "Run with Go 1.22 or newer and the matching language version. The first batch prints all three original names. The second prints east three times. The third prints the original names despite reuse in the calling loop.",
+          "code": "package main\n\nimport \"fmt\"\n\nfunc makeTask(name string) func() string {\n    return func() string { return name }\n}\n\nfunc printTasks(label string, tasks []func() string) {\n    fmt.Print(label)\n    for _, task := range tasks {\n        fmt.Print(\" \", task())\n    }\n    fmt.Println()\n}\n\nfunc main() {\n    names := []string{\"north\", \"west\", \"east\"}\n    var declared, reused, snapshot []func() string\n\n    for _, name := range names {\n        declared = append(declared, func() string { return name })\n    }\n\n    var name string\n    for _, name = range names {\n        reused = append(reused, func() string { return name })\n        snapshot = append(snapshot, makeTask(name))\n    }\n\n    printTasks(\"declared:\", declared)\n    printTasks(\"assigned:\", reused)\n    printTasks(\"parameter:\", snapshot)\n}",
+          "example": {
+            "runtime": "go",
+            "filename": "captured_loop.go",
+            "expected": "declared: north west east\nassigned: east east east\nparameter: north west east"
+          }
+        }
+      ],
+      "exercise": "Change names to {\"one\", \"two\"}. Verify the declared and parameter outputs preserve both names, while assigned prints two twice. After the loops, set the reused name to \"final\" before printing. Predict which output changes.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Predict a closure result",
+          "prompt": "What will the first declared task print under Go 1.22+?",
+          "solution": "north, the value of its loop iteration’s variable."
+        },
+        {
+          "level": "intermediate",
+          "title": "Change the final assigned value",
+          "prompt": "Assign name = \"final\" after both loops.",
+          "solution": "All functions in reused print final; the other batches are unchanged."
+        },
+        {
+          "level": "advanced",
+          "title": "Shrink the case",
+          "prompt": "Test with just one and two.",
+          "solution": "declared and parameter print one two; assigned prints two two."
+        },
+        {
+          "level": "interview",
+          "title": "Diagnose a legacy report",
+          "prompt": "What version fact matters when old Go code captures a loop variable?",
+          "solution": "Read the file/module language version and whether the loop variable is declared or assigned."
+        }
+      ],
+      "questions": [
+        {
+          "id": "go-loop-declare",
+          "difficulty": "beginner",
+          "prompt": "Under Go 1.22+, which form gives each range iteration a new declared variable?",
+          "options": [
+            "for _, name = range names with name already declared",
+            "Assigning a shared global inside the loop",
+            "for _, name := range names"
+          ],
+          "answer": 2,
+          "explanation": "The declaration in the range clause gives each iteration its own variable under the newer language rule."
+        },
+        {
+          "id": "go-loop-revision",
+          "difficulty": "advanced",
+          "prompt": "If name is reused with = and callbacks run after the final assignment, what do they observe?",
+          "options": [
+            "A copy of the initial value per callback.",
+            "No value because the loop scope ended.",
+            "The final value held in that one variable."
+          ],
+          "answer": 2,
+          "explanation": "The closures refer to the existing variable rather than distinct declared loop variables."
+        },
+        {
+          "id": "go-loop-explicit-snapshot",
+          "difficulty": "interview",
+          "prompt": "Why does passing a string to makeTask preserve the value for that callback?",
+          "options": [
+            "The compiler changes = to := in the caller.",
+            "A function literal copies every variable by default.",
+            "The call binds its own parameter before execution is deferred."
+          ],
+          "answer": 2,
+          "explanation": "The returned closure refers to its own call’s parameter."
+        }
+      ],
+      "references": [
+        {
+          "title": "Go 1.22 release notes · Per-iteration loop variables",
+          "url": "https://go.dev/doc/go1.22#language",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "Go specification · For statements",
+          "url": "https://go.dev/ref/spec#For_statements",
+          "accessed": "2026-12-27"
+        }
+      ]
+    },
+    {
+      "id": "go-heap-sort-and-breadth-first",
+      "revision": 1,
+      "title": "Choose sorting, a priority queue, or a graph frontier",
+      "summary": "Use a sorted slice for a batch, a heap for incremental priority, and a FIFO queue to traverse an unweighted graph.",
+      "minutes": 45,
+      "skill": "Go data structures and algorithms",
+      "level": "intermediate",
+      "objectives": [
+        "Compare whole-batch sorting with incremental minimum selection.",
+        "Maintain the min-heap parent and child rule.",
+        "Compute breadth-first distances once per reachable vertex."
+      ],
+      "prerequisites": [
+        "go-values-arrays-and-runes"
+      ],
+      "revisionNotes": "First publication with an executable example, a walkthrough, and checked practice outcomes.",
+      "timing": {
+        "study": 18,
+        "practice": 27
+      },
+      "flow": {
+        "title": "Trace the decision",
+        "steps": [
+          {
+            "label": "Choose the next operation",
+            "detail": "Use sort for a whole report or a heap for repeat minimum selection."
+          },
+          {
+            "label": "Order the frontier",
+            "detail": "Use FIFO for breadth-first distance by hops."
+          },
+          {
+            "label": "Guard the edge cases",
+            "detail": "Preserve tied priorities and prevent graph cycles from repeating work."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Sort a batch or remove one minimum",
+          "text": "Sorting rearranges a slice into full order at once. Go’s sort.Sort contract uses O(n log n) comparisons and swaps. If additions and removals are interleaved, a priority queue is a better fit. In a min-heap, each parent’s priority is no greater than its children. The root is the minimum and the backing slice is not a sorted report. Each heap push or pop takes O(log n) time in the standard implementation. After changing a queued key, call heap.Fix with that element’s current index. A smaller key can move toward the root. A larger root can move toward its children."
+        },
+        {
+          "title": "Observe a repeated priority in a heap",
+          "text": "This fixture compares a sorted batch with a queue that receives more work after the first pop. Equal numeric priorities are separate work items. It guards an empty heap by checking Len before each removal. A second queue acts as a small priority-update test. Lower the key 8 to 1 and repair the heap. Raise that root to 10 and repair it again.",
+          "code": "package main\n\nimport (\n    \"container/heap\"\n    \"fmt\"\n    \"sort\"\n)\n\ntype priorities []int\n\nfunc (p priorities) Len() int           { return len(p) }\nfunc (p priorities) Less(i, j int) bool { return p[i] < p[j] }\nfunc (p priorities) Swap(i, j int)      { p[i], p[j] = p[j], p[i] }\nfunc (p *priorities) Push(item any)     { *p = append(*p, item.(int)) }\nfunc (p *priorities) Pop() any {\n    old := *p\n    last := old[len(old)-1]\n    *p = old[:len(old)-1]\n    return last\n}\n\nfunc main() {\n    scores := []int{4, 1, 4, 2}\n    batch := append([]int(nil), scores...)\n    sort.Ints(batch)\n    fmt.Println(\"sorted\", batch)\n\n    pending := priorities(scores)\n    heap.Init(&pending)\n    fmt.Println(\"first\", heap.Pop(&pending))\n    heap.Push(&pending, 0)\n    for pending.Len() != 0 {\n        fmt.Println(\"pending\", heap.Pop(&pending))\n    }\n\n    changing := priorities{6, 4, 8, 9}\n    heap.Init(&changing)\n    for index, value := range changing {\n        if value == 8 {\n            changing[index] = 1\n            heap.Fix(&changing, index)\n            break\n        }\n    }\n    fmt.Println(\"root after decrease\", changing[0])\n    changing[0] = 10\n    heap.Fix(&changing, 0)\n    fmt.Println(\"root after increase\", changing[0])\n}",
+          "example": {
+            "runtime": "go",
+            "filename": "heap_report.go",
+            "expected": "sorted [1 2 4 4]\nfirst 1\npending 0\npending 2\npending 4\npending 4\nroot after decrease 1\nroot after increase 4"
+          }
+        },
+        {
+          "title": "Reach graph vertices in increasing hop count",
+          "text": "A graph represents edges between vertices. Breadth-first search uses a first-in first-out queue. From each processed vertex, append unseen neighbors to the back and record their distance at discovery. A previously recorded distance serves as the visited marker, so a cycle never enqueues a vertex twice. The fixture counts edges as one hop each. Weighted costs need a different method."
+        },
+        {
+          "title": "Measure distances and compare depth-first order",
+          "text": "The fixture follows directed adjacency lists in listed order. It reaches D through B, E through C, and ignores edges back to already-discovered vertices. F is present in the graph and unreachable from A. With an adjacency list and expected constant-time map lookups, traversal takes O(V+E) over visited vertices and their scanned edges.\n\nA depth-first traversal marks a vertex when it enters, then explores one neighbor recursively before moving to siblings. Here DFS discovers D before C. Both traversals reach the same vertices; the FIFO breadth-first distances answer which path uses the fewest edges in the unweighted graph. This small DFS uses recursion, which needs stack space proportional to the deepest active path.",
+          "code": " package main\n\n import \"fmt\"\n\n func breadthFirst(graph map[string][]string, start string) map[string]int {\n     distance := map[string]int{start: 0}\n     queue := []string{start}\n     for head := 0; head < len(queue); head++ {\n         vertex := queue[head]\n         for _, neighbor := range graph[vertex] {\n             if _, known := distance[neighbor]; known {\n                 continue\n             }\n             distance[neighbor] = distance[vertex] + 1\n             queue = append(queue, neighbor)\n         }\n     }\n     return distance\n }\n\n func depthFirst(graph map[string][]string, start string) []string {\n    var order []string\n    seen := make(map[string]bool)\n    var visit func(string)\n    visit = func(vertex string) {\n        if seen[vertex] {\n            return\n        }\n        seen[vertex] = true\n        order = append(order, vertex)\n        for _, neighbor := range graph[vertex] {\n            visit(neighbor)\n        }\n    }\n    visit(start)\n    return order\n}\n\nfunc main() {\n     graph := map[string][]string{\n         \"A\": {\"B\", \"C\"}, \"B\": {\"D\"}, \"C\": {\"B\", \"E\"},\n         \"D\": {}, \"E\": {\"A\"}, \"F\": {},\n     }\n     fmt.Println(\"depth first\", depthFirst(graph, \"A\"))\n    distances := breadthFirst(graph, \"A\")\n     for _, name := range []string{\"A\", \"B\", \"C\", \"D\", \"E\", \"F\"} {\n         if distance, found := distances[name]; found {\n             fmt.Printf(\"%s %d\\n\", name, distance)\n         } else {\n             fmt.Println(name, \"unreachable\")\n         }\n     }\n }",
+          "example": {
+            "runtime": "go",
+            "filename": "graph_frontier.go",
+            "expected": "depth first [A B D C E]\nA 0\nB 1\nC 1\nD 2\nE 2\nF unreachable"
+          }
+        }
+      ],
+      "exercise": "Change the added heap priority to 3. After popping the original minimum, expect 2, 3, 4 and 4. Add a direct edge from A to D and verify that D’s distance drops to 1. Verify that the existing cycle still ends and F stays unreachable. Change the heap update from 1 to 3 and confirm 3 becomes the root before the second repair. Reverse the order of A’s initial neighbors and compare DFS discovery order with the stable BFS distances.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Choose a whole-batch operation",
+          "prompt": "You need one fully sorted report. Which operation fits?",
+          "solution": "Sort the batch. A heap is useful when requests and arrivals are interleaved."
+        },
+        {
+          "level": "intermediate",
+          "title": "Insert a new priority",
+          "prompt": "Add 3 after popping 1. Predict the remaining order.",
+          "solution": "2, 3, 4, 4."
+        },
+        {
+          "level": "advanced",
+          "title": "Shorten an unweighted graph path",
+          "prompt": "Append D to A’s adjacency list.",
+          "solution": "D gets distance 1 at discovery. The later B-to-D edge does not enqueue it again."
+        },
+        {
+          "level": "interview",
+          "title": "Explain the visited check",
+          "prompt": "Why mark a vertex while adding it to the queue?",
+          "solution": "It prevents other edges from adding duplicate work and preserves the first minimum-hop distance."
+        }
+      ],
+      "questions": [
+        {
+          "id": "go-batch-v-queue",
+          "difficulty": "beginner",
+          "prompt": "Which fits a single report that must list every value in order?",
+          "options": [
+            "Sort an independent copy of the batch.",
+            "Read the raw backing slice of a heap.",
+            "Use a FIFO queue for ascending numeric order."
+          ],
+          "answer": 0,
+          "explanation": "A heap promises the minimum at its root. A complete sorted report asks for ordering of every value."
+        },
+        {
+          "id": "go-heap-min-property",
+          "difficulty": "advanced",
+          "prompt": "What does the min-heap property guarantee?",
+          "options": [
+            "Every sibling is already sorted left to right.",
+            "Duplicate priorities are removed.",
+            "Each parent is no greater than its children."
+          ],
+          "answer": 2,
+          "explanation": "The minimum reaches the root, while the remaining backing slice can be partially ordered."
+        },
+        {
+          "id": "go-frontier-visited",
+          "difficulty": "interview",
+          "prompt": "Which choice keeps an unweighted graph cycle from growing the queue forever?",
+          "options": [
+            "Sort the raw adjacency map on every visit.",
+            "Enqueue all targets even when their distances already exist.",
+            "Record a vertex as seen when enqueuing it."
+          ],
+          "answer": 2,
+          "explanation": "Remembering discovery prevents duplicate additions and preserves breadth-first distance."
+        },
+        {
+          "id": "go-heap-fix",
+          "difficulty": "advanced",
+          "prompt": "After lowering an existing key in a heap, which operation restores the order?",
+          "options": [
+            "Call sort.Reverse and use the original slice unchanged.",
+            "Call heap.Fix with that element's current index.",
+            "Pop twice, since a lower key is already always the root."
+          ],
+          "answer": 1,
+          "explanation": "Fix repairs the invariant after a key changes. Lowering a key may require moving it up."
+        },
+        {
+          "id": "go-frontier-depth",
+          "difficulty": "advanced",
+          "prompt": "Why can DFS discover D before C in the sample while BFS records C at distance 1?",
+          "options": [
+            "DFS follows the first branch before exploring a sibling.",
+            "DFS sorts vertices by their labels.",
+            "BFS ignores previously unseen neighbors until the graph is complete."
+          ],
+          "answer": 0,
+          "explanation": "Depth-first explores a chain immediately, while FIFO breadth-first advances one hop layer at a time."
+        }
+      ],
+      "references": [
+        {
+          "title": "Go standard library · sort.Sort",
+          "url": "https://pkg.go.dev/sort#Sort",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "Go standard library · container/heap",
+          "url": "https://pkg.go.dev/container/heap",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "MIT OpenCourseWare · Breadth-first search",
+          "url": "https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-fall-2011/resources/lecture-13-breadth-first-search-bfs/",
+          "accessed": "2026-12-27"
+        }
+      ]
     }
   ]
 }

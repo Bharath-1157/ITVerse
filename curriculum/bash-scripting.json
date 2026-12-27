@@ -2890,6 +2890,281 @@
           "solution": "Each rename can publish complete bytes while the second still overwrites the first. Lock the compare and commit region or serialize scheduling; choose a conflict policy rather than assuming that atomic rename resolves it."
         }
       ]
+    },
+    {
+      "id": "bash-status-case-and-loop-exits",
+      "revision": 1,
+      "title": "Route shell arguments and preserve the reason a loop stopped",
+      "summary": "Track argument boundaries, case branches and exit status in a small command dispatcher.",
+      "minutes": 31,
+      "skill": "Bash input and control flow",
+      "level": "beginner",
+      "objectives": [
+        "Count positional parameters and capture the status of the command that matters.",
+        "Choose whether to stop a case, fall through, or retest the next pattern.",
+        "Distinguish skipping a word from stopping a loop."
+      ],
+      "prerequisites": [
+        "bash-read-input-and-status"
+      ],
+      "revisionNotes": "First publication with an executable example, a walkthrough, and checked practice outcomes.",
+      "timing": {
+        "study": 14,
+        "practice": 17
+      },
+      "flow": {
+        "title": "Trace the decision",
+        "steps": [
+          {
+            "label": "Keep argument boundaries",
+            "detail": "Iterate over quoted positional parameters."
+          },
+          {
+            "label": "Select a case",
+            "detail": "Choose a pattern and decide whether selection continues."
+          },
+          {
+            "label": "Record why the loop ended",
+            "detail": "Keep a separate application outcome alongside command status."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Read argument count and command status separately",
+          "text": "$# counts positional parameters. Quoted $@ keeps every argument as a separate word, including empty words and words with spaces. $? refers to the most recent foreground pipeline. In the error branch below, save it before calling printf. Checking it after printf would report the printing command."
+        },
+        {
+          "title": "Choose each case terminator deliberately",
+          "text": "With ;;, Bash stops after the matching clause. The Bash-specific ;& executes the next clause without testing its pattern. The Bash-specific ;;& tests the next pattern before executing its clause. Prefer ;; when each branch handles one input. The small route function shows ;;& only where an alert also satisfies the reporting pattern."
+        },
+        {
+          "title": "Distinguish for and while exit reasons",
+          "text": "In the argument loop, continue skips an input and break stops traversal immediately. In the while loop, the condition eventually becomes false after three ticks. Use a variable to record an application reason. A successful break tells you Bash accepted the break command, while the reason explains your business decision."
+        },
+        {
+          "title": "Run the dispatcher and check the reported reason",
+          "text": "The default argument list has five words, including a phrase with a space. The stop word prevents tail from being printed. The two route calls demonstrate a matching second pattern and a second pattern that rejects plain.",
+          "code": "#!/usr/bin/env bash\nset -u\nif (( $# == 0 )); then\n  set -- \"two words\" skip \"next item\" stop tail\nfi\n\nprintf 'argc=%s\\n' \"$#\"\nreason=finished\nfor word in \"$@\"; do\n  case \"$word\" in\n    skip) continue ;;\n    stop) reason=sentinel; break ;;\n    *) printf 'item=[%s]\\n' \"$word\" ;;\n  esac\ndone\nprintf 'for=%s\\n' \"$reason\"\n\nroute() {\n  case \"$1\" in\n    alert) printf 'inspect\\n' ;;&\n    alert|info) printf 'report\\n' ;;\n    plain) printf 'no-report\\n' ;;\n  esac\n}\nroute alert\nroute plain\n\ntick=0\nwhile (( tick < 3 )); do\n  tick=$((tick+1))\ndone\nprintf 'while=%s\\n' \"$tick\"\n\nif command false; then\n  printf 'unexpected\\n'\nelse\n  status=$?\n  printf 'false=%s\\n' \"$status\"\nfi",
+          "example": {
+            "runtime": "bash",
+            "filename": "route_status.sh",
+            "expected": "argc=5\nitem=[two words]\nitem=[next item]\nfor=sentinel\ninspect\nreport\nno-report\nwhile=3\nfalse=1"
+          }
+        }
+      ],
+      "exercise": "Run the script with alpha, an empty argument, and beta. It should report three arguments and retain the empty item. Change the alert clause from ;;& to ;; and check that inspect remains while report disappears. Change the while bound to zero to see the initial failed test. Insert a successful shell builtin before status=$? to demonstrate why it must be saved first.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Count the empty argument",
+          "prompt": "Pass alpha, an empty word, and beta.",
+          "solution": "The script prints argc=3 and item=[] in the middle."
+        },
+        {
+          "level": "intermediate",
+          "title": "Stop after the alert clause",
+          "prompt": "Change the first route terminator to ;;.",
+          "solution": "inspect is printed, but the alert does not reach report."
+        },
+        {
+          "level": "advanced",
+          "title": "Preserve the failed status",
+          "prompt": "Run : before saving $? inside else.",
+          "solution": "The builtin returns zero, erasing the previous command’s status."
+        },
+        {
+          "level": "interview",
+          "title": "Compare loop outcomes",
+          "prompt": "How do you tell if an item sentinel ended a loop?",
+          "solution": "Record a reason beside break. A shell status alone does not describe the business reason."
+        }
+      ],
+      "questions": [
+        {
+          "id": "shell-last-status",
+          "difficulty": "beginner",
+          "prompt": "When should you save $? for a failing command?",
+          "options": [
+            "After printing a message about it.",
+            "Before running another command.",
+            "Only after the full script finishes."
+          ],
+          "answer": 1,
+          "explanation": "The next foreground command replaces the value."
+        },
+        {
+          "id": "shell-retest-pattern",
+          "difficulty": "advanced",
+          "prompt": "Which Bash terminator tests the next pattern after executing the current branch?",
+          "options": [
+            ";;&",
+            ";&",
+            ";;"
+          ],
+          "answer": 0,
+          "explanation": "Retesting is different from unconditionally executing the next clause."
+        },
+        {
+          "id": "shell-loop-sentinel",
+          "difficulty": "interview",
+          "prompt": "Which statement skips the current word and processes the following word?",
+          "options": [
+            "break",
+            "exit",
+            "continue"
+          ],
+          "answer": 2,
+          "explanation": "continue starts the next iteration. A break leaves the loop."
+        }
+      ],
+      "references": [
+        {
+          "title": "GNU Bash manual page · Special parameters",
+          "url": "https://man7.org/linux/man-pages/man1/bash.1.html#PARAMETERS",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "GNU Bash manual page · Shell grammar",
+          "url": "https://man7.org/linux/man-pages/man1/bash.1.html#SHELL_GRAMMAR",
+          "accessed": "2026-12-27"
+        }
+      ]
+    },
+    {
+      "id": "bash-expansion-defaults-and-labels",
+      "revision": 1,
+      "title": "Set shell defaults and extract a portable report label",
+      "summary": "Choose when empty means missing, require a value before use, and apply simple Bash pattern expansions.",
+      "minutes": 28,
+      "skill": "Bash variables and functions",
+      "level": "intermediate",
+      "objectives": [
+        "Differentiate a variable that is unset from one explicitly set to empty.",
+        "Choose default, assignment, alternative or required expansion by effect.",
+        "Extract a path component and an ASCII label without invoking another program."
+      ],
+      "prerequisites": [
+        "bash-scope-and-expansion"
+      ],
+      "revisionNotes": "First publication with an executable example, a walkthrough, and checked practice outcomes.",
+      "timing": {
+        "study": 12,
+        "practice": 16
+      },
+      "flow": {
+        "title": "Trace the decision",
+        "steps": [
+          {
+            "label": "Distinguish unset from empty",
+            "detail": "A colon adds the empty case to the test."
+          },
+          {
+            "label": "Choose the effect",
+            "detail": "Decide whether to substitute, assign, require or emit an alternative."
+          },
+          {
+            "label": "Transform only the needed string",
+            "detail": "Use suffix/prefix patterns and indexes on a known label."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Choose which values trigger a default",
+          "text": "For an empty variable, the - form without a colon keeps the empty value. The :- form treats empty and unset as missing. := also assigns the fallback. The :+ form yields its alternative only for a set, nonempty parameter. These are string operations, so a value of 0 can still be meaningful."
+        },
+        {
+          "title": "Gate the work behind a required setting",
+          "text": "The :? operator reports an error if the parameter is unset or empty. Bash in non-interactive mode exits that shell on the expansion error. In this exercise the gate runs in a subshell so the parent can record the failure without aborting the demonstration."
+        },
+        {
+          "title": "Use a pattern rather than an absolute position for paths",
+          "text": "The ## operation removes the longest matching prefix. Using */ leaves the final path component. The % operation removes a shortest matching suffix. After stripping .txt, a positive substring length works for the fixed ASCII label in this example. The // replacement operates on all glob matches, so every hyphen becomes an underscore."
+        },
+        {
+          "title": "Run the expansion table",
+          "text": "Compare an unset value with an empty one, and then check a required literal. A rejected value should reach the failure branch before attempting any publication work.",
+          "code": "#!/usr/bin/env bash\nset -u\nunset mode required\nempty=\nprintf 'unset=%s\\n' \"${mode-default}\"\nprintf 'kept=[%s] filled=%s\\n' \"${empty-default}\" \"${empty:-default}\"\n: \"${mode:=stable}\"\nprintf 'assigned=%s alternative=%s\\n' \"$mode\" \"${mode:+ready}\"\n\nif ( : \"${required:?provide a report key}\" ) 2>/dev/null; then\n  printf 'unexpected\\n'\nelse\n  printf 'missing key\\n'\nfi\nrequired=key42\n( : \"${required:?provide a report key}\" )\nprintf 'key=%s\\n' \"$required\"\n\npath=reports/archive/run-07.txt\nfile=${path##*/}\nbase=${file%.txt}\nprintf 'base=%s prefix=%s normalized=%s\\n' \"$base\" \"${base:0:3}\" \"${base//-/_}\"",
+          "example": {
+            "runtime": "bash",
+            "filename": "report_expansion.sh",
+            "expected": "unset=default\nkept=[] filled=default\nassigned=stable alternative=ready\nmissing key\nkey=key42\nbase=run-07 prefix=run normalized=run_07"
+          }
+        }
+      ],
+      "exercise": "Set mode to an empty string instead of unsetting it. The first line should keep the empty value, while := still assigns stable. Use the path reports/daily/edge-09-a.txt and predict the base, prefix and normalized values. Set required to 0 before the first gate and confirm that the gate succeeds.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Set a real empty string",
+          "prompt": "What does ${empty-default} return?",
+          "solution": "An empty string because empty is set."
+        },
+        {
+          "level": "intermediate",
+          "title": "Choose an explicit pathname",
+          "prompt": "Use reports/daily/edge-09-a.txt.",
+          "solution": "The base is edge-09-a, prefix edg and normalized value edge_09_a."
+        },
+        {
+          "level": "advanced",
+          "title": "Allow a valid zero key",
+          "prompt": "Set required to 0 before the gate.",
+          "solution": "A nonempty string passes the :? gate, even if the text is 0."
+        },
+        {
+          "level": "interview",
+          "title": "Predict assignment",
+          "prompt": "What does := do when mode is unset?",
+          "solution": "It uses the fallback and assigns it to mode before later expansions."
+        }
+      ],
+      "questions": [
+        {
+          "id": "shell-empty-colon",
+          "difficulty": "beginner",
+          "prompt": "Which expansion treats an explicitly empty parameter as missing?",
+          "options": [
+            "${item-fallback}",
+            "${item%fallback}",
+            "${item:-fallback}"
+          ],
+          "answer": 2,
+          "explanation": "The colon adds the empty-string condition."
+        },
+        {
+          "id": "shell-glob-last-component",
+          "difficulty": "advanced",
+          "prompt": "Which operation removes the longest directory prefix?",
+          "options": [
+            "${path%/*}",
+            "${path##*/}",
+            "${path:0:1}"
+          ],
+          "answer": 1,
+          "explanation": "The longest prefix ending in a slash leaves the final component."
+        },
+        {
+          "id": "shell-required-zero",
+          "difficulty": "interview",
+          "prompt": "Why does required=0 pass the :? check?",
+          "options": [
+            "Shell numbers always bypass parameter expansion.",
+            "It is a nonempty value.",
+            "The operator counts positional parameters instead."
+          ],
+          "answer": 1,
+          "explanation": "The operator checks unset and empty, and the string 0 satisfies neither condition."
+        }
+      ],
+      "references": [
+        {
+          "title": "GNU Bash manual page · Parameter expansion",
+          "url": "https://man7.org/linux/man-pages/man1/bash.1.html#EXPANSION",
+          "accessed": "2026-12-27"
+        }
+      ]
     }
   ]
 }

@@ -3694,6 +3694,222 @@
           "solution": "Use equal validated inputs, sizes and buffering, same compiler and release profile, independent repetitions and identical output checks. Measure performance and preserve the maximum accepted line-length guarantee."
         }
       ]
+    },
+    {
+      "id": "rust-checked-bytes-and-expressions",
+      "revision": 1,
+      "title": "Convert numeric samples and return an explicit control-flow value",
+      "summary": "Trace numeric conversion, tuple and array types, match patterns and Rust display formatting.",
+      "minutes": 40,
+      "skill": "Rust fundamentals",
+      "level": "beginner",
+      "objectives": [
+        "Use checked numeric conversion at a boundary and preserve array element types.",
+        "Obtain a value from an if expression, match, loop and function tail.",
+        "Destructure a tuple and distinguish development Debug output from user-facing Display."
+      ],
+      "prerequisites": [
+        "rust-cargo-types-control-flow"
+      ],
+      "revisionNotes": "First publication with an executable example, a walkthrough, and checked practice outcomes.",
+      "timing": {
+        "study": 16,
+        "practice": 24
+      },
+      "flow": {
+        "title": "Trace the decision",
+        "steps": [
+          {
+            "label": "Read fixed-shape input",
+            "detail": "Bind a tuple label and a typed array of readings."
+          },
+          {
+            "label": "Represent conversion outcomes",
+            "detail": "Match Result before using the byte value."
+          },
+          {
+            "label": "Return and display the chosen value",
+            "detail": "Follow expression values and compare the two formatting traits."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Read the tuple and infer the array type",
+          "text": "A tuple can contain different types and has a fixed field count. An array uses one element type and a fixed element count. The _i16 annotation on one literal makes the other integer literals in that array i16 as well. The compiler can combine it with context to infer the tuple’s full type."
+        },
+        {
+          "title": "Convert scalar values at the boundary",
+          "text": "The byte type u8 holds integers 0 through 255. TryFrom reports a failed narrowing conversion with Result rather than silently altering an out-of-range value. Use the original sample when reporting a rejection. A boolean is a separate scalar type and serves as a condition."
+        },
+        {
+          "title": "Match the conversion result and destructure the input",
+          "text": "The tuple pattern binds source and samples separately. A match over Result chooses Ok and names the converted byte, or chooses Err and reports the sample. Both arms produce a string result. This makes failure visible before byte-oriented processing."
+        },
+        {
+          "title": "Run the bounded byte reader",
+          "text": "Check the rejection for -1, the accepted pair 25 and 255, and the rejection for 256. The array and source label have different types inside a tuple.",
+          "code": "fn main() {\n    let packet = (\"sensor\", [-1_i16, 25, 255, 256]);\n    let (source, samples) = packet;\n    println!(\"{source} count {}\", samples.len());\n    for sample in samples {\n        let message = match u8::try_from(sample) {\n            Ok(byte) => format!(\"byte {byte}\"),\n            Err(_) => format!(\"reject {sample}\"),\n        };\n        println!(\"{message}\");\n    }\n}",
+          "example": {
+            "runtime": "rust",
+            "filename": "checked_bytes.rs",
+            "expected": "sensor count 4\nreject -1\nbyte 25\nbyte 255\nreject 256",
+            "standard": "2021"
+          }
+        },
+        {
+          "title": "Follow a value through if, loop and a function tail",
+          "text": "The if expression evaluates one of two branches, both of type u8 here. The loop expression exits with a value supplied after break. The final expression in a function may return its value implicitly; adding a semicolon turns that expression into a statement and changes the block value to unit."
+        },
+        {
+          "title": "Choose Debug for structure and Display for the message",
+          "text": "Debug usually exposes structure for diagnostics. Display can support a user-facing label with units. Deriving Debug for a tuple struct exposes its field, while the custom Display implementation writes a short readable value."
+        },
+        {
+          "title": "Run the selected threshold report",
+          "text": "The Gate wrapper prints both formats. A positive condition picks limit 2. The loop reaches that limit, multiplies the step by two, and the function tail returns the chosen Gate.",
+          "code": "use std::fmt;\n\n#[derive(Debug)]\nstruct Gate(u8);\n\nimpl fmt::Display for Gate {\n    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {\n        write!(formatter, \"{} units\", self.0)\n    }\n}\n\nfn threshold(fast: bool) -> Gate {\n    let limit = if fast { 2_u8 } else { 3_u8 };\n    let mut step = 0_u8;\n    let decision = loop {\n        step += 1;\n        if step == limit {\n            break step * 2;\n        }\n    };\n    Gate(decision)\n}\n\nfn main() {\n    let picked = threshold(true);\n    println!(\"debug {picked:?}\");\n    println!(\"display {picked}\");\n}",
+          "example": {
+            "runtime": "rust",
+            "filename": "return_gate.rs",
+            "expected": "debug Gate(4)\ndisplay 4 units",
+            "standard": "2021"
+          }
+        }
+      ],
+      "exercise": "Add 0 and 257 to the byte sample. Confirm that 0 succeeds and 257 fails. Run threshold(false) and expect 6 in both output formats. Add a semicolon to Gate(decision) in a scratch copy and confirm Rust diagnoses an incompatible function result.",
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Accept the lower boundary",
+          "prompt": "Add zero to the typed array.",
+          "solution": "The report adds byte 0 because 0 fits u8."
+        },
+        {
+          "level": "intermediate",
+          "title": "Read the other loop path",
+          "prompt": "Pass false to threshold.",
+          "solution": "The limit is 3, so break supplies 6."
+        },
+        {
+          "level": "advanced",
+          "title": "Diagnose a semicolon",
+          "prompt": "Append a semicolon to the Gate(decision) tail.",
+          "solution": "The function body then has unit type rather than the declared Gate."
+        },
+        {
+          "level": "interview",
+          "title": "Separate logs and user labels",
+          "prompt": "Which output form controls the compact units label?",
+          "solution": "Display, used for {}, invokes the custom formatting implementation."
+        }
+      ],
+      "questions": [
+        {
+          "id": "rust-u8-boundary",
+          "difficulty": "beginner",
+          "prompt": "What result should u8::try_from(256_i16) take?",
+          "options": [
+            "Err",
+            "Ok(0)",
+            "Ok(255)"
+          ],
+          "answer": 0,
+          "explanation": "The input is one above the largest representable u8."
+        },
+        {
+          "id": "rust-array-shape",
+          "difficulty": "beginner",
+          "prompt": "What does the array in the tuple contain?",
+          "options": [
+            "One i16 and three independently typed integers.",
+            "Four elements all of type i16.",
+            "A growable list whose elements need not share a type."
+          ],
+          "answer": 1,
+          "explanation": "The suffixed literal constrains the element type of the fixed-size array."
+        },
+        {
+          "id": "rust-bind-tuple",
+          "difficulty": "advanced",
+          "prompt": "Which pattern binds both fields of the input tuple?",
+          "options": [
+            "let {source, samples} = packet;",
+            "let (source, samples) = packet;",
+            "let [source, samples] = packet;"
+          ],
+          "answer": 1,
+          "explanation": "A tuple pattern uses parentheses and matches by position."
+        },
+        {
+          "id": "rust-loop-value",
+          "difficulty": "advanced",
+          "prompt": "What value does break step * 2 supply when step is 3?",
+          "options": [
+            "3",
+            "No value",
+            "6"
+          ],
+          "answer": 2,
+          "explanation": "In a loop expression, the break expression supplies the loop’s result."
+        },
+        {
+          "id": "rust-implicit-tail",
+          "difficulty": "interview",
+          "prompt": "Why would Gate(decision); fail as the function’s last line?",
+          "options": [
+            "A semicolon changes the integer from u8 to i32.",
+            "It leaves the block with unit rather than Gate.",
+            "Constructors must always use explicit return."
+          ],
+          "answer": 1,
+          "explanation": "The function promises Gate. Its final statement with a semicolon is no longer the returned Gate expression."
+        },
+        {
+          "id": "rust-user-format",
+          "difficulty": "interview",
+          "prompt": "Which trait supplies the text '4 units'?",
+          "options": [
+            "Debug",
+            "Display",
+            "TryFrom"
+          ],
+          "answer": 1,
+          "explanation": "The {} formatting uses the custom Display implementation."
+        }
+      ],
+      "references": [
+        {
+          "title": "Rust standard library · TryFrom",
+          "url": "https://doc.rust-lang.org/std/convert/trait.TryFrom.html",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "The Rust Book · Data types",
+          "url": "https://doc.rust-lang.org/book/ch03-02-data-types.html",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "The Rust Book · Control flow",
+          "url": "https://doc.rust-lang.org/book/ch03-05-control-flow.html",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "The Rust Book · Functions",
+          "url": "https://doc.rust-lang.org/book/ch03-03-how-functions-work.html",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "The Rust Book · Pattern syntax",
+          "url": "https://doc.rust-lang.org/book/ch19-03-pattern-syntax.html",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "Rust standard library · Formatting traits",
+          "url": "https://doc.rust-lang.org/std/fmt/index.html",
+          "accessed": "2026-12-27"
+        }
+      ]
     }
   ]
 }

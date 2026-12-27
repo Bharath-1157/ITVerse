@@ -1,0 +1,151 @@
+[
+  {
+    "id": "c-guard-before-signed-sum",
+    "lessonId": "c-types-conversions",
+    "title": "Decide whether a signed sum is safe",
+    "summary": "Choose a numeric type before calculating, then guard the boundary before attempting a signed sum.",
+    "notes": [
+      "INT_MAX and INT_MIN come from the target compiler. The guard uses those limits instead of assuming an int width."
+    ],
+    "frames": [
+      {
+        "title": "Choose arithmetic before calculating",
+        "caption": "Assigning after integer division cannot restore the fraction. Convert an operand first to request a floating result.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "Integer 7 and 2",
+            "detail": "7 / 2 yields 3",
+            "x": 21,
+            "y": 126,
+            "w": 205,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "rule",
+            "label": "Cast before the divide",
+            "detail": "(double)7 / 2",
+            "x": 297,
+            "y": 126,
+            "w": 205,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "outcome",
+            "label": "Floating result",
+            "detail": "3.5",
+            "x": 573,
+            "y": 126,
+            "w": 205,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "rule"
+          },
+          {
+            "from": "rule",
+            "to": "outcome"
+          }
+        ]
+      },
+      {
+        "title": "Accept the upper boundary",
+        "caption": "A positive increment of 1 requires left to be at most INT_MAX - 1. The exact boundary succeeds.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "left = INT_MAX - 1",
+            "detail": "right = 1",
+            "x": 21,
+            "y": 126,
+            "w": 205,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "rule",
+            "label": "Compare left to bound",
+            "detail": "left equals INT_MAX - 1",
+            "x": 297,
+            "y": 126,
+            "w": 205,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "outcome",
+            "label": "Safe sum",
+            "detail": "Publish INT_MAX",
+            "x": 573,
+            "y": 126,
+            "w": 205,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "rule"
+          },
+          {
+            "from": "rule",
+            "to": "outcome"
+          }
+        ]
+      },
+      {
+        "title": "Reject before adding",
+        "caption": "A right operand of 2 lowers the permitted left operand to INT_MAX - 2. The sum is never evaluated and the output marker stays unchanged.",
+        "nodes": [
+          {
+            "id": "start",
+            "label": "left = INT_MAX - 1",
+            "detail": "right = 2",
+            "x": 21,
+            "y": 126,
+            "w": 205,
+            "h": 78,
+            "kind": "active"
+          },
+          {
+            "id": "rule",
+            "label": "Compare left to bound",
+            "detail": "left exceeds INT_MAX - 2",
+            "x": 297,
+            "y": 126,
+            "w": 205,
+            "h": 78,
+            "kind": "default"
+          },
+          {
+            "id": "outcome",
+            "label": "Return false",
+            "detail": "Output stays unchanged",
+            "x": 573,
+            "y": 126,
+            "w": 205,
+            "h": 78,
+            "kind": "success"
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "rule"
+          },
+          {
+            "from": "rule",
+            "to": "outcome"
+          }
+        ]
+      }
+    ]
+  }
+]

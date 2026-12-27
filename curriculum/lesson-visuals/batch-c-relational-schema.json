@@ -1,0 +1,314 @@
+[
+  {
+    "id": "sql-membership-dependency-replay",
+    "lessonId": "sql-memberships-and-dependencies",
+    "title": "Trace the relationship key and one safe-delete rehearsal",
+    "summary": "Store person, club and membership facts at their own grain.",
+    "frames": [
+      {
+        "title": "Split the fact by its determinant",
+        "caption": "Ada belongs to two clubs, so a repeated person name in a flat roster would repeat one person fact.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Person key",
+            "detail": "1 → Ada",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Relationship key",
+            "detail": "(1,10) → joined date",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Club key",
+            "detail": "10 → Go",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "join"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "join"
+          }
+        ]
+      },
+      {
+        "title": "Apply one rename",
+        "caption": "Club 10 is changed in the club table. The joined result reads that value for two different members.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Change club 10",
+            "detail": "Go practice",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Membership rows",
+            "detail": "(1,10) and (2,10)",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Joined names",
+            "detail": "Two current readings",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "find"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "read"
+          }
+        ]
+      },
+      {
+        "title": "Remove one relationship in a transaction",
+        "caption": "The full key (1,10) matches one row. Rolling back restores three persisted relationships.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "DELETE predicate",
+            "detail": "person 1 AND club 10",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Inside transaction",
+            "detail": "One deletion; two remain",
+            "kind": "warning",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Rollback",
+            "detail": "Three remain again",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "delete"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "undo"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "A pair identifies one membership in this model.",
+      "Distinguish a rejected duplicate pair from a rejected missing foreign row."
+    ]
+  },
+  {
+    "id": "sql-stock-derived-and-unique",
+    "lessonId": "sql-derived-values-and-unique-indexes",
+    "title": "Trace the source facts, conflict, and maintained total",
+    "summary": "Observe a database-maintained value and an independent copy.",
+    "frames": [
+      {
+        "title": "Derive keys and totals",
+        "caption": "The ASCII label Lamp generates lamp. Two times 300 gives the initial stored total 600.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Inputs",
+            "detail": "Lamp · 2 units · 300 cents",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Generated",
+            "detail": "lamp · total 600",
+            "kind": "default",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Saved copy",
+            "detail": "600",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "derive"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "record"
+          }
+        ]
+      },
+      {
+        "title": "Handle one conflict",
+        "caption": "LAMP produces the same alias key. The unique index finds item 1 and the conflict handler changes units to 4.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Incoming",
+            "detail": "LAMP · 4 units",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Unique index",
+            "detail": "lamp already stored",
+            "kind": "warning",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Update existing",
+            "detail": "Item 1 · units 4",
+            "kind": "success",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "match"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "apply"
+          }
+        ]
+      },
+      {
+        "title": "Observe the independent values",
+        "caption": "The database maintains the generated value at 1200. The application has not changed the independently saved copy of 600.",
+        "nodes": [
+          {
+            "id": "0",
+            "label": "Current inputs",
+            "detail": "4 units · 300 cents",
+            "kind": "active",
+            "x": 24,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "1",
+            "label": "Generated total",
+            "detail": "1200 · current",
+            "kind": "success",
+            "x": 296,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          },
+          {
+            "id": "2",
+            "label": "Manual copy",
+            "detail": "600 · stale",
+            "kind": "warning",
+            "x": 568,
+            "y": 110,
+            "w": 208,
+            "h": 100
+          }
+        ],
+        "edges": [
+          {
+            "from": "0",
+            "to": "1",
+            "label": "compute"
+          },
+          {
+            "from": "1",
+            "to": "2",
+            "label": "compare"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "SQLite accepts multiple NULL alias keys with this index.",
+      "A generated expression uses the inputs allowed by SQLite for a single row."
+    ]
+  }
+]

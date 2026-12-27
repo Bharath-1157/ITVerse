@@ -1,0 +1,435 @@
+[
+  {
+    "trackId": "networking-engineer",
+    "moduleId": "ip-addresses",
+    "title": "IPv4 VLSM planning and aggregation with overlapping private sites",
+    "reviewed": "2026-12-27",
+    "subtopics": [
+      "Host capacity in ordinary IPv4 LANs",
+      "Alignment and the unassigned /27",
+      "Whole-site summarization",
+      "Cross-site overlap detection"
+    ],
+    "checks": {
+      "explanation": {
+        "section": "Audit cross-site overlap before joining",
+        "note": "The example locates the collision and separates route selection from site identity."
+      },
+      "example": {
+        "filename": "vlsm_overlap.py",
+        "note": "Python calculates the three blocks, checks exact aggregation, detects the overlap and rejects a misaligned /26."
+      },
+      "diagram": {
+        "id": "vlsm-overlap-walkthrough",
+        "note": "The three frames follow sizing, the remaining range and the exact intersection."
+      },
+      "exercise": {
+        "note": "Changed the 50-host requirement to 63 and confirmed the third network fails containment. Compared both observed overlap examples with IPv4Network.overlaps."
+      },
+      "assessment": {
+        "id": "vlsm-conflict",
+        "note": "Requires identifying shared addresses before comparing route specificity."
+      },
+      "reference": {
+        "url": "https://www.rfc-editor.org/rfc/rfc4632.html#section-5.1",
+        "note": "Checked RFC 4632 for classless prefix behavior and RFC 1918 §5 for interconnected private-network conflicts."
+      }
+    }
+  },
+  {
+    "trackId": "networking-engineer",
+    "moduleId": "ip-addresses",
+    "title": "IPv6 zero compression, prefix delegation and documentation ranges",
+    "reviewed": "2026-12-27",
+    "subtopics": [
+      "Canonical text and zero compression",
+      "IA_PD delegation and LAN assignment",
+      "RFC 3849 and RFC 9637 ranges"
+    ],
+    "checks": {
+      "explanation": {
+        "section": "Delegate a range to a router",
+        "note": "Separates a prefix lease from an address lease, then traces the parent/child relation."
+      },
+      "example": {
+        "filename": "ipv6_prefix_plan.py",
+        "note": "Exact output checks canonical spelling, three /64 children, both example blocks and a rejected index."
+      },
+      "diagram": {
+        "id": "ipv6-prefix-plan-walkthrough",
+        "note": "The frames compare canonical spelling, the selector byte and an excluded subnet."
+      },
+      "exercise": {
+        "note": "Checked slot 0x7a and all 16 /64 boundaries under the /60 variant. Index 16 was rejected."
+      },
+      "assessment": {
+        "id": "ipv6-prefix-leasing",
+        "note": "Checks that the chosen LAN remains inside the delegated /56."
+      },
+      "reference": {
+        "url": "https://www.rfc-editor.org/rfc/rfc9915.html#section-6.3",
+        "note": "Read RFC 9915 §§6.3–6.3.1 and 21.21–21.22, RFC 5952 §4, RFC 3849 and RFC 9637 §3."
+      }
+    }
+  },
+  {
+    "trackId": "networking-engineer",
+    "moduleId": "ip-addresses",
+    "title": "SLAAC, duplicate address detection, and router/neighbor lifetimes",
+    "reviewed": "2026-12-27",
+    "subtopics": [
+      "Autonomous prefix and tentative address",
+      "Duplicate detection versus observed neighbor lookup",
+      "Independent default router, address and neighbor clocks"
+    ],
+    "checks": {
+      "explanation": {
+        "section": "Keep the three lifetimes separate",
+        "note": "Explains how preference, validity and router eligibility change on different clocks."
+      },
+      "example": {
+        "filename": "slaac_lifetime_model.py",
+        "note": "The fixture crosses all modeled clock boundaries and verifies the DAD failure and long-router cases."
+      },
+      "diagram": {
+        "id": "ipv6-neighbor-lifetime-walkthrough",
+        "note": "Four frames distinguish initialization, DAD, captured NDP and independent timer states."
+      },
+      "exercise": {
+        "note": "Ran the TShark filter against the stored PCAP. Frames 5–6 report types 135/136, Hop Limit 255 and shared target 2001:db8:1::11. Verified the altered router lifetime at 650 seconds in Python."
+      },
+      "assessment": {
+        "id": "slaac-separate-lifetimes",
+        "note": "Requires keeping address preference distinct when the router’s lifetime ends."
+      },
+      "reference": {
+        "url": "https://www.rfc-editor.org/rfc/rfc4862.html#section-5.4",
+        "note": "Checked RFC 4862 §§5.4 and 5.5, and RFC 4861 §§4.2 and 7.3 for default-router and neighbor state semantics."
+      }
+    }
+  },
+  {
+    "trackId": "networking-engineer",
+    "moduleId": "transport-fundamentals",
+    "title": "App framing contracts with partial TCP reads and writes",
+    "reviewed": "2026-12-27",
+    "subtopics": [
+      "Byte stream versus application frame",
+      "Short send and receive loops",
+      "Length cap, empty payload and EOF handling"
+    ],
+    "checks": {
+      "explanation": {
+        "section": "Loop until the requested bytes are received",
+        "note": "Distinguishes send counts, exact-length reads, empty frames, and interrupted frames."
+      },
+      "example": {
+        "filename": "tcp_frame_stream.py",
+        "note": "Executed a local stream pair with forced short writes and reads, exact-limit payload, empty frames and three failure cases."
+      },
+      "diagram": {
+        "id": "tcp-stream-framing-walkthrough",
+        "note": "Frames display header bytes, partial reads, clean and truncated close, and length rejection."
+      },
+      "exercise": {
+        "note": "Executed the fixture with one-byte writes and compared the decoded messages with the original. Exact-length and malformed cases passed on the local stream pair."
+      },
+      "assessment": {
+        "id": "framing-partial-header",
+        "note": "Requires distinguishing EOF between frames from EOF within a header."
+      },
+      "reference": {
+        "url": "https://www.rfc-editor.org/rfc/rfc9293.html#section-2.2",
+        "note": "Checked RFC 9293 §2.2 byte-stream semantics and the Python send and recv return contracts."
+      }
+    }
+  },
+  {
+    "trackId": "networking-engineer",
+    "moduleId": "igp-routing",
+    "title": "RIPv2 or RIPng split horizon and route expiry",
+    "reviewed": "2026-12-27",
+    "subtopics": [
+      "RIPv2 metric and unreachable value",
+      "Simple split horizon and poisoned reverse",
+      "Timeout, withdrawal and restoration"
+    ],
+    "checks": {
+      "explanation": {
+        "section": "Choose what goes back toward the source",
+        "note": "Explains omission and poison directed toward the learning interface, independent of local metric."
+      },
+      "example": {
+        "filename": "ripv2_expiry_model.py",
+        "note": "Checks interface-specific advertisements, exact timer transitions, and replacement recovery with no network changes."
+      },
+      "diagram": {
+        "id": "ripv2-expiry-walkthrough",
+        "note": "Frames show import, interface comparison, exact expiry and recovery."
+      },
+      "exercise": {
+        "note": "Changed the last refresh to t=140 and asserted usable, unusable, retained, and deleted at t=319, 320, 439, and 440."
+      },
+      "assessment": {
+        "id": "ripv2-expiry-boundary",
+        "note": "Requires distinguishing forwardability from retained protocol withdrawal information."
+      },
+      "reference": {
+        "url": "https://www.rfc-editor.org/rfc/rfc2453.html#section-3.8",
+        "note": "Checked RFC 2453 §§3.4.3, 3.8 and 3.9.2 for split horizon, timeout, deletion, and input metric processing."
+      }
+    }
+  },
+  {
+    "trackId": "networking-engineer",
+    "moduleId": "packet-journey",
+    "title": "Interpreting captures from multiple network taps",
+    "reviewed": "2026-12-27",
+    "subtopics": [
+      "Capture vantage, filters and clock boundaries",
+      "Echo matching fields across routed views",
+      "VLAN and TTL changes"
+    ],
+    "checks": {
+      "explanation": {
+        "section": "Pair a request and a reply separately",
+        "note": "Explains the exact observed field tuple and why ID/sequence alone fails."
+      },
+      "example": {
+        "filename": "routed_view_correlation.py",
+        "note": "The model replays four measured records and verifies that the request-only view hides both reply records."
+      },
+      "diagram": {
+        "id": "routed-capture-pairing-walkthrough",
+        "note": "The frames trace two observed routed pairs and a filter-induced omission."
+      },
+      "exercise": {
+        "note": "Ran both VLAN extractions and independently read paired requests and replies from the generated files. Compared original IDs, direction, TTL and tags."
+      },
+      "assessment": {
+        "id": "routed-capture-missing-reply",
+        "note": "Requires distinguishing filter omission from evidence of actual packet loss."
+      },
+      "reference": {
+        "url": "https://www.rfc-editor.org/rfc/rfc1812.html#section-5.2.1",
+        "note": "Checked RFC 1812 §§5.2.1 and 5.3.1 on forwarding and TTL plus RFC 792 Echo fields."
+      }
+    }
+  },
+  {
+    "trackId": "networking-engineer",
+    "moduleId": "ip-addresses",
+    "title": "IPv4 CIDR, host bits and longest available prefix",
+    "reviewed": "2026-12-27",
+    "subtopics": [
+      "Network and host bit boundaries",
+      "Subnet and broadcast address calculation",
+      "Longest-prefix matching with host routes"
+    ],
+    "checks": {
+      "explanation": {
+        "section": "Worked trace · Use address ranges and preference for different comparisons",
+        "note": "Distinguishes membership in several ranges from preference among equal-length routes."
+      },
+      "example": {
+        "filename": "ipv4_check.py",
+        "note": "Ran the three routes against destinations that selected a /26, a /24, and the default."
+      },
+      "diagram": {
+        "id": "network-ipv4-trace",
+        "note": "The prefix range and route-first frames follow membership before next-hop resolution."
+      },
+      "exercise": {
+        "note": "Added a /32 and confirmed it wins for .70 while .71 still uses the /26. Verified four /26 boundaries and the /25 result for 198.51.100.140."
+      },
+      "assessment": {
+        "id": "longest-prefix",
+        "note": "Makes the learner choose the most specific matching prefix from overlapping routes."
+      },
+      "reference": {
+        "url": "https://www.rfc-editor.org/info/rfc4632/",
+        "note": "Checked RFC 4632 §5.1 for variable prefix length and forwarding by longest match."
+      }
+    }
+  },
+  {
+    "trackId": "networking-engineer",
+    "moduleId": "routing-table",
+    "title": "TTL, ICMP Fragmentation Needed and PMTU evidence",
+    "reviewed": "2026-12-27",
+    "subtopics": [
+      "TTL before and after a routed hop",
+      "Type 3 Code 4 diagnostic and quoted IP packet",
+      "Payload and configured next-hop MTU"
+    ],
+    "checks": {
+      "explanation": {
+        "section": "Worked trace · Separate the quoted packet from its diagnostic wrapper",
+        "note": "Explains why the outer packet length, embedded original length and advertised MTU answer different questions."
+      },
+      "example": {
+        "filename": "vlan_icmp_quote.py",
+        "note": "Ran the capture-backed fixture and checked the 576-byte outer packet, 1228-byte quoted IP length and 1200-byte next-hop MTU."
+      },
+      "diagram": {
+        "id": "network-vlan-trunk-hop",
+        "note": "Shows TTL change on the forwarded pair, then separates the ICMP wrapper, quoted probe, and size threshold."
+      },
+      "exercise": {
+        "note": "Decoded archived frames 72–75 in TShark. Confirmed DF and Type 3 Code 4, the 64 to 63 TTL change, and a 1172-byte Echo payload fitting a 1200-byte IPv4 packet."
+      },
+      "assessment": {
+        "id": "size-only-failure",
+        "note": "Requires distinguishing MTU evidence when shorter packets still cross the same path."
+      },
+      "reference": {
+        "url": "https://www.rfc-editor.org/rfc/rfc1191.html#section-4",
+        "note": "Checked the next-hop MTU field and forwarding feedback in RFC 1191 §4, and TTL handling in RFC 1812 §5.3.1."
+      }
+    }
+  },
+  {
+    "trackId": "networking-engineer",
+    "moduleId": "igp-routing",
+    "title": "OSPFv3 common/Hello fields and v2 width comparison",
+    "reviewed": "2026-12-27",
+    "subtopics": [
+      "OSPFv3 common header and Hello body",
+      "Neighbor identifiers and IP envelope size",
+      "OSPFv2 and OSPFv3 width differences"
+    ],
+    "checks": {
+      "explanation": {
+        "section": "Compare to the earlier OSPFv2 capture",
+        "note": "Accounts for the different OSPF common headers and IP envelopes while keeping one neighbor ID in each Hello."
+      },
+      "example": {
+        "filename": "ospfv3_hello_prefix.py",
+        "note": "Ran the decoder over its lab-derived Hello fixture, including the length check and peer-list offsets."
+      },
+      "diagram": {
+        "id": "ospfv3-ipv6-hello-walk",
+        "note": "The byte-count and version comparison frames reconcile each OSPF length with the corresponding Ethernet capture."
+      },
+      "exercise": {
+        "note": "Decoded OSPFv3 frame 2 and OSPFv2 frame 3 in TShark. One-neighbor Hellos were 40 and 48 OSPF bytes respectively, within 94- and 82-byte captured Ethernet frames."
+      },
+      "assessment": {
+        "id": "network-ospfv3-ipv6-adjacency-q4",
+        "note": "Tests the relationship between Hello layout and the number of four-byte Router IDs."
+      },
+      "reference": {
+        "url": "https://www.rfc-editor.org/rfc/rfc5340.html",
+        "note": "Checked RFC 5340 Appendix A.3.1–A.3.2 and RFC 2328 Appendix A.3.1–A.3.2 for the common/Hello layouts."
+      }
+    }
+  },
+  {
+    "trackId": "networking-engineer",
+    "moduleId": "network-services",
+    "title": "NTP exchange, stratum, and offset troubleshooting",
+    "reviewed": "2026-12-27",
+    "subtopics": [
+      "Base header, modes, and stratum",
+      "Matching an origin timestamp to a client request",
+      "Round-trip delay and the effect of asymmetry"
+    ],
+    "checks": {
+      "explanation": {
+        "section": "Identify who measured each time",
+        "note": "Locates all three reply timestamp fields and explains why the client must supply T4."
+      },
+      "example": {
+        "filename": "ntp_timestamps.py",
+        "note": "The example checks the matched synthetic exchange, a mismatched origin, and an unsynchronized reply before computing valid timing results."
+      },
+      "diagram": {
+        "id": "ntp-four-times-walkthrough",
+        "note": "The frames show who measures each time, how the processing interval is subtracted, and how return-path delay affects the estimate."
+      },
+      "exercise": {
+        "note": "Built and decoded both lab packets in TShark. Confirmed UDP length 56, mode 4, version 4, strata 2 and 16, three wire timestamps, rejection of stratum 16, and the T4 variant yielding 0 ms offset and 250 ms delay."
+      },
+      "assessment": {
+        "id": "ntp-path-asymmetry",
+        "note": "Requires distinguishing a synchronization claim from a path delay that changes the estimate."
+      },
+      "reference": {
+        "url": "https://www.rfc-editor.org/rfc/rfc5905.html#section-8",
+        "note": "Checked RFC 5905 §§7.3 and 8 for the base fields and timing equations and RFC 8633 §3.2 for independent time sources."
+      }
+    }
+  },
+  {
+    "trackId": "networking-engineer",
+    "moduleId": "bgp-policy",
+    "title": "TCP sessions, OPEN evidence, UPDATE and withdrawals",
+    "reviewed": "2026-12-27",
+    "subtopics": [
+      "BGP control messages within one TCP stream",
+      "Explicit withdrawal versus advertised reachability",
+      "Exact withdrawn and reachable prefix encoding"
+    ],
+    "checks": {
+      "explanation": {
+        "section": "Worked trace · Track session and prefix state independently",
+        "note": "Separates an established transport session from the state of a prefix announced over it."
+      },
+      "example": {
+        "filename": "bgp_check.py",
+        "note": "Ran the archive-based interpreter against OPEN, KEEPALIVE, explicit withdrawal and reachable advertisement rows."
+      },
+      "diagram": {
+        "id": "network-bgp-trace",
+        "note": "Follows the session and prefix evidence separately, then traces withdrawal and restoration."
+      },
+      "exercise": {
+        "note": "Decoded frames 9, 16, 49 and 51 in TCP stream 1. Confirmed BGP lengths 99, 19, 28 and 56, the exact withdrawn and reachable 198.51.100.2, and five bytes per prefix encoding."
+      },
+      "assessment": {
+        "id": "bgp-wire-withdrawal",
+        "note": "Makes the learner identify the explicit Withdrawn Routes field without inferring its contents solely from message type."
+      },
+      "reference": {
+        "url": "https://www.rfc-editor.org/info/rfc4271/",
+        "note": "Checked RFC 4271 §§4.1–4.4 for OPEN, KEEPALIVE and UPDATE fields, plus §8.2.2 for the Established state."
+      }
+    }
+  },
+  {
+    "trackId": "networking-engineer",
+    "moduleId": "transport-performance",
+    "title": "Sequence ranges, cumulative ACK and SACK",
+    "reviewed": "2026-12-27",
+    "subtopics": [
+      "Half-open byte ranges",
+      "Cumulative ACK across a missing range",
+      "Buffering and SACK block boundaries"
+    ],
+    "checks": {
+      "explanation": {
+        "section": "Read cumulative ACKs and selective ACKs as ranges",
+        "note": "Distinguishes the next missing byte from the endpoints of each selectively acknowledged range."
+      },
+      "example": {
+        "filename": "tcp_sack_ranges.py",
+        "note": "Ran the buffered-block model before and after filling the first gap. Independently ran the existing capture-backed repeat checker."
+      },
+      "diagram": {
+        "id": "tcp-cumulative-ack-sack-walkthrough",
+        "note": "Traces the modeled gap and cumulative advance before presenting the measured repeated range and reverse-direction ACK."
+      },
+      "exercise": {
+        "note": "Verified split neighboring buffered intervals merge and a partial fill advances ACK from 2000 to 2500. Decoded actual stream 0 frames 4–7 in TShark and confirmed retransmitted [1,22) with a reverse-direction ACK of 22 and no SACK block on that ACK."
+      },
+      "assessment": {
+        "id": "sack-range",
+        "note": "Asks which byte is missing when cumulative ACK 2000 coexists with SACK [3000,4000)."
+      },
+      "reference": {
+        "url": "https://www.rfc-editor.org/rfc/rfc2018.html#section-3",
+        "note": "Checked RFC 2018 §3 for left-inclusive and right-exclusive block edges plus RFC 9293 §3.1 for the ACK field."
+      }
+    }
+  }
+]

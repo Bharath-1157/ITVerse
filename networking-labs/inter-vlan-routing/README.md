@@ -31,4 +31,6 @@ The script prints the VLAN table, verifies a static route to the remote loopback
 
 The first capture comes from a real CI run; a local run can choose different MACs, identifiers and frame numbers. [Original PCAP](inter-vlan.pcap) · [Linux CI evidence](https://github.com/Bharath-1157/ITVerse/actions/runs/51983443292)
 
+[Compare the request and reply across the two tagged views](COMPARE_TAGGED_VIEWS.md) using the original PCAP. This exercise runs offline with TShark.
+
 [IPv4 forwarding requirements, RFC 1812](https://www.rfc-editor.org/rfc/rfc1812.html#section-5) · [Path MTU Discovery, RFC 1191](https://www.rfc-editor.org/rfc/rfc1191.html#section-4) · [IEEE 802.1Q-2022](https://standards.ieee.org/ieee/802.1Q/10323/)

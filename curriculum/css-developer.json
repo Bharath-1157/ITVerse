@@ -1012,6 +1012,11 @@
         {
           "title": "MDN subgrid",
           "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Grid_layout/Subgrid"
+        },
+        {
+          "title": "W3C CSS Grid Layout Module Level 2 · The implicit grid",
+          "url": "https://www.w3.org/TR/css-grid-2/#implicit-grids",
+          "accessed": "2026-12-27"
         }
       ],
       "timing": {
@@ -1022,6 +1027,171 @@
         "html-document-structure"
       ],
       "revisionNotes": "First publication with a complete browser document, observed layout behavior and worked exercises."
+    },
+    {
+      "id": "css-flow-roots-and-overflow",
+      "revision": 1,
+      "title": "Trace block flow, inline flow, and overflow",
+      "summary": "Measure how boxes enter normal flow, isolate a float with flow-root, and compare a scroll container with clipping.",
+      "minutes": 25,
+      "skill": "Trace block flow, inline flow, and overflow",
+      "timing": {
+        "study": 10,
+        "practice": 15
+      },
+      "level": "intermediate",
+      "objectives": [
+        "Identify where adjacent blocks and inline boxes sit.",
+        "Explain the float boundary created by display: flow-root.",
+        "Distinguish a programmatic scroll container from clipping."
+      ],
+      "prerequisites": [
+        "css-grid-implicit-subgrid"
+      ],
+      "revisionNotes": "First publication with a verified browser fixture and trace.",
+      "flow": {
+        "title": "Follow the browser decisions",
+        "steps": [
+          {
+            "label": "Stack block boxes",
+            "detail": "The first and second block labels occupy separate vertical positions."
+          },
+          {
+            "label": "Place inline boxes together",
+            "detail": "The inline labels share a line because the sample provides enough horizontal space."
+          },
+          {
+            "label": "Contain the tall float",
+            "detail": "The rooted frame encloses its own float. The plain frame contains the short line and can let the float extend below it."
+          },
+          {
+            "label": "Test a scroll position",
+            "detail": "auto accepts a horizontal position because the strip is wider than the viewport. clip leaves that position at zero."
+          }
+        ]
+      },
+      "body": [
+        {
+          "title": "Read block flow in the block direction",
+          "text": "In this horizontal-writing fixture, normal-flow block boxes stack top to bottom. A box wider than its own containing area can paint outside unless a suitable overflow rule applies. Block layout and overflow are separate decisions."
+        },
+        {
+          "title": "Read inline flow within line boxes",
+          "text": "Inline boxes can sit side by side on a line while they fit. They participate in a line box, and text generally wraps at valid break points. Adding display: block to the second label moves its box to a new line in this fixture."
+        },
+        {
+          "title": "Start an independent block formatting context",
+          "text": "A floated marker leaves normal block flow and can extend past the short content in a plain block. Put display: flow-root on the parent to establish an independent block formatting context. Its auto block size then includes its own tall float, and the result does not depend on a clipping rule."
+        },
+        {
+          "title": "Choose scrolling or clipping explicitly",
+          "text": "overflow: auto creates a scroll container, letting content extending beyond the viewport be reached when needed. overflow: clip clips at the overflow clip edge and does not support scrolling, including scrollLeft assignment. Unlike overflow: hidden, clip alone does not establish a new formatting context. Use flow-root separately if both isolation and clipping are intentional."
+        },
+        {
+          "title": "Measure flow and programmatic scrolling",
+          "text": "Save the complete example as flow_overflow.html and open it in a browser. Run the stated checks against the rendered page.",
+          "filename": "flow_overflow.html",
+          "code": "<!doctype html>\n <html lang=\"en\">\n <meta charset=\"utf-8\">\n <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n <title>Layout diagnostic</title>\n <style>\n   body { max-width: 38rem; margin: 1rem auto; padding: 0 1rem; font: 1rem/1.4 system-ui,sans-serif; }\n   .sample { width: min(100%, 18rem); }\n   .block-label { display: block; padding-inline: .3rem; background: #e0e7ff; color: #172554; }\n   .inline-label { display: inline; padding-inline: .3rem; background: #fee2e2; color: #450a0a; }\n   .cells { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; max-width: 18rem; }\n   .island { display: flow-root; min-width: 0; }\n   .frame { border: 1px solid; padding: .2rem; }\n   .rooted { display: flow-root; }\n   .marker { float: left; width: 1rem; height: 4rem; background: #166534; margin-right: .25rem; }\n   .rail { width: 5rem; height: 2.5rem; border: 1px solid; margin-block: .5rem; }\n   .auto { overflow: auto; }\n   .clip { overflow: clip; }\n   .strip { width: 13rem; background: #fef08a; color: #422006; }\n </style>\n <h1>Layout diagnostic</h1>\n <section class=\"sample\" aria-label=\"Normal flow samples\">\n   <div><span id=\"block-one\" class=\"block-label\">First block</span><span id=\"block-two\" class=\"block-label\">Second block</span></div>\n   <p><span id=\"inline-one\" class=\"inline-label\">First inline</span> <span id=\"inline-two\" class=\"inline-label\">Second inline</span></p>\n </section>\n <section aria-label=\"Float samples\" class=\"cells\">\n   <div class=\"island\"><div id=\"plain\" class=\"frame\"><i class=\"marker\" aria-hidden=\"true\"></i>Plain</div></div>\n   <div class=\"island\"><div id=\"rooted\" class=\"frame rooted\"><i class=\"marker\" aria-hidden=\"true\"></i>Rooted</div></div>\n </section>\n <div id=\"auto\" class=\"rail auto\" tabindex=\"0\" role=\"region\" aria-label=\"Scrollable sample\"><div class=\"strip\">Full serial-number strip</div></div>\n <div id=\"clip\" class=\"rail clip\"><div class=\"strip\" aria-hidden=\"true\">Clipped serial-number strip</div></div>\n <button id=\"measure\" type=\"button\">Measure layout</button>\n <p><output id=\"result\" aria-live=\"polite\">Ready.</output></p>\n <script>\n   const element = (id) => document.querySelector(\"#\" + id);\n   const box = (id) => element(id).getBoundingClientRect();\n   const rows = () => {\n     element(\"auto\").scrollLeft = 100;\n     element(\"clip\").scrollLeft = 100;\n     return [\n       \"block stacks: \" + (box(\"block-two\").top >= box(\"block-one\").bottom),\n       \"inline shares line: \" + (box(\"inline-one\").top === box(\"inline-two\").top),\n       \"root contains tall float: \" + (box(\"rooted\").height > box(\"plain\").height),\n       \"auto scrolls: \" + (element(\"auto\").scrollLeft > 0),\n       \"clip scrolls: \" + (element(\"clip\").scrollLeft > 0)\n     ];\n   };\n   document.querySelector(\"#measure\").addEventListener(\"click\", () => {\n     document.querySelector(\"#result\").textContent = rows().join(\" / \");\n   });\n </script>"
+        }
+      ],
+      "exercise": "Run Measure layout. Change only overflow: clip to overflow: hidden in a copy and rerun. Predict whether setting scrollLeft will now succeed. Next change .inline-label from inline to block, and remove display: flow-root from .rooted. Predict the separate measurement change for each of those variants. Use developer tools to compare rendered sizes as well as the printed booleans.",
+      "references": [
+        {
+          "title": "W3C CSS 2 · Normal flow",
+          "url": "https://www.w3.org/TR/CSS2/visuren.html#normal-flow",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "W3C CSS Display 3 · flow-root",
+          "url": "https://www.w3.org/TR/css-display-3/#valdef-display-flow-root",
+          "accessed": "2026-12-27"
+        },
+        {
+          "title": "W3C CSS Overflow 3 · overflow properties",
+          "url": "https://www.w3.org/TR/css-overflow-3/#overflow-properties",
+          "accessed": "2026-12-27"
+        }
+      ],
+      "questions": [
+        {
+          "id": "flow-axis",
+          "difficulty": "beginner",
+          "prompt": "In the horizontal-writing sample, where does the second block go?",
+          "options": [
+            "Below the first block",
+            "Over the top of the first block",
+            "Beside the first block on its same line",
+            "Outside the document entirely"
+          ],
+          "answer": 0,
+          "explanation": "The two normal-flow block boxes stack in the block direction."
+        },
+        {
+          "id": "flow-inline-line",
+          "difficulty": "beginner",
+          "prompt": "What lets both inline labels sit on one line in the sample?",
+          "options": [
+            "They are inline boxes with enough available line space.",
+            "Their colors determine placement.",
+            "Setting float is required for all inline content.",
+            "Labels can never create different lines."
+          ],
+          "answer": 0,
+          "explanation": "Inline boxes participate in line layout and can share a line while space permits."
+        },
+        {
+          "id": "flow-float",
+          "difficulty": "advanced",
+          "prompt": "Why does the rooted panel become taller in this example?",
+          "options": [
+            "Its independent formatting context includes the internal tall float in its auto block size.",
+            "flow-root sets a fixed height.",
+            "The float is converted into absolute positioning.",
+            "The selector hides the float."
+          ],
+          "answer": 0,
+          "explanation": "The rooted panel contains its own float when determining its auto block size."
+        },
+        {
+          "id": "flow-clip",
+          "difficulty": "interview",
+          "prompt": "Which tested value prevents moving the horizontal scroll position using scrollLeft?",
+          "options": [
+            "overflow: clip",
+            "overflow: auto",
+            "overflow: hidden",
+            "overflow: scroll"
+          ],
+          "answer": 0,
+          "explanation": "clip does not create a scroll container, unlike the other tested alternatives."
+        }
+      ],
+      "challenges": [
+        {
+          "level": "beginner",
+          "title": "Compare adjacent boxes",
+          "prompt": "Inspect the measured block and inline outputs.",
+          "solution": "The blocks stack vertically and the inline labels share a line at the sample width."
+        },
+        {
+          "level": "intermediate",
+          "title": "Remove the flow root",
+          "prompt": "Remove display: flow-root from .rooted and compare both heights.",
+          "solution": "Both parent frames treat their floats the same way and root contains tall float becomes false."
+        },
+        {
+          "level": "advanced",
+          "title": "Switch the clipping mode",
+          "prompt": "Change only overflow: clip to overflow: hidden and re-run.",
+          "solution": "Programmatic horizontal scrolling becomes possible even though scrollbars remain hidden."
+        },
+        {
+          "level": "interview",
+          "title": "Choose two independent layout policies",
+          "prompt": "Which pair clips overflowing content and establishes a new block formatting context?",
+          "solution": "Combine overflow: clip with display: flow-root when both behaviors are needed."
+        }
+      ]
     },
     {
       "id": "css-responsive-focus",
